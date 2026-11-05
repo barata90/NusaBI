@@ -1,0 +1,13 @@
+id_toko,nama_toko,kota,provinsi,pulau,tanggal_buka
+T01,NusaMart Kemang,Jakarta Selatan,DKI Jakarta,Jawa,2019-03-01
+T02,NusaMart Dago,Bandung,Jawa Barat,Jawa,2019-08-15
+T03,NusaMart Tunjungan,Surabaya,Jawa Timur,Jawa,2020-01-10
+T04,NusaMart Simpang Lima,Semarang,Jawa Tengah,Jawa,2020-06-01
+T05,NusaMart Malioboro,Yogyakarta,DI Yogyakarta,Jawa,2021-02-20
+T06,NusaMart Kesawan,Medan,Sumatera Utara,Sumatera,2020-11-11
+T07,NusaMart Ampera,Palembang,Sumatera Selatan,Sumatera,2021-09-01
+T08,NusaMart Peunayong,Banda Aceh,Aceh,Sumatera,2022-04-04
+T09,NusaMart Losari,Makassar,Sulawesi Selatan,Sulawesi,2021-05-05
+T10,NusaMart Boulevard,Manado,Sulawesi Utara,Sulawesi,2022-08-17
+T11,NusaMart Kuta,Badung,Bali,Bali & Nusa Tenggara,2020-03-03
+T12,NusaMart Klandasan,Balikpapan,Kalimantan Timur,Kalimantan,2021-12-12

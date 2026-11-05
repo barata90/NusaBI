@@ -1,0 +1,327 @@
+import { memo, useCallback, useMemo, useState, type KeyboardEvent } from 'react';
+import { useT } from '../../i18n';
+import type { SortSpec } from '../../model/planner';
+import { effectiveDrill, hierarchyFields } from '../../report/filterContext';
+import { canDrillDown, drillDown, drillUp, nextLevel, toggleCrossFilter } from '../../report/interactions';
+import { GRID_COLS, useReportStore } from '../../report/store';
+import type { VisualConfig } from '../../report/types';
+import { CardVisual, KpiVisual } from '../../visuals/CardVisual';
+import { CartesianVisual } from '../../visuals/CartesianVisual';
+import { autoTitle, useChartEnv } from '../../visuals/chartEnv';
+import { selectionKey, type PointKey, type VisualBodyProps } from '../../visuals/common';
+import { MatrixVisual } from '../../visuals/MatrixVisual';
+import { PieVisual } from '../../visuals/PieVisual';
+import { ScatterVisual } from '../../visuals/ScatterVisual';
+import { SlicerVisual } from '../../visuals/SlicerVisual';
+import { TableVisual } from '../../visuals/TableVisual';
+import { useVisualData } from '../../visuals/useVisualData';
+import { Icon } from '../common/Icon';
+import { Menu } from '../common/Menu';
+import { describeError } from '../errors';
+
+interface Props {
+  visual: VisualConfig;
+  pageId: string;
+  selected: boolean;
+}
+
+/** Bingkai visual: judul, kontrol drill, menu, status data, dan pengalihan ke renderer per jenis. */
+export const VisualFrame = memo(function VisualFrame({ visual, pageId, selected }: Props) {
+  const t = useT();
+  const env = useChartEnv();
+  const [tableSort, setTableSort] = useState<SortSpec | null>(null);
+  const [showData, setShowData] = useState(false);
+  const runtime = useMemo(() => ({ tableSort }), [tableSort]);
+  const data = useVisualData(visual, runtime);
+  const select = useReportStore((s) => s.select);
+  const removeVisual = useReportStore((s) => s.removeVisual);
+  const duplicateVisual = useReportStore((s) => s.duplicateVisual);
+  const setLayouts = useReportStore((s) => s.setLayouts);
+  const setCrossFilter = useReportStore((s) => s.setCrossFilter);
+  const setDrill = useReportStore((s) => s.setDrill);
+  const toggleDrillMode = useReportStore((s) => s.toggleDrillMode);
+  const drillState = useReportStore((s) => s.drill[visual.id]);
+  const drillMode = useReportStore((s) => s.drillMode[visual.id] ?? false);
+  const crossFilter = useReportStore((s) => s.crossFilters[pageId] ?? null);
+  const isSource = crossFilter?.sourceVisualId === visual.id;
+  const crossFilteredByOther = crossFilter !== null && !isSource && visual.type !== 'slicer';
+  const selectedKeys = useMemo(() => (isSource ? new Set(crossFilter!.tuples.map((tp) => selectionKey(tp))) : null), [isSource, crossFilter]);
+
+  const drill = effectiveDrill(visual, drillState);
+  const levels = hierarchyFields(visual).length;
+  const queries = data.status === 'ready' || data.status === 'loading' ? data.queries : null;
+  const activeKey = queries?.hierarchy.length ? queries.hierarchy[drill.level] : undefined;
+  const title = visual.title?.trim() || (queries ? autoTitle(visual, queries.fields, t, activeKey) : t(`vt.${visual.type}`));
+  // Kartu & KPI sudah menampilkan nama measure di dalam isi; judul header hanya untuk judul kustom.
+  const showTitle = !(visual.type === 'card' || visual.type === 'kpi') || !!visual.title?.trim();
+
+  const onPoint = useCallback(
+    (keys: PointKey[], multi: boolean) => {
+      if (keys.length === 0 || visual.type === 'slicer' || visual.type === 'card' || visual.type === 'kpi') return;
+      if (drillMode && canDrillDown(visual, drill) && levels > 0) {
+        setDrill(visual.id, drillDown(drill, keys[0]!.value));
+        return;
+      }
+      const targets = keys.map((k) => k.field.target!).filter(Boolean);
+      if (targets.length !== keys.length) return;
+      setCrossFilter(pageId, toggleCrossFilter(crossFilter, visual.id, targets, keys.map((k) => k.value), multi));
+    },
+    [visual, drillMode, drill, levels, setDrill, setCrossFilter, pageId, crossFilter],
+  );
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      select(visual.id);
+      return;
+    }
+    if (!selected) return;
+    const l = visual.layout;
+    const move = (dx: number, dy: number, dw: number, dh: number) => {
+      e.preventDefault();
+      const next = {
+        i: visual.id,
+        x: Math.max(0, Math.min(GRID_COLS - l.w - dw, l.x + dx)),
+        y: Math.max(0, l.y + dy),
+        w: Math.max(2, Math.min(GRID_COLS - l.x, l.w + dw)),
+        h: Math.max(2, l.h + dh),
+      };
+      setLayouts(pageId, [next]);
+    };
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      removeVisual(visual.id);
+      return;
+    }
+    // Panah memindah visual; Shift+panah mengubah ukuran.
+    const deltas: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const d = deltas[e.key];
+    if (!d) return;
+    if (e.shiftKey) move(0, 0, d[0], d[1]);
+    else move(d[0], d[1], 0, 0);
+  };
+
+  const showChartControls = ['bar', 'column', 'line', 'area', 'pie', 'scatter'].includes(visual.type);
+
+  return (
+    <div
+      className={`group flex h-full flex-col overflow-hidden rounded-[10px] border bg-[var(--surface)] shadow-sm outline-none ${
+        selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-[var(--border)]'
+      }`}
+      tabIndex={0}
+      role="group"
+      aria-label={title}
+      aria-describedby={selected ? 'canvas-keyboard-hint' : undefined}
+      onMouseDown={() => !selected && select(visual.id)}
+      onKeyDown={onKeyDown}
+      data-testid={`visual-${visual.type}`}
+      data-visual-id={visual.id}
+    >
+      <div className="visual-drag-handle flex h-8 shrink-0 cursor-move items-center gap-1 pr-1 pl-3">
+        <h3 className={`min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)] ${showTitle ? '' : 'sr-only'}`} title={title}>
+          {title}
+        </h3>
+        {!showTitle && <div className="flex-1" />}
+        {crossFilteredByOther && (
+          <span className="no-drag text-[var(--accent-text)]" title={t('visual.crossFiltered')}>
+            <Icon name="info" size={14} aria-label={t('visual.crossFiltered')} />
+          </span>
+        )}
+        <div className="no-drag flex items-center gap-0.5 opacity-70 group-focus-within:opacity-100 group-hover:opacity-100" data-export-ignore="true">
+          {isSource && (
+            <button type="button" className="icon-btn" onClick={() => setCrossFilter(pageId, null)} aria-label={t('visual.clearSelection')} title={t('visual.clearSelection')}>
+              <Icon name="x" size={15} />
+            </button>
+          )}
+          {levels > 1 && (
+            <>
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={drill.level === 0}
+                onClick={() => setDrill(visual.id, drillUp(drill))}
+                aria-label={t('visual.drillUp')}
+                title={t('visual.drillUp')}
+              >
+                <Icon name="arrowUp" size={15} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-pressed={drillMode}
+                onClick={() => toggleDrillMode(visual.id)}
+                aria-label={t('visual.drillMode')}
+                title={t('visual.drillMode')}
+              >
+                <Icon name="drill" size={15} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                disabled={!canDrillDown(visual, drill)}
+                onClick={() => setDrill(visual.id, nextLevel(drill))}
+                aria-label={t('visual.nextLevel')}
+                title={t('visual.nextLevel')}
+              >
+                <Icon name="drillAll" size={15} />
+              </button>
+            </>
+          )}
+          {showChartControls && data.status === 'ready' && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-pressed={showData}
+              onClick={() => setShowData((v) => !v)}
+              aria-label={showData ? t('visual.chartView') : t('visual.tableView')}
+              title={showData ? t('visual.chartView') : t('visual.tableView')}
+            >
+              <Icon name={showData ? 'report' : 'vTable'} size={15} />
+            </button>
+          )}
+          <Menu
+            label={t('visual.menu', { name: title })}
+            align="right"
+            triggerClassName="icon-btn"
+            trigger={<Icon name="more" size={16} />}
+            items={[
+              { label: t('visual.duplicate'), onSelect: () => duplicateVisual(visual.id), icon: <Icon name="copy" size={15} /> },
+              { label: t('visual.delete'), onSelect: () => removeVisual(visual.id), danger: true, icon: <Icon name="trash" size={15} /> },
+            ]}
+          />
+        </div>
+      </div>
+      {levels > 1 && drill.level > 0 && queries && (
+        <p className="px-3 text-xs text-[var(--text-muted)]">
+          {t('visual.drillPath', {
+            path: queries.hierarchy
+              .slice(0, drill.level + 1)
+              .map((f, i) => (i < drill.level && drill.path[i] ? env.keyText(f, drill.path[i]!.value) : env.fieldLabel(f)))
+              .join(' › '),
+          })}
+        </p>
+      )}
+      <div className="no-drag relative min-h-0 flex-1">
+        <VisualContent visual={visual} data={data} env={env} selectedKeys={selectedKeys} onPoint={onPoint} tableSort={tableSort} onTableSort={setTableSort} showData={showData} />
+      </div>
+    </div>
+  );
+});
+
+function VisualContent({
+  visual,
+  data,
+  env,
+  selectedKeys,
+  onPoint,
+  tableSort,
+  onTableSort,
+  showData,
+}: {
+  visual: VisualConfig;
+  data: ReturnType<typeof useVisualData>;
+  env: ReturnType<typeof useChartEnv>;
+  selectedKeys: Set<string> | null;
+  onPoint: VisualBodyProps['onPoint'];
+  tableSort: SortSpec | null;
+  onTableSort(s: SortSpec | null): void;
+  showData: boolean;
+}) {
+  const t = env.t;
+  if (data.status === 'needsFields') {
+    return <p className="flex h-full items-center justify-center p-3 text-center text-sm text-[var(--text-muted)]">{t('visual.needsFields')}</p>;
+  }
+  if (data.status === 'error') {
+    return (
+      <p role="alert" className="m-2 rounded-md bg-[var(--danger-soft)] p-2 text-sm text-[var(--danger)]">
+        {describeError(data.error, t)}
+      </p>
+    );
+  }
+  if (!data.results) {
+    return (
+      <div className="flex h-full items-center justify-center" aria-busy="true">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
+        <span className="sr-only">{t('visual.loading')}</span>
+      </div>
+    );
+  }
+  const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, onPoint };
+  const main = data.results.main;
+  const empty = main && main.rows.length === 0 && !['card', 'kpi', 'slicer'].includes(visual.type);
+  let body;
+  if (empty) body = <p className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">{t('visual.noData')}</p>;
+  else if (showData) body = <DataTableView {...props} />;
+  else {
+    switch (visual.type) {
+      case 'card':
+        body = <CardVisual {...props} />;
+        break;
+      case 'kpi':
+        body = <KpiVisual {...props} />;
+        break;
+      case 'bar':
+      case 'column':
+      case 'line':
+      case 'area':
+        body = <CartesianVisual {...props} />;
+        break;
+      case 'pie':
+        body = <PieVisual {...props} />;
+        break;
+      case 'scatter':
+        body = <ScatterVisual {...props} />;
+        break;
+      case 'table':
+        body = <TableVisual {...props} sort={tableSort} onSort={onTableSort} />;
+        break;
+      case 'matrix':
+        body = <MatrixVisual {...props} />;
+        break;
+      case 'slicer':
+        body = <SlicerVisual {...props} />;
+        break;
+    }
+  }
+  return (
+    <>
+      {body}
+      {data.status === 'loading' && <div className="pointer-events-none absolute top-0 right-0 left-0 h-0.5 animate-pulse bg-[var(--accent)]" aria-hidden="true" />}
+    </>
+  );
+}
+
+/** Tampilan tabel alternatif untuk grafik (aksesibilitas dan verifikasi angka). */
+function DataTableView({ visual, queries, results, env }: VisualBodyProps) {
+  const main = results.main ?? results.axisTotals;
+  if (!main) return null;
+  const fields = [...queries.mainKeys, ...queries.mainMeasures];
+  return (
+    <div className="h-full overflow-auto text-sm">
+      <table className="min-w-full">
+        <caption className="sr-only">{env.t('visual.dataTableCaption', { name: visual.title ?? env.t(`vt.${visual.type}`) })}</caption>
+        <thead className="sticky top-0 bg-[var(--surface)] text-left text-[var(--text-secondary)]">
+          <tr>
+            {fields.map((f, i) => (
+              <th key={i} scope="col" className={`border-b border-[var(--border-strong)] px-2 py-1 font-medium ${f.role === 'measure' ? 'text-right' : ''}`}>
+                {env.fieldLabel(f)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {main.rows.slice(0, queries.limit ?? 1000).map((r, ri) => (
+            <tr key={ri} className="border-b border-[var(--border)]">
+              {fields.map((f, i) => (
+                <td key={i} className={`px-2 py-1 ${f.role === 'measure' ? 'text-right tabular-nums' : ''}`}>
+                  {f.role === 'key' ? env.keyText(f, r[i] ?? null) : env.valueText(f, r[i] ?? null)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

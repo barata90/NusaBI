@@ -1,0 +1,193 @@
+@import 'tailwindcss';
+@import 'react-grid-layout/css/styles.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Token warna UI. Kontras teks utama/sekunder/redup terhadap --surface memenuhi WCAG AA (≥ 4,5:1).
+ */
+:root {
+  color-scheme: light;
+  --bg: #f4f4f1;
+  --canvas: #ecebe6;
+  --surface: #ffffff;
+  --surface-2: #f8f8f6;
+  --border: #e6e5df;
+  --border-strong: #cfcdc4;
+  --text-primary: #141413;
+  --text-secondary: #4a4944;
+  --text-muted: #6b6a65;
+  --accent: #0f766e;
+  --accent-text: #0f766e;
+  --accent-contrast: #ffffff;
+  --accent-soft: #ccfbf1;
+  --hover: rgba(15, 23, 42, 0.05);
+  --selected: rgba(15, 118, 110, 0.12);
+  --danger: #b42318;
+  --danger-soft: #fee4e2;
+  --warning-soft: #fef0c7;
+  --warning-text: #7a4a00;
+  --focus: #2563eb;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #111214;
+  --canvas: #0b0c0d;
+  --surface: #1c1d21;
+  --surface-2: #232428;
+  --border: #2e2f34;
+  --border-strong: #45464d;
+  --text-primary: #f0efec;
+  --text-secondary: #c3c2b7;
+  --text-muted: #a3a29b;
+  --accent: #2dd4bf;
+  --accent-text: #5eead4;
+  --accent-contrast: #062925;
+  --accent-soft: rgba(45, 212, 191, 0.14);
+  --hover: rgba(255, 255, 255, 0.06);
+  --selected: rgba(45, 212, 191, 0.16);
+  --danger: #f97066;
+  --danger-soft: rgba(249, 112, 102, 0.14);
+  --warning-soft: rgba(253, 176, 34, 0.14);
+  --warning-text: #fec84b;
+  --focus: #60a5fa;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-md border px-3 text-sm font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    border-color: var(--border-strong);
+    background: var(--surface);
+    color: var(--text-primary);
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  .btn-primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent);
+    filter: brightness(1.08);
+  }
+  .btn-danger {
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+  .btn[aria-pressed='true'] {
+    background: var(--selected);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  .btn-ghost {
+    border-color: transparent;
+    background: transparent;
+  }
+  .icon-btn {
+    @apply inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors disabled:cursor-not-allowed disabled:opacity-40;
+    color: var(--text-secondary);
+  }
+  .icon-btn:hover:not(:disabled) {
+    background: var(--hover);
+    color: var(--text-primary);
+  }
+  .icon-btn[aria-pressed='true'] {
+    background: var(--selected);
+    color: var(--accent-text);
+  }
+  .input {
+    @apply w-full rounded-md border px-2 text-sm;
+    border-color: var(--border-strong);
+    background: var(--surface);
+    color: var(--text-primary);
+  }
+  .input:focus {
+    outline: 2px solid var(--focus);
+    outline-offset: -1px;
+  }
+  .label {
+    @apply mb-1 block text-xs font-medium;
+    color: var(--text-secondary);
+  }
+  .panel-title {
+    @apply text-xs font-semibold tracking-wide uppercase;
+    color: var(--text-muted);
+  }
+  .card {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    border-radius: 10px;
+  }
+}
+
+/* Kanvas laporan */
+.react-grid-item.react-grid-placeholder {
+  background: var(--accent);
+  opacity: 0.15;
+  border-radius: 10px;
+}
+.react-grid-item > .react-resizable-handle::after {
+  border-color: var(--text-muted);
+}
+.react-grid-item:focus-within > .react-resizable-handle {
+  opacity: 1;
+}
+
+/* Slider dua sisi */
+.dual-range input[type='range'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+}
+.dual-range input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  pointer-events: auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  cursor: pointer;
+}
+.dual-range input[type='range']::-moz-range-thumb {
+  pointer-events: auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-grid-item,
+  .react-grid-layout {
+    transition: none !important;
+  }
+}

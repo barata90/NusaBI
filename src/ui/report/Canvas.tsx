@@ -1,0 +1,60 @@
+import { useMemo } from 'react';
+import ReactGridLayout, { useContainerWidth, verticalCompactor, type Layout } from 'react-grid-layout';
+import { useT } from '../../i18n';
+import { GRID_COLS, useActivePage, useReportStore } from '../../report/store';
+import { VisualFrame } from './VisualFrame';
+
+export const ROW_HEIGHT = 30;
+
+/** Kanvas halaman: grid 24 kolom dengan drag (lewat judul) dan resize (sudut kanan bawah). */
+export function Canvas() {
+  const t = useT();
+  const page = useActivePage();
+  const selectedId = useReportStore((s) => s.selectedVisualId);
+  const select = useReportStore((s) => s.select);
+  const setLayouts = useReportStore((s) => s.setLayouts);
+  const { width, containerRef, mounted } = useContainerWidth();
+
+  const layout: Layout = useMemo(
+    () => page.visuals.map((v) => ({ i: v.id, x: v.layout.x, y: v.layout.y, w: v.layout.w, h: v.layout.h, minW: 2, minH: 3 })),
+    [page.visuals],
+  );
+
+  return (
+    <div
+      ref={containerRef}
+      id="report-canvas-export"
+      className="min-h-full bg-[var(--canvas)]"
+      aria-label={t('report.canvas', { name: page.name })}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget || (e.target as HTMLElement).classList.contains('react-grid-layout')) select(null);
+      }}
+    >
+      {page.visuals.length === 0 && (
+        <p className="p-10 text-center text-sm text-[var(--text-muted)]" data-export-ignore="true">
+          {t('report.emptyPage')}
+        </p>
+      )}
+      {mounted && (
+        <ReactGridLayout
+          width={width}
+          layout={layout}
+          gridConfig={{ cols: GRID_COLS, rowHeight: ROW_HEIGHT, margin: [12, 12], containerPadding: [16, 16] }}
+          dragConfig={{ enabled: true, handle: '.visual-drag-handle', cancel: '.no-drag' }}
+          resizeConfig={{ enabled: true, handles: ['se'] }}
+          compactor={verticalCompactor}
+          onLayoutChange={(next) => setLayouts(page.id, next.map((l) => ({ i: l.i, x: l.x, y: l.y, w: l.w, h: l.h })))}
+        >
+          {page.visuals.map((v) => (
+            <div key={v.id}>
+              <VisualFrame visual={v} pageId={page.id} selected={selectedId === v.id} />
+            </div>
+          ))}
+        </ReactGridLayout>
+      )}
+      <p id="canvas-keyboard-hint" className="sr-only">
+        {t('report.keyboardHint')}
+      </p>
+    </div>
+  );
+}

@@ -1,0 +1,168 @@
+import { beforeAll, describe, expect, it } from 'vitest';
+import { tableToIPC, type Table } from 'apache-arrow';
+import { createTestDb, type TestDb } from '../../test/duckdbNode';
+import { quoteIdent } from '../sql';
+import { csvReadSql, guessDecimalSeparator, guessDelimiter } from './csv';
+import {
+  changeColumnType,
+  countConversionFailures,
+  detectFormat,
+  importCsv,
+  importParsed,
+  previewCsv,
+  rowsToParsed,
+  tableColumns,
+  type ImportEngine,
+} from './importer';
+import { parquetColumnType, parseJsonText } from './sources';
+
+let db: TestDb;
+let engine: ImportEngine;
+
+/** Adaptor engine impor di atas DuckDB Node; File diregistrasi sebagai teks. */
+beforeAll(async () => {
+  db = await createTestDb();
+  engine = {
+    query: db.query,
+    exec: async (sql) => {
+      db.run(sql);
+    },
+    registerFile: async (name, file) => db.db.registerFileText(name, await file.text()),
+    registerText: async (name, text) => db.db.registerFileText(name, text),
+    dropFile: async () => undefined,
+    insertArrow: async (table: Table, name, create) => {
+      // Bundel CJS DuckDB memakai salinan apache-arrow sendiri, jadi kirim sebagai IPC.
+      const conn = db.conn as unknown as { insertArrowFromIPCStream(b: Uint8Array, o: object): void };
+      conn.insertArrowFromIPCStream(tableToIPC(table, 'stream'), { name, create });
+    },
+  };
+});
+
+const csvFile = (name: string, text: string) => new File([text], name, { type: 'text/csv' });
+
+describe('format & heuristik', () => {
+  it('mendeteksi format dari ekstensi', () => {
+    expect(detectFormat('data.CSV')).toBe('csv');
+    expect(detectFormat('laporan.xlsx')).toBe('excel');
+    expect(detectFormat('a.parquet')).toBe('parquet');
+    expect(detectFormat('a.jsonl')).toBe('json');
+    expect(detectFormat('a.pdf')).toBeNull();
+    expect(() => detectFormat('lama.xls')).toThrow();
+  });
+
+  it('menebak desimal koma pada file berpemisah titik koma', () => {
+    expect(guessDecimalSeparator('id;nilai\n1;1.234,56\n2;7,5', ';')).toBe(',');
+    expect(guessDecimalSeparator('id,nilai\n1,1234.56', ',')).toBe('.');
+    expect(guessDecimalSeparator('id;kode\n1;ABC', ';')).toBe('.');
+  });
+
+  it('menebak delimiter dari baris pertama', () => {
+    expect(guessDelimiter('a;b;c\n1;2;3')).toBe(';');
+    expect(guessDelimiter('a\tb\n1\t2')).toBe('\t');
+  });
+
+  it('opsi CSV diterjemahkan ke argumen read_csv', () => {
+    const sql = csvReadSql('f.csv', { delimiter: ';', header: true, decimalSeparator: ',', dateFormat: '%d/%m/%Y' });
+    expect(sql).toContain("delim = ';'");
+    expect(sql).toContain("decimal_separator = ','");
+    expect(sql).toContain("dateformat = '%d/%m/%Y'");
+  });
+});
+
+describe('impor CSV', () => {
+  it('format Indonesia: titik koma, desimal koma, tanggal dd/mm/yyyy', async () => {
+    const file = csvFile('penjualan.csv', 'id;tanggal;nilai\n1;05/01/2024;1.234,50\n2;13/02/2024;7,25\n');
+    const preview = await previewCsv(engine, file, {});
+    expect(preview.csvDetected).toMatchObject({ delimiter: ';', header: true, decimalSeparator: ',' });
+    expect(preview.columns.map((c) => c.dataType)).toEqual(['integer', 'date', 'decimal']);
+    expect(preview.rows).toEqual([
+      [1, '2024-01-05', 1234.5],
+      [2, '2024-02-13', 7.25],
+    ]);
+  });
+
+  it('deteksi tipe memindai seluruh file (nilai teks di baris akhir tidak menggagalkan impor)', async () => {
+    const lines = ['kode,nilai', ...Array.from({ length: 30000 }, (_, i) => `${i},${i}.5`), 'X-1,3.5'];
+    await importCsv(engine, csvFile('besar.csv', lines.join('\n')), 'tbl_besar', {});
+    const cols = await tableColumns(engine, 'tbl_besar');
+    expect(cols.map((c) => c.dataType)).toEqual(['text', 'decimal']);
+    expect((await db.query('SELECT COUNT(*) FROM tbl_besar')).rows[0]).toEqual([30001]);
+  });
+
+  it('format tanggal eksplisit mengatasi ambiguitas', async () => {
+    const file = csvFile('ambigu.csv', 'tgl\n01/02/2024\n03/04/2024\n');
+    await importCsv(engine, file, 'tbl_ambigu', { dateFormat: '%m/%d/%Y' });
+    expect((await db.query('SELECT * FROM tbl_ambigu')).rows).toEqual([['2024-01-02'], ['2024-03-04']]);
+  });
+});
+
+describe('penggantian tipe kolom', () => {
+  it('melaporkan nilai yang gagal dikonversi sebelum mengganti tipe', async () => {
+    db.run(`CREATE TABLE tbl_ganti AS SELECT * FROM (VALUES ('10'), ('20'), ('abc'), (NULL), ('')) t(v)`);
+    const check = await countConversionFailures(engine, 'tbl_ganti', 'v', 'integer');
+    expect(check).toEqual({ failures: 1, sample: ['abc'] });
+    await changeColumnType(engine, 'tbl_ganti', 'v', 'integer');
+    const cols = await tableColumns(engine, 'tbl_ganti');
+    expect(cols[0]!.sqlType).toBe('BIGINT');
+    expect((await db.query(`SELECT SUM(${quoteIdent('v')}) FROM tbl_ganti`)).rows[0]).toEqual([30]);
+  });
+
+  it('teks ke boolean menerima ya/tidak', async () => {
+    db.run(`CREATE TABLE tbl_bool AS SELECT * FROM (VALUES ('Ya'), ('tidak'), ('true')) t(v)`);
+    await changeColumnType(engine, 'tbl_bool', 'v', 'boolean');
+    expect((await db.query('SELECT * FROM tbl_bool')).rows).toEqual([[true], [false], [true]]);
+  });
+});
+
+describe('sumber yang diparse di JavaScript', () => {
+  it('baris Excel: header, baris kosong, dan tipe campuran', async () => {
+    const parsed = rowsToParsed(
+      [
+        ['Kota', 'Nilai', 'Tanggal', null],
+        ['Jakarta', 10, new Date(Date.UTC(2024, 0, 1)), 'x'],
+        [null, null, null, null],
+        ['Medan', 2.5, new Date(Date.UTC(2024, 0, 2)), 5],
+      ],
+      true,
+    );
+    expect(parsed.columns).toEqual([
+      { name: 'Kota', dataType: 'text' },
+      { name: 'Nilai', dataType: 'decimal' },
+      { name: 'Tanggal', dataType: 'date' },
+      { name: 'Kolom 4', dataType: 'text' },
+    ]);
+    await importParsed(engine, parsed, 'tbl_excel');
+    expect((await db.query('SELECT * FROM tbl_excel ORDER BY 1')).rows).toEqual([
+      ['Jakarta', 10, '2024-01-01', 'x'],
+      ['Medan', 2.5, '2024-01-02', '5'],
+    ]);
+  });
+
+  it('JSON array, NDJSON, berorientasi kolom, dan objek bersarang', () => {
+    expect(parseJsonText('[{"a":1,"b":{"c":"x"}},{"a":2.5,"d":true}]')).toMatchObject({
+      columns: [
+        { name: 'a', dataType: 'decimal' },
+        { name: 'b.c', dataType: 'text' },
+        { name: 'd', dataType: 'boolean' },
+      ],
+      rows: [
+        [1, 'x', null],
+        [2.5, null, true],
+      ],
+    });
+    expect(parseJsonText('{"a":1}\n{"a":2}').rows).toEqual([[1], [2]]);
+    expect(parseJsonText('{"k":["a","b"],"v":[1,2]}').rows).toEqual([
+      ['a', 1],
+      ['b', 2],
+    ]);
+    expect(parseJsonText('{"data":[{"x":"2024-01-02"}]}').columns).toEqual([{ name: 'x', dataType: 'date' }]);
+  });
+
+  it('pemetaan tipe skema Parquet', () => {
+    expect(parquetColumnType({ name: 'a', type: 'INT32', logical_type: { type: 'DATE' } })).toBe('date');
+    expect(parquetColumnType({ name: 'a', type: 'INT64', converted_type: 'TIMESTAMP_MICROS' })).toBe('datetime');
+    expect(parquetColumnType({ name: 'a', type: 'BYTE_ARRAY', converted_type: 'UTF8' })).toBe('text');
+    expect(parquetColumnType({ name: 'a', type: 'DOUBLE' })).toBe('decimal');
+    expect(parquetColumnType({ name: 'a', type: 'INT64' })).toBe('integer');
+  });
+});

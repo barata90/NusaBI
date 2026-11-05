@@ -1,0 +1,113 @@
+import { create } from 'zustand';
+import { renameInExpression } from './rename';
+import type { Measure, ModelSnapshot, Relationship, TableMeta } from './types';
+
+export function newId(prefix: string): string {
+  const rand = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10);
+  return `${prefix}_${rand}`;
+}
+
+interface ModelState extends ModelSnapshot {
+  /** Naik setiap kali isi data berubah (impor, ganti tipe, hapus) agar cache query kedaluwarsa. */
+  dataVersion: number;
+  /** Naik setiap kali model berubah (untuk penanda "belum disimpan"). */
+  revision: number;
+
+  addTable(table: TableMeta): void;
+  updateTable(id: string, patch: Partial<TableMeta>): void;
+  renameTable(id: string, name: string): void;
+  removeTable(id: string): void;
+
+  addRelationship(rel: Relationship): void;
+  updateRelationship(id: string, patch: Partial<Relationship>): void;
+  removeRelationship(id: string): void;
+
+  upsertMeasure(measure: Measure): void;
+  removeMeasure(id: string): void;
+
+  bumpData(): void;
+  replaceAll(snapshot: ModelSnapshot): void;
+  reset(): void;
+}
+
+const empty: ModelSnapshot = { tables: [], relationships: [], measures: [] };
+
+export const useModelStore = create<ModelState>((set) => ({
+  ...empty,
+  dataVersion: 0,
+  revision: 0,
+
+  addTable: (table) =>
+    set((s) => ({ tables: [...s.tables, table], dataVersion: s.dataVersion + 1, revision: s.revision + 1 })),
+
+  updateTable: (id, patch) =>
+    set((s) => ({
+      tables: s.tables.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+      dataVersion: s.dataVersion + 1,
+      revision: s.revision + 1,
+    })),
+
+  renameTable: (id, name) =>
+    set((s) => {
+      const table = s.tables.find((t) => t.id === id);
+      if (!table || table.name === name) return s;
+      return {
+        tables: s.tables.map((t) => (t.id === id ? { ...t, name } : t)),
+        measures: s.measures.map((m) => ({ ...m, expression: renameInExpression(m.expression, 'table', table.name, name) })),
+        revision: s.revision + 1,
+        dataVersion: s.dataVersion + 1,
+      };
+    }),
+
+  removeTable: (id) =>
+    set((s) => ({
+      tables: s.tables.filter((t) => t.id !== id),
+      relationships: s.relationships.filter((r) => r.fromTableId !== id && r.toTableId !== id),
+      measures: s.measures.map((m) => (m.tableId === id ? { ...m, tableId: s.tables.find((t) => t.id !== id)?.id ?? '' } : m)),
+      dataVersion: s.dataVersion + 1,
+      revision: s.revision + 1,
+    })),
+
+  addRelationship: (rel) =>
+    set((s) => ({ relationships: [...s.relationships, rel], dataVersion: s.dataVersion + 1, revision: s.revision + 1 })),
+
+  updateRelationship: (id, patch) =>
+    set((s) => ({
+      relationships: s.relationships.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+      dataVersion: s.dataVersion + 1,
+      revision: s.revision + 1,
+    })),
+
+  removeRelationship: (id) =>
+    set((s) => ({
+      relationships: s.relationships.filter((r) => r.id !== id),
+      dataVersion: s.dataVersion + 1,
+      revision: s.revision + 1,
+    })),
+
+  upsertMeasure: (measure) =>
+    set((s) => {
+      const existing = s.measures.find((m) => m.id === measure.id);
+      let measures = existing ? s.measures.map((m) => (m.id === measure.id ? measure : m)) : [...s.measures, measure];
+      if (existing && existing.name !== measure.name) {
+        measures = measures.map((m) =>
+          m.id === measure.id ? m : { ...m, expression: renameInExpression(m.expression, 'measure', existing.name, measure.name) },
+        );
+      }
+      return { measures, revision: s.revision + 1 };
+    }),
+
+  removeMeasure: (id) => set((s) => ({ measures: s.measures.filter((m) => m.id !== id), revision: s.revision + 1 })),
+
+  bumpData: () => set((s) => ({ dataVersion: s.dataVersion + 1 })),
+
+  replaceAll: (snapshot) =>
+    set((s) => ({ ...snapshot, dataVersion: s.dataVersion + 1, revision: 0 })),
+
+  reset: () => set((s) => ({ ...empty, dataVersion: s.dataVersion + 1, revision: 0 })),
+}));
+
+export function modelSnapshot(): ModelSnapshot {
+  const { tables, relationships, measures } = useModelStore.getState();
+  return { tables, relationships, measures };
+}

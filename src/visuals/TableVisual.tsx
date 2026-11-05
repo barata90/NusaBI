@@ -1,0 +1,123 @@
+import { useRef } from 'react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import type { SortSpec } from '../model/planner';
+import { isNumericType } from '../model/types';
+import { selectionKey, type VisualBodyProps } from './common';
+import type { ResolvedField } from './query';
+
+interface Props extends VisualBodyProps {
+  sort: SortSpec | null;
+  onSort(sort: SortSpec | null): void;
+}
+
+const ROW_HEIGHT = 30;
+
+function alignRight(f: ResolvedField): boolean {
+  return f.role === 'measure' || (isNumericType(f.dataType) && !f.datePart && f.dataType !== 'integer');
+}
+
+/** Tabel dengan virtual scrolling, urut lewat header, dan baris total dari engine. */
+export function TableVisual({ visual, queries, results, env, selectedKeys, onPoint, sort, onSort }: Props) {
+  const keys = queries.mainKeys;
+  const measures = queries.mainMeasures;
+  const columns: Array<{ field: ResolvedField; kind: 'key' | 'measure'; index: number }> = [
+    ...keys.map((field, index) => ({ field, kind: 'key' as const, index })),
+    ...measures.map((field, index) => ({ field, kind: 'measure' as const, index })),
+  ];
+  const limit = queries.limit ?? 5000;
+  const rows = results.main!.rows.slice(0, limit);
+  const truncated = results.main!.rows.length > limit;
+  const total = results.total?.rows[0];
+  const parentRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 12,
+  });
+  const template = `repeat(${columns.length}, minmax(96px, 1fr))`;
+
+  const toggleSort = (kind: 'key' | 'measure', index: number) => {
+    if (sort && sort.kind === kind && sort.index === index) {
+      onSort(sort.dir === 'asc' ? { kind, index, dir: 'desc' } : null);
+    } else onSort({ kind, index, dir: kind === 'measure' ? 'desc' : 'asc' });
+  };
+  const hasSelection = selectedKeys && selectedKeys.size > 0;
+
+  return (
+    <div className="flex h-full flex-col text-sm" role="table" aria-label={visual.title ?? env.t('vt.table')} aria-rowcount={rows.length + 1}>
+      <div ref={parentRef} className="min-h-0 flex-1 overflow-auto">
+        <div style={{ minWidth: columns.length * 96 }}>
+          <div
+            role="row"
+            className="sticky top-0 z-10 grid border-b border-[var(--border-strong)] bg-[var(--surface)] font-medium text-[var(--text-secondary)]"
+            style={{ gridTemplateColumns: template }}
+          >
+            {columns.map((c) => {
+              const active = sort && sort.kind === c.kind && sort.index === c.index;
+              return (
+                <div role="columnheader" key={`${c.kind}${c.index}`} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+                  <button
+                    type="button"
+                    className={`flex w-full items-center gap-1 px-2 py-1.5 text-left hover:text-[var(--text-primary)] ${alignRight(c.field) ? 'justify-end' : ''}`}
+                    onClick={() => toggleSort(c.kind, c.index)}
+                    title={env.fieldLabel(c.field)}
+                  >
+                    <span className="truncate">{env.fieldLabel(c.field)}</span>
+                    <span aria-hidden="true" className="text-xs">
+                      {active ? (sort.dir === 'asc' ? '▲' : '▼') : ''}
+                    </span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+            {virtualizer.getVirtualItems().map((vr) => {
+              const row = rows[vr.index]!;
+              const keyValues = row.slice(0, keys.length);
+              const isSel = hasSelection && selectedKeys!.has(selectionKey(keyValues));
+              return (
+                <div
+                  key={vr.key}
+                  role="row"
+                  aria-rowindex={vr.index + 2}
+                  className={`absolute left-0 grid w-full cursor-default border-b border-[var(--border)] hover:bg-[var(--hover)] ${
+                    hasSelection && !isSel ? 'opacity-50' : ''
+                  } ${isSel ? 'bg-[var(--selected)]' : ''}`}
+                  style={{ top: vr.start, height: ROW_HEIGHT, gridTemplateColumns: template }}
+                  onClick={(e) => keys.length && onPoint(keys.map((f, i) => ({ field: f, value: keyValues[i]! })), e.ctrlKey || e.metaKey)}
+                >
+                  {columns.map((c) => {
+                    const v = c.kind === 'key' ? row[c.index]! : row[keys.length + c.index]!;
+                    const text = c.kind === 'key' ? env.keyText(c.field, v) : env.valueText(c.field, v);
+                    return (
+                      <div
+                        role="cell"
+                        key={`${c.kind}${c.index}`}
+                        className={`truncate px-2 leading-[30px] text-[var(--text-primary)] ${alignRight(c.field) ? 'text-right tabular-nums' : ''}`}
+                        title={text}
+                      >
+                        {text}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+      {total && (
+        <div role="row" className="grid border-t-2 border-[var(--border-strong)] bg-[var(--surface)] font-semibold" style={{ gridTemplateColumns: template }}>
+          {columns.map((c, i) => (
+            <div role="cell" key={`${c.kind}${c.index}`} className={`truncate px-2 py-1.5 ${alignRight(c.field) ? 'text-right tabular-nums' : ''}`}>
+              {c.kind === 'measure' ? env.valueText(c.field, total[c.index] ?? null) : i === 0 ? env.t('table.total') : ''}
+            </div>
+          ))}
+        </div>
+      )}
+      {truncated && <p className="px-2 py-1 text-xs text-[var(--text-muted)]">{env.t('visual.rowsTruncated', { n: limit })}</p>}
+    </div>
+  );
+}
