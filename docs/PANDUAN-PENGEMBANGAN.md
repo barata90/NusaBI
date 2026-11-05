@@ -1,6 +1,6 @@
-# CLAUDE.md — NusaBI
+# PANDUAN-PENGEMBANGAN.md — NusaBI
 
-Panduan kerja untuk asisten AI dan kontributor di repo ini.
+Panduan kerja di repo ini.
 
 ## Ringkasan proyek
 
