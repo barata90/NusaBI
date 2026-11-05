@@ -19,6 +19,23 @@ export function ReportView() {
   const addField = useReportStore((s) => s.addField);
   const pages = useReportStore((s) => s.pages);
   const [dragging, setDragging] = useState<DragField | null>(null);
+  const [panes, setPanes] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('nusabi.panes') ?? '') as { visuals: boolean; fields: boolean };
+    } catch {
+      return { visuals: true, fields: true };
+    }
+  });
+  const togglePane = (key: 'visuals' | 'fields') =>
+    setPanes((p) => {
+      const next = { ...p, [key]: !p[key] };
+      try {
+        localStorage.setItem('nusabi.panes', JSON.stringify(next));
+      } catch {
+        // abaikan
+      }
+      return next;
+    });
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor));
 
   const onDragStart = (e: DragStartEvent) => setDragging((e.active.data.current as { field: DragField }).field);
@@ -48,10 +65,22 @@ export function ReportView() {
           <div className="min-h-0 flex-1 overflow-auto">
             <Canvas />
           </div>
-          <PageTabs />
+          <div className="flex items-center border-t border-[var(--border)] bg-[var(--surface)]">
+            <div className="min-w-0 flex-1">
+              <PageTabs />
+            </div>
+            <div className="flex shrink-0 gap-1 px-2">
+              <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.visuals} onClick={() => togglePane('visuals')}>
+                {t('pane.visuals')}
+              </button>
+              <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.fields} onClick={() => togglePane('fields')}>
+                {t('pane.fields')}
+              </button>
+            </div>
+          </div>
         </div>
-        <VisualizationsPane />
-        <FieldsPane />
+        {panes.visuals && <VisualizationsPane />}
+        {panes.fields && <FieldsPane />}
       </div>
       <DragOverlay dropAnimation={null}>
         {dragging && (

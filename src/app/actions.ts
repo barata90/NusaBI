@@ -16,7 +16,7 @@ import {
 } from '../engine/import/importer';
 import { parseExcel, parseJson, parseParquet } from '../engine/import/sources';
 import { makeSqlTableName, quoteIdent } from '../engine/sql';
-import { t } from '../i18n';
+import { localeOf, t, useLangStore } from '../i18n';
 import { findAmbiguity } from '../model/graph';
 import { checkRelationship, judgeRelationship, suggestRelationships, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
 import { modelSnapshot, newId, useModelStore } from '../model/store';
@@ -122,7 +122,7 @@ export async function importFile(file: File, settings: ImportSettings): Promise<
     };
     model.addTable(meta);
     ui.selectTable(meta.id);
-    toast('success', t('import.done', { name: meta.name, rows: rowCount.toLocaleString(), cols: columns.length }));
+    toast('success', t('import.done', { name: meta.name, rows: rowCount.toLocaleString(localeOf(useLangStore.getState().lang)), cols: columns.length }));
     for (const w of warnings) if (w === 'csvAllVarchar') toast('warning', t('import.csvAllVarchar'));
     return meta;
   } catch (e) {

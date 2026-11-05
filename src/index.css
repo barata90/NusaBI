@@ -97,6 +97,11 @@ body {
     border-color: var(--danger);
     color: var(--danger);
   }
+  .btn[aria-pressed='true'] {
+    background: var(--selected);
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
   .btn-ghost {
     border-color: transparent;
     background: transparent;

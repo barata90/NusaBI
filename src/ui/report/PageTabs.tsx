@@ -17,7 +17,7 @@ export function PageTabs() {
   const [editing, setEditing] = useState<string | null>(null);
 
   return (
-    <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto border-t border-[var(--border)] bg-[var(--surface)] px-2" role="tablist" aria-label={t('report.pages')}>
+    <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto px-2" role="tablist" aria-label={t('report.pages')}>
       {pages.map((p) => {
         const active = p.id === activeId;
         return (

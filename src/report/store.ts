@@ -95,6 +95,14 @@ function placeNew(page: Page, w: number, h: number): GridLayout {
 
 const initialPage = makePage('Halaman 1');
 
+function prefersDark(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  } catch {
+    return false;
+  }
+}
+
 export const useReportStore = create<ReportState>((set, get) => {
   const touch = (s: ReportState) => ({ revision: s.revision + 1 });
   /** Perubahan field menghapus status drill dan cross-filter yang bersumber dari visual tersebut. */
@@ -109,7 +117,7 @@ export const useReportStore = create<ReportState>((set, get) => {
 
   return {
     pages: [initialPage],
-    theme: { mode: 'light', paletteId: 'standar' },
+    theme: { mode: prefersDark() ? 'dark' : 'light', paletteId: 'standar' },
     activePageId: initialPage.id,
     selectedVisualId: null,
     crossFilters: {},
