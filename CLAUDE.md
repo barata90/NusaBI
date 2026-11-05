@@ -1,0 +1,75 @@
+# CLAUDE.md — NusaBI
+
+Panduan kerja untuk asisten AI dan kontributor di repo ini.
+
+## Ringkasan proyek
+
+NusaBI adalah aplikasi *Business Intelligence* (BI) yang berjalan penuh di browser, sebagai alternatif Power BI. Semua query SQL dijalankan oleh DuckDB-WASM di Web Worker; data pengguna tidak pernah dikirim ke server. Aplikasi 100% statis (tanpa *backend*) dan ditujukan untuk di-deploy ke Cloudflare Pages di belakang Cloudflare Access (lihat `docs/DEPLOY.md`).
+
+Prioritas: kualitas data dan akurasi angka lebih dulu, tampilan sesudahnya. Antarmuka berbahasa Indonesia, dengan i18n bertipe sehingga bahasa lain mudah ditambahkan (bahasa Inggris sudah lengkap).
+
+Status fase ada di `README.md`. Asumsi di `docs/ASSUMPTIONS.md`, keputusan teknis di `docs/DECISIONS.md`, referensi bahasa *measure* di `docs/MEASURES.md`.
+
+## Perintah
+
+| Tujuan | Perintah |
+|---|---|
+| Instal dependensi | `npm install` (CI memakai `npm ci`) |
+| Server pengembangan | `npm run dev` (http://localhost:5173) |
+| Test unit + integrasi DuckDB | `npm test` |
+| Test e2e (Playwright, build + CSP produksi) | `npm run test:e2e` |
+| Build produksi ke `dist/` | `npm run build` |
+| Typecheck saja | `npm run typecheck` |
+| Lint | `npm run lint` |
+| Buat ulang dataset contoh | `npm run samples` |
+| Sajikan `dist/` dengan header produksi | `node scripts/serve-dist.mjs 4173` |
+
+Test wajib hijau (unit + lint + typecheck) sebelum commit. Untuk perubahan UI, jalankan juga `npm run test:e2e`.
+
+## Struktur folder
+
+```
+src/
+  engine/            DuckDB-WASM, cache query, konversi Arrow, kompilator measure
+    measure/         lexer, parser, AST, kompilator (atom + lapisan CALCULATE), galat
+    import/          impor CSV (DuckDB), Excel/JSON/Parquet (parser JS), inferensi tipe
+  model/             tipe model, graf relasi, filter, query planner, validasi relasi, store
+  visuals/           registry visual, pembangun query visual, renderer ECharts/tabel/matriks/slicer
+  report/            tipe laporan, store halaman/visual, konteks filter, interaksi, serialisasi .nusabi.json
+  ui/                komponen antarmuka (common, data, model, report)
+  app/               aksi aplikasi (impor, simpan, buka, ekspor), store UI, laporan contoh
+  i18n/              kamus id (sumber kunci) dan en
+  test/              harness DuckDB untuk Node dan fixture
+e2e/                 test Playwright
+samples/             dataset sintetis kecil (< 1 MB) dan laporan contoh
+scripts/             generator sampel, server statis ber-header
+public/_headers      CSP dan header keamanan Cloudflare Pages
+docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
+```
+
+## Alur data inti
+
+1. Impor: file → tabel DuckDB (`src/engine/import`). Metadata tabel (kolom, tipe, sumber, opsi impor, penggantian tipe) disimpan di `useModelStore`.
+2. Visual: `VisualQueryBuilder` (`src/visuals/query.ts`) mengubah konfigurasi visual + konteks filter menjadi `PlanRequest`.
+3. Measure dikompilasi oleh `MeasureCompiler` menjadi atom agregasi + ekspresi skalar; `QueryPlanner` (`src/model/planner.ts`) menyusun SQL multi-CTE dengan propagasi filter satu arah (sisi one → sisi many).
+4. Query dijalankan lewat `QueryCache` (dikunci `dataVersion`), hasil Arrow dikonversi ke nilai kanonis (tanggal = string ISO).
+
+## Konvensi kode
+
+- TypeScript `strict`; jangan memakai `any`. Tipe impor memakai `import type`.
+- Semua nama tabel/kolom ke SQL lewat `quoteIdent`, semua literal lewat `quoteString`/`sqlLiteral`. Jangan menyusun SQL dengan interpolasi mentah dari input pengguna.
+- Total dan subtotal selalu dihitung engine (query tanpa kunci atau dengan prefiks kunci), jangan dijumlah di JavaScript, agar measure non-aditif (DISTINCTCOUNT, rata-rata, rasio) tetap benar.
+- Teks UI hanya lewat `t('kunci')`/`useT()`. Tambah kunci di `src/i18n/id.ts` lalu terjemahkan di `en.ts` (TypeScript menolak kamus yang tidak lengkap).
+- Galat untuk pengguna memakai kode + parameter (`MeasureError`, `PlanError`, `ImportError`) dan dirender via `describeError`.
+- State global memakai Zustand dengan selector sempit; nilai turunan yang berupa objek diserialisasi (JSON) di selector agar tidak memicu render berlebih.
+- Warna grafik hanya dari `src/visuals/theme.ts` (palet tervalidasi); teks tidak memakai warna seri.
+- Aksesibilitas: setiap kontrol punya label, dapat dioperasikan dengan keyboard, fokus terlihat.
+- Komentar kode dan dokumentasi berbahasa Indonesia; istilah teknis tetap dalam bahasa asli.
+- Commit kecil dan bermakna; satu fase = satu branch dan satu PR.
+
+## Hal yang perlu diingat
+
+- DuckDB-WASM versi ini tidak menyertakan ekstensi `parquet`/`json`; autoload ekstensi dimatikan agar tidak ada unduhan dari internet. Parquet dibaca dengan `hyparquet`, JSON dan Excel diparse di JavaScript.
+- `duckdb-eh.wasm` (~36 MB) dipecah saat build menjadi potongan ≤ 20 MiB (`vite.config.ts`) karena batas 25 MiB per file di Cloudflare Pages; potongan disatukan di browser sebagai Blob URL.
+- Harness test Node memakai bundel CJS DuckDB yang membawa salinan `apache-arrow` sendiri; kirim tabel Arrow sebagai IPC (`tableToIPC`).
+- Jangan membuat "password di sisi klien". Autentikasi sungguhan dirancang sebagai fase terpisah.
