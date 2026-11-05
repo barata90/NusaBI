@@ -1,0 +1,144 @@
+import type { MessageKey } from '../i18n';
+import type { VisualOptions, VisualType, WellId } from '../report/types';
+
+export interface WellDef {
+  id: WellId;
+  label: MessageKey;
+  /** column = kolom dimensi; measure = measure atau kolom teragregasi. */
+  accepts: 'column' | 'measure';
+  max?: number;
+  /** Beberapa kolom membentuk hierarki (drill-down). */
+  hierarchy?: boolean;
+  required?: boolean;
+}
+
+export interface VisualDef {
+  type: VisualType;
+  label: MessageKey;
+  wells: WellDef[];
+  defaultSize: { w: number; h: number };
+  defaultOptions: VisualOptions;
+}
+
+const cartesianWells: WellDef[] = [
+  { id: 'axis', label: 'well.axis', accepts: 'column', hierarchy: true, max: 4, required: true },
+  { id: 'legend', label: 'well.legend', accepts: 'column', max: 1 },
+  { id: 'values', label: 'well.values', accepts: 'measure', required: true },
+  { id: 'tooltips', label: 'well.tooltips', accepts: 'measure' },
+];
+
+export const VISUALS: Record<VisualType, VisualDef> = {
+  card: {
+    type: 'card',
+    label: 'vt.card',
+    wells: [{ id: 'values', label: 'well.values', accepts: 'measure', max: 1, required: true }],
+    defaultSize: { w: 5, h: 5 },
+    defaultOptions: {},
+  },
+  kpi: {
+    type: 'kpi',
+    label: 'vt.kpi',
+    wells: [
+      { id: 'values', label: 'well.values', accepts: 'measure', max: 1, required: true },
+      { id: 'target', label: 'well.target', accepts: 'measure', max: 1 },
+      { id: 'trend', label: 'well.trend', accepts: 'column', max: 1 },
+    ],
+    defaultSize: { w: 6, h: 6 },
+    defaultOptions: {},
+  },
+  bar: {
+    type: 'bar',
+    label: 'vt.bar',
+    wells: cartesianWells,
+    defaultSize: { w: 10, h: 10 },
+    defaultOptions: { stacking: 'clustered', showLegend: true, sort: 'valueDesc', maxCategories: 50 },
+  },
+  column: {
+    type: 'column',
+    label: 'vt.column',
+    wells: cartesianWells,
+    defaultSize: { w: 12, h: 10 },
+    defaultOptions: { stacking: 'clustered', showLegend: true, sort: 'axisAsc', maxCategories: 50 },
+  },
+  line: {
+    type: 'line',
+    label: 'vt.line',
+    wells: cartesianWells,
+    defaultSize: { w: 12, h: 10 },
+    defaultOptions: { showLegend: true, sort: 'axisAsc', maxCategories: 500 },
+  },
+  area: {
+    type: 'area',
+    label: 'vt.area',
+    wells: cartesianWells,
+    defaultSize: { w: 12, h: 10 },
+    defaultOptions: { stacking: 'clustered', showLegend: true, sort: 'axisAsc', maxCategories: 500 },
+  },
+  pie: {
+    type: 'pie',
+    label: 'vt.pie',
+    wells: [
+      { id: 'category', label: 'well.category', accepts: 'column', hierarchy: true, max: 4, required: true },
+      { id: 'values', label: 'well.values', accepts: 'measure', max: 1, required: true },
+      { id: 'tooltips', label: 'well.tooltips', accepts: 'measure' },
+    ],
+    defaultSize: { w: 8, h: 10 },
+    defaultOptions: { donut: true, showLegend: true, sort: 'valueDesc', maxCategories: 8 },
+  },
+  scatter: {
+    type: 'scatter',
+    label: 'vt.scatter',
+    wells: [
+      { id: 'details', label: 'well.details', accepts: 'column', max: 1, required: true },
+      { id: 'legend', label: 'well.legend', accepts: 'column', max: 1 },
+      { id: 'x', label: 'well.x', accepts: 'measure', max: 1, required: true },
+      { id: 'y', label: 'well.y', accepts: 'measure', max: 1, required: true },
+      { id: 'size', label: 'well.size', accepts: 'measure', max: 1 },
+      { id: 'tooltips', label: 'well.tooltips', accepts: 'measure' },
+    ],
+    defaultSize: { w: 10, h: 10 },
+    defaultOptions: { showLegend: true, maxCategories: 2000 },
+  },
+  table: {
+    type: 'table',
+    label: 'vt.table',
+    wells: [
+      { id: 'columns', label: 'well.columns', accepts: 'column', required: true },
+      { id: 'values', label: 'well.values', accepts: 'measure' },
+    ],
+    defaultSize: { w: 12, h: 10 },
+    defaultOptions: { totals: true },
+  },
+  matrix: {
+    type: 'matrix',
+    label: 'vt.matrix',
+    wells: [
+      { id: 'rows', label: 'well.rows', accepts: 'column', required: true, max: 4 },
+      { id: 'columns', label: 'well.columns', accepts: 'column', max: 2 },
+      { id: 'values', label: 'well.values', accepts: 'measure', required: true },
+    ],
+    defaultSize: { w: 14, h: 10 },
+    defaultOptions: { totals: true },
+  },
+  slicer: {
+    type: 'slicer',
+    label: 'vt.slicer',
+    wells: [{ id: 'field', label: 'well.field', accepts: 'column', max: 1, required: true }],
+    defaultSize: { w: 5, h: 8 },
+    defaultOptions: { slicerMode: 'list' },
+  },
+};
+
+export const VISUAL_ORDER: VisualType[] = [
+  'card',
+  'kpi',
+  'column',
+  'bar',
+  'line',
+  'area',
+  'pie',
+  'scatter',
+  'table',
+  'matrix',
+  'slicer',
+];

@@ -1,0 +1,74 @@
+import type { SVGProps } from 'react';
+
+/** Ikon garis sederhana (24×24, stroke currentColor). Dekoratif kecuali diberi aria-label. */
+const PATHS = {
+  plus: 'M12 5v14M5 12h14',
+  x: 'M6 6l12 12M18 6L6 18',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
+  copy: 'M9 9h10v10H9zM5 15V5h10',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 20h16',
+  download: 'M12 4v12M7 11l5 5 5-5M4 20h16',
+  folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  save: 'M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 3v6h8V3M7 21v-7h10v7',
+  sun: 'M12 4V2M12 22v-2M4 12H2M22 12h-2M5.6 5.6 4.2 4.2M19.8 19.8l-1.4-1.4M5.6 18.4l-1.4 1.4M19.8 4.2l-1.4 1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+  moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
+  report: 'M4 20V10M10 20V4M16 20v-8M22 20H2',
+  table: 'M3 5h18v14H3zM3 10h18M3 15h18M9 5v14',
+  model: 'M4 4h6v6H4zM14 14h6v6h-6zM14 4h6v6h-6zM7 10v4h7M17 10v4',
+  chevronDown: 'M6 9l6 6 6-6',
+  chevronRight: 'M9 6l6 6-6 6',
+  arrowUp: 'M12 19V5M5 12l7-7 7 7',
+  drill: 'M12 4v12M7 11l5 5 5-5M5 20h14',
+  drillAll: 'M8 4v10M4 10l4 4 4-4M16 4v10M12 10l4 4 4-4M4 20h16',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5',
+  check: 'M5 12l5 5L20 7',
+  alert: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
+  info: 'M12 8h.01M11 12h1v4h1M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+  image: 'M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15 8h.01',
+  file: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6',
+  sigma: 'M18 5H6l6 7-6 7h12',
+  column: 'M12 3v18M3 12h18',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  hash: 'M5 9h14M5 15h14M10 4 8 20M16 4l-2 16',
+  text: 'M5 6h14M12 6v13M9 19h6',
+  toggle: 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7zM16 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  wand: 'M15 4V2M15 10V8M11 6h2M17 6h2M4 20 14 10M18 13h2M19 12v2',
+  // Ikon jenis visual
+  vCard: 'M4 6h16v12H4zM8 12h8',
+  vKpi: 'M4 18l5-6 4 3 7-8M15 7h5v5',
+  vBar: 'M4 5h10M4 10h16M4 15h7M4 20h12',
+  vColumn: 'M5 20V10M10 20V4M15 20v-7M20 20V8',
+  vLine: 'M3 17l5-6 4 4 9-9',
+  vArea: 'M3 18l5-7 4 4 9-9v12z',
+  vPie: 'M12 3v9h9a9 9 0 1 1-9-9zM15 3.5A9 9 0 0 1 20.5 9H15z',
+  vScatter: 'M6 16h.01M10 10h.01M15 14h.01M18 6h.01M8 6h.01M4 20h16M4 4v16',
+  vTable: 'M3 5h18v14H3zM3 10h18M3 15h18',
+  vMatrix: 'M3 5h18v14H3zM3 10h18M9 5v14M15 5v14',
+  vSlicer: 'M4 6h16M4 12h10M4 18h6M18 15l2 2 2-2',
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 18, ...rest }: { name: IconName; size?: number } & SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={rest['aria-label'] ? undefined : true}
+      focusable="false"
+      {...rest}
+    >
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}

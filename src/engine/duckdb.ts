@@ -79,7 +79,7 @@ async function boot(): Promise<Instance> {
     const logger = new duckdb.VoidLogger();
     const db = new duckdb.AsyncDuckDB(logger, worker);
     await db.instantiate(wasmUrl);
-    await db.open({ query: { castBigIntToDouble: true } });
+    await db.open({});
     const conn = await db.connect();
     await conn.query('SET autoinstall_known_extensions = false');
     await conn.query('SET autoload_known_extensions = false');

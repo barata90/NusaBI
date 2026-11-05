@@ -46,6 +46,8 @@ export interface DataSource {
   excel?: ExcelOptions;
   /** Penggantian tipe kolom setelah impor (diterapkan ulang saat file dimuat ulang). */
   typeOverrides?: Record<string, DataType>;
+  /** Format tanggal sumber untuk penggantian tipe teks → tanggal (strptime). */
+  typeOverrideFormats?: Record<string, string>;
 }
 
 export interface TableMeta {

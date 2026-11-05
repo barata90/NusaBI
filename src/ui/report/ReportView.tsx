@@ -1,0 +1,63 @@
+import { useState } from 'react';
+import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
+import { loadSample } from '../../app/actions';
+import { toast } from '../../app/uiStore';
+import { useT } from '../../i18n';
+import { useModelStore } from '../../model/store';
+import { useReportStore } from '../../report/store';
+import type { WellDef } from '../../visuals/registry';
+import { EmptyState } from '../data/DataView';
+import { Canvas } from './Canvas';
+import { dragFieldLabel, refsForWell, type DragField } from './fieldDrag';
+import { FieldsPane } from './FieldsPane';
+import { PageTabs } from './PageTabs';
+import { VisualizationsPane } from './VisualizationsPane';
+
+export function ReportView() {
+  const t = useT();
+  const hasTables = useModelStore((s) => s.tables.length > 0);
+  const addField = useReportStore((s) => s.addField);
+  const pages = useReportStore((s) => s.pages);
+  const [dragging, setDragging] = useState<DragField | null>(null);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor));
+
+  const onDragStart = (e: DragStartEvent) => setDragging((e.active.data.current as { field: DragField }).field);
+  const onDragEnd = (e: DragEndEvent) => {
+    setDragging(null);
+    const field = (e.active.data.current as { field: DragField } | undefined)?.field;
+    const target = e.over?.data.current as { visualId: string; well: WellDef } | undefined;
+    if (!field || !target) return;
+    const visual = pages.flatMap((p) => p.visuals).find((v) => v.id === target.visualId);
+    if (!visual) return;
+    const refs = refsForWell(field, target.well, visual.type);
+    if (!refs) {
+      toast('warning', t('well.columnOnly'));
+      return;
+    }
+    refs.forEach((r) => addField(target.visualId, target.well.id, r));
+  };
+
+  if (!hasTables && pages.every((p) => p.visuals.length === 0)) {
+    return <EmptyState onSample={() => void loadSample()} />;
+  }
+
+  return (
+    <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
+      <div className="flex h-full min-h-0">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-auto">
+            <Canvas />
+          </div>
+          <PageTabs />
+        </div>
+        <VisualizationsPane />
+        <FieldsPane />
+      </div>
+      <DragOverlay dropAnimation={null}>
+        {dragging && (
+          <div className="rounded-md border border-[var(--accent)] bg-[var(--surface)] px-2 py-1 text-sm font-medium shadow-lg">{dragFieldLabel(dragging)}</div>
+        )}
+      </DragOverlay>
+    </DndContext>
+  );
+}

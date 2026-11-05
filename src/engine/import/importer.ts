@@ -284,6 +284,6 @@ export async function changeColumnType(
 /** Menerapkan ulang penggantian tipe yang tersimpan pada sumber data. */
 export async function applyTypeOverrides(engine: ImportEngine, sqlName: string, source: DataSource): Promise<void> {
   for (const [column, to] of Object.entries(source.typeOverrides ?? {})) {
-    await changeColumnType(engine, sqlName, column, to);
+    await changeColumnType(engine, sqlName, column, to, source.typeOverrideFormats?.[column]);
   }
 }

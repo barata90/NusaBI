@@ -1,0 +1,143 @@
+import { useEffect, useState } from 'react';
+import { handleDroppedFiles, isDirty } from './app/actions';
+import { useUiStore, type View } from './app/uiStore';
+import { getDuckDB } from './engine/duckdb';
+import { useLangStore, useT, type MessageKey } from './i18n';
+import { useReportStore } from './report/store';
+import { Icon, type IconName } from './ui/common/Icon';
+import { Overlays } from './ui/common/Overlays';
+import { DataView } from './ui/data/DataView';
+import { ImportDialog } from './ui/data/ImportDialog';
+import { Header } from './ui/Header';
+import { ModelView } from './ui/model/ModelView';
+import { RelinkDialog } from './ui/report/RelinkDialog';
+import { ReportView } from './ui/report/ReportView';
+import { SaveDialog } from './ui/report/SaveDialog';
+
+const NAV: Array<{ view: View; label: MessageKey; icon: IconName }> = [
+  { view: 'report', label: 'nav.report', icon: 'report' },
+  { view: 'data', label: 'nav.data', icon: 'table' },
+  { view: 'model', label: 'nav.model', icon: 'model' },
+];
+
+export default function App() {
+  const t = useT();
+  const view = useUiStore((s) => s.view);
+  const setView = useUiStore((s) => s.setView);
+  const mode = useReportStore((s) => s.theme.mode);
+  const lang = useLangStore((s) => s.lang);
+  const [dragging, setDragging] = useState(false);
+
+  // Mulai memuat engine segera agar impor pertama terasa cepat.
+  useEffect(() => {
+    getDuckDB().catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', mode === 'dark');
+  }, [mode]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isDirty()) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, []);
+
+  // Seret-lepas file ke seluruh jendela.
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes('Files');
+    const onEnter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth++;
+      setDragging(true);
+    };
+    const onLeave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setDragging(false);
+    };
+    const onOver = (e: DragEvent) => {
+      if (hasFiles(e)) e.preventDefault();
+    };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDragging(false);
+      handleDroppedFiles(Array.from(e.dataTransfer?.files ?? []));
+    };
+    window.addEventListener('dragenter', onEnter);
+    window.addEventListener('dragleave', onLeave);
+    window.addEventListener('dragover', onOver);
+    window.addEventListener('drop', onDrop);
+    return () => {
+      window.removeEventListener('dragenter', onEnter);
+      window.removeEventListener('dragleave', onLeave);
+      window.removeEventListener('dragover', onOver);
+      window.removeEventListener('drop', onDrop);
+    };
+  }, []);
+
+  // Pintasan keyboard: Ctrl/Cmd+S simpan.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        useUiStore.getState().setSaveOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  return (
+    <div className="flex h-full flex-col">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-[var(--surface)] focus:px-3 focus:py-2">
+        {t('app.skipToContent')}
+      </a>
+      <Header />
+      <div className="flex min-h-0 flex-1">
+        <nav aria-label={t('nav.views')} className="flex w-16 shrink-0 flex-col items-center gap-1 border-r border-[var(--border)] bg-[var(--surface)] py-2">
+          {NAV.map((item) => (
+            <button
+              key={item.view}
+              type="button"
+              aria-current={view === item.view ? 'page' : undefined}
+              onClick={() => setView(item.view)}
+              className={`flex w-14 flex-col items-center gap-0.5 rounded-md py-1.5 text-[11px] font-medium ${
+                view === item.view ? 'bg-[var(--selected)] text-[var(--accent-text)]' : 'text-[var(--text-secondary)] hover:bg-[var(--hover)]'
+              }`}
+            >
+              <Icon name={item.icon} size={20} />
+              {t(item.label)}
+            </button>
+          ))}
+        </nav>
+        <main id="main" className="min-w-0 flex-1">
+          {view === 'report' && <ReportView />}
+          {view === 'data' && <DataView />}
+          {view === 'model' && <ModelView />}
+        </main>
+      </div>
+      {dragging && (
+        <div className="pointer-events-none fixed inset-0 z-[70] flex items-center justify-center bg-[var(--accent)]/15 p-8">
+          <div className="rounded-2xl border-2 border-dashed border-[var(--accent)] bg-[var(--surface)] px-8 py-6 text-center text-base font-medium shadow-xl">
+            <Icon name="upload" size={28} className="mx-auto mb-2 text-[var(--accent-text)]" />
+            {t('drop.overlay')}
+          </div>
+        </div>
+      )}
+      <ImportDialog />
+      <SaveDialog />
+      <RelinkDialog />
+      <Overlays />
+    </div>
+  );
+}

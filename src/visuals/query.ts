@@ -1,0 +1,269 @@
+import { columnRefText, MeasureCompiler, type CompiledMeasure } from '../engine/measure/compiler';
+import { MeasureError } from '../engine/measure/errors';
+import type { ColumnFilter, FieldTarget } from '../model/filters';
+import { QueryPlanner, type PlannedQuery, type SortSpec } from '../model/planner';
+import type { DataType, DatePart, FormatSpec, ModelSnapshot } from '../model/types';
+import { columnTarget, effectiveDrill, hierarchyFields } from '../report/filterContext';
+import type { DrillState, FieldRef, ImplicitAgg, VisualConfig, WellId } from '../report/types';
+
+/**
+ * Menerjemahkan konfigurasi visual menjadi satu atau beberapa query bernama.
+ * Total dan subtotal selalu dihitung ulang oleh engine (bukan dijumlah di JS) agar
+ * measure non-aditif seperti DISTINCTCOUNT dan rata-rata tetap akurat.
+ */
+
+export interface ResolvedField {
+  ref: FieldRef;
+  /** Nama tampilan (sebelum terjemahan agregasi; lihat `labelParts`). */
+  name: string;
+  agg?: ImplicitAgg;
+  datePart?: DatePart;
+  role: 'key' | 'measure';
+  target?: FieldTarget;
+  dataType: DataType;
+  format?: FormatSpec;
+}
+
+export interface VisualQueries {
+  plans: Record<string, PlannedQuery>;
+  fields: Partial<Record<WellId, ResolvedField[]>>;
+  /** Field kunci dan measure yang dipakai query utama, sesuai urutan kolom hasil. */
+  mainKeys: ResolvedField[];
+  mainMeasures: ResolvedField[];
+  drill: DrillState;
+  hierarchy: ResolvedField[];
+  limit?: number;
+}
+
+export class VisualQueryError extends Error {
+  constructor(
+    readonly code: 'needsFields' | 'measureError' | 'missingField',
+    readonly measureName = '',
+    readonly measureError?: MeasureError,
+  ) {
+    super(code);
+    this.name = 'VisualQueryError';
+  }
+}
+
+const AGG_FN: Record<ImplicitAgg, string> = {
+  sum: 'SUM',
+  avg: 'AVERAGE',
+  min: 'MIN',
+  max: 'MAX',
+  count: 'COUNT',
+  distinctcount: 'DISTINCTCOUNT',
+};
+
+export interface RuntimeOptions {
+  /** Urutan tabel yang dipilih pengguna lewat header kolom. */
+  tableSort?: SortSpec | null;
+}
+
+export class VisualQueryBuilder {
+  private readonly compiler: MeasureCompiler;
+  private readonly planner: QueryPlanner;
+
+  constructor(private readonly model: ModelSnapshot) {
+    this.compiler = new MeasureCompiler(model);
+    this.planner = new QueryPlanner(this.compiler.graph);
+  }
+
+  resolve(ref: FieldRef): ResolvedField {
+    if (ref.kind === 'measure') {
+      const m = this.model.measures.find((x) => x.id === ref.measureId);
+      if (!m) throw new VisualQueryError('missingField');
+      return { ref, name: m.name, role: 'measure', dataType: 'decimal', format: m.format };
+    }
+    const table = this.model.tables.find((t) => t.id === ref.tableId);
+    const col = table?.columns.find((c) => c.name === ref.column);
+    if (!table || !col) throw new VisualQueryError('missingField');
+    if (ref.kind === 'aggregate') {
+      const counting = ref.agg === 'count' || ref.agg === 'distinctcount';
+      return {
+        ref,
+        name: col.name,
+        agg: ref.agg,
+        role: 'measure',
+        dataType: counting ? 'integer' : col.dataType,
+        format: counting ? { kind: 'number', decimals: 0 } : { kind: 'auto' },
+      };
+    }
+    return {
+      ref,
+      name: col.name,
+      datePart: ref.datePart,
+      role: 'key',
+      target: columnTarget(ref)!,
+      dataType: ref.datePart ? 'integer' : col.dataType,
+    };
+  }
+
+  compile(field: ResolvedField): CompiledMeasure {
+    const ref = field.ref;
+    try {
+      if (ref.kind === 'measure') {
+        const m = this.model.measures.find((x) => x.id === ref.measureId)!;
+        const compiled = this.compiler.compileMeasure(m);
+        field.dataType = compiled.type === 'text' ? 'text' : compiled.type === 'date' ? 'date' : compiled.type === 'boolean' ? 'boolean' : field.dataType;
+        return compiled;
+      }
+      if (ref.kind === 'aggregate') {
+        const table = this.model.tables.find((t) => t.id === ref.tableId)!;
+        return this.compiler.compile(`${AGG_FN[ref.agg]}(${columnRefText(table.name, ref.column)})`);
+      }
+    } catch (e) {
+      if (e instanceof MeasureError) throw new VisualQueryError('measureError', field.name, e);
+      throw e;
+    }
+    throw new VisualQueryError('missingField');
+  }
+
+  compileExpression(expr: string): CompiledMeasure {
+    return this.compiler.compile(expr);
+  }
+
+  plan(keys: ResolvedField[], measures: CompiledMeasure[], filters: ColumnFilter[], extra: { sort?: SortSpec[]; limit?: number } = {}): PlannedQuery {
+    return this.planner.plan({ keys: keys.map((k) => k.target!), measures, filters, ...extra });
+  }
+
+  build(visual: VisualConfig, filters: ColumnFilter[], drillState: DrillState | undefined, runtime: RuntimeOptions = {}): VisualQueries {
+    const fields: Partial<Record<WellId, ResolvedField[]>> = {};
+    for (const [well, refs] of Object.entries(visual.fields) as Array<[WellId, FieldRef[]]>) {
+      fields[well] = refs.map((r) => this.resolve(r));
+    }
+    const list = (w: WellId) => fields[w] ?? [];
+    const drill = effectiveDrill(visual, drillState);
+    const hierarchy = hierarchyFields(visual).map((r) => this.resolve(r));
+    const plans: Record<string, PlannedQuery> = {};
+    const opts = visual.options;
+    const need = (cond: boolean) => {
+      if (!cond) throw new VisualQueryError('needsFields');
+    };
+    const sortSpec = (keyIndex: number): SortSpec[] => {
+      switch (opts.sort) {
+        case 'valueDesc':
+          return [{ kind: 'measure', index: 0, dir: 'desc' }];
+        case 'valueAsc':
+          return [{ kind: 'measure', index: 0, dir: 'asc' }];
+        case 'axisDesc':
+          return [{ kind: 'key', index: keyIndex, dir: 'desc' }];
+        default:
+          return [{ kind: 'key', index: keyIndex, dir: 'asc' }];
+      }
+    };
+
+    let mainKeys: ResolvedField[] = [];
+    let mainMeasures: ResolvedField[] = [];
+    let limit: number | undefined;
+
+    switch (visual.type) {
+      case 'card': {
+        need(list('values').length > 0);
+        mainMeasures = list('values').slice(0, 1);
+        plans.main = this.plan([], mainMeasures.map((m) => this.compile(m)), filters);
+        break;
+      }
+      case 'kpi': {
+        need(list('values').length > 0);
+        mainMeasures = [...list('values').slice(0, 1), ...list('target').slice(0, 1)];
+        const compiled = mainMeasures.map((m) => this.compile(m));
+        plans.main = this.plan([], compiled, filters);
+        const trend = list('trend')[0];
+        if (trend) {
+          plans.trend = this.plan([trend], [compiled[0]!], filters, { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: 1000 });
+        }
+        break;
+      }
+      case 'bar':
+      case 'column':
+      case 'line':
+      case 'area': {
+        need(hierarchy.length > 0 && list('values').length > 0);
+        const axis = hierarchy[drill.level]!;
+        const legend = list('legend')[0];
+        const values = legend ? list('values').slice(0, 1) : list('values');
+        mainKeys = legend ? [axis, legend] : [axis];
+        mainMeasures = [...values, ...list('tooltips')];
+        const compiled = mainMeasures.map((m) => this.compile(m));
+        limit = opts.maxCategories ?? 100;
+        if (legend) {
+          // Urutan & pembatasan kategori dihitung di klien dari total per kategori.
+          plans.main = this.plan(mainKeys, compiled, filters, { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: 50_000 });
+          // Total per kategori dihitung engine agar pengurutan tetap benar untuk measure non-aditif.
+          plans.axisTotals = this.plan([axis], [compiled[0]!], filters, { sort: sortSpec(0), limit: limit + 1 });
+        } else {
+          plans.main = this.plan(mainKeys, compiled, filters, { sort: sortSpec(0), limit: limit + 1 });
+        }
+        break;
+      }
+      case 'pie': {
+        need(hierarchy.length > 0 && list('values').length > 0);
+        mainKeys = [hierarchy[drill.level]!];
+        mainMeasures = [...list('values').slice(0, 1), ...list('tooltips')];
+        limit = opts.maxCategories ?? 8;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, {
+          sort: sortSpec(0),
+          limit: limit + 1,
+        });
+        break;
+      }
+      case 'scatter': {
+        need(list('details').length > 0 && list('x').length > 0 && list('y').length > 0);
+        mainKeys = [list('details')[0]!, ...list('legend').slice(0, 1)];
+        mainMeasures = [list('x')[0]!, list('y')[0]!, ...list('size').slice(0, 1), ...list('tooltips')];
+        limit = opts.maxCategories ?? 2000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
+      case 'table': {
+        need(list('columns').length + list('values').length > 0);
+        mainKeys = list('columns');
+        mainMeasures = list('values');
+        const compiled = mainMeasures.map((m) => this.compile(m));
+        limit = 5000;
+        const sort = runtime.tableSort ? [runtime.tableSort] : mainKeys.length ? [] : [];
+        plans.main = this.plan(mainKeys, compiled, filters, { sort, limit: limit + 1 });
+        if (opts.totals !== false && compiled.length && mainKeys.length) plans.total = this.plan([], compiled, filters);
+        break;
+      }
+      case 'matrix': {
+        const rows = list('rows');
+        const cols = list('columns');
+        need(rows.length > 0 && list('values').length > 0);
+        mainKeys = [...rows, ...cols];
+        mainMeasures = list('values');
+        const compiled = mainMeasures.map((m) => this.compile(m));
+        limit = 20_000;
+        for (let p = 1; p <= rows.length; p++) {
+          const prefix = rows.slice(0, p);
+          plans[`r${p}`] = this.plan([...prefix, ...cols], compiled, filters, { limit: limit + 1 });
+          if (cols.length && opts.totals !== false) plans[`r${p}t`] = this.plan(prefix, compiled, filters, { limit: limit + 1 });
+        }
+        if (opts.totals !== false) {
+          if (cols.length) plans.c = this.plan(cols, compiled, filters, { limit: limit + 1 });
+          plans.g = this.plan([], compiled, filters);
+        }
+        // Daftar kolom matriks (kombinasi nilai) diambil dari query terpisah tanpa measure.
+        if (cols.length) plans.colKeys = this.plan(cols, [], filters, { limit: 201 });
+        break;
+      }
+      case 'slicer': {
+        need(list('field').length > 0);
+        const field = list('field')[0]!;
+        mainKeys = [field];
+        const mode = opts.slicerMode ?? 'list';
+        if ((mode === 'dateRange' || mode === 'numberRange') && !field.datePart) {
+          const table = this.model.tables.find((t) => t.id === field.target!.tableId)!;
+          const ref = columnRefText(table.name, field.target!.column);
+          plans.range = this.plan([], [this.compiler.compile(`MIN(${ref})`), this.compiler.compile(`MAX(${ref})`)], filters);
+        } else {
+          plans.main = this.plan([field], [], filters, { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: 1001 });
+        }
+        break;
+      }
+    }
+
+    return { plans, fields, mainKeys, mainMeasures, drill, hierarchy, limit };
+  }
+}

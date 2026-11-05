@@ -1,0 +1,115 @@
+import type { Scalar } from '../model/filters';
+import type { DataType, DatePart, FormatSpec } from '../model/types';
+
+/**
+ * Pemformatan angka, tanggal, dan nilai kunci sesuai lokal (id-ID: 1.234.567,89).
+ * Instans Intl di-cache karena pembuatannya relatif mahal.
+ */
+
+const nfCache = new Map<string, Intl.NumberFormat>();
+function nf(locale: string, opts: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${locale}|${JSON.stringify(opts)}`;
+  let f = nfCache.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(locale, opts);
+    nfCache.set(key, f);
+  }
+  return f;
+}
+
+const dfCache = new Map<string, Intl.DateTimeFormat>();
+function df(locale: string, opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${locale}|${JSON.stringify(opts)}`;
+  let f = dfCache.get(key);
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...opts });
+    dfCache.set(key, f);
+  }
+  return f;
+}
+
+function parseIso(value: string): Date | null {
+  const s = value.length === 10 ? `${value}T00:00:00Z` : `${value.replace(' ', 'T')}Z`;
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function formatDate(value: string, locale: string, withTime = false): string {
+  const d = parseIso(value);
+  if (!d) return value;
+  return df(locale, withTime ? { dateStyle: 'medium', timeStyle: 'short' } : { dateStyle: 'medium' }).format(d);
+}
+
+export function monthName(month: number, locale: string, style: 'long' | 'short' = 'long'): string {
+  return df(locale, { month: style }).format(new Date(Date.UTC(2000, month - 1, 1)));
+}
+
+/** Format otomatis: hingga 2 desimal, ringkas bila diminta. */
+export function formatNumber(value: number, locale: string, spec: FormatSpec = { kind: 'auto' }): string {
+  if (!Number.isFinite(value)) return String(value);
+  const decimals = spec.decimals;
+  const compact = spec.compact;
+  switch (spec.kind) {
+    case 'percent':
+      return nf(locale, {
+        style: 'percent',
+        minimumFractionDigits: decimals ?? 1,
+        maximumFractionDigits: decimals ?? 1,
+      }).format(value);
+    case 'currency':
+      return nf(locale, {
+        style: 'currency',
+        currency: spec.currency ?? 'IDR',
+        minimumFractionDigits: decimals ?? 0,
+        maximumFractionDigits: decimals ?? 0,
+        ...(compact ? { notation: 'compact', maximumFractionDigits: 1, minimumFractionDigits: 0 } : {}),
+      }).format(value);
+    case 'number':
+      return nf(locale, {
+        minimumFractionDigits: decimals ?? 0,
+        maximumFractionDigits: decimals ?? 2,
+        ...(compact ? { notation: 'compact', maximumFractionDigits: 1, minimumFractionDigits: 0 } : {}),
+      }).format(value);
+    default: {
+      if (compact) return nf(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+      const abs = Math.abs(value);
+      const maxFrac = abs !== 0 && abs < 1 ? 4 : 2;
+      return nf(locale, { maximumFractionDigits: maxFrac }).format(value);
+    }
+  }
+}
+
+export function formatCompact(value: number, locale: string): string {
+  if (Math.abs(value) < 10_000) return nf(locale, { maximumFractionDigits: 2 }).format(value);
+  return nf(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+}
+
+/** Nilai measure atau sel tabel. */
+export function formatValue(value: Scalar, dataType: DataType, locale: string, spec?: FormatSpec, blank = ''): string {
+  if (value === null) return blank;
+  if (typeof value === 'number') return formatNumber(value, locale, spec);
+  if (typeof value === 'boolean') return value ? '✓' : '✗';
+  if (dataType === 'date') return formatDate(value, locale);
+  if (dataType === 'datetime') return formatDate(value, locale, true);
+  return value;
+}
+
+/** Label nilai kunci (kategori sumbu, legenda, baris matriks). */
+export function formatKey(
+  value: Scalar,
+  dataType: DataType,
+  datePart: DatePart | undefined,
+  locale: string,
+  labels: { blank: string; quarter: (n: number) => string },
+): string {
+  if (value === null || value === '') return labels.blank;
+  if (datePart === 'month' && typeof value === 'number') return monthName(value, locale);
+  if (datePart === 'quarter' && typeof value === 'number') return labels.quarter(value);
+  if (datePart === 'year' && typeof value === 'number') return String(value);
+  if (datePart === 'day' && typeof value === 'number') return String(value);
+  if (typeof value === 'number') {
+    // Kunci numerik (mis. kode) ditampilkan tanpa pemisah ribuan bila bilangan bulat.
+    return Number.isInteger(value) && dataType === 'integer' ? String(value) : formatNumber(value, locale);
+  }
+  return formatValue(value, dataType, locale);
+}

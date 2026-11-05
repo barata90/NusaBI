@@ -1,0 +1,223 @@
+import { useEffect, useState } from 'react';
+import { deleteTable, loadSample, renameTable } from '../../app/actions';
+import { runQuery } from '../../app/services';
+import { useUiStore } from '../../app/uiStore';
+import { quoteIdent } from '../../engine/sql';
+import { useLocale, useT } from '../../i18n';
+import type { Scalar } from '../../model/filters';
+import { useModelStore } from '../../model/store';
+import type { ColumnMeta, TableMeta } from '../../model/types';
+import { Icon } from '../common/Icon';
+import { DataGrid, TYPE_ICON } from './DataGrid';
+import { TypeChangeDialog } from './TypeChangeDialog';
+
+export function DataView() {
+  const t = useT();
+  const locale = useLocale();
+  const tables = useModelStore((s) => s.tables);
+  const selectedId = useUiStore((s) => s.selectedTableId);
+  const selectTable = useUiStore((s) => s.selectTable);
+  const [typeColumn, setTypeColumn] = useState<ColumnMeta | null>(null);
+  const [showProfile, setShowProfile] = useState(false);
+  const table = tables.find((x) => x.id === selectedId) ?? tables[0];
+
+  useEffect(() => {
+    if (!selectedId && tables[0]) selectTable(tables[0].id);
+  }, [selectedId, tables, selectTable]);
+
+  return (
+    <div className="flex h-full">
+      <aside className="flex w-64 shrink-0 flex-col border-r border-[var(--border)] bg-[var(--surface)]" aria-label={t('data.tables')}>
+        <div className="flex items-center justify-between px-3 py-2">
+          <h2 className="panel-title">{t('data.tables')}</h2>
+          <button type="button" className="btn h-7 px-2 text-xs" onClick={() => document.querySelector<HTMLInputElement>('[data-testid="import-input"]')?.click()}>
+            <Icon name="upload" size={14} /> {t('empty.import')}
+          </button>
+        </div>
+        <ul className="min-h-0 flex-1 overflow-auto px-2 pb-2">
+          {tables.map((tb) => (
+            <li key={tb.id}>
+              <button
+                type="button"
+                onClick={() => selectTable(tb.id)}
+                aria-current={table?.id === tb.id ? 'true' : undefined}
+                className={`flex w-full flex-col items-start rounded-md px-2 py-1.5 text-left ${
+                  table?.id === tb.id ? 'bg-[var(--selected)]' : 'hover:bg-[var(--hover)]'
+                }`}
+              >
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  <Icon name="table" size={15} className="text-[var(--text-muted)]" />
+                  {tb.name}
+                </span>
+                <span className="text-xs text-[var(--text-muted)]">
+                  {t('data.rows', { n: tb.rowCount.toLocaleString(locale) })} · {t('data.columns', { n: tb.columns.length })}
+                </span>
+              </button>
+            </li>
+          ))}
+          {tables.length === 0 && <li className="px-2 py-1 text-sm text-[var(--text-muted)]">{t('data.noTables')}</li>}
+        </ul>
+      </aside>
+      <section className="flex min-w-0 flex-1 flex-col" aria-label={table?.name ?? t('nav.data')}>
+        {table ? (
+          <>
+            <TableToolbar table={table} showProfile={showProfile} onToggleProfile={() => setShowProfile((v) => !v)} />
+            <div className="flex min-h-0 flex-1">
+              <div className="min-w-0 flex-1 bg-[var(--surface)]">
+                <DataGrid table={table} onColumnClick={setTypeColumn} />
+              </div>
+              {showProfile && <ColumnProfile table={table} />}
+            </div>
+          </>
+        ) : (
+          <EmptyState onSample={() => void loadSample()} />
+        )}
+      </section>
+      {typeColumn && table && <TypeChangeDialog table={table} column={typeColumn} onClose={() => setTypeColumn(null)} />}
+    </div>
+  );
+}
+
+function TableToolbar({ table, showProfile, onToggleProfile }: { table: TableMeta; showProfile: boolean; onToggleProfile(): void }) {
+  const t = useT();
+  const locale = useLocale();
+  const [name, setName] = useState(table.name);
+  useEffect(() => setName(table.name), [table.name]);
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2">
+      <label className="sr-only" htmlFor="table-name">
+        {t('data.rename')}
+      </label>
+      <input
+        id="table-name"
+        className="input h-8 w-64 font-semibold"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={() => {
+          if (!renameTable(table.id, name)) setName(table.name);
+        }}
+        onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+      />
+      <span className="text-xs text-[var(--text-muted)]">
+        {t('data.rows', { n: table.rowCount.toLocaleString(locale) })} · {t('data.columns', { n: table.columns.length })} ·{' '}
+        {t('data.source', { file: table.source.fileName })}
+      </span>
+      <div className="flex-1" />
+      <button type="button" className="btn" aria-pressed={showProfile} onClick={onToggleProfile}>
+        <Icon name="sigma" size={15} /> {showProfile ? t('data.hideProfile') : t('data.profile')}
+      </button>
+      <button type="button" className="btn btn-danger" onClick={() => void deleteTable(table.id)}>
+        <Icon name="trash" size={15} /> {t('data.delete')}
+      </button>
+    </div>
+  );
+}
+
+interface ProfileRow {
+  name: string;
+  type: string;
+  min: Scalar;
+  max: Scalar;
+  distinct: Scalar;
+  avg: Scalar;
+  nullPct: Scalar;
+}
+
+/** Profil kolom dari SUMMARIZE DuckDB: min, maks, perkiraan nilai unik, rata-rata, dan % kosong. */
+function ColumnProfile({ table }: { table: TableMeta }) {
+  const t = useT();
+  const locale = useLocale();
+  const [rows, setRows] = useState<ProfileRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    setRows(null);
+    runQuery(
+      `SELECT column_name, column_type, CAST(min AS VARCHAR), CAST(max AS VARCHAR), approx_unique, CAST(avg AS VARCHAR), null_percentage FROM (SUMMARIZE ${quoteIdent(table.sqlName)})`,
+    )
+      .then((res) => {
+        if (cancelled) return;
+        setRows(res.rows.map(([name, type, min, max, distinct, avg, nullPct]) => ({ name: String(name), type: String(type), min: min!, max: max!, distinct: distinct!, avg: avg!, nullPct: nullPct! })));
+      })
+      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [table.sqlName, table.rowCount, table.columns]);
+
+  const fmtAvg = (v: Scalar) => {
+    const n = typeof v === 'string' ? Number(v) : NaN;
+    return Number.isFinite(n) ? n.toLocaleString(locale, { maximumFractionDigits: 2 }) : '';
+  };
+
+  return (
+    <aside className="w-[28rem] shrink-0 overflow-auto border-l border-[var(--border)] bg-[var(--surface)] p-3" aria-label={t('data.profile')}>
+      <h3 className="panel-title mb-2">{t('data.profile')}</h3>
+      {error && <p className="text-sm text-[var(--danger)]">{error}</p>}
+      {!rows && !error && <p className="text-sm text-[var(--text-muted)]">{t('common.loading')}</p>}
+      {rows && (
+        <table className="w-full text-xs">
+          <thead className="text-left text-[var(--text-muted)]">
+            <tr>
+              <th className="py-1 pr-2 font-medium">{t('profile.column')}</th>
+              <th className="py-1 pr-2 font-medium">{t('profile.min')}</th>
+              <th className="py-1 pr-2 font-medium">{t('profile.max')}</th>
+              <th className="py-1 pr-2 text-right font-medium">{t('profile.distinct')}</th>
+              <th className="py-1 pr-2 text-right font-medium">{t('profile.avg')}</th>
+              <th className="py-1 text-right font-medium">{t('profile.nullPct')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const col = table.columns.find((c) => c.name === r.name);
+              const nullPct = Number(r.nullPct ?? 0);
+              return (
+                <tr key={r.name} className="border-t border-[var(--border)] align-top">
+                  <td className="py-1 pr-2 font-medium">
+                    <span className="flex items-center gap-1">
+                      {col && <Icon name={TYPE_ICON[col.dataType]} size={13} className="text-[var(--text-muted)]" />}
+                      {r.name}
+                    </span>
+                  </td>
+                  <td className="max-w-24 truncate py-1 pr-2" title={String(r.min ?? '')}>{String(r.min ?? '')}</td>
+                  <td className="max-w-24 truncate py-1 pr-2" title={String(r.max ?? '')}>{String(r.max ?? '')}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{Number(r.distinct ?? 0).toLocaleString(locale)}</td>
+                  <td className="py-1 pr-2 text-right tabular-nums">{fmtAvg(r.avg)}</td>
+                  <td className={`py-1 text-right tabular-nums ${nullPct > 0 ? 'font-semibold text-[var(--warning-text)]' : ''}`}>
+                    {nullPct.toLocaleString(locale, { maximumFractionDigits: 2 })}%
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      <p className="mt-2 text-xs text-[var(--text-muted)]">{t('profile.note')}</p>
+    </aside>
+  );
+}
+
+export function EmptyState({ onSample }: { onSample(): void }) {
+  const t = useT();
+  return (
+    <div className="flex h-full items-center justify-center p-8">
+      <div className="max-w-lg text-center">
+        <Icon name="upload" size={40} className="mx-auto mb-3 text-[var(--accent-text)]" />
+        <h2 className="mb-2 text-xl font-semibold">{t('empty.title')}</h2>
+        <p className="mb-5 text-sm text-[var(--text-secondary)]">{t('empty.desc')}</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <button type="button" className="btn btn-primary" onClick={() => document.querySelector<HTMLInputElement>('[data-testid="import-input"]')?.click()}>
+            <Icon name="upload" size={16} /> {t('empty.import')}
+          </button>
+          <button type="button" className="btn" onClick={onSample} data-testid="open-sample">
+            <Icon name="report" size={16} /> {t('empty.sample')}
+          </button>
+          <button type="button" className="btn" onClick={() => document.querySelector<HTMLInputElement>('[data-testid="open-report-input"]')?.click()}>
+            <Icon name="folder" size={16} /> {t('empty.open')}
+          </button>
+        </div>
+        <p className="mt-6 text-xs text-[var(--text-muted)]">{t('engine.privacy')}</p>
+      </div>
+    </div>
+  );
+}

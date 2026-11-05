@@ -1,0 +1,86 @@
+import { create } from 'zustand';
+
+export type View = 'report' | 'data' | 'model';
+
+export interface Toast {
+  id: number;
+  kind: 'info' | 'success' | 'error' | 'warning';
+  message: string;
+}
+
+interface ConfirmRequest {
+  message: string;
+  danger?: boolean;
+  resolve(ok: boolean): void;
+}
+
+/** Laporan yang dimuat tanpa data tertanam dan menunggu file sumber. */
+export interface RelinkRequest {
+  tables: Array<{ tableId: string; name: string; fileName: string; format: string }>;
+}
+
+interface UiState {
+  view: View;
+  selectedTableId: string | null;
+  importQueue: File[];
+  toasts: Toast[];
+  confirm: ConfirmRequest | null;
+  saveOpen: boolean;
+  relink: RelinkRequest | null;
+  busy: string | null;
+  measureEditorId: string | null;
+
+  setView(view: View): void;
+  selectTable(id: string | null): void;
+  enqueueImports(files: File[]): void;
+  shiftImport(): void;
+  toast(kind: Toast['kind'], message: string): void;
+  dismissToast(id: number): void;
+  askConfirm(message: string, danger?: boolean): Promise<boolean>;
+  closeConfirm(ok: boolean): void;
+  setSaveOpen(open: boolean): void;
+  setRelink(req: RelinkRequest | null): void;
+  setBusy(message: string | null): void;
+  editMeasure(id: string | null): void;
+}
+
+let toastId = 0;
+
+export const useUiStore = create<UiState>((set, get) => ({
+  view: 'report',
+  selectedTableId: null,
+  importQueue: [],
+  toasts: [],
+  confirm: null,
+  saveOpen: false,
+  relink: null,
+  busy: null,
+  measureEditorId: null,
+
+  setView: (view) => set({ view }),
+  selectTable: (id) => set({ selectedTableId: id }),
+  enqueueImports: (files) => set((s) => ({ importQueue: [...s.importQueue, ...files] })),
+  shiftImport: () => set((s) => ({ importQueue: s.importQueue.slice(1) })),
+  toast: (kind, message) => {
+    const id = ++toastId;
+    set((s) => ({ toasts: [...s.toasts.slice(-4), { id, kind, message }] }));
+    const ttl = kind === 'error' ? 12000 : kind === 'warning' ? 9000 : 5000;
+    setTimeout(() => get().dismissToast(id), ttl);
+  },
+  dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+  askConfirm: (message, danger) =>
+    new Promise<boolean>((resolve) => {
+      set({ confirm: { message, danger, resolve } });
+    }),
+  closeConfirm: (ok) => {
+    get().confirm?.resolve(ok);
+    set({ confirm: null });
+  },
+  setSaveOpen: (saveOpen) => set({ saveOpen }),
+  setRelink: (relink) => set({ relink }),
+  setBusy: (busy) => set({ busy }),
+  editMeasure: (measureEditorId) => set({ measureEditorId }),
+}));
+
+export const toast = (kind: Toast['kind'], message: string) => useUiStore.getState().toast(kind, message);
+export const confirmAction = (message: string, danger = false) => useUiStore.getState().askConfirm(message, danger);

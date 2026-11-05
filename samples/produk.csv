@@ -1,0 +1,28 @@
+id_produk,nama_produk,kategori,subkategori,harga_satuan
+P001,Ponsel Nusa A5,Elektronik,Ponsel,2499000
+P002,Ponsel Nusa X9,Elektronik,Ponsel,5299000
+P003,Ponsel Lite 3,Elektronik,Ponsel,1599000
+P004,Laptop Rinjani 14,Elektronik,Laptop,8999000
+P005,Laptop Bromo 15,Elektronik,Laptop,11499000
+P006,Earbud Nirkabel,Elektronik,Aksesori,399000
+P007,Pengisi Daya 33W,Elektronik,Aksesori,189000
+P008,Powerbank 10.000 mAh,Elektronik,Aksesori,249000
+P009,Kemeja Batik Parang,Pakaian,Batik,289000
+P010,Kemeja Batik Kawung,Pakaian,Batik,319000
+P011,Kain Batik Tulis,Pakaian,Batik,750000
+P012,Kaos Polos,Pakaian,Kaos,79000
+P013,Kaos Grafis,Pakaian,Kaos,99000
+P014,Jaket Hujan,Pakaian,Jaket,259000
+P015,Jaket Denim,Pakaian,Jaket,349000
+P016,Kopi Gayo 250 g,Makanan & Minuman,Kopi,95000
+P017,Kopi Toraja 250 g,Makanan & Minuman,Kopi,105000
+P018,Kopi Kintamani 250 g,Makanan & Minuman,Kopi,99000
+P019,Teh Melati 100 g,Makanan & Minuman,Teh,28000
+P020,Teh Hijau 100 g,Makanan & Minuman,Teh,32000
+P021,Keripik Singkong,Makanan & Minuman,Camilan,18000
+P022,Kacang Mete 200 g,Makanan & Minuman,Camilan,65000
+P023,Rengginang,Makanan & Minuman,Camilan,22000
+P024,Wajan Antilengket,Rumah Tangga,Dapur,219000
+P025,Set Pisau,Rumah Tangga,Dapur,159000
+P026,Sabun Cuci 1 L,Rumah Tangga,Kebersihan,24000
+P027,Sapu Ijuk,Rumah Tangga,Kebersihan,35000
