@@ -1,0 +1,134 @@
+/** Tipe logis kolom yang dipakai UI dan kompilator; `sqlType` menyimpan tipe asli DuckDB. */
+export type DataType = 'integer' | 'decimal' | 'text' | 'boolean' | 'date' | 'datetime' | 'time' | 'other';
+
+export type DatePart = 'year' | 'quarter' | 'month' | 'day';
+
+export type FormatKind = 'auto' | 'number' | 'currency' | 'percent' | 'text' | 'date';
+
+export interface FormatSpec {
+  kind: FormatKind;
+  /** Jumlah desimal; undefined = otomatis. */
+  decimals?: number;
+  /** Kode mata uang ISO 4217 untuk `currency` (default IDR). */
+  currency?: string;
+  /** Ringkas (rb, jt, M, T) untuk angka besar. */
+  compact?: boolean;
+}
+
+export interface ColumnMeta {
+  name: string;
+  sqlType: string;
+  dataType: DataType;
+  hidden?: boolean;
+}
+
+export type SourceFormat = 'csv' | 'excel' | 'parquet' | 'json';
+
+export interface CsvOptions {
+  delimiter?: string; // undefined = deteksi otomatis
+  header?: boolean;
+  decimalSeparator?: '.' | ',';
+  dateFormat?: string; // format strptime DuckDB, mis. %d/%m/%Y
+  encoding?: 'utf-8' | 'utf-16' | 'latin-1';
+  skipRows?: number;
+}
+
+export interface ExcelOptions {
+  sheet?: string;
+  header?: boolean;
+}
+
+export interface DataSource {
+  format: SourceFormat;
+  fileName: string;
+  fileSize?: number;
+  csv?: CsvOptions;
+  excel?: ExcelOptions;
+  /** Penggantian tipe kolom setelah impor (diterapkan ulang saat file dimuat ulang). */
+  typeOverrides?: Record<string, DataType>;
+}
+
+export interface TableMeta {
+  id: string;
+  /** Nama tampilan, unik, dipakai di ekspresi: 'Penjualan'[Nilai]. */
+  name: string;
+  /** Nama tabel fisik di DuckDB. */
+  sqlName: string;
+  columns: ColumnMeta[];
+  rowCount: number;
+  source: DataSource;
+}
+
+/**
+ * Relasi one-to-many. `from*` adalah sisi many (tabel fakta), `to*` adalah sisi one
+ * (tabel dimensi, kolom kunci harus unik). Filter mengalir dari sisi one ke sisi many.
+ */
+export interface Relationship {
+  id: string;
+  fromTableId: string;
+  fromColumn: string;
+  toTableId: string;
+  toColumn: string;
+  active: boolean;
+}
+
+export interface Measure {
+  id: string;
+  name: string;
+  /** Tabel "rumah" untuk pengelompokan di daftar field (tidak memengaruhi semantik). */
+  tableId: string;
+  expression: string;
+  format: FormatSpec;
+  description?: string;
+}
+
+export interface ModelSnapshot {
+  tables: TableMeta[];
+  relationships: Relationship[];
+  measures: Measure[];
+}
+
+export function isNumericType(t: DataType): boolean {
+  return t === 'integer' || t === 'decimal';
+}
+
+export function isTemporalType(t: DataType): boolean {
+  return t === 'date' || t === 'datetime';
+}
+
+/** Memetakan tipe SQL DuckDB ke tipe logis. */
+export function dataTypeFromSql(sqlType: string): DataType {
+  const t = sqlType.toUpperCase();
+  if (/^(TINYINT|SMALLINT|INTEGER|INT|BIGINT|HUGEINT|UTINYINT|USMALLINT|UINTEGER|UBIGINT|UHUGEINT|INT\d+)$/.test(t)) {
+    return 'integer';
+  }
+  if (/^(FLOAT|REAL|DOUBLE|FLOAT\d|DECIMAL|NUMERIC)/.test(t)) return 'decimal';
+  if (/^(VARCHAR|TEXT|STRING|CHAR|BPCHAR|UUID|ENUM)/.test(t)) return 'text';
+  if (t === 'BOOLEAN' || t === 'BOOL') return 'boolean';
+  if (t === 'DATE') return 'date';
+  if (t.startsWith('TIMESTAMP') || t === 'DATETIME') return 'datetime';
+  if (t.startsWith('TIME')) return 'time';
+  return 'other';
+}
+
+/** Tipe SQL kanonis untuk tiap tipe logis (dipakai saat mengganti tipe kolom). */
+export function sqlTypeForDataType(t: DataType): string {
+  switch (t) {
+    case 'integer':
+      return 'BIGINT';
+    case 'decimal':
+      return 'DOUBLE';
+    case 'text':
+      return 'VARCHAR';
+    case 'boolean':
+      return 'BOOLEAN';
+    case 'date':
+      return 'DATE';
+    case 'datetime':
+      return 'TIMESTAMP';
+    case 'time':
+      return 'TIME';
+    default:
+      return 'VARCHAR';
+  }
+}
