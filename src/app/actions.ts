@@ -138,8 +138,10 @@ export async function importFile(file: File, settings: ImportSettings): Promise<
  * Kolom yang dipakai model wajib ada; tipe yang dicatat di model dipulihkan.
  */
 export async function reloadTableFromFile(meta: TableMeta, file: File): Promise<{ missing: string[] }> {
+  if (meta.source.format === 'derived') return { missing: [] };
+  const format = meta.source.format;
   const tmp = makeSqlTableName(`${meta.name}_tmp`, useModelStore.getState().tables.map((x) => x.sqlName));
-  await loadIntoTable(file, tmp, meta.source.format, meta.source.csv, meta.source.excel);
+  await loadIntoTable(file, tmp, format, meta.source.csv, meta.source.excel);
   const cols = await tableColumns(engine, tmp);
   const missing = meta.columns.filter((c) => !cols.some((x) => x.name === c.name)).map((c) => c.name);
   if (missing.length) {

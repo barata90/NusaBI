@@ -1,3 +1,5 @@
+import type { TransformStep } from '../engine/transform/types';
+
 /** Tipe logis kolom yang dipakai UI dan kompilator; `sqlType` menyimpan tipe asli DuckDB. */
 export type DataType = 'integer' | 'decimal' | 'text' | 'boolean' | 'date' | 'datetime' | 'time' | 'other';
 
@@ -39,15 +41,24 @@ export interface ExcelOptions {
 }
 
 export interface DataSource {
-  format: SourceFormat;
+  /** `derived` = tabel turunan yang dimulai dari hasil akhir tabel lain (`baseTableId`). */
+  format: SourceFormat | 'derived';
   fileName: string;
+  baseTableId?: string;
   fileSize?: number;
   csv?: CsvOptions;
   excel?: ExcelOptions;
-  /** Penggantian tipe kolom setelah impor (diterapkan ulang saat file dimuat ulang). */
+  /** @deprecated Format v1; dimigrasikan menjadi langkah `changeType` (lihat report/migrate.ts). */
   typeOverrides?: Record<string, DataType>;
-  /** Format tanggal sumber untuk penggantian tipe teks → tanggal (strptime). */
+  /** @deprecated Format v1, lihat `typeOverrides`. */
   typeOverrideFormats?: Record<string, string>;
+}
+
+/** Masalah langkah transformasi terakhir yang diterapkan (diisi ulang setiap materialisasi). */
+export interface StepIssue {
+  stepId: string;
+  code: string;
+  params: Record<string, string | number>;
 }
 
 export interface TableMeta {
@@ -59,6 +70,16 @@ export interface TableMeta {
   columns: ColumnMeta[];
   rowCount: number;
   source: DataSource;
+  /** Langkah transformasi ala Power Query, diterapkan berurutan atas data mentah. */
+  steps?: TransformStep[];
+  /**
+   * Tabel fisik data mentah. Tanpa langkah, data mentah dan hasil akhir adalah tabel yang sama
+   * (`sqlName`); begitu ada langkah, data mentah disimpan terpisah di tabel ini.
+   */
+  rawSqlName?: string;
+  /** Skema data mentah (dipakai saat data belum dimuat dan untuk validasi). */
+  rawColumns?: ColumnMeta[];
+  stepIssues?: StepIssue[];
 }
 
 /**

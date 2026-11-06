@@ -199,6 +199,12 @@ export const FUNCTION_SIGNATURES: Record<string, string> = {
   UPPER: 'UPPER(teks)',
   LOWER: 'LOWER(teks)',
   LEN: 'LEN(teks)',
+  LEFT: 'LEFT(teks, [jumlah])',
+  RIGHT: 'RIGHT(teks, [jumlah])',
+  MID: 'MID(teks, mulai, jumlah)',
+  TRIM: 'TRIM(teks)',
+  SUBSTITUTE: 'SUBSTITUTE(teks, lama, baru)',
+  VALUE: 'VALUE(teks)',
 };
 
 const SIMPLE_AGGS: Record<string, AggKind> = {
@@ -240,6 +246,15 @@ export class MeasureCompiler {
 
   compileMeasure(measure: Measure): CompiledMeasure {
     return this.compile(measure.expression, measure.id);
+  }
+
+  /**
+   * Mengompilasi ekspresi tingkat baris atas satu tabel, mis. kolom kalkulasi pada langkah
+   * transformasi: `[Harga] * [Jumlah]`. Agregasi dan referensi measure tidak diizinkan.
+   */
+  compileRowExpression(expression: string, tableId: string): Frag {
+    const ast = parseMeasure(expression);
+    return this.node(ast, { mode: 'row', tableId, allowRelated: false });
   }
 
   private compileAst(ast: Node, stack: string[]): CompiledMeasure {
@@ -930,6 +945,50 @@ export class MeasureCompiler {
         this.arity(node, 1, 1);
         const a = args()[0]!;
         return { type: 'number', cols: a.cols, render: (r) => `length(CAST(${a.render(r)} AS VARCHAR))` };
+      }
+      case 'LEFT':
+      case 'RIGHT': {
+        this.arity(node, 1, 2);
+        const f = args();
+        const n = f[1] ? num(1, f) : constFrag('1', 'number');
+        const fn = name.toLowerCase();
+        return {
+          type: 'text',
+          cols: mergeCols(...f),
+          render: (r) => `${fn}(CAST(${f[0]!.render(r)} AS VARCHAR), CAST(${n.render(r)} AS BIGINT))`,
+        };
+      }
+      case 'MID': {
+        this.arity(node, 3, 3);
+        const f = args();
+        const start = num(1, f);
+        const len = num(2, f);
+        return {
+          type: 'text',
+          cols: mergeCols(...f),
+          render: (r) => `substr(CAST(${f[0]!.render(r)} AS VARCHAR), CAST(${start.render(r)} AS BIGINT), CAST(${len.render(r)} AS BIGINT))`,
+        };
+      }
+      case 'TRIM': {
+        this.arity(node, 1, 1);
+        const a = args()[0]!;
+        // Seperti DAX: spasi di awal/akhir dibuang dan spasi ganda di tengah dirapatkan.
+        return { type: 'text', cols: a.cols, render: (r) => `trim(regexp_replace(CAST(${a.render(r)} AS VARCHAR), ' +', ' ', 'g'))` };
+      }
+      case 'SUBSTITUTE': {
+        this.arity(node, 3, 3);
+        const f = args();
+        return {
+          type: 'text',
+          cols: mergeCols(...f),
+          render: (r) =>
+            `replace(CAST(${f[0]!.render(r)} AS VARCHAR), CAST(${f[1]!.render(r)} AS VARCHAR), CAST(${f[2]!.render(r)} AS VARCHAR))`,
+        };
+      }
+      case 'VALUE': {
+        this.arity(node, 1, 1);
+        const a = args()[0]!;
+        return { type: 'number', cols: a.cols, render: (r) => `TRY_CAST(${a.render(r)} AS DOUBLE)` };
       }
       default:
         throw new MeasureError('unknownFunction', node.nameSpan, { name });
