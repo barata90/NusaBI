@@ -121,6 +121,14 @@ describe('ubah tipe', () => {
     expect(column(rows, cols, 'tgl_teks')).toEqual(['2024-01-05', '2024-02-29', null, null, '2023-12-31', '2024-03-01']);
     expect(result.steps[0]!.diagnostics[0]!.value).toBe(1);
   });
+
+  it('format tanggal diabaikan bila kolom sudah bertipe tanggal (tidak menjadi BLANK)', async () => {
+    const { result, rows, cols } = await run([
+      st({ kind: 'changeType', changes: [{ column: 'tgl', to: 'date', dateFormat: '%d/%m/%Y' }] }),
+    ]);
+    expect(column(rows, cols, 'tgl')).toEqual(['2024-01-05', '2024-02-29', '2023-12-31', '2024-01-05', null, '2024-03-01']);
+    expect(result.steps[0]!.diagnostics[0]!.value).toBe(0);
+  });
 });
 
 describe('filter baris', () => {

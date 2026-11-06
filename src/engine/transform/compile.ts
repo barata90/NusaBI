@@ -241,7 +241,9 @@ export async function compileStep(step: TransformStep, ctx: CompileContext): Pro
         const c = col(ctx, change.column);
         if (seen.has(c.name)) throw new TransformError('duplicateColumnName', { column: c.name });
         seen.add(c.name);
-        const expr = castExpr(c.name, change.to, change.dateFormat);
+        // Format tanggal hanya berlaku untuk masukan teks; kolom yang sudah bertipe tanggal/waktu
+        // (mis. terdeteksi otomatis saat impor) cukup di-cast agar nilainya tidak menjadi BLANK.
+        const expr = castExpr(c.name, change.to, c.dataType === 'text' ? change.dateFormat : undefined);
         replaces.push(`${expr} AS ${q(c.name)}`);
         diagnostics.push({
           key: 'conversionFailures',
