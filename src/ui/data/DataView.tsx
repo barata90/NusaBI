@@ -147,6 +147,7 @@ function TableToolbar({
             type="file"
             className="sr-only"
             accept=".csv,.tsv,.txt,.xlsx,.xlsm,.parquet,.json,.ndjson,.jsonl"
+            data-testid="replace-source-input"
             onChange={(e) => {
               const f = e.target.files?.[0];
               if (f) void replaceTableSource(table.id, f);
