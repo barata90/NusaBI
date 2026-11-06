@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { deleteTable, loadSample, renameTable } from '../../app/actions';
+import { deleteTable, describeIssue, loadSample, renameTable, replaceTableSource } from '../../app/actions';
 import { runQuery } from '../../app/services';
 import { useUiStore } from '../../app/uiStore';
 import { quoteIdent } from '../../engine/sql';
@@ -8,6 +8,8 @@ import type { Scalar } from '../../model/filters';
 import { useModelStore } from '../../model/store';
 import type { ColumnMeta, TableMeta } from '../../model/types';
 import { Icon } from '../common/Icon';
+import { DerivedTableDialog } from '../transform/DerivedTableDialog';
+import { TransformEditor } from '../transform/TransformEditor';
 import { DataGrid, TYPE_ICON } from './DataGrid';
 import { TypeChangeDialog } from './TypeChangeDialog';
 
@@ -19,7 +21,11 @@ export function DataView() {
   const selectTable = useUiStore((s) => s.selectTable);
   const [typeColumn, setTypeColumn] = useState<ColumnMeta | null>(null);
   const [showProfile, setShowProfile] = useState(false);
+  const [derivedOpen, setDerivedOpen] = useState(false);
+  const transformTableId = useUiStore((s) => s.transformTableId);
+  const openTransform = useUiStore((s) => s.openTransform);
   const table = tables.find((x) => x.id === selectedId) ?? tables[0];
+  const editing = tables.find((x) => x.id === transformTableId);
 
   useEffect(() => {
     if (!selectedId && tables[0]) selectTable(tables[0].id);
@@ -34,6 +40,13 @@ export function DataView() {
             <Icon name="upload" size={14} /> {t('empty.import')}
           </button>
         </div>
+        {tables.length > 0 && (
+          <div className="px-3 pb-2">
+            <button type="button" className="btn h-7 w-full px-2 text-xs" onClick={() => setDerivedOpen(true)} data-testid="new-derived">
+              <Icon name="copy" size={14} /> {t('transform.derived')}
+            </button>
+          </div>
+        )}
         <ul className="min-h-0 flex-1 overflow-auto px-2 pb-2">
           {tables.map((tb) => (
             <li key={tb.id}>
@@ -46,8 +59,14 @@ export function DataView() {
                 }`}
               >
                 <span className="flex items-center gap-1.5 text-sm font-medium">
-                  <Icon name="table" size={15} className="text-[var(--text-muted)]" />
+                  <Icon name={tb.source.format === 'derived' ? 'copy' : 'table'} size={15} className="text-[var(--text-muted)]" />
                   {tb.name}
+                  {(tb.steps?.length ?? 0) > 0 && <Icon name="wand" size={13} className="text-[var(--text-muted)]" aria-label={t('transform.open')} />}
+                  {(tb.stepIssues?.length ?? 0) > 0 && (
+                    <span title={describeIssue(tb.stepIssues![0]!)} className="text-[var(--danger)]">
+                      <Icon name="alert" size={14} aria-label={t('transform.issueBadge')} />
+                    </span>
+                  )}
                 </span>
                 <span className="text-xs text-[var(--text-muted)]">
                   {t('data.rows', { n: tb.rowCount.toLocaleString(locale) })} · {t('data.columns', { n: tb.columns.length })}
@@ -59,9 +78,11 @@ export function DataView() {
         </ul>
       </aside>
       <section className="flex min-w-0 flex-1 flex-col" aria-label={table?.name ?? t('nav.data')}>
-        {table ? (
+        {editing ? (
+          <TransformEditor key={editing.id} tableId={editing.id} onClose={() => openTransform(null)} />
+        ) : table ? (
           <>
-            <TableToolbar table={table} showProfile={showProfile} onToggleProfile={() => setShowProfile((v) => !v)} />
+            <TableToolbar table={table} showProfile={showProfile} onToggleProfile={() => setShowProfile((v) => !v)} onTransform={() => openTransform(table.id)} />
             <div className="flex min-h-0 flex-1">
               <div className="min-w-0 flex-1 bg-[var(--surface)]">
                 <DataGrid table={table} onColumnClick={setTypeColumn} />
@@ -74,11 +95,22 @@ export function DataView() {
         )}
       </section>
       {typeColumn && table && <TypeChangeDialog table={table} column={typeColumn} onClose={() => setTypeColumn(null)} />}
+      {derivedOpen && <DerivedTableDialog onClose={() => setDerivedOpen(false)} />}
     </div>
   );
 }
 
-function TableToolbar({ table, showProfile, onToggleProfile }: { table: TableMeta; showProfile: boolean; onToggleProfile(): void }) {
+function TableToolbar({
+  table,
+  showProfile,
+  onToggleProfile,
+  onTransform,
+}: {
+  table: TableMeta;
+  showProfile: boolean;
+  onToggleProfile(): void;
+  onTransform(): void;
+}) {
   const t = useT();
   const locale = useLocale();
   const [name, setName] = useState(table.name);
@@ -100,9 +132,29 @@ function TableToolbar({ table, showProfile, onToggleProfile }: { table: TableMet
       />
       <span className="text-xs text-[var(--text-muted)]">
         {t('data.rows', { n: table.rowCount.toLocaleString(locale) })} · {t('data.columns', { n: table.columns.length })} ·{' '}
-        {t('data.source', { file: table.source.fileName })}
+        {table.source.format === 'derived'
+          ? t('transform.sourceDerived', { name: useModelStore.getState().tables.find((x) => x.id === table.source.baseTableId)?.name ?? '?' })
+          : t('data.source', { file: table.source.fileName })}
       </span>
       <div className="flex-1" />
+      <button type="button" className="btn" onClick={onTransform} data-testid="open-transform">
+        <Icon name="wand" size={15} /> {t('transform.open')}
+      </button>
+      {table.source.format !== 'derived' && (
+        <label className="btn cursor-pointer">
+          <Icon name="upload" size={15} /> {t('transform.replaceSource')}
+          <input
+            type="file"
+            className="sr-only"
+            accept=".csv,.tsv,.txt,.xlsx,.xlsm,.parquet,.json,.ndjson,.jsonl"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void replaceTableSource(table.id, f);
+              e.target.value = '';
+            }}
+          />
+        </label>
+      )}
       <button type="button" className="btn" aria-pressed={showProfile} onClick={onToggleProfile}>
         <Icon name="sigma" size={15} /> {showProfile ? t('data.hideProfile') : t('data.profile')}
       </button>

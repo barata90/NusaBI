@@ -29,6 +29,8 @@ interface UiState {
   relink: RelinkRequest | null;
   busy: string | null;
   measureEditorId: string | null;
+  /** Tabel yang sedang dibuka di editor transformasi. */
+  transformTableId: string | null;
 
   setView(view: View): void;
   selectTable(id: string | null): void;
@@ -42,6 +44,7 @@ interface UiState {
   setRelink(req: RelinkRequest | null): void;
   setBusy(message: string | null): void;
   editMeasure(id: string | null): void;
+  openTransform(id: string | null): void;
 }
 
 let toastId = 0;
@@ -56,6 +59,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   relink: null,
   busy: null,
   measureEditorId: null,
+  transformTableId: null,
 
   setView: (view) => set({ view }),
   selectTable: (id) => set({ selectedTableId: id }),
@@ -80,6 +84,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   setRelink: (relink) => set({ relink }),
   setBusy: (busy) => set({ busy }),
   editMeasure: (measureEditorId) => set({ measureEditorId }),
+  openTransform: (transformTableId) => set({ transformTableId }),
 }));
 
 export const toast = (kind: Toast['kind'], message: string) => useUiStore.getState().toast(kind, message);
