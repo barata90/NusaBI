@@ -6,6 +6,11 @@
  * Skema bintang: Penjualan & Target (fakta) → Kalender, Produk, Toko (dimensi).
  * Tiga transaksi sengaja memakai kode produk yang tidak ada (P099) untuk mendemonstrasikan
  * peringatan integritas referensial di tampilan Model.
+ *
+ * Fase 2A: laporan contoh memuat Toko dari toko_mentah.csv (data kotor) dan Target dari
+ * target_bulanan.csv (format lebar), lalu membersihkannya dengan langkah transformasi sehingga
+ * hasil akhirnya identik dengan toko.csv dan target.csv. Kedua file bersih tetap dibuat sebagai
+ * acuan uji dan untuk laporan format versi 1 (uji migrasi).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -41,7 +46,8 @@ const csv = (rows) =>
       r
         .map((v) => {
           const s = v === null || v === undefined ? '' : String(v);
-          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+          // Spasi di awal/akhir dikutip agar tidak bergantung pada perilaku trim pembaca CSV.
+          return /[",\n]/.test(s) || s !== s.trim() ? `"${s.replace(/"/g, '""')}"` : s;
         })
         .join(','),
     )
@@ -103,6 +109,17 @@ const tokoList = [
 ];
 const toko = [['id_toko', 'nama_toko', 'kota', 'provinsi', 'pulau', 'tanggal_buka'], ...tokoList.map((t) => t.slice(0, 6))];
 
+// Versi "ekspor sistem lama": kota dan provinsi digabung, tanggal ditulis dd/mm/yyyy, spasi
+// berlebih pada nama, satu baris kosong, dan satu baris ganda yang hanya berbeda spasi.
+const tglTeks = (isoDate) => isoDate.split('-').reverse().join('/');
+const tokoMentah = [['Kode Toko', 'Nama Toko', 'Lokasi', 'Pulau', 'Tgl Buka']];
+tokoList.forEach((t, i) => {
+  const row = [t[0], i % 4 === 1 ? `  ${t[1]} ` : t[1], `${t[2]}, ${t[3]}`, t[4], tglTeks(t[5])];
+  tokoMentah.push(row);
+  if (i === 5) tokoMentah.push(['', '', '', '', '']);
+  if (i === 7) tokoMentah.push([t[0], `${t[1]}   `, row[2], row[3], row[4]]);
+});
+
 // --- Penjualan ----------------------------------------------------------------
 // Musiman: Desember dan bulan Ramadan/Lebaran (Mar–Apr 2023, Mar–Apr 2024) lebih ramai; 2024 tumbuh ±12%.
 const monthWeight = (y, m) => {
@@ -142,13 +159,18 @@ for (const r of penjualan.slice(1)) {
   actual.set(key, (actual.get(key) ?? 0) + r[7]);
 }
 const target = [['id_toko', 'tanggal', 'target_penjualan']];
+// Format lebar (satu kolom per bulan) seperti lembar kerja perencanaan; di-unpivot di laporan.
+const targetBulanan = [['id_toko', 'tahun', ...BULAN.map((_, m) => `bulan_${pad(m + 1)}`)]];
 for (const t of tokoList) {
   for (const y of [2023, 2024]) {
+    const wide = [t[0], y];
     for (let m = 0; m < 12; m++) {
       const a = actual.get(`${t[0]}|${y}-${pad(m + 1)}`) ?? 0;
       const goal = Math.max(1, Math.round((a * (0.92 + rand() * 0.2)) / 1_000_000)) * 1_000_000;
       target.push([t[0], `${y}-${pad(m + 1)}-01`, goal]);
+      wide.push(goal);
     }
+    targetBulanan.push(wide);
   }
 }
 
@@ -156,8 +178,10 @@ const files = {
   'kalender.csv': kalender,
   'produk.csv': produk,
   'toko.csv': toko,
+  'toko_mentah.csv': tokoMentah,
   'penjualan.csv': penjualan,
   'target.csv': target,
+  'target_bulanan.csv': targetBulanan,
 };
 let total = 0;
 for (const [name, rows] of Object.entries(files)) {
@@ -172,20 +196,37 @@ const col = (tableId, column, extra = {}) => ({ kind: 'column', tableId, column,
 const mea = (measureId) => ({ kind: 'measure', measureId });
 const dateHierarchy = (tableId, column) => ['year', 'quarter', 'month'].map((datePart) => col(tableId, column, { datePart }));
 const v = (id, type, x, y, w, h, fields, options = {}, extra = {}) => ({ id, type, layout: { x, y, w, h }, fields, options, ...extra });
+const columnsOf = (columns) => columns.map(([n, sqlType, dataType]) => ({ name: n, sqlType, dataType }));
 const tableMeta = (id, name, fileName, columns) => ({
   id,
   name,
   sqlName: `tbl_${id}`,
   rowCount: 0,
   source: { format: 'csv', fileName, csv: { delimiter: ',', header: true, decimalSeparator: '.' } },
-  columns: columns.map(([n, sqlType, dataType]) => ({ name: n, sqlType, dataType })),
+  columns: columnsOf(columns),
+});
+/** Tabel dengan langkah transformasi: data mentah disimpan terpisah dari tabel hasil. */
+const transformed = (meta, rawColumns, steps) => ({
+  ...meta,
+  rawSqlName: `${meta.sqlName}__sumber`,
+  rawColumns: columnsOf(rawColumns),
+  steps: steps.map((st, i) => ({ id: `${meta.id}_${i + 1}`, enabled: true, ...st })),
+});
+const derived = (id, name, baseTableId, columns, steps) => ({
+  id,
+  name,
+  sqlName: `tbl_${id}`,
+  rowCount: 0,
+  source: { format: 'derived', fileName: '', baseTableId },
+  columns: columnsOf(columns),
+  steps: steps.map((st, i) => ({ id: `${id}_${i + 1}`, enabled: true, ...st })),
 });
 const measure = (id, name, tableId, expression, format, description) => ({ id, name, tableId, expression, format, ...(description ? { description } : {}) });
 const rupiah = { kind: 'currency', currency: 'IDR', compact: true };
 
 const report = {
   format: 'nusabi-report',
-  version: 1,
+  version: 2,
   app: 'NusaBI 0.1.0',
   savedAt: '2026-11-05T00:00:00.000Z',
   name: 'Contoh Penjualan NusaMart',
@@ -202,19 +243,41 @@ const report = {
         ['nilai_penjualan', 'BIGINT', 'integer'],
         ['metode_bayar', 'VARCHAR', 'text'],
       ]),
-      tableMeta('target', 'Target', 'target.csv', [
-        ['id_toko', 'VARCHAR', 'text'],
-        ['tanggal', 'DATE', 'date'],
-        ['target_penjualan', 'BIGINT', 'integer'],
-      ]),
-      tableMeta('kalender', 'Kalender', 'kalender.csv', [
-        ['tanggal', 'DATE', 'date'],
-        ['tahun', 'BIGINT', 'integer'],
-        ['kuartal', 'VARCHAR', 'text'],
-        ['bulan', 'BIGINT', 'integer'],
-        ['nama_bulan', 'VARCHAR', 'text'],
-        ['akhir_pekan', 'BOOLEAN', 'boolean'],
-      ]),
+      transformed(
+        tableMeta('target', 'Target', 'target_bulanan.csv', [
+          ['id_toko', 'VARCHAR', 'text'],
+          ['tanggal', 'DATE', 'date'],
+          ['target_penjualan', 'BIGINT', 'integer'],
+        ]),
+        [['id_toko', 'VARCHAR', 'text'], ['tahun', 'BIGINT', 'integer'], ...BULAN.map((_, m) => [`bulan_${pad(m + 1)}`, 'BIGINT', 'integer'])],
+        [
+          { kind: 'unpivot', mode: 'others', columns: ['id_toko', 'tahun'], attributeName: 'bulan', valueName: 'target_penjualan', includeNulls: false },
+          { kind: 'replaceValues', columns: ['bulan'], find: 'bulan_', replace: '', matchWhole: false },
+          { kind: 'changeType', changes: [{ column: 'bulan', to: 'integer' }] },
+          { kind: 'addColumn', name: 'tanggal', expression: 'DATE([tahun], [bulan], 1)' },
+          { kind: 'selectColumns', columns: ['id_toko', 'tanggal', 'target_penjualan'] },
+        ],
+      ),
+      transformed(
+        tableMeta('kalender', 'Kalender', 'kalender.csv', [
+          ['tanggal', 'DATE', 'date'],
+          ['tahun', 'BIGINT', 'integer'],
+          ['kuartal', 'VARCHAR', 'text'],
+          ['bulan', 'BIGINT', 'integer'],
+          ['nama_bulan', 'VARCHAR', 'text'],
+          ['akhir_pekan', 'BOOLEAN', 'boolean'],
+          ['periode_kuartal', 'VARCHAR', 'text'],
+        ]),
+        [
+          ['tanggal', 'DATE', 'date'],
+          ['tahun', 'BIGINT', 'integer'],
+          ['kuartal', 'VARCHAR', 'text'],
+          ['bulan', 'BIGINT', 'integer'],
+          ['nama_bulan', 'VARCHAR', 'text'],
+          ['akhir_pekan', 'BOOLEAN', 'boolean'],
+        ],
+        [{ kind: 'addColumn', name: 'periode_kuartal', expression: '[tahun] & " " & [kuartal]', label: 'Periode kuartal (urut kronologis)' }],
+      ),
       tableMeta('produk', 'Produk', 'produk.csv', [
         ['id_produk', 'VARCHAR', 'text'],
         ['nama_produk', 'VARCHAR', 'text'],
@@ -222,14 +285,68 @@ const report = {
         ['subkategori', 'VARCHAR', 'text'],
         ['harga_satuan', 'BIGINT', 'integer'],
       ]),
-      tableMeta('toko', 'Toko', 'toko.csv', [
-        ['id_toko', 'VARCHAR', 'text'],
-        ['nama_toko', 'VARCHAR', 'text'],
-        ['kota', 'VARCHAR', 'text'],
-        ['provinsi', 'VARCHAR', 'text'],
-        ['pulau', 'VARCHAR', 'text'],
-        ['tanggal_buka', 'DATE', 'date'],
-      ]),
+      transformed(
+        tableMeta('toko', 'Toko', 'toko_mentah.csv', [
+          ['id_toko', 'VARCHAR', 'text'],
+          ['nama_toko', 'VARCHAR', 'text'],
+          ['kota', 'VARCHAR', 'text'],
+          ['provinsi', 'VARCHAR', 'text'],
+          ['pulau', 'VARCHAR', 'text'],
+          ['tanggal_buka', 'DATE', 'date'],
+        ]),
+        [
+          ['Kode Toko', 'VARCHAR', 'text'],
+          ['Nama Toko', 'VARCHAR', 'text'],
+          ['Lokasi', 'VARCHAR', 'text'],
+          ['Pulau', 'VARCHAR', 'text'],
+          // Teks dd/mm/yyyy sudah dikenali sebagai DATE oleh sniffer CSV DuckDB saat impor.
+          ['Tgl Buka', 'DATE', 'date'],
+        ],
+        [
+          { kind: 'removeRows', mode: 'blank' },
+          { kind: 'formatText', columns: ['Nama Toko'], op: 'trim' },
+          { kind: 'removeDuplicates', columns: [] },
+          { kind: 'splitColumn', column: 'Lokasi', mode: 'delimiter', delimiter: ', ', at: 'each' },
+          {
+            kind: 'renameColumns',
+            renames: [
+              { from: 'Kode Toko', to: 'id_toko' },
+              { from: 'Nama Toko', to: 'nama_toko' },
+              { from: 'Lokasi.1', to: 'kota' },
+              { from: 'Lokasi.2', to: 'provinsi' },
+              { from: 'Pulau', to: 'pulau' },
+              { from: 'Tgl Buka', to: 'tanggal_buka' },
+            ],
+          },
+        ],
+      ),
+      // Tabel turunan: dibangun dari hasil akhir Penjualan, digabung (merge) dengan Produk.
+      derived(
+        'ringkasan',
+        'Ringkasan Produk',
+        'penjualan',
+        [
+          ['id_produk', 'VARCHAR', 'text'],
+          ['total_penjualan', 'HUGEINT', 'integer'],
+          ['unit_terjual', 'HUGEINT', 'integer'],
+          ['jumlah_transaksi', 'BIGINT', 'integer'],
+          ['nama_produk', 'VARCHAR', 'text'],
+          ['kategori', 'VARCHAR', 'text'],
+        ],
+        [
+          {
+            kind: 'groupBy',
+            keys: ['id_produk'],
+            aggregations: [
+              { name: 'total_penjualan', op: 'sum', column: 'nilai_penjualan' },
+              { name: 'unit_terjual', op: 'sum', column: 'jumlah' },
+              { name: 'jumlah_transaksi', op: 'countRows' },
+            ],
+          },
+          { kind: 'merge', tableId: 'produk', joinKind: 'left', leftKeys: ['id_produk'], rightKeys: ['id_produk'], columns: ['nama_produk', 'kategori'], prefix: '' },
+          { kind: 'sortRows', keys: [{ column: 'total_penjualan', dir: 'desc' }] },
+        ],
+      ),
     ],
     relationships: [
       { id: 'r_pj_kal', fromTableId: 'penjualan', fromColumn: 'tanggal', toTableId: 'kalender', toColumn: 'tanggal', active: true },
@@ -250,6 +367,8 @@ const report = {
       measure('m_porsi', 'Porsi Penjualan', 'penjualan', 'DIVIDE([Total Penjualan], CALCULATE([Total Penjualan], ALL(Produk)))', { kind: 'percent', decimals: 1 }),
       measure('m_elek', 'Penjualan Elektronik', 'penjualan', 'CALCULATE([Total Penjualan], Produk[kategori] = "Elektronik")', rupiah),
       measure('m_toko', 'Toko Aktif', 'penjualan', 'DISTINCTCOUNT(Penjualan[id_toko])', { kind: 'number', decimals: 0 }),
+      measure('m_ring_total', 'Penjualan (Ringkasan)', 'ringkasan', "SUM('Ringkasan Produk'[total_penjualan])", rupiah, 'Dari tabel turunan Ringkasan Produk; totalnya harus sama dengan Total Penjualan.'),
+      measure('m_ring_trx', 'Transaksi (Ringkasan)', 'ringkasan', "SUM('Ringkasan Produk'[jumlah_transaksi])", { kind: 'number', decimals: 0 }),
     ],
   },
   report: {
@@ -291,6 +410,17 @@ const report = {
           v('col_toko', 'column', 0, 5, 15, 10, { axis: [col('toko', 'nama_toko')], values: [mea('m_total'), mea('m_target')] }, { stacking: 'clustered', showLegend: true, sort: 'valueDesc', maxCategories: 50 }),
           v('tb_toko', 'table', 15, 5, 9, 10, { columns: [col('toko', 'kota'), col('toko', 'pulau')], values: [mea('m_total'), mea('m_capaian')] }, { totals: true }),
           v('area_pulau', 'area', 0, 15, 24, 9, { axis: dateHierarchy('kalender', 'tanggal'), legend: [col('toko', 'pulau')], values: [mea('m_total')] }, { stacking: 'stacked', showLegend: true, sort: 'axisAsc', maxCategories: 500 }),
+        ],
+      },
+      {
+        id: 'pg_transformasi',
+        name: 'Hasil Transformasi',
+        visuals: [
+          v('c_ring_total', 'card', 0, 0, 7, 4, { values: [mea('m_ring_total')] }),
+          v('c_ring_trx', 'card', 7, 0, 7, 4, { values: [mea('m_ring_trx')] }),
+          v('tb_ringkasan', 'table', 0, 4, 14, 18, { columns: [col('ringkasan', 'nama_produk'), col('ringkasan', 'kategori')], values: [mea('m_ring_total'), mea('m_ring_trx')] }, { totals: true }),
+          v('col_kuartal', 'column', 14, 0, 10, 11, { axis: [col('kalender', 'periode_kuartal')], values: [mea('m_total'), mea('m_target')] }, { stacking: 'clustered', showLegend: true, sort: 'axisAsc', maxCategories: 50 }),
+          v('tb_toko_bersih', 'table', 14, 11, 10, 11, { columns: [col('toko', 'nama_toko'), col('toko', 'provinsi'), col('toko', 'tanggal_buka')], values: [mea('m_target')] }, { totals: true }),
         ],
       },
     ],

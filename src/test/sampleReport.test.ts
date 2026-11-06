@@ -3,36 +3,88 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { csvReadSql } from '../engine/import/csv';
 import { quoteIdent } from '../engine/sql';
+import type { TableMeta } from '../model/types';
 import { parseReportText } from '../report/serialize';
 import { VisualQueryBuilder } from '../visuals/query';
 import { filtersForVisual } from '../report/filterContext';
 import { createTestDb, type TestDb } from './duckdbNode';
+import { loadReportIntoDb, SAMPLES_DIR } from './loadReport';
 
 /**
- * Uji ujung ke ujung tanpa browser: laporan contoh dimuat, CSV contoh diimpor dengan opsi
- * yang tercatat, lalu SETIAP visual di setiap halaman dikompilasi dan dijalankan di DuckDB.
- * Angka utama dicocokkan dengan perhitungan langsung dari CSV.
+ * Uji ujung ke ujung tanpa browser: laporan contoh dimuat seperti di aplikasi (data mentah
+ * dari CSV, lalu langkah transformasi diterapkan), kemudian SETIAP visual di setiap halaman
+ * dikompilasi dan dijalankan di DuckDB. Angka utama dicocokkan dengan perhitungan langsung
+ * dari CSV, dan tabel hasil transformasi dicocokkan baris demi baris dengan versi bersihnya.
  */
-const samples = join(__dirname, '..', '..', 'samples');
-const report = parseReportText(readFileSync(join(samples, 'contoh-penjualan.nusabi.json'), 'utf8'));
+const report = parseReportText(readFileSync(join(SAMPLES_DIR, 'contoh-penjualan.nusabi.json'), 'utf8'));
 let db: TestDb;
+let tables: TableMeta[];
+
+const describeTable = (name: string) => db.run(`SELECT column_name, column_type FROM (DESCRIBE ${quoteIdent(name)})`).rows;
 
 beforeAll(async () => {
   db = await createTestDb();
-  for (const table of report.model.tables) {
-    const path = table.source.fileName;
-    db.db.registerFileText(path, readFileSync(join(samples, path), 'utf8'));
-    db.run(`CREATE TABLE ${quoteIdent(table.sqlName)} AS SELECT * FROM ${csvReadSql(path, table.source.csv ?? {}, { sampleAll: true })}`);
+  tables = await loadReportIntoDb(db, report);
+  // Versi bersih sebagai pembanding (dibaca langsung dari CSV acuan).
+  for (const name of ['toko', 'target']) {
+    db.db.registerFileText(`${name}.csv`, readFileSync(join(SAMPLES_DIR, `${name}.csv`), 'utf8'));
+    db.run(`CREATE TABLE acuan_${name} AS SELECT * FROM ${csvReadSql(`${name}.csv`, { delimiter: ',', header: true }, { sampleAll: true })}`);
   }
 });
 
 describe('laporan contoh', () => {
-  it('tipe kolom hasil impor sesuai skema yang tercatat di laporan', () => {
+  it('semua langkah transformasi berhasil, tanpa masalah tercatat', () => {
+    for (const t of tables) expect(t.stepIssues ?? [], t.name).toEqual([]);
+  });
+
+  it('tipe kolom data mentah sesuai skema rawColumns yang tercatat', () => {
     for (const table of report.model.tables) {
-      const cols = db.run(`SELECT column_name, column_type FROM (DESCRIBE ${quoteIdent(table.sqlName)})`).rows;
-      expect(cols.map((c) => c[0])).toEqual(table.columns.map((c) => c.name));
-      expect(cols.map((c) => c[1])).toEqual(table.columns.map((c) => c.sqlType));
+      if (!table.rawSqlName) continue;
+      const cols = describeTable(table.rawSqlName);
+      expect(cols.map((c) => c[0]), table.name).toEqual(table.rawColumns!.map((c) => c.name));
+      expect(cols.map((c) => c[1]), table.name).toEqual(table.rawColumns!.map((c) => c.sqlType));
     }
+  });
+
+  it('tipe kolom tabel hasil sesuai skema yang tercatat di laporan', () => {
+    for (const table of report.model.tables) {
+      const cols = describeTable(table.sqlName);
+      expect(cols.map((c) => c[0]), table.name).toEqual(table.columns.map((c) => c.name));
+      expect(cols.map((c) => c[1]), table.name).toEqual(table.columns.map((c) => c.sqlType));
+    }
+  });
+
+  it('Toko hasil pembersihan toko_mentah.csv identik dengan toko.csv (isi dan urutan)', () => {
+    const got = db.run('SELECT * FROM tbl_toko').rows;
+    const want = db.run('SELECT * FROM acuan_toko').rows;
+    expect(got).toEqual(want);
+    expect(got).toHaveLength(12);
+  });
+
+  it('Target hasil unpivot target_bulanan.csv identik dengan target.csv (isi dan urutan)', () => {
+    const got = db.run('SELECT * FROM tbl_target').rows;
+    const want = db.run('SELECT * FROM acuan_target').rows;
+    expect(got).toEqual(want);
+    expect(got).toHaveLength(24 * 12);
+  });
+
+  it('kolom terhitung periode_kuartal di tabel tanggal', () => {
+    const rows = db.run(`SELECT DISTINCT periode_kuartal FROM tbl_kalender ORDER BY 1`).rows.map((r) => r[0]);
+    expect(rows).toEqual(['2023 K1', '2023 K2', '2023 K3', '2023 K4', '2024 K1', '2024 K2', '2024 K3', '2024 K4']);
+    expect(db.run('SELECT COUNT(*) FROM tbl_kalender').rows[0]![0]).toBe(731);
+  });
+
+  it('tabel turunan Ringkasan Produk: total sama dengan Penjualan, produk yatim tidak hilang', () => {
+    const [sumRing, sumTrx, n] = db.run('SELECT SUM(total_penjualan), SUM(jumlah_transaksi), COUNT(*) FROM tbl_ringkasan').rows[0]!;
+    const [sumPj, trx, distinctProduk] = db.run('SELECT SUM(nilai_penjualan), COUNT(*), COUNT(DISTINCT id_produk) FROM tbl_penjualan').rows[0]!;
+    expect(Number(sumRing)).toBe(Number(sumPj));
+    expect(Number(sumTrx)).toBe(Number(trx));
+    expect(n).toBe(distinctProduk);
+    // Merge left: P099 tidak ada di Produk, barisnya tetap ada dengan nama BLANK.
+    expect(db.run(`SELECT nama_produk, total_penjualan FROM tbl_ringkasan WHERE id_produk = 'P099'`).rows).toEqual([[null, 450000]]);
+    // Urut menurun berdasarkan total.
+    const totals = db.run('SELECT total_penjualan FROM tbl_ringkasan').rows.map((r) => Number(r[0]));
+    expect(totals).toEqual([...totals].sort((a, b) => b - a));
   });
 
   it('semua measure valid', () => {
@@ -54,7 +106,7 @@ describe('laporan contoh', () => {
         }
       }
     }
-    expect(planCount).toBeGreaterThan(20);
+    expect(planCount).toBeGreaterThan(25);
   });
 
   it('angka kartu sama dengan perhitungan langsung dari CSV', () => {
