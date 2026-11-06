@@ -34,6 +34,15 @@ INSERT INTO t_long VALUES ('T1', 'Jan', 10), ('T1', 'Feb', 20), ('T2', 'Jan', 5)
 CREATE TABLE t_lebar (toko VARCHAR, jan INTEGER, feb INTEGER, mar DOUBLE);
 INSERT INTO t_lebar VALUES ('T1', 1, NULL, 3.5), ('T2', 4, 5, NULL);
 CREATE TABLE t_besar AS SELECT range AS x FROM range(201);
+CREATE TABLE t_mentah (c0 VARCHAR, c1 VARCHAR, c2 VARCHAR, c3 VARCHAR, c4 VARCHAR, c5 VARCHAR);
+INSERT INTO t_mentah VALUES
+  ('Kode', ' Jumlah ', 'Harga', 'Tanggal', 'Aktif', NULL),
+  ('007', '3', '1.5', '2024-02-29', 'true', 'x'),
+  ('010', '', '2', '2023-12-31', 'FALSE', 'y'),
+  ('A1', '5', NULL, NULL, 'true', 'z');
+CREATE TABLE t_dup_header (c0 VARCHAR, c1 VARCHAR, c2 VARCHAR, c3 VARCHAR);
+INSERT INTO t_dup_header VALUES ('A', 'A', 'a', ''), ('1', '2', '3', '4');
+CREATE TABLE t_kosong_header (c0 VARCHAR);
 `;
 
 let db: TestDb;
@@ -51,6 +60,9 @@ beforeAll(async () => {
     ['long', 't_long'],
     ['lebar', 't_lebar'],
     ['besar', 't_besar'],
+    ['mentah', 't_mentah'],
+    ['dupheader', 't_dup_header'],
+    ['kosongheader', 't_kosong_header'],
   ];
   const display: Record<string, string> = { kota: 'Kota', kotadup: 'KotaDup', tambah: 'Tambahan' };
   tables = await Promise.all(
@@ -529,6 +541,47 @@ describe('pipeline', () => {
   });
 });
 
+describe('gunakan baris pertama sebagai header', () => {
+  it('nama dari baris pertama, baris itu dibuang, tipe dideteksi (kode berawalan nol tetap teks)', async () => {
+    const r = await run([st({ kind: 'promoteHeaders', detectTypes: true })], 'mentah');
+    expect(r.cols).toEqual(['Kode', 'Jumlah', 'Harga', 'Tanggal', 'Aktif', 'c5']);
+    expect(r.rows).toEqual([
+      ['007', 3, 1.5, '2024-02-29', true, 'x'],
+      ['010', null, 2, '2023-12-31', false, 'y'],
+      ['A1', 5, null, null, true, 'z'],
+    ]);
+    expect(r.result.steps[0]!.columns.map((c) => c.dataType)).toEqual(['text', 'integer', 'decimal', 'date', 'boolean', 'text']);
+    expect(r.result.steps[0]).toMatchObject({ rowsBefore: 4, rowsAfter: 3 });
+  });
+
+  it('tanpa deteksi tipe semua kolom tetap teks', async () => {
+    const r = await run([st({ kind: 'promoteHeaders', detectTypes: false })], 'mentah');
+    expect(r.result.steps[0]!.columns.every((c) => c.dataType === 'text')).toBe(true);
+    expect(column(r.rows, r.cols, 'Jumlah')).toEqual(['3', '', '5']);
+  });
+
+  it('nama ganda (tidak peka huruf besar/kecil) diberi akhiran; sel header kosong memakai nama lama', async () => {
+    const r = await run([st({ kind: 'promoteHeaders' })], 'dupheader');
+    expect(r.cols).toEqual(['A', 'A_1', 'a_2', 'c3']);
+    expect(r.rows).toEqual([[1, 2, 3, 4]]);
+  });
+
+  it('header dari kolom bukan teks dan tabel tanpa baris', async () => {
+    const r = await run([st({ kind: 'promoteHeaders' })], 'lebar');
+    expect(r.cols).toEqual(['T1', '1', 'feb', '3.5']);
+    expect(r.rows).toEqual([['T2', 4, 5, null]]);
+    const empty = await run([st({ kind: 'promoteHeaders' })], 'kosongheader');
+    expect(empty.cols).toEqual(['c0']);
+    expect(empty.rows).toEqual([]);
+  });
+
+  it('setelah hapus baris teratas (alur umum Excel berjudul)', async () => {
+    const r = await run([st({ kind: 'removeRows', mode: 'top', count: 1 }), st({ kind: 'promoteHeaders' })], 'mentah');
+    expect(r.cols).toEqual(['007', '3', '1.5', '2024-02-29', 'true', 'x']);
+    expect(r.rows).toHaveLength(2);
+  });
+});
+
 describe('ketahanan engine', () => {
   /** Satu contoh langkah valid untuk setiap jenis operasi atas t_jual. */
   const SAMPLES: StepParams[] = [
@@ -555,6 +608,7 @@ describe('ketahanan engine', () => {
     { kind: 'transpose' },
     { kind: 'removeRows', mode: 'top', count: 1 },
     { kind: 'removeRows', mode: 'bottom', count: 1 },
+    { kind: 'promoteHeaders', detectTypes: true },
   ];
 
   it('setiap pasangan operasi berjalan tanpa galat internal DuckDB (pratinjau, diagnostik, materialisasi)', async () => {

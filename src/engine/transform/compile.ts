@@ -591,6 +591,58 @@ export async function compileStep(step: TransformStep, ctx: CompileContext): Pro
       return ok(`SELECT row_number() OVER (ORDER BY ${RN}, ${POS}) AS ${RN}, * EXCLUDE (${RN}, ${POS}) FROM (${inner})${where}`, diagnostics);
     }
 
+    case 'promoteHeaders': {
+      const head = await ctx.query(`SELECT * EXCLUDE (${RN}) FROM ${P} ORDER BY ${RN} LIMIT 1`);
+      const first = head.rows[0];
+      // Tanpa baris, nama kolom tidak berubah (tidak ada baris yang dapat dijadikan header).
+      if (!first) return ok(`SELECT * FROM ${P}`);
+      const used = new Set<string>();
+      const names = ctx.input.columns.map((c, i) => {
+        const raw = first[i];
+        // Sel header BLANK/kosong mempertahankan nama kolom lama; nama ganda diberi akhiran _1, _2, ….
+        const base = raw === null || raw === undefined || String(raw).trim() === '' ? c.name : String(raw).trim();
+        if (lower(base).startsWith('__nusabi')) throw new TransformError('reservedName', { name: base });
+        let name = base;
+        for (let n = 1; used.has(lower(name)); n++) name = `${base}_${n}`;
+        used.add(lower(name));
+        return name;
+      });
+      // Sama dengan langkah "hapus N baris teratas": ORDER BY + OFFSET (lihat catatan DuckDB 1.5.4).
+      const rest = `(SELECT * FROM ${P} ORDER BY ${RN} OFFSET 1)`;
+      const exprs = ctx.input.columns.map((c) => q(c.name));
+      if (s.detectTypes !== false) {
+        const texts = ctx.input.columns.map((c, i) => ({ c, i })).filter(({ c }) => c.dataType === 'text');
+        if (texts.length) {
+          const probes = texts.flatMap(({ c }) => {
+            const x = `trim(${q(c.name)})`;
+            const filled = `${q(c.name)} IS NOT NULL AND ${x} <> ''`;
+            // Angka berawalan nol (mis. kode "007") tidak dijadikan angka agar kodenya tidak berubah.
+            const leadingZero = `regexp_matches(${x}, '^[+-]?0[0-9]')`;
+            return [
+              `COUNT(*) FILTER (WHERE ${filled})`,
+              // Pola eksplisit: CAST teks '1.5' ke BIGINT di DuckDB membulatkan, bukan gagal.
+              `COUNT(*) FILTER (WHERE ${filled} AND (NOT regexp_matches(${x}, '^[+-]?[0-9]{1,18}$') OR ${leadingZero}))`,
+              `COUNT(*) FILTER (WHERE ${filled} AND (NOT regexp_matches(${x}, '^[+-]?([0-9]+[.]?[0-9]*|[.][0-9]+)([eE][+-]?[0-9]+)?$') OR ${leadingZero}))`,
+              `COUNT(*) FILTER (WHERE ${filled} AND TRY_CAST(${x} AS DATE) IS NULL)`,
+              `COUNT(*) FILTER (WHERE ${filled} AND lower(${x}) NOT IN ('true', 'false'))`,
+            ];
+          });
+          const res = await ctx.query(`SELECT ${probes.join(', ')} FROM ${rest}`);
+          const row = (res.rows[0] ?? []).map((v) => Number(v ?? 0));
+          texts.forEach(({ c, i }, k) => {
+            const [filled, notInt, notNum, notDate, notBool] = row.slice(k * 5, k * 5 + 5) as [number, number, number, number, number];
+            if (!filled) return;
+            const x = `trim(${q(c.name)})`;
+            if (!notInt) exprs[i] = `TRY_CAST(${x} AS BIGINT)`;
+            else if (!notNum) exprs[i] = `TRY_CAST(${x} AS DOUBLE)`;
+            else if (!notDate) exprs[i] = `TRY_CAST(${x} AS DATE)`;
+            else if (!notBool) exprs[i] = `(lower(${x}) = 'true')`;
+          });
+        }
+      }
+      return ok(`SELECT ${RN}, ${exprs.map((e, i) => `${e} AS ${q(names[i]!)}`).join(', ')} FROM ${rest}`);
+    }
+
     case 'transpose': {
       const res = await ctx.query(`SELECT COUNT(*) FROM ${P}`);
       const n = Number(res.rows[0]?.[0] ?? 0);

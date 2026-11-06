@@ -481,6 +481,7 @@ export const id = {
   'step.pivot': 'Pivot kolom',
   'step.unpivot': 'Unpivot kolom',
   'step.transpose': 'Transpose',
+  'step.promoteHeaders': 'Gunakan baris pertama sebagai header',
 
   'tf.columns': 'Kolom',
   'tf.column': 'Kolom',
@@ -566,6 +567,11 @@ export const id = {
   'tf.attributeName': 'Nama kolom atribut',
   'tf.valueName': 'Nama kolom nilai',
   'tf.includeNulls': 'Pertahankan nilai BLANK',
+  'tf.promoteHint':
+    'Nilai baris pertama menjadi nama kolom dan baris itu dibuang. Sel header yang kosong mempertahankan nama lama; nama ganda diberi akhiran _1, _2.',
+  'tf.detectTypes': 'Deteksi tipe kolom',
+  'tf.detectTypesHint':
+    'Kolom teks diubah menjadi angka, tanggal (yyyy-mm-dd), atau boolean bila semua nilainya cocok. Angka berawalan nol (mis. kode 007) tetap teks.',
   'tf.transposeHint': 'Baris menjadi kolom (maks. 200 baris). Kolom pertama berisi nama kolom asal; semua nilai menjadi teks.',
   'tf.mode.blank': 'Baris yang seluruhnya kosong',
   'tf.mode.blankInColumns': 'Baris dengan nilai kosong di kolom terpilih',

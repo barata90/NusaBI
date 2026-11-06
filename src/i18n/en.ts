@@ -482,6 +482,7 @@ export const en: Dictionary = {
   'step.pivot': 'Pivot column',
   'step.unpivot': 'Unpivot columns',
   'step.transpose': 'Transpose',
+  'step.promoteHeaders': 'Use first row as headers',
 
   'tf.columns': 'Columns',
   'tf.column': 'Column',
@@ -567,6 +568,11 @@ export const en: Dictionary = {
   'tf.attributeName': 'Attribute column name',
   'tf.valueName': 'Value column name',
   'tf.includeNulls': 'Keep BLANK values',
+  'tf.promoteHint':
+    'The values of the first row become column names and that row is removed. Empty header cells keep the old name; duplicate names get the suffix _1, _2.',
+  'tf.detectTypes': 'Detect column types',
+  'tf.detectTypesHint':
+    'Text columns become numbers, dates (yyyy-mm-dd), or booleans when all their values match. Numbers with leading zeros (e.g. code 007) stay text.',
   'tf.transposeHint': 'Rows become columns (max. 200 rows). The first column holds the original column names; all values become text.',
   'tf.mode.blank': 'Rows that are entirely empty',
   'tf.mode.blankInColumns': 'Rows with empty values in selected columns',
