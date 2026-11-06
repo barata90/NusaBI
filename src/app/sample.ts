@@ -2,21 +2,25 @@ import reportJson from '../../samples/contoh-penjualan.nusabi.json';
 import kalenderUrl from '../../samples/kalender.csv?url';
 import penjualanUrl from '../../samples/penjualan.csv?url';
 import produkUrl from '../../samples/produk.csv?url';
-import targetUrl from '../../samples/target.csv?url';
-import tokoUrl from '../../samples/toko.csv?url';
+import targetBulananUrl from '../../samples/target_bulanan.csv?url';
+import tokoMentahUrl from '../../samples/toko_mentah.csv?url';
+import { migrateReport } from '../report/migrate';
 import { validateReport, type ReportFile } from '../report/serialize';
 
-/** Laporan contoh beserta file CSV sumbernya (dibundel sebagai aset statis same-origin). */
+/**
+ * Laporan contoh beserta file CSV sumbernya (dibundel sebagai aset statis same-origin).
+ * Toko dan Target dimuat dari versi mentah lalu dibersihkan oleh langkah transformasi.
+ */
 export function sampleReport(): ReportFile {
-  return validateReport(structuredClone(reportJson));
+  return validateReport(migrateReport(structuredClone(reportJson)));
 }
 
 const FILES: Array<[string, string]> = [
   ['penjualan.csv', penjualanUrl],
-  ['target.csv', targetUrl],
+  ['target_bulanan.csv', targetBulananUrl],
   ['kalender.csv', kalenderUrl],
   ['produk.csv', produkUrl],
-  ['toko.csv', tokoUrl],
+  ['toko_mentah.csv', tokoMentahUrl],
 ];
 
 export async function sampleFiles(): Promise<File[]> {

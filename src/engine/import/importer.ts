@@ -5,7 +5,6 @@ import {
   sqlTypeForDataType,
   type ColumnMeta,
   type CsvOptions,
-  type DataSource,
   type DataType,
   type SourceFormat,
 } from '../../model/types';
@@ -239,7 +238,8 @@ export async function tableRowCount(engine: QueryEngine, sqlName: string): Promi
   return Number(r.rows[0]?.[0] ?? 0);
 }
 
-function castExpr(column: string, to: DataType, dateFormat?: string): string {
+/** Ekspresi konversi tipe yang aman (gagal → NULL), juga dipakai langkah transformasi. */
+export function castExpr(column: string, to: DataType, dateFormat?: string): string {
   const c = quoteIdent(column);
   if ((to === 'date' || to === 'datetime') && dateFormat) {
     const parsed = `TRY_STRPTIME(CAST(${c} AS VARCHAR), ${quoteString(dateFormat)})`;
@@ -279,11 +279,4 @@ export async function changeColumnType(
   await engine.exec(
     `ALTER TABLE ${quoteIdent(sqlName)} ALTER ${quoteIdent(column)} SET DATA TYPE ${sqlTypeForDataType(to)} USING ${castExpr(column, to, dateFormat)}`,
   );
-}
-
-/** Menerapkan ulang penggantian tipe yang tersimpan pada sumber data. */
-export async function applyTypeOverrides(engine: ImportEngine, sqlName: string, source: DataSource): Promise<void> {
-  for (const [column, to] of Object.entries(source.typeOverrides ?? {})) {
-    await changeColumnType(engine, sqlName, column, to, source.typeOverrideFormats?.[column]);
-  }
 }

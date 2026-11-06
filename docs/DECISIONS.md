@@ -1,6 +1,6 @@
 # Keputusan teknis
 
-Catatan keputusan arsitektur Fase 1 beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
+Catatan keputusan arsitektur Fase 1 dan Fase 2A beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
 
 ## 1. Versi stack
 
@@ -46,7 +46,7 @@ Ekspresi mirip DAX di-*parse* menjadi AST (`src/engine/measure`). Setiap agregas
 
 ## 6. Strategi test
 
-Unit test murni (parser, kompilator, filter, format, serialisasi, interaksi) ditambah test integrasi yang menjalankan SQL hasil kompilasi di **DuckDB-WASM varian Node** (`@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs`) atas fixture dengan angka yang dihitung manual, termasuk kasus tepi (kunci yatim, NULL, fakta kedua). Dengan cara ini engine yang diuji sama dengan yang berjalan di browser. Test laporan contoh menjalankan setiap visual dan mencocokkan angka utama dengan agregasi SQL langsung. E2E Playwright berjalan atas hasil build yang disajikan dengan header produksi (`scripts/serve-dist.mjs`), termasuk impor 1 juta baris.
+Unit test murni (parser, kompilator, filter, format, serialisasi, interaksi, langkah transformasi) ditambah test integrasi yang menjalankan SQL hasil kompilasi di **DuckDB-WASM varian Node** (`@duckdb/duckdb-wasm/dist/duckdb-node-blocking.cjs`) atas fixture dengan angka yang dihitung manual, termasuk kasus tepi (kunci yatim, NULL, fakta kedua). Dengan cara ini engine yang diuji sama dengan yang berjalan di browser. Test laporan contoh menjalankan setiap visual dan mencocokkan angka utama dengan agregasi SQL langsung. E2E Playwright berjalan atas hasil build yang disajikan dengan header produksi (`scripts/serve-dist.mjs`), termasuk impor 1 juta baris.
 
 ## 7. Pratinjau 1 juta+ baris
 
@@ -90,6 +90,31 @@ Pengenal sekunder selalu tersedia: legenda untuk ≥ 2 seri, *tooltip*, celah 2 
 ## 13. Ekspor
 
 PNG memakai `html-to-image` atas elemen kanvas (rasio piksel 2); PDF memakai `jsPDF` dengan ukuran halaman mengikuti kanvas. Tombol kontrol visual dikecualikan dari ekspor.
+
+## 14. Transformasi data: langkah dikompilasi menjadi rantai CTE DuckDB (Fase 2A)
+
+Setiap langkah transformasi (`src/engine/transform/types.ts`) dikompilasi menjadi satu `SELECT` yang membaca CTE langkah sebelumnya (`compile.ts`). Pipeline (`pipeline.ts`) menyusunnya menjadi `WITH __s0 AS (...), __s1 AS (...), ...` dan menjalankannya di engine yang sama dengan visual. Alternatif menulis ulang data dengan JavaScript atau membuat tabel antara per langkah ditolak: lebih lambat, memboroskan memori, dan menghasilkan dua implementasi semantik yang bisa berbeda.
+
+- **Kolom urutan tersembunyi.** `__s0` menambahkan `rowid AS "__nusabi_rn"` dan setiap langkah wajib membawa kolom ini (atau menomori ulang dengan `row_number()`). Urutan hasil, isi ke bawah/atas, hapus duplikat (kemunculan pertama), dan urutan grup menjadi deterministik walaupun DuckDB mengeksekusi secara paralel. Kolom ini dibuang saat materialisasi.
+- **Skema per langkah.** Setelah langkah dikompilasi, pipeline menjalankan `DESCRIBE` atas rantai sampai langkah itu. Galat SQL dan galat validasi (kolom hilang, nama ganda, tipe tidak cocok) ditempelkan ke langkah penyebab; langkah sesudahnya berstatus *skipped* dan hasil akhir memakai CTE valid terakhir. Dengan cara ini editor dapat menandai langkah yang salah tanpa menjatuhkan seluruh tabel.
+- **Diagnostik dalam satu query.** Jumlah baris sebelum/sesudah tiap langkah, nilai yang gagal dikonversi, baris tanpa pasangan pada *merge*, pemisah yang tidak ditemukan, dan sel BLANK yang dilewati *unpivot* dihitung sebagai subquery skalar dalam satu `SELECT`, sehingga biaya pratinjau tetap satu kali jalan.
+- **Kolom kalkulasi** memakai kompilator *measure* yang sama dalam mode baris (`compileRowExpression`), sehingga sintaks, semantik BLANK, dan pesan galatnya identik dengan editor *measure*.
+- **Langkah yang perlu membaca data** (jumlah kolom hasil pisah "setiap pemisah", nilai unik untuk *pivot*, jumlah baris untuk *transpose*) menjalankan query kecil saat kompilasi. Konsekuensinya, skema hasil langkah tersebut mengikuti data saat langkah dijalankan; batas 50/200/200 kolom atau baris mencegah tabel yang meledak.
+
+## 15. Materialisasi tabel hasil dan data mentah terpisah
+
+Tabel model tetap tabel DuckDB biasa (`CREATE OR REPLACE TABLE hasil AS WITH ... SELECT * EXCLUDE (rn) ... ORDER BY rn`), sehingga *query planner*, relasi, profil kolom, dan pratinjau 1 juta baris dari Fase 1 tidak berubah. Begitu tabel mendapat langkah pertama, data asli dipindahkan ke tabel mentah (`rawSqlName`). Materialisasi dipilih dibanding *view* agar setiap query visual tidak mengulang seluruh rantai transformasi.
+
+- **Tabel turunan** (`source.format = 'derived'`) memakai hasil akhir tabel dasar sebagai sumber. *Merge*, *append*, dan tabel turunan menimbulkan ketergantungan antartabel; `deps.ts` mengurutkan materialisasi secara topologis, mendeteksi siklus, dan membangun ulang tabel dependen setiap kali sumbernya berubah.
+- **Sumber gagal** (mis. tabel dasar dihapus) mengosongkan tabel hasil dengan skema terakhir dan mencatat masalah, sehingga visual tidak memakai data usang dan aplikasi tetap berjalan.
+
+## 16. Format laporan versi 2 dan migrasi
+
+Field `version` sudah ada sejak Fase 1; Fase 2A menaikkannya menjadi 2 dan menambah `steps`, `rawSqlName`, `rawColumns`, serta tabel turunan. `src/report/migrate.ts` menjalankan migrasi bertahap (v1 → v2) sebelum validasi struktural, sehingga migrasi berikutnya cukup menambah satu fungsi. `typeOverrides` Fase 1 diubah menjadi langkah "Ubah tipe" agar perilakunya sama dengan sebelumnya. Test migrasi memakai salinan persis laporan contoh Fase 1 (`src/test/fixtures/laporan-fase1.nusabi.json`) dan memastikan angka visualnya tidak berubah. Status galat langkah tidak disimpan; status dihitung ulang saat laporan dibuka.
+
+## 17. Menghindari bug DuckDB 1.5.4 pada `QUALIFY` + `row_number()`
+
+Pada DuckDB-WASM 1.33.1-dev57.0 (DuckDB 1.5.4), pola `QUALIFY row_number() OVER (ORDER BY rn) <= N` yang dibungkus query luar ber-`ORDER BY` memicu galat *INTERNAL* ("ExpressionExecutor ... does not match expression type BIGINT") yang membuat instans database tidak dapat dipakai lagi. Langkah "pertahankan/hapus N baris teratas" memakai `ORDER BY rn LIMIT/OFFSET`. Test "ketahanan engine" menjalankan setiap pasangan jenis langkah (pratinjau, diagnostik, materialisasi) untuk menangkap regresi serupa saat versi DuckDB diperbarui.
 
 ## Penyimpangan dan tambahan
 
