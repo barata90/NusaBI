@@ -89,7 +89,7 @@ Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berba
 
 ## Dokumentasi
 
-- [docs/PANDUAN-PENGEMBANGAN.md](PANDUAN-PENGEMBANGAN.md): ringkasan proyek, perintah, struktur folder, konvensi kode.
+- [docs/PANDUAN-PENGEMBANGAN.md](docs/PANDUAN-PENGEMBANGAN.md): ringkasan proyek, perintah, struktur folder, konvensi kode.
 - [docs/MEASURES.md](docs/MEASURES.md): referensi bahasa measure.
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): asumsi yang diambil.
 - [docs/DECISIONS.md](docs/DECISIONS.md): keputusan teknis dan alasannya.
