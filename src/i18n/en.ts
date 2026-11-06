@@ -443,6 +443,7 @@ export const en: Dictionary = {
   'transform.diag.joinUnmatchedleft': '{value} rows have no match in table {table}.',
   'transform.diag.joinUnmatchedright': '{value} rows of table {table} have no match.',
   'transform.diag.splitNotFound': 'The delimiter was not found in {value} values of column {column}.',
+  'transform.diag.unpivotNullsSkipped': '{value} BLANK cells were not turned into rows (tick "Keep BLANK values" to include them).',
   'transform.diag.rowsRemoved': '{value} rows removed by this step.',
   'transform.diag.rowsAdded': 'Row count grew by {value} (e.g. the right-hand key is not unique).',
 

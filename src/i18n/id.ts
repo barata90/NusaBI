@@ -442,6 +442,7 @@ export const id = {
   'transform.diag.joinUnmatchedleft': '{value} baris tidak memiliki pasangan di tabel {table}.',
   'transform.diag.joinUnmatchedright': '{value} baris tabel {table} tidak memiliki pasangan.',
   'transform.diag.splitNotFound': 'Pemisah tidak ditemukan pada {value} nilai di kolom {column}.',
+  'transform.diag.unpivotNullsSkipped': '{value} sel BLANK tidak dijadikan baris (centang "Pertahankan nilai BLANK" untuk menyertakannya).',
   'transform.diag.rowsRemoved': '{value} baris dibuang oleh langkah ini.',
   'transform.diag.rowsAdded': 'Jumlah baris bertambah {value} (mis. kunci kanan tidak unik).',
 

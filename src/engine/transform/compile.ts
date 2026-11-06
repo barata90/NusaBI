@@ -21,7 +21,7 @@ export const MAX_TRANSPOSE_ROWS = 200;
 /** Nama kolom pivot untuk nilai kunci BLANK. */
 export const PIVOT_NULL_NAME = '(null)';
 
-export type DiagnosticKey = 'conversionFailures' | 'joinUnmatched' | 'splitNotFound';
+export type DiagnosticKey = 'conversionFailures' | 'joinUnmatched' | 'splitNotFound' | 'unpivotNullsSkipped';
 
 export interface DiagnosticQuery {
   key: DiagnosticKey;
@@ -584,7 +584,11 @@ export async function compileStep(step: TransformStep, ctx: CompileContext): Pro
       const keptSel = kept.map((c) => q(c.name));
       const inner = `SELECT ${[RN, ...keptSel, `unnest(${names}) AS ${q(attr)}`, `unnest(${vals}) AS ${q(value)}`, `unnest(${positions}) AS ${POS}`].join(', ')} FROM ${P}`;
       const where = s.includeNulls ? '' : ` WHERE ${q(value)} IS NOT NULL`;
-      return ok(`SELECT row_number() OVER (ORDER BY ${RN}, ${POS}) AS ${RN}, * EXCLUDE (${RN}, ${POS}) FROM (${inner})${where}`);
+      // Sel BLANK yang tidak dijadikan baris (perilaku bawaan Power Query) dihitung agar terlihat.
+      const diagnostics: DiagnosticQuery[] = s.includeNulls
+        ? []
+        : [{ key: 'unpivotNullsSkipped', sql: `(SELECT COUNT(*) FROM (${inner}) WHERE ${q(value)} IS NULL)`, params: { column: value } }];
+      return ok(`SELECT row_number() OVER (ORDER BY ${RN}, ${POS}) AS ${RN}, * EXCLUDE (${RN}, ${POS}) FROM (${inner})${where}`, diagnostics);
     }
 
     case 'transpose': {

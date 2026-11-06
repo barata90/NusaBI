@@ -447,6 +447,8 @@ describe('append, pivot, unpivot, transpose', () => {
       'lebar',
     );
     expect(noNull.rows).toHaveLength(4);
+    // Dua sel BLANK (T1.feb, T2.mar) dilaporkan, bukan hilang diam-diam.
+    expect(noNull.result.steps[0]!.diagnostics).toEqual([{ key: 'unpivotNullsSkipped', value: 2, params: { column: 'nilai' } }]);
     const selected = await run(
       [st({ kind: 'unpivot', mode: 'selected', columns: ['jan', 'feb'], attributeName: 'bulan', valueName: 'nilai', includeNulls: true })],
       'lebar',
