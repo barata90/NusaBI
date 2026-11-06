@@ -1,10 +1,11 @@
 import { ImportError } from '../engine/import/importer';
-import { MeasureError } from '../engine/measure/errors';
-import type { TFunction } from '../i18n';
+import { MeasureError, type MeasureErrorCode } from '../engine/measure/errors';
+import { TransformError } from '../engine/transform/errors';
+import { isMessageKey, type TFunction } from '../i18n';
 import { PlanError } from '../model/planner';
 import { VisualQueryError } from '../visuals/query';
 
-export function describeMeasureError(e: MeasureError, t: TFunction): string {
+export function describeMeasureError(e: Pick<MeasureError, 'code' | 'params'>, t: TFunction): string {
   const params: Record<string, string | number> = { ...e.params };
   if (e.code === 'wrongArgCount') {
     const min = Number(params.min);
@@ -16,9 +17,23 @@ export function describeMeasureError(e: MeasureError, t: TFunction): string {
   return msg;
 }
 
+/** Pesan galat langkah transformasi (dari TransformError atau masalah tersimpan di metadata tabel). */
+export function describeTransformIssue(issue: { code: string; params: Record<string, string | number> }, t: TFunction): string {
+  if (issue.code === 'invalidExpression' && typeof issue.params.exprCode === 'string') {
+    const message = describeMeasureError({ code: issue.params.exprCode as MeasureErrorCode, params: issue.params }, t);
+    return t('transformError.invalidExpression', { message });
+  }
+  const key = `transformError.${issue.code}`;
+  return isMessageKey(key) ? t(key, issue.params) : t('transformError.sqlError', { message: issue.code });
+}
+
 /** Pesan galat yang dapat dibaca pengguna untuk semua jenis galat aplikasi. */
 export function describeError(e: unknown, t: TFunction): string {
   if (e instanceof MeasureError) return describeMeasureError(e, t);
+  if (e instanceof TransformError) {
+    const params = e.detail ? { ...e.params, ...e.detail.params, exprCode: e.detail.code } : e.params;
+    return describeTransformIssue({ code: e.code, params }, t);
+  }
   if (e instanceof VisualQueryError) {
     if (e.code === 'needsFields') return t('visual.needsFields');
     if (e.code === 'measureError' && e.measureError) {

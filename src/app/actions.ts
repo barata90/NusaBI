@@ -1,7 +1,5 @@
 import { browserEngine } from '../engine/duckdb';
 import {
-  applyTypeOverrides,
-  changeColumnType,
   defaultTableName,
   detectFormat,
   ImportError,
@@ -16,6 +14,17 @@ import {
 } from '../engine/import/importer';
 import { parseExcel, parseJson, parseParquet } from '../engine/import/sources';
 import { makeSqlTableName, quoteIdent } from '../engine/sql';
+import { dependentsOf } from '../engine/transform/deps';
+import {
+  materializeAll,
+  materializeTable,
+  materializeWithDependents,
+  physicalNames,
+  rawTableName,
+  separateRaw,
+  type MaterializeOutcome,
+} from '../engine/transform/materialize';
+import type { TransformStep } from '../engine/transform/types';
 import { localeOf, t, useLangStore } from '../i18n';
 import { findAmbiguity } from '../model/graph';
 import { checkRelationship, judgeRelationship, suggestRelationships, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
@@ -27,6 +36,7 @@ import {
   type ExcelOptions,
   type Relationship,
   type SourceFormat,
+  type StepIssue,
   type TableMeta,
 } from '../model/types';
 import {
@@ -40,7 +50,7 @@ import {
   type ReportFile,
 } from '../report/serialize';
 import { useReportStore } from '../report/store';
-import { describeError } from '../ui/errors';
+import { describeError, describeTransformIssue } from '../ui/errors';
 import { confirmAction, toast, useUiStore } from './uiStore';
 import { queryCache } from './services';
 
@@ -133,51 +143,128 @@ export async function importFile(file: File, settings: ImportSettings): Promise<
   }
 }
 
+const getTables = () => useModelStore.getState().tables;
+const updateTable = (id: string, patch: Partial<TableMeta>) => useModelStore.getState().updateTable(id, patch);
+
 /**
- * Memuat ulang data tabel dari file (dipakai saat membuka laporan tanpa data tertanam).
- * Kolom yang dipakai model wajib ada; tipe yang dicatat di model dipulihkan.
+ * Memuat ulang data mentah tabel dari file (saat membuka laporan tanpa data tertanam atau
+ * mengganti file sumber), lalu menerapkan ulang langkah transformasi pada tabel ini dan
+ * tabel yang bergantung padanya. Kolom yang hilang dilaporkan; langkah yang merujuknya
+ * ditandai galat tanpa merusak aplikasi.
  */
-export async function reloadTableFromFile(meta: TableMeta, file: File): Promise<{ missing: string[] }> {
-  if (meta.source.format === 'derived') return { missing: [] };
+export async function reloadTableFromFile(meta: TableMeta, file: File): Promise<{ missing: string[]; issues: StepIssue[] }> {
+  if (meta.source.format === 'derived') return { missing: [], issues: [] };
   const format = meta.source.format;
-  const tmp = makeSqlTableName(`${meta.name}_tmp`, useModelStore.getState().tables.map((x) => x.sqlName));
+  const tmp = makeSqlTableName(`${meta.name} tmp`, physicalNames(getTables()));
   await loadIntoTable(file, tmp, format, meta.source.csv, meta.source.excel);
   const cols = await tableColumns(engine, tmp);
-  const missing = meta.columns.filter((c) => !cols.some((x) => x.name === c.name)).map((c) => c.name);
-  if (missing.length) {
-    await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(tmp)}`);
-    return { missing };
-  }
-  await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(meta.sqlName)}`);
-  await engine.exec(`ALTER TABLE ${quoteIdent(tmp)} RENAME TO ${quoteIdent(meta.sqlName)}`);
-  await applyTypeOverrides(engine, meta.sqlName, meta.source);
-  await reconcileTypes(meta);
-  const columns = await tableColumns(engine, meta.sqlName);
-  const rowCount = await tableRowCount(engine, meta.sqlName);
-  useModelStore.getState().updateTable(meta.id, { columns, rowCount, source: { ...meta.source, fileName: file.name, fileSize: file.size } });
-  return { missing: [] };
+  const expected = meta.rawColumns ?? meta.columns;
+  const missing = expected.filter((c) => !cols.some((x) => x.name === c.name)).map((c) => c.name);
+  const raw = rawTableName(meta);
+  await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(raw)}`);
+  await engine.exec(`ALTER TABLE ${quoteIdent(tmp)} RENAME TO ${quoteIdent(raw)}`);
+  updateTable(meta.id, { source: { ...meta.source, fileName: file.name, fileSize: file.size } });
+  const outcomes = await materializeWithDependents(engine, meta.id, getTables, updateTable);
+  return { missing, issues: outcomes[0]?.patch.stepIssues ?? [] };
 }
 
-/** Menyamakan tipe fisik kolom dengan tipe yang tercatat di model (setelah impor ulang). */
-async function reconcileTypes(meta: TableMeta): Promise<void> {
-  const actual = await tableColumns(engine, meta.sqlName);
-  for (const col of meta.columns) {
-    const now = actual.find((c) => c.name === col.name);
-    if (!now || now.dataType === col.dataType) continue;
-    if (col.dataType === 'other' || col.dataType === 'time') continue;
-    await changeColumnType(engine, meta.sqlName, col.name, col.dataType);
+/** Mengganti file sumber sebuah tabel; langkah transformasi diterapkan ulang. */
+export async function replaceTableSource(tableId: string, file: File): Promise<void> {
+  const meta = getTables().find((x) => x.id === tableId);
+  if (!meta) return;
+  const ui = useUiStore.getState();
+  ui.setBusy(t('import.importing'));
+  try {
+    const { missing, issues } = await reloadTableFromFile(meta, file);
+    if (missing.length) toast('warning', t('relink.columnsMissing', { file: file.name, columns: missing.join(', ') }));
+    reportIssues(meta.id, issues);
+    if (!missing.length && !issues.length) toast('success', t('transform.sourceReplaced', { name: meta.name, file: file.name }));
+  } catch (e) {
+    toast('error', t('import.failed', { message: tr(e) }));
+  } finally {
+    ui.setBusy(null);
+  }
+}
+
+function reportIssues(tableId: string, issues: StepIssue[]): void {
+  const table = getTables().find((x) => x.id === tableId);
+  if (!table || !issues.length) return;
+  const issue = issues[0]!;
+  const index = (table.steps ?? []).findIndex((s) => s.id === issue.stepId);
+  toast('warning', t('transform.stepFailed', { table: table.name, step: index >= 0 ? index + 1 : 0, message: describeIssue(issue) }));
+}
+
+/** Pesan galat langkah untuk pengguna (masalah yang tersimpan di metadata tabel). */
+export function describeIssue(issue: StepIssue): string {
+  return describeTransformIssue(issue, t);
+}
+
+/**
+ * Menyimpan langkah transformasi tabel lalu membangun ulang tabel ini dan dependennya.
+ * Data mentah dipisahkan dari tabel hasil saat langkah pertama ditambahkan.
+ */
+export async function applySteps(tableId: string, steps: TransformStep[]): Promise<MaterializeOutcome | null> {
+  const meta = getTables().find((x) => x.id === tableId);
+  if (!meta) return null;
+  const ui = useUiStore.getState();
+  ui.setBusy(t('transform.applying'));
+  try {
+    const patch = steps.length ? await separateRaw(engine, meta, getTables()) : {};
+    updateTable(tableId, { ...patch, steps });
+    const outcomes = await materializeWithDependents(engine, tableId, getTables, updateTable);
+    const own = outcomes[0] ?? null;
+    if (own?.patch.stepIssues?.length) reportIssues(tableId, own.patch.stepIssues);
+    else toast('success', t('transform.applied', { name: meta.name }));
+    return own;
+  } catch (e) {
+    toast('error', tr(e));
+    return null;
+  } finally {
+    ui.setBusy(null);
+  }
+}
+
+/** Membuat tabel turunan yang dimulai dari hasil akhir tabel lain (seperti "Reference" di Power Query). */
+export async function createDerivedTable(baseTableId: string, name: string): Promise<TableMeta | null> {
+  const base = getTables().find((x) => x.id === baseTableId);
+  if (!base) return null;
+  const meta: TableMeta = {
+    id: newId('tbl'),
+    name,
+    sqlName: makeSqlTableName(name, physicalNames(getTables())),
+    columns: [],
+    rowCount: 0,
+    source: { format: 'derived', fileName: '', baseTableId },
+    steps: [],
+  };
+  try {
+    const outcome = await materializeTable(engine, meta, getTables());
+    useModelStore.getState().addTable({ ...meta, ...outcome.patch });
+    useUiStore.getState().selectTable(meta.id);
+    toast('success', t('transform.derivedCreated', { name, base: base.name }));
+    return meta;
+  } catch (e) {
+    toast('error', tr(e));
+    return null;
   }
 }
 
 export async function deleteTable(id: string): Promise<void> {
-  const table = useModelStore.getState().tables.find((x) => x.id === id);
+  const table = getTables().find((x) => x.id === id);
   if (!table) return;
   if (!(await confirmAction(t('data.confirmDelete', { name: table.name }), true))) return;
+  const dependents = dependentsOf(id, getTables());
   await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(table.sqlName)}`);
+  if (table.rawSqlName) await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(table.rawSqlName)}`);
   useModelStore.getState().removeTable(id);
   useReportStore.getState().pruneFields((ref) => ref.kind !== 'measure' && ref.tableId === id);
+  // Tabel yang merujuk tabel terhapus dibangun ulang; langkah perujuknya ditandai galat.
+  for (const depId of dependents) {
+    const meta = getTables().find((x) => x.id === depId);
+    if (meta) updateTable(depId, (await materializeTable(engine, meta, getTables())).patch);
+  }
   const ui = useUiStore.getState();
-  if (ui.selectedTableId === id) ui.selectTable(useModelStore.getState().tables[0]?.id ?? null);
+  if (ui.selectedTableId === id) ui.selectTable(getTables()[0]?.id ?? null);
 }
 
 export function renameTable(id: string, name: string): boolean {
@@ -195,21 +282,22 @@ export function renameTable(id: string, name: string): boolean {
   return true;
 }
 
+/**
+ * Mengubah tipe kolom hasil akhir sebagai langkah transformasi "Ubah tipe". Bila langkah
+ * terakhir sudah berupa ubah tipe, perubahan digabung ke langkah itu (seperti Power Query).
+ */
 export async function changeType(tableId: string, column: string, to: DataType, dateFormat?: string): Promise<void> {
-  const table = useModelStore.getState().tables.find((x) => x.id === tableId);
+  const table = getTables().find((x) => x.id === tableId);
   if (!table) return;
-  try {
-    await changeColumnType(engine, table.sqlName, column, to, dateFormat);
-    const columns = await tableColumns(engine, table.sqlName);
-    const typeOverrides = { ...(table.source.typeOverrides ?? {}), [column]: to };
-    const typeOverrideFormats = { ...(table.source.typeOverrideFormats ?? {}) };
-    if (dateFormat) typeOverrideFormats[column] = dateFormat;
-    else delete typeOverrideFormats[column];
-    useModelStore.getState().updateTable(tableId, { columns, source: { ...table.source, typeOverrides, typeOverrideFormats } });
-    toast('success', t('data.typeChanged', { column, type: t(`type.${to}`) }));
-  } catch (e) {
-    toast('error', tr(e));
+  const steps = [...(table.steps ?? [])];
+  const change = { column, to, ...(dateFormat ? { dateFormat } : {}) };
+  const last = steps[steps.length - 1];
+  if (last && last.kind === 'changeType' && last.enabled) {
+    steps[steps.length - 1] = { ...last, changes: [...last.changes.filter((c) => c.column !== column), change] };
+  } else {
+    steps.push({ id: newId('step'), enabled: true, kind: 'changeType', changes: [change] });
   }
+  await applySteps(tableId, steps);
 }
 
 // -----------------------------------------------------------------------------
@@ -298,8 +386,8 @@ function markSaved(): void {
 }
 
 async function dropAllTables(): Promise<void> {
-  for (const table of useModelStore.getState().tables) {
-    await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(table.sqlName)}`);
+  for (const name of physicalNames(useModelStore.getState().tables)) {
+    await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(name)}`);
   }
   queryCache.clear();
 }
@@ -333,14 +421,18 @@ export async function buildReportFile(name: string, embed: boolean): Promise<Rep
     app: `NusaBI ${__APP_VERSION__}`,
     savedAt: new Date().toISOString(),
     name,
-    model: structuredClone(model),
+    // Status galat langkah dihitung ulang saat laporan dibuka, jadi tidak disimpan.
+    model: structuredClone({ ...model, tables: model.tables.map(({ stepIssues: _issues, ...rest }) => rest) }),
     report: structuredClone({ pages, theme }),
   };
   if (embed) {
     file.data = {};
     for (const table of model.tables) {
-      const ipc = await browserEngine.exportIPC(`SELECT * FROM ${quoteIdent(table.sqlName)}`);
-      file.data[table.id] = await encodeTableData(ipc, table.rowCount);
+      // Yang disimpan adalah data mentah, sehingga langkah transformasi tetap dapat diubah.
+      if (table.source.format === 'derived') continue;
+      const raw = rawTableName(table);
+      const ipc = await browserEngine.exportIPC(`SELECT * FROM ${quoteIdent(raw)}`);
+      file.data[table.id] = await encodeTableData(ipc, await tableRowCount(engine, raw));
     }
   }
   return file;
@@ -362,33 +454,35 @@ export async function saveReport(name: string, embed: boolean): Promise<void> {
   }
 }
 
-/** Membuat tabel kosong sesuai skema agar visual tetap dapat dirender sebelum data dihubungkan. */
-async function createEmptyTable(table: TableMeta): Promise<void> {
-  const cols = table.columns.map((c) => `${quoteIdent(c.name)} ${c.dataType === 'other' ? c.sqlType : sqlTypeForDataType(c.dataType)}`);
-  await engine.exec(`CREATE OR REPLACE TABLE ${quoteIdent(table.sqlName)} (${cols.join(', ') || '"Kolom 1" VARCHAR'})`);
+/** Membuat tabel mentah kosong sesuai skema agar visual tetap dapat dirender sebelum data dihubungkan. */
+async function createEmptyRaw(table: TableMeta): Promise<void> {
+  const schema = table.rawColumns ?? table.columns;
+  const cols = schema.map((c) => `${quoteIdent(c.name)} ${c.dataType === 'other' ? c.sqlType : sqlTypeForDataType(c.dataType)}`);
+  await engine.exec(`CREATE OR REPLACE TABLE ${quoteIdent(rawTableName(table))} (${cols.join(', ') || '"Kolom 1" VARCHAR'})`);
 }
 
-/** Memuat isi ReportFile ke engine dan store. Mengembalikan tabel yang masih butuh file sumber. */
+/**
+ * Memuat isi ReportFile ke engine dan store: data mentah tiap tabel (tertanam atau kosong),
+ * lalu seluruh tabel dibangun ulang dalam urutan dependensi. Mengembalikan tabel yang
+ * masih membutuhkan file sumber.
+ */
 export async function applyReportFile(file: ReportFile): Promise<TableMeta[]> {
   await dropAllTables();
   const pending: TableMeta[] = [];
-  const tables: TableMeta[] = [];
   for (const table of file.model.tables) {
+    if (table.source.format === 'derived') continue;
     const embedded = file.data?.[table.id];
     if (embedded) {
-      const ipc = await decodeTableData(embedded);
-      await browserEngine.importIPC(ipc, table.sqlName);
-      await reconcileTypes(table);
-      tables.push({ ...table, rowCount: await tableRowCount(engine, table.sqlName) });
+      await browserEngine.importIPC(await decodeTableData(embedded), rawTableName(table));
     } else {
-      await createEmptyTable(table);
-      tables.push({ ...table, rowCount: 0 });
+      await createEmptyRaw(table);
       pending.push(table);
     }
   }
-  useModelStore.getState().replaceAll({ ...file.model, tables });
+  useModelStore.getState().replaceAll({ ...file.model, tables: file.model.tables.map((x) => ({ ...x, rowCount: 0, stepIssues: [] })) });
   useReportStore.getState().replaceAll(file.report);
-  useUiStore.getState().selectTable(tables[0]?.id ?? null);
+  await materializeAll(engine, getTables, updateTable);
+  useUiStore.getState().selectTable(getTables()[0]?.id ?? null);
   useUiStore.getState().editMeasure(null);
   return pending;
 }
@@ -401,7 +495,10 @@ export async function openReportFile(fileOrText: File | { name: string; text: st
     const text = fileOrText instanceof File ? await fileOrText.text() : fileOrText.text;
     const report = parseReportText(text);
     const pending = await applyReportFile(report);
+    markSaved();
     ui.setView('report');
+    const withIssues = getTables().filter((x) => x.stepIssues?.length);
+    if (!pending.length) withIssues.forEach((x) => reportIssues(x.id, x.stepIssues!));
     if (pending.length) {
       ui.setRelink({
         tables: pending.map((x) => ({ tableId: x.id, name: x.name, fileName: x.source.fileName, format: x.source.format })),
@@ -428,8 +525,9 @@ export async function relinkTables(assignments: Array<{ tableId: string; file: F
       const meta = useModelStore.getState().tables.find((x) => x.id === tableId);
       if (!meta) continue;
       try {
-        const { missing } = await reloadTableFromFile(meta, file);
+        const { missing, issues } = await reloadTableFromFile(meta, file);
         if (missing.length) problems.push(t('relink.columnsMissing', { file: file.name, columns: missing.join(', ') }));
+        for (const issue of issues) problems.push(`${meta.name}: ${describeIssue(issue)}`);
       } catch (e) {
         problems.push(`${file.name}: ${tr(e)}`);
       }

@@ -5,7 +5,6 @@ import {
   sqlTypeForDataType,
   type ColumnMeta,
   type CsvOptions,
-  type DataSource,
   type DataType,
   type SourceFormat,
 } from '../../model/types';
@@ -280,11 +279,4 @@ export async function changeColumnType(
   await engine.exec(
     `ALTER TABLE ${quoteIdent(sqlName)} ALTER ${quoteIdent(column)} SET DATA TYPE ${sqlTypeForDataType(to)} USING ${castExpr(column, to, dateFormat)}`,
   );
-}
-
-/** Menerapkan ulang penggantian tipe yang tersimpan pada sumber data. */
-export async function applyTypeOverrides(engine: ImportEngine, sqlName: string, source: DataSource): Promise<void> {
-  for (const [column, to] of Object.entries(source.typeOverrides ?? {})) {
-    await changeColumnType(engine, sqlName, column, to, source.typeOverrideFormats?.[column]);
-  }
 }

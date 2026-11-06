@@ -1,5 +1,7 @@
+import { STEP_KINDS } from '../engine/transform/types';
 import type { ModelSnapshot } from '../model/types';
 import { VISUALS } from '../visuals/registry';
+import { LATEST_REPORT_VERSION, migrateReport } from './migrate';
 import type { Page, ThemeSettings, VisualType } from './types';
 
 /**
@@ -7,7 +9,7 @@ import type { Page, ThemeSettings, VisualType } from './types';
  * measure, halaman/visual, tema, dan opsional data tertanam (Arrow IPC → gzip → base64).
  */
 export const REPORT_FORMAT = 'nusabi-report';
-export const REPORT_VERSION = 1;
+export const REPORT_VERSION = LATEST_REPORT_VERSION;
 export const REPORT_EXTENSION = '.nusabi.json';
 
 export interface EmbeddedTable {
@@ -68,26 +70,51 @@ export function validateReport(raw: Json): ReportFile {
   arr(model.relationships, '$.model.relationships');
   arr(model.measures, '$.model.measures');
   const tableIds = new Set<string>();
+  const physical = new Set<string>();
+  const checkColumns = (list: Json, p: string) => {
+    arr(list, p);
+    (list as Json[]).forEach((c, j) => {
+      obj(c, `${p}[${j}]`);
+      const cc = c as Record<string, Json>;
+      str(cc.name, `${p}[${j}].name`);
+      str(cc.sqlType, `${p}[${j}].sqlType`);
+      expect(DATA_TYPES.includes(cc.dataType as string), `${p}[${j}].dataType`, 'unknown data type');
+    });
+  };
+  const physicalName = (v: Json, p: string) => {
+    str(v, p);
+    expect(SQL_NAME.test(v as string), p, 'invalid identifier');
+    expect(!physical.has((v as string).toLowerCase()), p, 'duplicate physical table name');
+    physical.add((v as string).toLowerCase());
+  };
   (model.tables as Json[]).forEach((t, i) => {
     const p = `$.model.tables[${i}]`;
     obj(t, p);
     const tt = t as Record<string, Json>;
     str(tt.id, `${p}.id`);
     str(tt.name, `${p}.name`);
-    str(tt.sqlName, `${p}.sqlName`);
-    expect(SQL_NAME.test(tt.sqlName as string), `${p}.sqlName`, 'invalid identifier');
+    physicalName(tt.sqlName, `${p}.sqlName`);
+    if (tt.rawSqlName !== undefined) physicalName(tt.rawSqlName, `${p}.rawSqlName`);
     num(tt.rowCount, `${p}.rowCount`);
     obj(tt.source, `${p}.source`);
-    str((tt.source as Record<string, Json>).fileName, `${p}.source.fileName`);
-    expect(['csv', 'excel', 'parquet', 'json'].includes((tt.source as Record<string, Json>).format as string), `${p}.source.format`, 'unknown format');
-    arr(tt.columns, `${p}.columns`);
-    (tt.columns as Json[]).forEach((c, j) => {
-      obj(c, `${p}.columns[${j}]`);
-      const cc = c as Record<string, Json>;
-      str(cc.name, `${p}.columns[${j}].name`);
-      str(cc.sqlType, `${p}.columns[${j}].sqlType`);
-      expect(DATA_TYPES.includes(cc.dataType as string), `${p}.columns[${j}].dataType`, 'unknown data type');
-    });
+    const source = tt.source as Record<string, Json>;
+    str(source.fileName, `${p}.source.fileName`);
+    expect(['csv', 'excel', 'parquet', 'json', 'derived'].includes(source.format as string), `${p}.source.format`, 'unknown format');
+    if (source.format === 'derived') str(source.baseTableId, `${p}.source.baseTableId`);
+    checkColumns(tt.columns, `${p}.columns`);
+    if (tt.rawColumns !== undefined) checkColumns(tt.rawColumns, `${p}.rawColumns`);
+    if (tt.steps !== undefined) {
+      arr(tt.steps, `${p}.steps`);
+      (tt.steps as Json[]).forEach((s, j) => {
+        const sp = `${p}.steps[${j}]`;
+        obj(s, sp);
+        const ss = s as Record<string, Json>;
+        str(ss.id, `${sp}.id`);
+        expect(typeof ss.enabled === 'boolean', `${sp}.enabled`, 'expected boolean');
+        expect(STEP_KINDS.includes(ss.kind as never), `${sp}.kind`, 'unknown step kind');
+      });
+      // Parameter langkah divalidasi saat pipeline dijalankan; langkah yang salah ditandai, bukan menggagalkan pembukaan.
+    }
     expect(!tableIds.has(tt.id as string), `${p}.id`, 'duplicate id');
     tableIds.add(tt.id as string);
   });
@@ -150,7 +177,7 @@ export function parseReportText(text: string): ReportFile {
   } catch (e) {
     throw new ReportFormatError(`JSON: ${e instanceof Error ? e.message : String(e)}`);
   }
-  return validateReport(raw);
+  return validateReport(migrateReport(raw));
 }
 
 // -----------------------------------------------------------------------------
