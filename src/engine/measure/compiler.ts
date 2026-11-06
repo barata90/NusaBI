@@ -51,14 +51,66 @@ export interface FilterSpec {
   predicate: Frag;
   /** KEEPFILTERS: tidak menimpa filter yang sudah ada pada kolom yang sama. */
   keep: boolean;
+  /** Berasal dari FILTER(T, …) atas tabel (filter tabel diperluas). */
+  tableFilter?: boolean;
   signature: string;
 }
 
-export type Removal = { kind: 'all' } | { kind: 'table'; tableId: string } | { kind: 'columns'; cols: ColRef[] };
+/** Pesan galat DuckDB saat VALUES dipakai sebagai nilai tunggal tetapi terdapat banyak nilai. */
+export const MULTIPLE_VALUES_ERROR = 'NUSABI_MULTIPLE_VALUES';
+
+/** Cakupan ALLSELECTED: semua kolom, tabel yang diperluas, atau kolom tertentu. */
+export type Scope = { kind: 'all' } | { kind: 'table'; tableId: string } | { kind: 'columns'; cols: ColRef[] };
+
+export type Removal =
+  | { kind: 'all' }
+  | { kind: 'table'; tableId: string }
+  | { kind: 'columns'; cols: ColRef[] }
+  /** ALLEXCEPT(T, T[c], …): hapus filter tabel diperluas T kecuali pada kolom `keep`. */
+  | { kind: 'allExcept'; tableId: string; keep: ColRef[] }
+  /** ALLSELECTED: hapus pengelompokan visual dan filter CALCULATE, pulihkan filter tingkat laporan (slicer, cross-filter, drill). */
+  | { kind: 'selected'; scope: Scope };
+
+export type Interval = 'day' | 'month' | 'quarter' | 'year';
+
+/** Ekspresi batas tanggal (DATESBETWEEN/DATESINPERIOD) yang dievaluasi per baris konteks. */
+export interface AnchorExpr {
+  frag: Frag;
+  /** Atom MIN/MAX kolom tanggal di konteks luar → kolom `lo`/`hi` relasi jangkar. */
+  atoms: Record<string, 'lo' | 'hi'>;
+}
+
+/**
+ * Himpunan nilai kolom yang bergantung pada konteks filter (fungsi tabel *time intelligence*
+ * dan VALUES sebagai filter). `visible` = nilai kolom yang terlihat di konteks luar; tahap lain
+ * menurunkan himpunan baru dari himpunan masukannya. Hasil selalu dibatasi pada nilai yang ada
+ * di kolom (semantik DAX).
+ */
+export type SetExpr =
+  | { kind: 'visible' }
+  | { kind: 'toDate'; period: 'year' | 'quarter' | 'month'; input: SetExpr; yearEnd?: { month: number; day: number } }
+  | { kind: 'shift'; input: SetExpr; n: number; interval: Interval }
+  | { kind: 'parallel'; input: SetExpr; n: number; interval: Exclude<Interval, 'day'> }
+  | { kind: 'previous'; input: SetExpr; interval: Interval; yearEnd?: { month: number; day: number } }
+  | { kind: 'between'; start: AnchorExpr; end: AnchorExpr }
+  | { kind: 'inPeriod'; start: AnchorExpr; n: number; interval: Interval }
+  | { kind: 'edge'; which: 'first' | 'last'; input: SetExpr };
+
+/** Filter dinamis: kolom dibatasi pada himpunan yang dihitung dari konteks di luar lapisan. */
+export interface DynamicFilter {
+  col: ColRef;
+  /** true untuk himpunan tanggal (nilai dibandingkan sebagai DATE, BLANK diabaikan). */
+  isDate: boolean;
+  set: SetExpr;
+  signature: string;
+}
 
 export interface ContextLayer {
   removals: Removal[];
   filters: FilterSpec[];
+  dynamics?: DynamicFilter[];
+  /** FILTER(T, …): konteks luar pada tabel diperluas T dipertahankan walau ada penghapusan di lapisan yang sama. */
+  retains?: string[];
 }
 
 export interface Atom {
@@ -67,6 +119,8 @@ export interface Atom {
   agg: AggKind;
   /** Ekspresi tingkat baris atas tabel rumah (dan dimensi lewat RELATED). Null untuk COUNTROWS. */
   value: Frag | null;
+  /** Kondisi baris dari FILTER(T, kondisi) pada argumen tabel iterator/COUNTROWS. */
+  rowFilter?: Frag;
   layers: ContextLayer[];
   type: ValueType;
   signature: string;
@@ -87,12 +141,32 @@ export const CANONICAL: Resolver = {
 export function layersSignature(layers: ContextLayer[]): string {
   return JSON.stringify(
     layers.map((l) => ({
-      r: l.removals.map((r) =>
-        r.kind === 'all' ? 'all' : r.kind === 'table' ? `t:${r.tableId}` : `c:${JSON.stringify(r.cols)}`,
-      ),
+      r: l.removals.map((r) => JSON.stringify(r)),
       f: l.filters.map((f) => f.signature),
+      d: (l.dynamics ?? []).map((d) => d.signature),
+      k: l.retains ?? [],
     })),
   );
+}
+
+/** Tanda tangan himpunan dinamis (batas jangkar dirender dengan nama kolom lo/hi agar stabil). */
+export function setSignature(set: SetExpr): string {
+  const anchor = (a: AnchorExpr) => a.frag.render({ col: CANONICAL.col, atom: (id) => a.atoms[id] ?? `A(${id})` });
+  const walk = (s: SetExpr): unknown => {
+    switch (s.kind) {
+      case 'visible':
+        return 'visible';
+      case 'between':
+        return ['between', anchor(s.start), anchor(s.end)];
+      case 'inPeriod':
+        return ['inPeriod', anchor(s.start), s.n, s.interval];
+      default: {
+        const { input, ...rest } = s;
+        return [rest, walk(input)];
+      }
+    }
+  };
+  return JSON.stringify(walk(set));
 }
 
 type Env =
@@ -171,6 +245,33 @@ export const FUNCTION_SIGNATURES: Record<string, string> = {
   ALL: 'ALL(Tabel | Tabel[Kolom], …)',
   REMOVEFILTERS: 'REMOVEFILTERS(Tabel | Tabel[Kolom], …)',
   KEEPFILTERS: 'KEEPFILTERS(Tabel[Kolom] = nilai)',
+  ALLEXCEPT: 'ALLEXCEPT(Tabel, Tabel[Kolom], …)',
+  ALLSELECTED: 'ALLSELECTED([Tabel | Tabel[Kolom], …])',
+  FILTER: 'FILTER(Tabel, kondisi)',
+  VALUES: 'VALUES(Tabel[Kolom])',
+  DISTINCT: 'DISTINCT(Tabel[Kolom])',
+  SELECTEDVALUE: 'SELECTEDVALUE(Tabel[Kolom], [alternatif])',
+  HASONEVALUE: 'HASONEVALUE(Tabel[Kolom])',
+  TOTALYTD: 'TOTALYTD(ekspresi, Tanggal[Tanggal], [filter], ["12-31"])',
+  TOTALQTD: 'TOTALQTD(ekspresi, Tanggal[Tanggal], [filter])',
+  TOTALMTD: 'TOTALMTD(ekspresi, Tanggal[Tanggal], [filter])',
+  DATESYTD: 'DATESYTD(Tanggal[Tanggal], ["12-31"])',
+  DATESQTD: 'DATESQTD(Tanggal[Tanggal])',
+  DATESMTD: 'DATESMTD(Tanggal[Tanggal])',
+  SAMEPERIODLASTYEAR: 'SAMEPERIODLASTYEAR(Tanggal[Tanggal])',
+  DATEADD: 'DATEADD(Tanggal[Tanggal], jumlah, DAY | MONTH | QUARTER | YEAR)',
+  PARALLELPERIOD: 'PARALLELPERIOD(Tanggal[Tanggal], jumlah, MONTH | QUARTER | YEAR)',
+  PREVIOUSDAY: 'PREVIOUSDAY(Tanggal[Tanggal])',
+  PREVIOUSMONTH: 'PREVIOUSMONTH(Tanggal[Tanggal])',
+  PREVIOUSQUARTER: 'PREVIOUSQUARTER(Tanggal[Tanggal])',
+  PREVIOUSYEAR: 'PREVIOUSYEAR(Tanggal[Tanggal], ["12-31"])',
+  DATESBETWEEN: 'DATESBETWEEN(Tanggal[Tanggal], awal, akhir)',
+  DATESINPERIOD: 'DATESINPERIOD(Tanggal[Tanggal], awal, jumlah, DAY | MONTH | QUARTER | YEAR)',
+  FIRSTDATE: 'FIRSTDATE(Tanggal[Tanggal])',
+  LASTDATE: 'LASTDATE(Tanggal[Tanggal])',
+  EOMONTH: 'EOMONTH(tanggal, bulan)',
+  EDATE: 'EDATE(tanggal, bulan)',
+  DATEDIFF: 'DATEDIFF(tanggal1, tanggal2, DAY | MONTH | QUARTER | YEAR)',
   DIVIDE: 'DIVIDE(pembilang, penyebut, [alternatif])',
   IF: 'IF(kondisi, jika_benar, [jika_salah])',
   SWITCH: 'SWITCH(ekspresi, nilai1, hasil1, …, [lainnya])',
@@ -226,9 +327,61 @@ const ITERATORS: Record<string, AggKind> = {
   COUNTX: 'count',
 };
 
+/** Fungsi tabel *time intelligence* (menghasilkan himpunan tanggal). */
+export const TIME_TABLE_FUNCTIONS = new Set([
+  'DATESYTD',
+  'DATESQTD',
+  'DATESMTD',
+  'SAMEPERIODLASTYEAR',
+  'DATEADD',
+  'PARALLELPERIOD',
+  'PREVIOUSDAY',
+  'PREVIOUSMONTH',
+  'PREVIOUSQUARTER',
+  'PREVIOUSYEAR',
+  'DATESBETWEEN',
+  'DATESINPERIOD',
+  'FIRSTDATE',
+  'LASTDATE',
+]);
+
+/** Fungsi yang hanya bermakna sebagai argumen tabel/filter. */
+const TABLE_ONLY_FUNCTIONS = new Set(['ALL', 'REMOVEFILTERS', 'KEEPFILTERS', 'ALLEXCEPT', 'ALLSELECTED', 'FILTER']);
+
+const INTERVALS: Record<string, Interval> = { DAY: 'day', MONTH: 'month', QUARTER: 'quarter', YEAR: 'year' };
+
+/**
+ * Tanggal akhir tahun fiskal untuk DATESYTD/TOTALYTD/PREVIOUSYEAR. Diterima "MM-DD", "M/D"
+ * (urutan bulan/hari seperti DAX en-US), "D/M" bila bagian pertama > 12, dan "YYYY-MM-DD"
+ * (tahun diabaikan, sama dengan DAX). Mengembalikan null bila tidak valid.
+ */
+export function parseYearEnd(text: string): { month: number; day: number } | null {
+  const s = text.trim();
+  let m: number;
+  let d: number;
+  let match = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
+  if (match) {
+    m = Number(match[2]);
+    d = Number(match[3]);
+  } else if ((match = /^(\d{1,2})-(\d{1,2})$/.exec(s))) {
+    m = Number(match[1]);
+    d = Number(match[2]);
+  } else if ((match = /^(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?$/.exec(s))) {
+    const a = Number(match[1]);
+    const b = Number(match[2]);
+    [m, d] = a > 12 ? [b, a] : [a, b];
+  } else {
+    return null;
+  }
+  const maxDay = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  if (!maxDay || d < 1 || d > maxDay) return null;
+  return { month: m, day: d };
+}
+
 export class MeasureCompiler {
   readonly graph: ModelGraph;
   private readonly atomsBySignature = new Map<string, Atom>();
+  private readonly atomsById = new Map<string, Atom>();
   private readonly astCache = new Map<string, Node>();
 
   constructor(
@@ -386,6 +539,11 @@ export class MeasureCompiler {
     return frag;
   }
 
+  private requireDate(frag: Frag, span: Span): Frag {
+    if (frag.type === 'date' || frag.type === 'any' || frag.type === 'blank' || (frag.type === 'text' && frag.nonNull)) return frag;
+    throw new MeasureError('incompatibleTypes', span, { left: 'date', right: frag.type });
+  }
+
   private toBoolean(frag: Frag, span: Span): Frag {
     if (frag.type === 'text' || frag.type === 'date') throw new MeasureError('expectedBoolean', span);
     if (frag.type === 'number') return { ...frag, type: 'boolean', render: (r) => `(${frag.render(r)} <> 0)` };
@@ -433,6 +591,7 @@ export class MeasureCompiler {
     switch (node.op) {
       case '+':
       case '-': {
+        if (left.type === 'date' || right.type === 'date') return this.dateArithmetic(node, left, right, cols);
         const a = this.toNumber(left, node.left.span);
         const b = this.toNumber(right, node.right.span);
         if (a.type === 'blank' && b.type === 'blank') return NULL_FRAG;
@@ -496,6 +655,25 @@ export class MeasureCompiler {
       default:
         return this.comparison(node, left, right, cols);
     }
+  }
+
+  /** tanggal ± angka (hari) → tanggal; tanggal − tanggal → selisih hari. BLANK menghasilkan BLANK. */
+  private dateArithmetic(node: NodeOf<'binary'>, left: Frag, right: Frag, cols: ColRef[]): Frag {
+    if (left.type === 'date' && right.type === 'date') {
+      if (node.op !== '-') throw new MeasureError('expectedNumeric', node.right.span);
+      return { type: 'number', cols, render: (r) => `(CAST(${left.render(r)} AS DATE) - CAST(${right.render(r)} AS DATE))` };
+    }
+    const dateOnLeft = left.type === 'date';
+    if (!dateOnLeft && node.op === '-') throw new MeasureError('expectedNumeric', node.right.span);
+    const date = dateOnLeft ? left : right;
+    const numNode = dateOnLeft ? node.right : node.left;
+    const n = this.toNumber(dateOnLeft ? right : left, numNode.span);
+    if (n.type === 'blank') return { ...NULL_FRAG, type: 'date' };
+    return {
+      type: 'date',
+      cols,
+      render: (r) => `CAST(CAST(${date.render(r)} AS DATE) ${node.op} CAST(trunc(${n.render(r)}) AS INTEGER) AS DATE)`,
+    };
   }
 
   private comparison(node: NodeOf<'binary'>, left: Frag, right: Frag, cols: ColRef[]): Frag {
@@ -574,15 +752,35 @@ export class MeasureCompiler {
     return this.resolveColumn(arg);
   }
 
-  private tableArg(node: NodeOf<'call'>, index: number): TableMeta {
-    const arg = node.args[index]!;
-    if (arg.type !== 'table') throw new MeasureError('expectedTable', arg.span, { name: node.name });
-    return this.resolveTable(arg.table, arg.span);
-  }
-
-  private makeAtom(homeTableId: string, agg: AggKind, value: Frag | null, env: Env, type: ValueType): Frag {
+  private makeAtom(
+    homeTableId: string,
+    agg: AggKind,
+    value: Frag | null,
+    env: Env,
+    type: ValueType,
+    extra: { rowFilter?: Frag; layers?: ContextLayer[]; span?: Span } = {},
+  ): Frag {
     if (env.mode !== 'scalar') throw new Error('atom di luar konteks skalar');
-    const signature = JSON.stringify([homeTableId, agg, value ? value.render(CANONICAL) : null, layersSignature(env.layers)]);
+    const layers = extra.layers ?? env.layers;
+    // Filter tabel FILTER(Fakta, …) di DAX ikut memfilter dimensi lewat tabel yang diperluas;
+    // perilaku itu belum didukung, sehingga ditolak dengan galat yang jelas (bukan angka berbeda).
+    for (const layer of layers) {
+      for (const f of layer.filters) {
+        if (f.tableFilter && f.tableId !== homeTableId && this.graph.canReach(f.tableId, homeTableId)) {
+          throw new MeasureError('tableFilterOnDimension', extra.span ?? { start: 0, end: 0 }, {
+            table: this.graph.table(f.tableId)?.name ?? '',
+            home: this.graph.table(homeTableId)?.name ?? '',
+          });
+        }
+      }
+    }
+    const signature = JSON.stringify([
+      homeTableId,
+      agg,
+      value ? value.render(CANONICAL) : null,
+      extra.rowFilter ? extra.rowFilter.render(CANONICAL) : null,
+      layersSignature(layers),
+    ]);
     let atom = this.atomsBySignature.get(signature);
     if (!atom) {
       atom = {
@@ -590,11 +788,13 @@ export class MeasureCompiler {
         homeTableId,
         agg,
         value,
-        layers: env.layers,
+        ...(extra.rowFilter ? { rowFilter: extra.rowFilter } : {}),
+        layers,
         type,
         signature,
       };
       this.atomsBySignature.set(signature, atom);
+      this.atomsById.set(atom.id, atom);
     }
     this.usedAtoms?.add(atom.id);
     const id = atom.id;
@@ -617,25 +817,24 @@ export class MeasureCompiler {
       }
       const value = this.colFrag(table.id, column, type);
       const resultType: ValueType = agg === 'min' || agg === 'max' ? type : 'number';
-      return this.makeAtom(table.id, agg, value, env, resultType);
+      return this.makeAtom(table.id, agg, value, env, resultType, { span: node.span });
     }
 
     if (name === 'COUNTROWS') {
       this.requireScalar(node, env);
       this.arity(node, 1, 1);
-      const table = this.tableArg(node, 0);
-      return this.makeAtom(table.id, 'countrows', null, env, 'number');
+      return this.countRows(node.args[0]!, node, env);
     }
 
     if (name in ITERATORS) {
       this.requireScalar(node, env);
       this.arity(node, 2, 2);
-      const table = this.tableArg(node, 0);
+      const source = this.iterTable(node.args[0]!, node.name, env);
       const agg = ITERATORS[name]!;
-      let value = this.node(node.args[1]!, { mode: 'row', tableId: table.id, allowRelated: true });
+      let value = this.node(node.args[1]!, { mode: 'row', tableId: source.tableId, allowRelated: true });
       if (agg === 'sum' || agg === 'avg') value = this.toNumber(value, node.args[1]!.span);
       const resultType: ValueType = agg === 'min' || agg === 'max' ? value.type : 'number';
-      return this.makeAtom(table.id, agg, value, env, resultType);
+      return this.makeAtom(source.tableId, agg, value, env, resultType, { rowFilter: source.rowFilter, layers: source.layers, span: node.span });
     }
 
     if (name === 'RELATED') {
@@ -656,20 +855,305 @@ export class MeasureCompiler {
     if (name === 'CALCULATE') {
       this.requireScalar(node, env);
       this.arity(node, 1, Infinity);
-      const layer: ContextLayer = { removals: [], filters: [] };
-      for (const arg of node.args.slice(1)) this.filterArgument(arg, layer);
+      const layer = this.newLayer();
+      for (const arg of node.args.slice(1)) this.filterArgument(arg, layer, env);
       return this.node(node.args[0]!, { ...env, layers: [...env.layers, layer] });
     }
 
-    if (name === 'ALL' || name === 'REMOVEFILTERS' || name === 'KEEPFILTERS') {
+    if (name === 'TOTALYTD' || name === 'TOTALQTD' || name === 'TOTALMTD') {
+      this.requireScalar(node, env);
+      this.arity(node, 2, name === 'TOTALYTD' ? 4 : 3);
+      const period = name === 'TOTALYTD' ? 'year' : name === 'TOTALQTD' ? 'quarter' : 'month';
+      // Argumen ketiga TOTALYTD berupa teks = tanggal akhir tahun (sama dengan DAX).
+      let filterArg: Node | undefined = node.args[2];
+      let yearEndArg: Node | undefined = node.args[3];
+      if (name === 'TOTALYTD' && node.args.length === 3 && filterArg?.type === 'string') {
+        yearEndArg = filterArg;
+        filterArg = undefined;
+      }
+      const dates = this.datesArgument(node.args[1]!, name, env);
+      const yearEnd = yearEndArg ? this.yearEndArg(yearEndArg) : undefined;
+      const layer = this.newLayer();
+      this.addDynamic(layer, dates, { kind: 'toDate', period, input: dates.set, ...(yearEnd ? { yearEnd } : {}) });
+      if (filterArg) this.filterArgument(filterArg, layer, env);
+      return this.node(node.args[0]!, { ...env, layers: [...env.layers, layer] });
+    }
+
+    if (name === 'FIRSTDATE' || name === 'LASTDATE') {
+      this.requireScalar(node, env);
+      this.arity(node, 1, 1);
+      const dates = this.datesArgument(node.args[0]!, name, env);
+      const agg = name === 'FIRSTDATE' ? 'min' : 'max';
+      const value = this.colFrag(dates.col.tableId, dates.col.column, 'date');
+      if (dates.set.kind === 'visible') return this.makeAtom(dates.col.tableId, agg, value, env, 'date', { span: node.span });
+      // Tanggal pertama/terakhir himpunan turunan: MIN/MAX kolom di bawah filter himpunan itu,
+      // dengan filter lain pada tabel tanggal dihapus agar hasilnya persis batas himpunan.
+      const layer = this.newLayer();
+      layer.removals.push({ kind: 'table', tableId: dates.col.tableId });
+      this.addDynamic(layer, dates, dates.set, false);
+      return this.makeAtom(dates.col.tableId, agg, value, env, 'date', { layers: [...env.layers, layer], span: node.span });
+    }
+
+    if (name === 'SELECTEDVALUE' || name === 'HASONEVALUE' || name === 'VALUES' || name === 'DISTINCT') {
+      this.requireScalar(node, env);
+      this.arity(node, 1, name === 'SELECTEDVALUE' ? 2 : 1);
+      const { table, column, type } = this.columnArg(node, 0);
+      const value = this.colFrag(table.id, column, type);
+      // Jumlah nilai terlihat (BLANK dihitung sebagai satu nilai, sama dengan VALUES di DAX).
+      const count = this.makeAtom(table.id, 'distinctcount', value, env, 'number', { span: node.span });
+      if (name === 'HASONEVALUE') {
+        return { type: 'boolean', cols: [], render: (r) => `COALESCE(${count.render(r)} = 1, FALSE)` };
+      }
+      const only = this.makeAtom(table.id, 'min', value, env, type, { span: node.span });
+      if (name === 'SELECTEDVALUE') {
+        const alt = node.args[1] ? this.node(node.args[1], env) : NULL_FRAG;
+        const { frags, type: unified } = this.unify([only, alt]);
+        const [o, a] = frags as [Frag, Frag];
+        return { type: unified, cols: [], render: (r) => `(CASE WHEN ${count.render(r)} = 1 THEN ${o.render(r)} ELSE ${a.render(r)} END)` };
+      }
+      // VALUES sebagai nilai tunggal: lebih dari satu nilai adalah galat saat dijalankan (seperti DAX).
+      return {
+        type,
+        cols: [],
+        render: (r) =>
+          `(CASE WHEN ${count.render(r)} IS NULL THEN NULL WHEN ${count.render(r)} = 1 THEN ${only.render(r)} ELSE error('${MULTIPLE_VALUES_ERROR}') END)`,
+      };
+    }
+
+    if (TIME_TABLE_FUNCTIONS.has(name)) {
+      throw new MeasureError('tableFunctionAsValue', node.nameSpan, { name });
+    }
+
+    if (TABLE_ONLY_FUNCTIONS.has(name)) {
       throw new MeasureError('invalidFilterArgument', node.nameSpan, { name });
     }
 
     return this.scalarFunction(node, env);
   }
 
+  private newLayer(): ContextLayer {
+    return { removals: [], filters: [], dynamics: [], retains: [] };
+  }
+
+  /** COUNTROWS atas tabel, FILTER, ALL, VALUES/DISTINCT, atau fungsi tabel tanggal. */
+  private countRows(arg: Node, node: NodeOf<'call'>, env: Env): Frag {
+    if (arg.type === 'call' && (arg.name === 'VALUES' || arg.name === 'DISTINCT')) {
+      this.arity(arg, 1, 1);
+      const { table, column, type } = this.columnArg(arg, 0);
+      return this.makeAtom(table.id, 'distinctcount', this.colFrag(table.id, column, type), env, 'number', { span: node.span });
+    }
+    if (arg.type === 'call' && TIME_TABLE_FUNCTIONS.has(arg.name)) {
+      if (env.mode !== 'scalar') throw new MeasureError('aggregateInRowContext', node.nameSpan, { name: node.name });
+      const dates = this.timeTable(arg, env);
+      const layer = this.newLayer();
+      layer.removals.push({ kind: 'table', tableId: dates.col.tableId });
+      this.addDynamic(layer, dates, dates.set, false);
+      const value = this.colFrag(dates.col.tableId, dates.col.column, 'date');
+      return this.makeAtom(dates.col.tableId, 'distinctcountnoblank', value, env, 'number', { layers: [...env.layers, layer], span: node.span });
+    }
+    const source = this.iterTable(arg, node.name, env);
+    return this.makeAtom(source.tableId, 'countrows', null, env, 'number', { rowFilter: source.rowFilter, layers: source.layers, span: node.span });
+  }
+
+  /**
+   * Argumen tabel iterator/COUNTROWS: `T`, `ALL(T)`, `FILTER(T | ALL(T), kondisi)`.
+   * Iterasi atas VALUES atau himpunan tanggal membutuhkan *context transition* dan ditolak.
+   */
+  private iterTable(arg: Node, fnName: string, env: Env): { tableId: string; rowFilter?: Frag; layers?: ContextLayer[] } {
+    if (env.mode !== 'scalar') throw new Error('iterator di luar konteks skalar');
+    if (arg.type === 'table') return { tableId: this.resolveTable(arg.table, arg.span).id };
+    if (arg.type === 'call' && (arg.name === 'ALL' || arg.name === 'REMOVEFILTERS') && arg.args.length === 1 && arg.args[0]!.type === 'table') {
+      const table = this.resolveTable(arg.args[0]!.table, arg.args[0]!.span);
+      const layer = this.newLayer();
+      layer.removals.push({ kind: 'table', tableId: table.id });
+      return { tableId: table.id, layers: [...env.layers, layer] };
+    }
+    if (arg.type === 'call' && arg.name === 'FILTER') {
+      this.arity(arg, 2, 2);
+      const inner = this.iterTable(arg.args[0]!, fnName, env);
+      const cond = this.toBoolean(this.node(arg.args[1]!, { mode: 'row', tableId: inner.tableId, allowRelated: true }), arg.args[1]!.span);
+      const rowFilter: Frag = inner.rowFilter
+        ? { type: 'boolean', cols: mergeCols(inner.rowFilter, cond), render: (r) => `(${inner.rowFilter!.render(r)} AND COALESCE(${cond.render(r)}, FALSE))` }
+        : { type: 'boolean', cols: cond.cols, render: (r) => `COALESCE(${cond.render(r)}, FALSE)` };
+      return { ...inner, rowFilter };
+    }
+    if (arg.type === 'call' && (arg.name === 'VALUES' || arg.name === 'DISTINCT' || TIME_TABLE_FUNCTIONS.has(arg.name) || arg.name === 'ALLSELECTED')) {
+      throw new MeasureError('iteratorTableUnsupported', arg.span, { name: fnName, table: arg.name });
+    }
+    throw new MeasureError('expectedTable', arg.span, { name: fnName });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Time intelligence
+
+  /** Kolom tanggal yang dipakai fungsi tanggal (tipe DATE/TIMESTAMP). */
+  private dateColumn(node: Node, fnName: string): { col: ColRef; table: TableMeta } {
+    if (node.type !== 'column') throw new MeasureError('expectedColumn', node.span, { name: fnName });
+    const { table, column, type } = this.resolveColumn(node);
+    if (type !== 'date') throw new MeasureError('tiNeedsDateColumn', node.span, { name: fnName, column: columnRefText(table.name, column) });
+    return { col: { tableId: table.id, column }, table };
+  }
+
+  /** Argumen `dates`: kolom tanggal (nilai terlihat di konteks) atau fungsi tabel tanggal bertingkat. */
+  private datesArgument(node: Node, fnName: string, env: Env): { col: ColRef; set: SetExpr } {
+    if (node.type === 'call' && TIME_TABLE_FUNCTIONS.has(node.name)) return this.timeTable(node, env);
+    const { col } = this.dateColumn(node, fnName);
+    return { col, set: { kind: 'visible' } };
+  }
+
+  private constInt(node: Node, fnName: string): number {
+    let n: number | null = null;
+    if (node.type === 'number') n = node.value;
+    else if (node.type === 'unary' && node.op !== 'NOT' && node.operand.type === 'number') {
+      n = node.op === '-' ? -node.operand.value : node.operand.value;
+    }
+    if (n === null || !Number.isInteger(n)) throw new MeasureError('tiConstantRequired', node.span, { name: fnName });
+    return n;
+  }
+
+  private intervalArg(node: Node, fnName: string, allowDay = true): Interval {
+    const key = node.type === 'table' ? node.table.toUpperCase() : node.type === 'string' ? node.value.toUpperCase() : '';
+    const interval = INTERVALS[key];
+    if (!interval || (!allowDay && interval === 'day')) {
+      throw new MeasureError('tiInvalidInterval', node.span, { name: fnName, allowed: allowDay ? 'DAY, MONTH, QUARTER, YEAR' : 'MONTH, QUARTER, YEAR' });
+    }
+    return interval;
+  }
+
+  private yearEndArg(node: Node): { month: number; day: number } {
+    const parsed = node.type === 'string' ? parseYearEnd(node.value) : null;
+    if (!parsed) throw new MeasureError('tiInvalidYearEnd', node.span);
+    return parsed;
+  }
+
+  /**
+   * Batas tanggal DATESBETWEEN/DATESINPERIOD. Dievaluasi di konteks luar CALCULATE; hanya
+   * konstanta dan MIN/MAX/FIRSTDATE/LASTDATE kolom tanggal yang sama yang didukung, karena
+   * nilainya dihitung dari himpunan tanggal yang terlihat per baris visual.
+   */
+  private anchorArg(node: Node, env: Env, col: ColRef, fnName: string): AnchorExpr {
+    if (env.mode !== 'scalar') throw new Error('anchor di luar konteks skalar');
+    const saved = this.usedAtoms;
+    const used = new Set<string>();
+    this.usedAtoms = used;
+    let frag: Frag;
+    try {
+      frag = this.node(node, env);
+    } finally {
+      this.usedAtoms = saved;
+    }
+    if (frag.type !== 'date' && frag.type !== 'blank' && frag.type !== 'any' && !(frag.type === 'text' && frag.nonNull)) {
+      throw new MeasureError('incompatibleTypes', node.span, { left: 'date', right: frag.type });
+    }
+    const outer = layersSignature(env.layers);
+    const atoms: Record<string, 'lo' | 'hi'> = {};
+    for (const id of used) {
+      const atom = this.atomsById.get(id)!;
+      const sameColumn =
+        atom.homeTableId === col.tableId &&
+        !atom.rowFilter &&
+        atom.value?.cols.length === 1 &&
+        atom.value.cols[0]!.column === col.column &&
+        atom.value.render(CANONICAL) === CANONICAL.col(col);
+      if (!sameColumn || (atom.agg !== 'min' && atom.agg !== 'max') || layersSignature(atom.layers) !== outer) {
+        throw new MeasureError('tiAnchorUnsupported', node.span, { name: fnName, column: columnRefText(this.graph.table(col.tableId)?.name ?? '', col.column) });
+      }
+      atoms[id] = atom.agg === 'min' ? 'lo' : 'hi';
+    }
+    const base = frag;
+    const asDate: Frag = base.type === 'text' ? { ...base, render: (r) => `CAST(${base.render(r)} AS DATE)` } : base;
+    return { frag: asDate, atoms };
+  }
+
+  /** Fungsi tabel tanggal → himpunan dinamis atas kolom tanggalnya. */
+  private timeTable(node: NodeOf<'call'>, env: Env): { col: ColRef; set: SetExpr } {
+    const name = node.name;
+    const a = node.args;
+    switch (name) {
+      case 'DATESYTD':
+      case 'DATESQTD':
+      case 'DATESMTD': {
+        this.arity(node, 1, name === 'DATESYTD' ? 2 : 1);
+        const d = this.datesArgument(a[0]!, name, env);
+        const period = name === 'DATESYTD' ? 'year' : name === 'DATESQTD' ? 'quarter' : 'month';
+        const yearEnd = a[1] ? this.yearEndArg(a[1]) : undefined;
+        return { col: d.col, set: { kind: 'toDate', period, input: d.set, ...(yearEnd ? { yearEnd } : {}) } };
+      }
+      case 'SAMEPERIODLASTYEAR': {
+        this.arity(node, 1, 1);
+        const d = this.datesArgument(a[0]!, name, env);
+        return { col: d.col, set: { kind: 'shift', input: d.set, n: -1, interval: 'year' } };
+      }
+      case 'DATEADD': {
+        this.arity(node, 3, 3);
+        const d = this.datesArgument(a[0]!, name, env);
+        return { col: d.col, set: { kind: 'shift', input: d.set, n: this.constInt(a[1]!, name), interval: this.intervalArg(a[2]!, name) } };
+      }
+      case 'PARALLELPERIOD': {
+        this.arity(node, 3, 3);
+        const d = this.datesArgument(a[0]!, name, env);
+        const interval = this.intervalArg(a[2]!, name, false) as Exclude<Interval, 'day'>;
+        return { col: d.col, set: { kind: 'parallel', input: d.set, n: this.constInt(a[1]!, name), interval } };
+      }
+      case 'PREVIOUSDAY':
+      case 'PREVIOUSMONTH':
+      case 'PREVIOUSQUARTER':
+      case 'PREVIOUSYEAR': {
+        this.arity(node, 1, name === 'PREVIOUSYEAR' ? 2 : 1);
+        const d = this.datesArgument(a[0]!, name, env);
+        const interval = INTERVALS[name.slice('PREVIOUS'.length)]!;
+        const yearEnd = a[1] ? this.yearEndArg(a[1]) : undefined;
+        return { col: d.col, set: { kind: 'previous', input: d.set, interval, ...(yearEnd ? { yearEnd } : {}) } };
+      }
+      case 'DATESBETWEEN': {
+        this.arity(node, 3, 3);
+        const { col } = this.dateColumn(a[0]!, name);
+        return { col, set: { kind: 'between', start: this.anchorArg(a[1]!, env, col, name), end: this.anchorArg(a[2]!, env, col, name) } };
+      }
+      case 'DATESINPERIOD': {
+        this.arity(node, 4, 4);
+        const { col } = this.dateColumn(a[0]!, name);
+        return {
+          col,
+          set: { kind: 'inPeriod', start: this.anchorArg(a[1]!, env, col, name), n: this.constInt(a[2]!, name), interval: this.intervalArg(a[3]!, name) },
+        };
+      }
+      case 'FIRSTDATE':
+      case 'LASTDATE': {
+        this.arity(node, 1, 1);
+        const d = this.datesArgument(a[0]!, name, env);
+        return { col: d.col, set: { kind: 'edge', which: name === 'FIRSTDATE' ? 'first' : 'last', input: d.set } };
+      }
+      default:
+        throw new MeasureError('unknownFunction', node.nameSpan, { name });
+    }
+  }
+
+  /**
+   * Apakah filter pada kolom ini menghapus filter seluruh tabelnya (perilaku tabel tanggal DAX):
+   * kolom tanggal tabel yang ditandai sebagai tabel tanggal, atau kolom bertipe tanggal yang menjadi
+   * kunci sisi one sebuah relasi aktif.
+   */
+  isDateTableColumn(col: ColRef): boolean {
+    const table = this.graph.table(col.tableId);
+    if (!table) return false;
+    if (table.dateTable?.column === col.column) return true;
+    const meta = table.columns.find((c) => c.name === col.column);
+    if (!meta || (meta.dataType !== 'date' && meta.dataType !== 'datetime')) return false;
+    return this.model.relationships.some((r) => r.active && r.toTableId === col.tableId && r.toColumn === col.column);
+  }
+
+  /** Menambah filter dinamis ke lapisan beserta penghapusan filter yang menyertainya. */
+  private addDynamic(layer: ContextLayer, target: { col: ColRef }, set: SetExpr, implicitRemoval = true, isDate = true): void {
+    if (implicitRemoval && isDate && this.isDateTableColumn(target.col)) {
+      layer.removals.push({ kind: 'table', tableId: target.col.tableId });
+    }
+    const signature = JSON.stringify([target.col.tableId, target.col.column, isDate, setSignature(set)]);
+    (layer.dynamics ??= []).push({ col: target.col, isDate, set, signature });
+  }
+
   /** Menerjemahkan argumen filter CALCULATE ke lapisan konteks. */
-  private filterArgument(arg: Node, layer: ContextLayer): void {
+  private filterArgument(arg: Node, layer: ContextLayer, env: Env): void {
     if (arg.type === 'call' && (arg.name === 'ALL' || arg.name === 'REMOVEFILTERS')) {
       if (arg.args.length === 0) {
         layer.removals.push({ kind: 'all' });
@@ -682,26 +1166,171 @@ export class MeasureCompiler {
         layer.removals.push({ kind: 'table', tableId: table.id });
         return;
       }
-      const cols: ColRef[] = [];
-      let tableId: string | null = null;
-      for (const a of arg.args) {
+      layer.removals.push({ kind: 'columns', cols: this.sameTableColumns(arg) });
+      return;
+    }
+    if (arg.type === 'call' && arg.name === 'ALLEXCEPT') {
+      this.arity(arg, 2, Infinity);
+      const first = arg.args[0]!;
+      if (first.type !== 'table') throw new MeasureError('expectedTable', first.span, { name: arg.name });
+      const table = this.resolveTable(first.table, first.span);
+      const keep = arg.args.slice(1).map((a) => {
         if (a.type !== 'column') throw new MeasureError('expectedColumn', a.span, { name: arg.name });
-        const { table, column } = this.resolveColumn(a);
-        if (tableId && tableId !== table.id) throw new MeasureError('filterMultipleTables', arg.span);
-        tableId = table.id;
-        cols.push({ tableId: table.id, column });
+        const { table: t, column } = this.resolveColumn(a);
+        if (!this.graph.canReach(table.id, t.id)) {
+          throw new MeasureError('relatedNotReachable', a.span, { table: t.name, from: table.name });
+        }
+        return { tableId: t.id, column };
+      });
+      layer.removals.push({ kind: 'allExcept', tableId: table.id, keep });
+      return;
+    }
+    if (arg.type === 'call' && arg.name === 'ALLSELECTED') {
+      if (arg.args.length === 0) {
+        layer.removals.push({ kind: 'selected', scope: { kind: 'all' } });
+        return;
       }
-      layer.removals.push({ kind: 'columns', cols });
+      const first = arg.args[0]!;
+      if (first.type === 'table') {
+        if (arg.args.length > 1) throw new MeasureError('invalidFilterArgument', arg.span, { name: arg.name });
+        layer.removals.push({ kind: 'selected', scope: { kind: 'table', tableId: this.resolveTable(first.table, first.span).id } });
+        return;
+      }
+      layer.removals.push({ kind: 'selected', scope: { kind: 'columns', cols: this.sameTableColumns(arg) } });
       return;
     }
     if (arg.type === 'call' && arg.name === 'KEEPFILTERS') {
       if (arg.args.length !== 1) {
         throw new MeasureError('wrongArgCount', arg.span, { name: arg.name, min: 1, max: 1, found: arg.args.length });
       }
-      layer.filters.push(this.booleanFilter(arg.args[0]!, true));
+      const inner = arg.args[0]!;
+      // FILTER sudah mempertahankan filter yang ada; KEEPFILTERS(FILTER(…)) setara dengannya.
+      if (inner.type === 'call' && inner.name === 'FILTER') {
+        this.filterArgument(inner, layer, env);
+        return;
+      }
+      if (inner.type === 'call' && (TIME_TABLE_FUNCTIONS.has(inner.name) || TABLE_ONLY_FUNCTIONS.has(inner.name) || inner.name === 'VALUES')) {
+        throw new MeasureError('invalidFilterArgument', inner.span, { name: `KEEPFILTERS(${inner.name})` });
+      }
+      layer.filters.push(this.booleanFilter(inner, true));
       return;
     }
-    layer.filters.push(this.booleanFilter(arg, false));
+    if (arg.type === 'call' && arg.name === 'FILTER') {
+      this.arity(arg, 2, 2);
+      const scope = this.filterSource(arg.args[0]!, layer, env);
+      const cond = this.toBoolean(this.node(arg.args[1]!, { mode: 'row', tableId: scope.tableId, allowRelated: true }), arg.args[1]!.span);
+      if (scope.columns) {
+        const outside = cond.cols.find((c) => c.tableId !== scope.tableId || !scope.columns!.includes(c.column));
+        if (outside) {
+          throw new MeasureError('columnNotInRowContext', arg.args[1]!.span, {
+            column: columnRefText(this.graph.table(outside.tableId)?.name ?? '', outside.column),
+            table: scope.columns.map((c) => columnRefText(this.graph.table(scope.tableId)?.name ?? '', c)).join(', '),
+          });
+        }
+      }
+      layer.filters.push({
+        tableId: scope.tableId,
+        columns: [...new Set(cond.cols.filter((c) => c.tableId === scope.tableId).map((c) => c.column))],
+        predicate: cond,
+        keep: true,
+        ...(scope.table ? { tableFilter: true } : {}),
+        signature: JSON.stringify([scope.tableId, 'filter', cond.render(CANONICAL)]),
+      });
+      return;
+    }
+    if (arg.type === 'call' && (arg.name === 'VALUES' || arg.name === 'DISTINCT')) {
+      this.arity(arg, 1, 1);
+      const { table, column } = this.columnArg(arg, 0);
+      this.addDynamic(layer, { col: { tableId: table.id, column } }, { kind: 'visible' }, false, false);
+      return;
+    }
+    if (arg.type === 'call' && TIME_TABLE_FUNCTIONS.has(arg.name)) {
+      const dates = this.timeTable(arg, env);
+      this.addDynamic(layer, dates, dates.set);
+      return;
+    }
+    if (arg.type === 'table') {
+      // Tabel sebagai filter = baris yang terlihat di konteks luar (filter tabel diperluas dipertahankan).
+      const table = this.resolveTable(arg.table, arg.span);
+      (layer.retains ??= []).push(table.id);
+      return;
+    }
+    const spec = this.booleanFilter(arg, false);
+    // Filter pada kolom tanggal tabel tanggal menghapus filter lain pada tabel tanggal (DAX).
+    if (spec.columns.some((c) => this.isDateTableColumn({ tableId: spec.tableId, column: c }))) {
+      layer.removals.push({ kind: 'table', tableId: spec.tableId });
+    }
+    layer.filters.push(spec);
+  }
+
+  /** Kolom-kolom argumen ALL/ALLSELECTED yang harus berasal dari satu tabel. */
+  private sameTableColumns(arg: NodeOf<'call'>): ColRef[] {
+    const cols: ColRef[] = [];
+    let tableId: string | null = null;
+    for (const a of arg.args) {
+      if (a.type !== 'column') throw new MeasureError('expectedColumn', a.span, { name: arg.name });
+      const { table, column } = this.resolveColumn(a);
+      if (tableId && tableId !== table.id) throw new MeasureError('filterMultipleTables', arg.span);
+      tableId = table.id;
+      cols.push({ tableId: table.id, column });
+    }
+    return cols;
+  }
+
+  /**
+   * Sumber FILTER sebagai argumen CALCULATE. Mengembalikan tabel konteks baris kondisi dan,
+   * untuk sumber berupa kolom, kolom yang boleh dirujuk kondisi.
+   */
+  private filterSource(src: Node, layer: ContextLayer, env: Env): { tableId: string; columns?: string[]; table?: boolean } {
+    if (src.type === 'table') {
+      const table = this.resolveTable(src.table, src.span);
+      (layer.retains ??= []).push(table.id);
+      return { tableId: table.id, table: true };
+    }
+    if (src.type === 'call' && (src.name === 'ALL' || src.name === 'REMOVEFILTERS') && src.args.length > 0) {
+      const first = src.args[0]!;
+      if (first.type === 'table') {
+        if (src.args.length > 1) throw new MeasureError('invalidFilterArgument', src.span, { name: src.name });
+        const table = this.resolveTable(first.table, first.span);
+        layer.removals.push({ kind: 'table', tableId: table.id });
+        return { tableId: table.id, table: true };
+      }
+      const cols = this.sameTableColumns(src);
+      layer.removals.push({ kind: 'columns', cols });
+      return { tableId: cols[0]!.tableId, columns: cols.map((c) => c.column) };
+    }
+    if (src.type === 'call' && (src.name === 'VALUES' || src.name === 'DISTINCT')) {
+      this.arity(src, 1, 1);
+      const { table, column } = this.columnArg(src, 0);
+      this.addDynamic(layer, { col: { tableId: table.id, column } }, { kind: 'visible' }, false, false);
+      return { tableId: table.id, columns: [column] };
+    }
+    if (src.type === 'call' && TIME_TABLE_FUNCTIONS.has(src.name)) {
+      const dates = this.timeTable(src, env);
+      this.addDynamic(layer, dates, dates.set);
+      return { tableId: dates.col.tableId, columns: [dates.col.column] };
+    }
+    if (src.type === 'call' && src.name === 'FILTER') {
+      this.arity(src, 2, 2);
+      // FILTER bertingkat: kondisi dalam ditambahkan sebagai filter tersendiri (irisan).
+      this.filterArgument(src, layer, env);
+      const inner = src.args[0]!;
+      if (inner.type === 'table') return { tableId: this.resolveTable(inner.table, inner.span).id, table: true };
+      return this.filterSourceShape(inner);
+    }
+    throw new MeasureError('invalidFilterArgument', src.span, { name: 'FILTER' });
+  }
+
+  /** Bentuk sumber FILTER tanpa menambah efek ke lapisan (untuk FILTER bertingkat). */
+  private filterSourceShape(src: Node): { tableId: string; columns?: string[]; table?: boolean } {
+    if (src.type === 'table') return { tableId: this.resolveTable(src.table, src.span).id, table: true };
+    if (src.type === 'call' && src.args[0]?.type === 'table') return { tableId: this.resolveTable(src.args[0].table, src.args[0].span).id, table: true };
+    if (src.type === 'call' && src.args[0]?.type === 'column') {
+      const { table, column } = this.resolveColumn(src.args[0]);
+      return { tableId: table.id, columns: [column] };
+    }
+    if (src.type === 'call' && src.name === 'FILTER' && src.args[0]) return this.filterSourceShape(src.args[0]);
+    throw new MeasureError('invalidFilterArgument', src.span, { name: 'FILTER' });
   }
 
   private booleanFilter(arg: Node, keep: boolean): FilterSpec {
@@ -915,6 +1544,29 @@ export class MeasureCompiler {
         const fn = name.toLowerCase();
         return { type: 'number', cols: a.cols, render: (r) => `${fn}(CAST(${a.render(r)} AS DATE))` };
       }
+      case 'EOMONTH':
+      case 'EDATE': {
+        this.arity(node, 2, 2);
+        const f = args();
+        const d = this.requireDate(f[0]!, node.args[0]!.span);
+        const m = num(1, f);
+        const shifted = (r: Resolver) => `CAST(CAST(${d.render(r)} AS DATE) + to_months(CAST(trunc(${m.render(r)}) AS INTEGER)) AS DATE)`;
+        // Penjumlahan bulan DuckDB menjepit ke akhir bulan (31 Jan + 1 bulan = 29 Feb), sama dengan DAX.
+        return { type: 'date', cols: mergeCols(...f), render: (r) => (name === 'EOMONTH' ? `last_day(${shifted(r)})` : shifted(r)) };
+      }
+      case 'DATEDIFF': {
+        this.arity(node, 3, 3);
+        const f = node.args.slice(0, 2).map((a) => this.node(a, env));
+        const a = this.requireDate(f[0]!, node.args[0]!.span);
+        const b = this.requireDate(f[1]!, node.args[1]!.span);
+        const interval = this.intervalArg(node.args[2]!, name);
+        // Jumlah batas interval yang dilewati (DAX dan DuckDB sama-sama menghitung batas, bukan durasi penuh).
+        return {
+          type: 'number',
+          cols: mergeCols(a, b),
+          render: (r) => `datediff('${interval}', CAST(${a.render(r)} AS DATE), CAST(${b.render(r)} AS DATE))`,
+        };
+      }
       case 'DATE': {
         this.arity(node, 3, 3);
         const f = args();
@@ -996,26 +1648,27 @@ export class MeasureCompiler {
   }
 }
 
-/** SQL agregasi untuk sebuah atom dengan ekspresi nilai yang sudah dirender. */
-export function aggregateSql(agg: AggKind, value: string | null): string {
+/** SQL agregasi untuk sebuah atom dengan ekspresi nilai (dan kondisi baris FILTER) yang sudah dirender. */
+export function aggregateSql(agg: AggKind, value: string | null, filter?: string): string {
+  const f = filter ? ` FILTER (WHERE ${filter})` : '';
   switch (agg) {
     case 'sum':
-      return `SUM(${value})`;
+      return `SUM(${value})${f}`;
     case 'avg':
-      return `AVG(${value})`;
+      return `AVG(${value})${f}`;
     case 'min':
-      return `MIN(${value})`;
+      return `MIN(${value})${f}`;
     case 'max':
-      return `MAX(${value})`;
+      return `MAX(${value})${f}`;
     // Hitungan nol diperlakukan sebagai BLANK, sama seperti DAX.
     case 'count':
-      return `NULLIF(COUNT(${value}), 0)`;
+      return `NULLIF(COUNT(${value})${f}, 0)`;
     case 'countrows':
-      return 'NULLIF(COUNT(*), 0)';
+      return `NULLIF(COUNT(*)${f}, 0)`;
     case 'distinctcount':
       // DISTINCTCOUNT di DAX menghitung BLANK sebagai satu nilai tersendiri.
-      return `NULLIF(COUNT(DISTINCT ${value}) + MAX(CASE WHEN ${value} IS NULL THEN 1 ELSE 0 END), 0)`;
+      return `NULLIF(COUNT(DISTINCT ${value})${f} + COALESCE(MAX(CASE WHEN ${value} IS NULL THEN 1 ELSE 0 END)${f}, 0), 0)`;
     case 'distinctcountnoblank':
-      return `NULLIF(COUNT(DISTINCT ${value}), 0)`;
+      return `NULLIF(COUNT(DISTINCT ${value})${f}, 0)`;
   }
 }

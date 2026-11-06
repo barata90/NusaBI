@@ -233,7 +233,8 @@ export const en: Dictionary = {
   'measureError.circularReference': 'Circular reference through measure [{name}].',
   'measureError.aggregateInRowContext':
     '{name} cannot be used inside a row expression (the second argument of an iterator or a CALCULATE filter).',
-  'measureError.measureInRowContext': 'Measure [{name}] cannot be used inside a row expression.',
+  'measureError.measureInRowContext':
+    'Measure [{name}] cannot be used inside a row expression (iterator, FILTER, or calculated column): context transition is not supported yet.',
   'measureError.columnOutsideRowContext': 'Column {column} must be wrapped in an aggregation, for example SUM({column}).',
   'measureError.columnNotInRowContext':
     'Column {column} is not part of table {table} being iterated. Use RELATED() for dimension columns.',
@@ -246,6 +247,20 @@ export const en: Dictionary = {
   'measureError.switchArgs': 'SWITCH arguments are incomplete.',
   'measureError.incompatibleTypes': 'Values of type {left} and {right} cannot be compared.',
   'measureError.referencedMeasureInvalid': 'The referenced measure [{name}] contains an error.',
+  'measureError.tiNeedsDateColumn': '{name} needs a date column; {column} is not a date column.',
+  'measureError.tiConstantRequired': 'The number of intervals in {name} must be a constant integer, for example -1.',
+  'measureError.tiInvalidInterval': 'The interval in {name} must be one of: {allowed}.',
+  'measureError.tiInvalidYearEnd': 'The year-end date must be month-day text, for example "06-30" or "6/30".',
+  'measureError.tiAnchorUnsupported':
+    'The date bounds of {name} can only be constants or MIN/MAX/FIRSTDATE/LASTDATE of {column} (optionally wrapped in EOMONTH, EDATE, DATE, or ± days).',
+  'measureError.tableFunctionAsValue':
+    '{name} returns a table of dates. Use it as a CALCULATE filter, inside COUNTROWS, or wrap it in FIRSTDATE/LASTDATE.',
+  'measureError.iteratorTableUnsupported':
+    '{name} over {table}(…) needs context transition, which is not supported yet. Use a table name, ALL(Table), or FILTER(Table, condition).',
+  'measureError.tableFilterOnDimension':
+    'FILTER over table {table} cannot filter an aggregation on table {home} yet. Use a column filter, e.g. CALCULATE(…, {home}[column] = value).',
+  'measureError.multipleValues':
+    'VALUES returned more than one value where a single value is expected. Use SELECTEDVALUE or an aggregation.',
 
   'plan.noCommonTable': 'No table connects {tables}. Add a measure or a relationship.',
   'plan.unknownTable': 'A table used by this visual was not found.',

@@ -42,7 +42,16 @@ export type MeasureErrorCode =
   | 'listOutsideIn'
   | 'switchArgs'
   | 'incompatibleTypes'
-  | 'referencedMeasureInvalid';
+  | 'referencedMeasureInvalid'
+  // Sub-fase 2B: time intelligence dan fungsi konteks filter
+  | 'tiNeedsDateColumn'
+  | 'tiConstantRequired'
+  | 'tiInvalidInterval'
+  | 'tiInvalidYearEnd'
+  | 'tiAnchorUnsupported'
+  | 'tableFunctionAsValue'
+  | 'iteratorTableUnsupported'
+  | 'tableFilterOnDimension';
 
 export class MeasureError extends Error {
   readonly code: MeasureErrorCode;

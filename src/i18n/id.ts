@@ -232,7 +232,8 @@ export const id = {
   'measureError.circularReference': 'Referensi melingkar melalui measure [{name}].',
   'measureError.aggregateInRowContext':
     '{name} tidak dapat dipakai di dalam ekspresi baris (argumen kedua iterator atau filter CALCULATE).',
-  'measureError.measureInRowContext': 'Measure [{name}] tidak dapat dipakai di dalam ekspresi baris.',
+  'measureError.measureInRowContext':
+    'Measure [{name}] tidak dapat dipakai di dalam ekspresi baris (iterator, FILTER, atau kolom kalkulasi): context transition belum didukung.',
   'measureError.columnOutsideRowContext': 'Kolom {column} harus dibungkus agregasi, misalnya SUM({column}).',
   'measureError.columnNotInRowContext':
     'Kolom {column} bukan bagian dari tabel {table} yang sedang diiterasi. Gunakan RELATED() untuk kolom dimensi.',
@@ -245,6 +246,20 @@ export const id = {
   'measureError.switchArgs': 'Argumen SWITCH tidak lengkap.',
   'measureError.incompatibleTypes': 'Nilai bertipe {left} dan {right} tidak dapat dibandingkan.',
   'measureError.referencedMeasureInvalid': 'Measure [{name}] yang dirujuk berisi galat.',
+  'measureError.tiNeedsDateColumn': '{name} membutuhkan kolom bertipe tanggal; {column} bukan kolom tanggal.',
+  'measureError.tiConstantRequired': 'Jumlah interval pada {name} harus berupa bilangan bulat tetap, misalnya -1.',
+  'measureError.tiInvalidInterval': 'Interval pada {name} harus salah satu dari: {allowed}.',
+  'measureError.tiInvalidYearEnd': 'Tanggal akhir tahun harus berupa teks bulan-hari, misalnya "06-30" atau "6/30".',
+  'measureError.tiAnchorUnsupported':
+    'Batas tanggal {name} hanya boleh berupa konstanta atau MIN/MAX/FIRSTDATE/LASTDATE dari {column} (boleh diolah dengan EOMONTH, EDATE, DATE, atau ± hari).',
+  'measureError.tableFunctionAsValue':
+    '{name} menghasilkan tabel tanggal. Gunakan sebagai filter CALCULATE, di dalam COUNTROWS, atau bungkus dengan FIRSTDATE/LASTDATE.',
+  'measureError.iteratorTableUnsupported':
+    '{name} atas {table}(…) membutuhkan context transition yang belum didukung. Gunakan nama tabel, ALL(Tabel), atau FILTER(Tabel, kondisi).',
+  'measureError.tableFilterOnDimension':
+    'FILTER atas tabel {table} belum dapat memfilter agregasi pada tabel {home}. Gunakan filter kolom, mis. CALCULATE(…, {home}[kolom] = nilai).',
+  'measureError.multipleValues':
+    'VALUES menghasilkan lebih dari satu nilai di tempat yang membutuhkan satu nilai. Gunakan SELECTEDVALUE atau agregasi.',
 
   'plan.noCommonTable': 'Tidak ada tabel yang menghubungkan {tables}. Tambahkan measure atau relasi.',
   'plan.unknownTable': 'Tabel yang dipakai visual ini tidak ditemukan.',

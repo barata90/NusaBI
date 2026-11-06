@@ -1,4 +1,5 @@
 import { ImportError } from '../engine/import/importer';
+import { MULTIPLE_VALUES_ERROR } from '../engine/measure/compiler';
 import { MeasureError, type MeasureErrorCode } from '../engine/measure/errors';
 import { TransformError } from '../engine/transform/errors';
 import { isMessageKey, type TFunction } from '../i18n';
@@ -56,6 +57,10 @@ export function describeError(e: unknown, t: TFunction): string {
         return t('import.unsupported', { file: e.detail });
     }
   }
-  if (e instanceof Error) return e.message;
+  if (e instanceof Error) {
+    // VALUES sebagai nilai tunggal dengan banyak nilai memicu error() di SQL (lihat kompilator measure).
+    if (e.message.includes(MULTIPLE_VALUES_ERROR)) return t('measureError.multipleValues');
+    return e.message;
+  }
   return String(e);
 }

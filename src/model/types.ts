@@ -80,6 +80,11 @@ export interface TableMeta {
   /** Skema data mentah (dipakai saat data belum dimuat dan untuk validasi). */
   rawColumns?: ColumnMeta[];
   stepIssues?: StepIssue[];
+  /**
+   * Penanda tabel tanggal (seperti "Mark as date table" di Power BI): kolom tanggal yang unik,
+   * tanpa BLANK, dan kontinu. Filter pada kolom ini menghapus filter lain pada tabel tanggal.
+   */
+  dateTable?: { column: string };
 }
 
 /**

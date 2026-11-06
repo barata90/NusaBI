@@ -5,7 +5,10 @@ import {
   type ColRef,
   type CompiledMeasure,
   type ContextLayer,
+  type DynamicFilter,
+  type Removal,
   type Resolver,
+  type Scope,
 } from '../engine/measure/compiler';
 import { quoteIdent } from '../engine/sql';
 import {
@@ -16,6 +19,7 @@ import {
   type ColumnFilter,
   type FieldTarget,
 } from './filters';
+import { renderSet } from './dateSets';
 import type { ModelGraph } from './graph';
 import type { DataType, TableMeta } from './types';
 
@@ -82,12 +86,45 @@ interface CtxFilter {
   signature: string;
 }
 
+/**
+ * Filter dinamis yang aktif: kolom `spec.col` dibatasi pada himpunan yang dihitung dari
+ * konteks `base` (konteks di luar lapisan CALCULATE yang menambahkannya).
+ */
+interface CtxDyn {
+  spec: DynamicFilter;
+  base: CtxState;
+  signature: string;
+}
+
+/** Konteks filter efektif sebuah atom: kunci visual, filter statis, dan filter dinamis. */
+interface CtxState {
+  keys: CtxKey[];
+  filters: CtxFilter[];
+  dyns: CtxDyn[];
+}
+
 interface AtomGroup {
   name: string;
   homeTableId: string;
-  keys: CtxKey[];
-  filters: CtxFilter[];
+  state: CtxState;
   atoms: Atom[];
+  /** Indeks kunci visual yang dihasilkan CTE grup (langsung + dibawa himpunan dinamis). */
+  outKeys: number[];
+}
+
+/** Status per pemanggilan plan(): CTE himpunan dinamis yang sudah dibuat. */
+interface PlanCtx {
+  ctes: string[];
+  sets: Map<string, { name: string; anchor: number[] }>;
+}
+
+/** Hasil penyusunan FROM … JOIN … WHERE untuk tabel rumah dalam sebuah konteks. */
+interface Relation {
+  from: string;
+  where: string[];
+  /** Ekspresi SQL per indeks kunci visual yang dihasilkan relasi ini. */
+  keyExprs: Map<number, string>;
+  resolver: Resolver;
 }
 
 export class QueryPlanner {
@@ -124,47 +161,107 @@ export class QueryPlanner {
       });
   }
 
-  /** Menerapkan lapisan CALCULATE (luar → dalam) pada kunci dan filter visual. */
-  private applyLayers(keys: CtxKey[], filters: CtxFilter[], layers: ContextLayer[]): { keys: CtxKey[]; filters: CtxFilter[] } {
-    let k = keys;
-    let f = filters;
-    const touches = (tableId: string, columns: string[]) => (tId: string, cols: string[]) =>
-      tId === tableId && cols.some((c) => columns.includes(c));
+  private stateSignature(s: CtxState): string {
+    return JSON.stringify([s.keys.map((k) => k.index), s.filters.map((f) => f.signature).sort(), s.dyns.map((d) => d.signature).sort()]);
+  }
+
+  /** Predikat "terkena" sebuah penghapusan filter untuk kunci, filter statis, dan filter dinamis. */
+  private hitOf(removal: Removal | Scope): {
+    key: (k: CtxKey) => boolean;
+    filter: (f: CtxFilter) => boolean;
+    dyn: (d: CtxDyn) => boolean;
+  } {
+    const colMatch = (cols: ColRef[]) => (tableId: string, column: string) => cols.some((c) => c.tableId === tableId && c.column === column);
+    switch (removal.kind) {
+      case 'all':
+        return { key: () => true, filter: () => true, dyn: () => true };
+      case 'table': {
+        const exp = this.graph.expanded(removal.tableId);
+        return { key: (k) => exp.has(k.target.tableId), filter: (f) => exp.has(f.tableId), dyn: (d) => exp.has(d.spec.col.tableId) };
+      }
+      case 'columns': {
+        const m = colMatch(removal.cols);
+        return {
+          key: (k) => m(k.target.tableId, k.target.column),
+          filter: (f) => f.columns.some((c) => m(f.tableId, c)),
+          dyn: (d) => m(d.spec.col.tableId, d.spec.col.column),
+        };
+      }
+      case 'allExcept': {
+        const exp = this.graph.expanded(removal.tableId);
+        const kept = colMatch(removal.keep);
+        return {
+          key: (k) => exp.has(k.target.tableId) && !kept(k.target.tableId, k.target.column),
+          filter: (f) => exp.has(f.tableId) && !(f.columns.length > 0 && f.columns.every((c) => kept(f.tableId, c))),
+          dyn: (d) => exp.has(d.spec.col.tableId) && !kept(d.spec.col.tableId, d.spec.col.column),
+        };
+      }
+      case 'selected':
+        return this.hitOf(removal.scope);
+    }
+  }
+
+  private remove(s: CtxState, removal: Removal | Scope): CtxState {
+    const hit = this.hitOf(removal);
+    return { keys: s.keys.filter((k) => !hit.key(k)), filters: s.filters.filter((f) => !hit.filter(f)), dyns: s.dyns.filter((d) => !hit.dyn(d)) };
+  }
+
+  /**
+   * Menerapkan lapisan CALCULATE (luar → dalam). Dalam satu lapisan, semua argumen filter
+   * dievaluasi di konteks luar lapisan: penghapusan (ALL, ALLEXCEPT, ALLSELECTED, dan penghapusan
+   * implisit filter yang ditimpa) diterapkan lebih dulu, lalu konteks yang dipertahankan FILTER(T, …)
+   * dipulihkan, lalu semua filter lapisan ditambahkan (diiriskan satu sama lain).
+   */
+  private applyLayers(initial: CtxState, layers: ContextLayer[], outer: CtxFilter[]): CtxState {
+    let s = initial;
     for (const layer of layers) {
+      const pre = s;
       for (const removal of layer.removals) {
-        if (removal.kind === 'all') {
-          k = [];
-          f = [];
-        } else if (removal.kind === 'table') {
-          const expanded = this.graph.expanded(removal.tableId);
-          k = k.filter((x) => !expanded.has(x.target.tableId));
-          f = f.filter((x) => !expanded.has(x.tableId));
-        } else {
-          const hit = (tId: string, cols: string[]) =>
-            removal.cols.some((rc) => rc.tableId === tId && cols.includes(rc.column));
-          k = k.filter((x) => !hit(x.target.tableId, [x.target.column]));
-          f = f.filter((x) => !hit(x.tableId, x.columns));
+        s = this.remove(s, removal);
+        if (removal.kind === 'selected') {
+          // Pulihkan filter tingkat laporan (slicer, cross-filter, drill) di dalam cakupan.
+          const hit = this.hitOf(removal.scope);
+          const restore = outer.filter((f) => hit.filter(f) && !s.filters.some((x) => x.signature === f.signature));
+          s = { ...s, filters: [...s.filters, ...restore] };
         }
       }
       for (const spec of layer.filters) {
-        if (!spec.keep) {
-          const hit = touches(spec.tableId, spec.columns);
-          k = k.filter((x) => !hit(x.target.tableId, [x.target.column]));
-          f = f.filter((x) => !hit(x.tableId, x.columns));
-        }
-        f = [
-          ...f,
-          {
-            tableId: spec.tableId,
-            columns: spec.columns,
-            cols: spec.predicate.cols,
-            render: spec.predicate.render,
-            signature: spec.signature,
-          },
-        ];
+        if (!spec.keep) s = this.remove(s, { kind: 'columns', cols: spec.columns.map((column) => ({ tableId: spec.tableId, column })) });
       }
+      for (const dyn of layer.dynamics ?? []) s = this.remove(s, { kind: 'columns', cols: [dyn.col] });
+      for (const tableId of layer.retains ?? []) {
+        const hit = this.hitOf({ kind: 'table', tableId });
+        s = {
+          keys: [...s.keys, ...pre.keys.filter((k) => hit.key(k) && !s.keys.includes(k))],
+          filters: [...s.filters, ...pre.filters.filter((f) => hit.filter(f) && !s.filters.includes(f))],
+          dyns: [...s.dyns, ...pre.dyns.filter((d) => hit.dyn(d) && !s.dyns.includes(d))],
+        };
+      }
+      const added: CtxFilter[] = layer.filters.map((spec) => ({
+        tableId: spec.tableId,
+        columns: spec.columns,
+        cols: spec.predicate.cols,
+        render: spec.predicate.render,
+        signature: spec.signature,
+      }));
+      const dyns: CtxDyn[] = (layer.dynamics ?? []).map((spec) => ({
+        spec,
+        base: pre,
+        signature: JSON.stringify([spec.signature, this.stateSignature(pre)]),
+      }));
+      s = { keys: s.keys, filters: [...s.filters, ...added], dyns: [...s.dyns, ...dyns] };
     }
-    return { keys: k, filters: f };
+    return s;
+  }
+
+  /** Konteks yang relevan bagi tabel rumah: hanya yang dapat dicapai (filter mengalir one → many). */
+  private restrict(s: CtxState, homeTableId: string): CtxState {
+    const reach = this.graph.reachable(homeTableId);
+    return {
+      keys: s.keys.filter((k) => reach.has(k.target.tableId)),
+      filters: s.filters.filter((f) => reach.has(f.tableId)),
+      dyns: s.dyns.filter((d) => reach.has(d.spec.col.tableId)),
+    };
   }
 
   /**
@@ -202,6 +299,68 @@ export class QueryPlanner {
     return { from: [`${quoteIdent(home.sqlName)} AS t0`, ...joins].join('\n  '), resolver };
   }
 
+  /**
+   * FROM … JOIN … WHERE untuk tabel rumah dalam konteks `state` (sudah dibatasi pada tabel yang
+   * terjangkau). Setiap filter dinamis di-JOIN sebagai relasi (k…, v): kolomnya harus bernilai v,
+   * dan kunci yang ikut menentukan himpunan dicocokkan atau dibawa sebagai kunci keluaran.
+   */
+  private relation(homeTableId: string, state: CtxState, pc: PlanCtx, extraCols: ColRef[] = []): Relation {
+    const needed = new Set<string>();
+    for (const k of state.keys) needed.add(k.target.tableId);
+    for (const f of state.filters) f.cols.forEach((c) => needed.add(c.tableId));
+    for (const d of state.dyns) needed.add(d.spec.col.tableId);
+    for (const c of extraCols) needed.add(c.tableId);
+    const { from, resolver } = this.fromClause(homeTableId, needed);
+    const keyExprs = new Map<number, string>();
+    const direct = new Set<number>();
+    for (const k of state.keys) {
+      keyExprs.set(k.index, targetExpr(k.target, resolver.col({ tableId: k.target.tableId, column: k.target.column })));
+      direct.add(k.index);
+    }
+    const joins: string[] = [];
+    state.dyns.forEach((d, i) => {
+      const set = this.setCte(d, pc);
+      const x = `x${i}`;
+      const colSql = resolver.col(d.spec.col);
+      const on = [d.spec.isDate ? `CAST(${colSql} AS DATE) = ${x}.v` : `${colSql} IS NOT DISTINCT FROM ${x}.v`];
+      for (const index of set.anchor) {
+        const known = keyExprs.get(index);
+        if (known !== undefined) on.push(`${x}.k${index} IS NOT DISTINCT FROM ${known}`);
+        else keyExprs.set(index, `${x}.k${index}`);
+      }
+      joins.push(`JOIN ${set.name} AS ${x} ON ${on.join(' AND ')}`);
+    });
+    return {
+      from: [from, ...joins].join('\n  '),
+      where: state.filters.map((f) => f.render(resolver)),
+      keyExprs: new Map([...keyExprs].sort((a, b) => a[0] - b[0])),
+      resolver,
+    };
+  }
+
+  /** CTE relasi himpunan (k…, v) untuk filter dinamis; dibuat sekali per tanda tangan. */
+  private setCte(d: CtxDyn, pc: PlanCtx): { name: string; anchor: number[] } {
+    const existing = pc.sets.get(d.signature);
+    if (existing) return existing;
+    const col = d.spec.col;
+    const table = this.table(col.tableId);
+    // Nilai yang terlihat: kolom pada tabelnya sendiri di konteks luar lapisan.
+    const base = this.relation(col.tableId, this.restrict(d.base, col.tableId), pc);
+    const anchor = [...base.keyExprs.keys()];
+    const colSql = base.resolver.col(col);
+    const value = d.spec.isDate ? `CAST(${colSql} AS DATE)` : colSql;
+    const where = [...base.where, ...(d.spec.isDate ? [`${colSql} IS NOT NULL`] : [])];
+    const keySelect = anchor.map((i) => `${base.keyExprs.get(i)} AS k${i}`);
+    const visible = `SELECT DISTINCT ${[...keySelect, `${value} AS v`].join(', ')}\n  FROM ${base.from}${where.length ? `\n  WHERE ${where.join('\n    AND ')}` : ''}`;
+    const all = `SELECT DISTINCT CAST(${quoteIdent(col.column)} AS DATE) AS v FROM ${quoteIdent(table.sqlName)} WHERE ${quoteIdent(col.column)} IS NOT NULL`;
+    const sql = d.spec.isDate ? renderSet(d.spec.set, { visible, all, keys: anchor.map((i) => `k${i}`) }) : visible;
+    const name = `s${pc.sets.size}`;
+    pc.ctes.push(`${name} AS (\n${sql}\n)`);
+    const entry = { name, anchor };
+    pc.sets.set(d.signature, entry);
+    return entry;
+  }
+
   plan(req: PlanRequest): PlannedQuery {
     req.keys.forEach((k) => this.checkTarget(k));
     const keyColumns = req.keys.map((_, i) => `k${i}`);
@@ -219,28 +378,26 @@ export class QueryPlanner {
     const atomLocation = new Map<string, { group: AtomGroup; column: string }>();
     const allAtoms = new Map<string, Atom>();
     for (const m of req.measures) for (const a of m.atoms) allAtoms.set(a.id, a);
+    const initial: CtxState = { keys: visualKeys, filters: outer, dyns: [] };
 
     for (const atom of allAtoms.values()) {
-      const eff = this.applyLayers(visualKeys, outer, atom.layers);
-      const reach = this.graph.reachable(atom.homeTableId);
-      const keys = eff.keys.filter((k) => reach.has(k.target.tableId));
-      const filters = eff.filters.filter((f) => reach.has(f.tableId));
-      const signature = JSON.stringify([
-        atom.homeTableId,
-        keys.map((k) => k.index),
-        filters.map((f) => f.signature).sort(),
-      ]);
+      const state = this.restrict(this.applyLayers(initial, atom.layers, outer), atom.homeTableId);
+      const signature = JSON.stringify([atom.homeTableId, this.stateSignature(state)]);
       let group = groups.get(signature);
       if (!group) {
-        group = { name: `g${groups.size}`, homeTableId: atom.homeTableId, keys, filters, atoms: [] };
+        group = { name: `g${groups.size}`, homeTableId: atom.homeTableId, state, atoms: [], outKeys: [] };
         groups.set(signature, group);
       }
       group.atoms.push(atom);
       atomLocation.set(atom.id, { group, column: `a${group.atoms.length - 1}` });
     }
 
-    const ctes: string[] = [];
-    for (const group of groups.values()) ctes.push(`${group.name} AS (\n${this.groupSql(group)}\n)`);
+    const pc: PlanCtx = { ctes: [], sets: new Map() };
+    for (const group of groups.values()) {
+      const sql = this.groupSql(group, pc);
+      pc.ctes.push(`${group.name} AS (\n${sql}\n)`);
+    }
+    const ctes = pc.ctes;
 
     const finalResolver: Resolver = {
       col: () => {
@@ -271,12 +428,14 @@ export class QueryPlanner {
       // Measure tanpa atom (mis. konstanta) memakai domain seluruh kunci.
       const sourcesForKeys: Array<AtomGroup | null> = groupList.length ? groupList : [null];
       for (const group of sourcesForKeys) {
-        const present = new Set((group?.keys ?? []).map((k) => k.index));
+        const present = new Set(group?.outKeys ?? []);
         const missing = visualKeys.filter((k) => !present.has(k.index));
-        const sources: string[] = group ? [group.name] : [];
         const columnSource = new Map<number, string>();
-        for (const k of group?.keys ?? []) columnSource.set(k.index, group!.name);
-        // Domain kunci yang hilang dikelompokkan per tabel asal kolomnya.
+        for (const index of group?.outKeys ?? []) columnSource.set(index, group!.name);
+        const from: string[] = group ? [group.name] : [];
+        // Domain kunci yang hilang dikelompokkan per tabel asal kolomnya. Bila grup sudah membawa
+        // kunci lain dari tabel yang sama, domain disusun dari kombinasi yang ada di tabel itu dan
+        // dicocokkan pada kunci tersebut (auto-exist), sehingga tidak muncul kombinasi fiktif.
         const byTable = new Map<string, CtxKey[]>();
         for (const k of missing) {
           const list = byTable.get(k.target.tableId) ?? [];
@@ -284,25 +443,31 @@ export class QueryPlanner {
           byTable.set(k.target.tableId, list);
         }
         for (const [tableId, keys] of byTable) {
-          const domainSig = JSON.stringify([tableId, keys.map((k) => k.index)]);
+          const linked = group ? visualKeys.filter((k) => present.has(k.index) && k.target.tableId === tableId) : [];
+          const domainKeys = [...linked, ...keys].sort((a, b) => a.index - b.index);
+          const domainSig = JSON.stringify([tableId, domainKeys.map((k) => k.index)]);
           let domainName = domainCache.get(domainSig);
           if (!domainName) {
             domainName = `d${domainCache.size}`;
             domainCache.set(domainSig, domainName);
-            ctes.push(`${domainName} AS (\n${this.domainSql(tableId, keys, outer)}\n)`);
+            ctes.push(`${domainName} AS (\n${this.domainSql(tableId, domainKeys, outer)}\n)`);
           }
-          sources.push(domainName);
           for (const k of keys) columnSource.set(k.index, domainName);
+          if (!from.length) from.push(domainName);
+          else if (linked.length) {
+            const on = linked.map((k) => `${domainName}.${quoteIdent(keyColumns[k.index]!)} IS NOT DISTINCT FROM ${group!.name}.${quoteIdent(keyColumns[k.index]!)}`);
+            from.push(`LEFT JOIN ${domainName} ON ${on.join(' AND ')}`);
+          } else from.push(`CROSS JOIN ${domainName}`);
         }
         const cols = visualKeys.map((k) => `${columnSource.get(k.index)}.${quoteIdent(keyColumns[k.index]!)}`);
-        keyParts.push(`SELECT ${cols.join(', ')} FROM ${sources.join(' CROSS JOIN ')}`);
+        keyParts.push(`SELECT ${cols.join(', ')} FROM ${from.join(' ')}`);
       }
       ctes.push(`keys AS (\n${keyParts.join('\nUNION\n')}\n)`);
 
       const joins = groupList.map((g) => {
-        if (g.keys.length === 0) return `LEFT JOIN ${g.name} ON TRUE`;
-        const on = g.keys
-          .map((k) => `keys.${quoteIdent(keyColumns[k.index]!)} IS NOT DISTINCT FROM ${g.name}.${quoteIdent(keyColumns[k.index]!)}`)
+        if (g.outKeys.length === 0) return `LEFT JOIN ${g.name} ON TRUE`;
+        const on = g.outKeys
+          .map((index) => `keys.${quoteIdent(keyColumns[index]!)} IS NOT DISTINCT FROM ${g.name}.${quoteIdent(keyColumns[index]!)}`)
           .join(' AND ');
         return `LEFT JOIN ${g.name} ON ${on}`;
       });
@@ -319,21 +484,23 @@ export class QueryPlanner {
     return { sql, keyColumns, measureColumns, keyTypes };
   }
 
-  private groupSql(group: AtomGroup): string {
-    const needed = new Set<string>();
-    for (const k of group.keys) needed.add(k.target.tableId);
-    for (const f of group.filters) f.cols.forEach((c) => needed.add(c.tableId));
-    for (const a of group.atoms) a.value?.cols.forEach((c) => needed.add(c.tableId));
-    const { from, resolver } = this.fromClause(group.homeTableId, needed);
-    const select: string[] = group.keys.map(
-      (k) => `${targetExpr(k.target, resolver.col({ tableId: k.target.tableId, column: k.target.column }))} AS ${quoteIdent(`k${k.index}`)}`,
-    );
+  private groupSql(group: AtomGroup, pc: PlanCtx): string {
+    const extra: ColRef[] = [];
+    for (const a of group.atoms) {
+      a.value?.cols.forEach((c) => extra.push(c));
+      a.rowFilter?.cols.forEach((c) => extra.push(c));
+    }
+    const rel = this.relation(group.homeTableId, group.state, pc, extra);
+    group.outKeys = [...rel.keyExprs.keys()];
+    const select: string[] = [...rel.keyExprs].map(([index, expr]) => `${expr} AS ${quoteIdent(`k${index}`)}`);
     group.atoms.forEach((a, i) => {
-      select.push(`${aggregateSql(a.agg, a.value ? a.value.render(resolver) : null)} AS ${quoteIdent(`a${i}`)}`);
+      const value = a.value ? a.value.render(rel.resolver) : null;
+      const filter = a.rowFilter ? a.rowFilter.render(rel.resolver) : undefined;
+      select.push(`${aggregateSql(a.agg, value, filter)} AS ${quoteIdent(`a${i}`)}`);
     });
-    let sql = `  SELECT ${select.join(', ')}\n  FROM ${from}`;
-    if (group.filters.length) sql += `\n  WHERE ${group.filters.map((f) => f.render(resolver)).join('\n    AND ')}`;
-    if (group.keys.length) sql += `\n  GROUP BY ${group.keys.map((_, i) => i + 1).join(', ')}`;
+    let sql = `  SELECT ${select.join(', ')}\n  FROM ${rel.from}`;
+    if (rel.where.length) sql += `\n  WHERE ${rel.where.join('\n    AND ')}`;
+    if (group.outKeys.length) sql += `\n  GROUP BY ${group.outKeys.map((_, i) => i + 1).join(', ')}`;
     return sql;
   }
 
