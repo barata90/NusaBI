@@ -53,6 +53,29 @@ Dalam satu CALCULATE, penghapusan filter diterapkan lebih dulu, lalu filter bool
 
 `DIVIDE(a, b, [alternatif])`, `IF(kondisi, benar, [salah])`, `SWITCH(ekspr, nilai1, hasil1, ..., [lainnya])`, `SWITCH(TRUE(), kondisi1, hasil1, ...)`, `BLANK()`, `ISBLANK(x)`, `COALESCE(a, b, ...)`, `AND(a, b)`, `OR(a, b)`, `NOT(x)`, `ABS`, `ROUND(x, [d])`, `ROUNDUP`, `ROUNDDOWN`, `INT`, `SQRT`, `POWER`, `MOD`, `YEAR`, `QUARTER`, `MONTH`, `DAY`, `DATE(y, m, d)`, `CONCATENATE(a, b)`, `UPPER`, `LOWER`, `LEN`.
 
+Fungsi teks tambahan (Fase 2A, berguna terutama untuk kolom kalkulasi):
+
+| Fungsi | Keterangan |
+|---|---|
+| `LEFT(teks, [n])`, `RIGHT(teks, [n])` | `n` karakter pertama/terakhir (default 1). |
+| `MID(teks, mulai, n)` | `n` karakter mulai posisi `mulai` (berbasis 1, sama dengan DAX). |
+| `TRIM(teks)` | Membuang spasi di awal/akhir dan merapatkan spasi ganda di tengah, sama dengan DAX. |
+| `SUBSTITUTE(teks, lama, baru)` | Mengganti semua kemunculan `lama`. |
+| `VALUE(teks)` | Mengubah teks menjadi angka; teks yang bukan angka menjadi BLANK (DAX menghasilkan galat).
+
+## Kolom kalkulasi (langkah transformasi)
+
+Langkah "Kolom kalkulasi" di editor transformasi memakai bahasa yang sama dalam **mode baris**: ekspresi dievaluasi untuk setiap baris hasil langkah sebelumnya, dan `[nama kolom]` merujuk kolom baris itu (bukan *measure*). Semua operator dan fungsi skalar di atas tersedia, termasuk semantik BLANK. Agregasi (SUM, COUNTROWS, SUMX, dan lainnya), CALCULATE, referensi *measure*, dan RELATED tidak tersedia di mode baris; untuk mengambil kolom tabel lain gunakan langkah *merge*.
+
+```
+Nilai Bersih       = [jumlah] * [harga_satuan] * (1 - [diskon])
+Periode Kuartal    = [tahun] & " " & [kuartal]
+Tanggal            = DATE([tahun], [bulan], 1)
+Kode Wilayah       = LEFT([id_toko], 1)
+Nama Bersih        = UPPER(TRIM([nama]))
+Kelas Harga        = IF([harga_satuan] >= 1000000, "Premium", "Reguler")
+```
+
 ## Konteks filter
 
 Konteks filter sebuah nilai berasal dari:
