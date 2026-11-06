@@ -305,6 +305,25 @@ describe('pisah, gabung, format, dan kolom kalkulasi', () => {
     expect(column(r.rows, r.cols, 'awal')).toEqual(['Med', 'Jak', null, 'Med', 'med', 'Sur']);
   });
 
+  it('fungsi teks kolom kalkulasi: RIGHT, MID, TRIM, SUBSTITUTE, VALUE (termasuk BLANK)', async () => {
+    const r = await run([
+      st({ kind: 'addColumn', name: 'akhir', expression: 'RIGHT([kota], 2)' }),
+      st({ kind: 'addColumn', name: 'akhir1', expression: 'RIGHT([kota])' }),
+      st({ kind: 'addColumn', name: 'tengah', expression: 'MID([kota], 2, 3)' }),
+      st({ kind: 'addColumn', name: 'rapi', expression: 'TRIM("  " & [kota] & "   kota  ")' }),
+      st({ kind: 'addColumn', name: 'titikkoma', expression: 'SUBSTITUTE([catatan], ",", ";")' }),
+      st({ kind: 'addColumn', name: 'angka', expression: 'VALUE([kode])' }),
+    ]);
+    expect(column(r.rows, r.cols, 'akhir')).toEqual(['an', 'ta', null, 'an', 'an', 'ya']);
+    expect(column(r.rows, r.cols, 'akhir1')).toEqual(['n', 'a', null, 'n', 'n', 'a']);
+    expect(column(r.rows, r.cols, 'tengah')).toEqual(['eda', 'aka', null, 'eda', 'eda', 'ura']);
+    // BLANK & teks = teks; spasi ganda di tengah dirapatkan.
+    expect(column(r.rows, r.cols, 'rapi')).toEqual(['Medan kota', 'Jakarta kota', 'kota', 'Medan kota', 'medan kota', 'Surabaya kota']);
+    expect(column(r.rows, r.cols, 'titikkoma')).toEqual(['x;y;z', 'p', null, 'x;y;z', '', 'a;;b']);
+    // Teks bukan angka dan teks kosong menjadi BLANK.
+    expect(column(r.rows, r.cols, 'angka')).toEqual([10, 20, null, null, null, 30]);
+  });
+
   it('galat ekspresi membawa kode galat measure dan posisinya', async () => {
     const e = await errorOf([st({ kind: 'addColumn', name: 'x', expression: '[tidakada] + 1' })]);
     expect(e.code).toBe('invalidExpression');
@@ -532,6 +551,7 @@ describe('ketahanan engine', () => {
     { kind: 'append', tableIds: ['tambah'] },
     { kind: 'pivot', column: 'kategori', valueColumn: 'nilai', agg: 'sum' },
     { kind: 'unpivot', mode: 'selected', columns: ['kode', 'tgl_teks'], attributeName: 'atribut', valueName: 'nilai teks', includeNulls: true },
+    { kind: 'unpivot', mode: 'others', columns: ['id', 'kota'], attributeName: 'atribut', valueName: 'isi', includeNulls: false },
     { kind: 'transpose' },
     { kind: 'removeRows', mode: 'top', count: 1 },
     { kind: 'removeRows', mode: 'bottom', count: 1 },
