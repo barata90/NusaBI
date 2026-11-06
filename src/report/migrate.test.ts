@@ -10,6 +10,8 @@ import { VisualQueryBuilder } from '../visuals/query';
 
 /** Laporan contoh Fase 1 (format v1) disimpan apa adanya sebagai fixture kompatibilitas. */
 const FASE1 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase1.nusabi.json'), 'utf8');
+/** Laporan contoh Sub-fase 2A (format v2), disimpan apa adanya sebelum format v3. */
+const FASE2A = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2a.nusabi.json'), 'utf8');
 
 let db: TestDb;
 beforeAll(async () => {
@@ -105,6 +107,49 @@ describe('migrasi berkas .nusabi.json', () => {
       [null, null],
     ]);
     expect(out.patch.stepIssues).toEqual([]);
+  });
+
+  it('laporan Sub-fase 2A (v2) terbuka sebagai v3 tanpa perubahan isi dan angka', async () => {
+    const v2 = JSON.parse(FASE2A) as ReportFile;
+    expect(v2.version).toBe(2);
+    const report = parseReportText(FASE2A);
+    expect(report.version).toBe(3);
+    expect(report.model).toEqual(v2.model);
+    expect(report.report).toEqual(v2.report);
+    expect(report.model.tables.some((t) => t.dateTable)).toBe(false);
+    const tables = await loadReportIntoDb(db, report);
+    expect(tables.flatMap((t) => t.stepIssues ?? [])).toEqual([]);
+    const builder = new VisualQueryBuilder({ ...report.model, tables });
+    for (const page of report.report.pages) {
+      for (const visual of page.visuals) {
+        const queries = builder.build(visual, filtersForVisual(page, visual, null, undefined), undefined);
+        for (const plan of Object.values(queries.plans)) expect(() => db.run(plan.sql)).not.toThrow();
+      }
+    }
+    const card = report.report.pages[0]!.visuals.find((v) => v.id === 'c_total')!;
+    expect(db.run(builder.build(card, [], undefined).plans.main!.sql).rows[0]![0]).toBe(
+      db.run('SELECT SUM(nilai_penjualan) FROM tbl_penjualan').rows[0]![0],
+    );
+  });
+
+  it('bagian baru v3 divalidasi: tabel tanggal, penanda tabel tanggal, langkah promoteHeaders', () => {
+    const v2 = JSON.parse(FASE2A) as ReportFile;
+    const v3 = structuredClone({ ...v2, version: 3 }) as ReportFile;
+    v3.model.tables.push({
+      id: 'kal2',
+      name: 'Kalender Otomatis',
+      sqlName: 'tbl_kal2',
+      rowCount: 0,
+      columns: [],
+      source: { format: 'calendar', fileName: '', calendar: { tableId: 'penjualan', column: 'tanggal', fullYears: true, locale: 'id' } },
+      dateTable: { column: 'Tanggal' },
+      steps: [{ id: 'p1', enabled: true, kind: 'promoteHeaders', detectTypes: true }],
+    });
+    expect(() => parseReportText(JSON.stringify(v3))).not.toThrow();
+    const bad = structuredClone(v3);
+    bad.model.tables[bad.model.tables.length - 1]!.source.calendar = { tableId: 'penjualan', column: 'tanggal', fullYears: true, locale: 'fr' as 'id' };
+    expect(() => parseReportText(JSON.stringify(bad))).toThrow(/locale/);
+    expect(() => parseReportText(JSON.stringify({ ...v3, version: LATEST_REPORT_VERSION + 1 }))).toThrow();
   });
 
   it('berkas tanpa versi atau bukan laporan tetap ditolak oleh validasi', () => {

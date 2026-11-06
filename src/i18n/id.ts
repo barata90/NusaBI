@@ -617,6 +617,9 @@ export const id = {
   'transformError.notTextColumn': 'Kolom "{column}" bukan teks.',
   'transformError.notNumericColumn': 'Kolom "{column}" bukan angka.',
   'transformError.missingParam': 'Parameter langkah belum lengkap.',
+  'transformError.notDateColumn': 'Kolom "{column}" bukan kolom tanggal.',
+  'transformError.calendarTooLarge':
+    'Rentang tanggal {start} s.d. {end} terlalu panjang untuk tabel tanggal (maks. {max} hari). Periksa nilai tanggal yang janggal di kolom sumber.',
   'transformError.sqlError': 'Engine menolak langkah ini: {message}',
 
   'common.cancel': 'Batal',

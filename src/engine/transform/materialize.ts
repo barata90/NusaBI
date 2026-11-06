@@ -1,7 +1,8 @@
-import type { StepIssue, TableMeta } from '../../model/types';
+import { isGeneratedTable, type StepIssue, type TableMeta } from '../../model/types';
 import { tableColumns, tableRowCount } from '../import/importer';
 import type { QueryEngine } from '../result';
 import { makeSqlTableName, quoteIdent } from '../sql';
+import { calendarSource } from './calendar';
 import { dependencyOrder, dependentsOf } from './deps';
 import { TransformError } from './errors';
 import { materializeSql, runPipeline, tableSource, type PipelineResult, type PipelineSource } from './pipeline';
@@ -30,14 +31,22 @@ export function physicalNames(tables: TableMeta[]): string[] {
  * Mengembalikan patch metadata; tabel turunan tidak memiliki data mentah sendiri.
  */
 export async function separateRaw(engine: MaterializeEngine, meta: TableMeta, tables: TableMeta[]): Promise<Partial<TableMeta>> {
-  if (meta.rawSqlName || meta.source.format === 'derived') return {};
+  if (meta.rawSqlName || isGeneratedTable(meta)) return {};
   const raw = makeSqlTableName(`${meta.name} sumber`, physicalNames(tables));
   await engine.exec(`ALTER TABLE ${quoteIdent(meta.sqlName)} RENAME TO ${quoteIdent(raw)}`);
   return { rawSqlName: raw, rawColumns: meta.columns };
 }
 
-/** Sumber pipeline sebuah tabel: data mentahnya, atau hasil akhir tabel dasar untuk tabel turunan. */
+/**
+ * Sumber pipeline sebuah tabel: data mentahnya, hasil akhir tabel dasar untuk tabel turunan,
+ * atau deret tanggal untuk tabel tanggal yang dibangkitkan.
+ */
 export async function pipelineSource(engine: QueryEngine, meta: TableMeta, tables: TableMeta[]): Promise<PipelineSource> {
+  if (meta.source.format === 'calendar') {
+    if (!meta.source.calendar) throw new TransformError('missingParam', { param: 'calendar' });
+    if (meta.source.calendar.tableId === meta.id) throw new TransformError('circularReference', { table: meta.name });
+    return calendarSource(engine, meta.source.calendar, tables);
+  }
   if (meta.source.format === 'derived') {
     const base = tables.find((t) => t.id === meta.source.baseTableId);
     if (!base) throw new TransformError('tableNotFound', { table: meta.source.baseTableId ?? '' });
@@ -67,7 +76,7 @@ function issuesOf(result: PipelineResult): StepIssue[] {
 
 /** Membangun ulang tabel hasil sebuah tabel model. */
 export async function materializeTable(engine: MaterializeEngine, meta: TableMeta, tables: TableMeta[]): Promise<MaterializeOutcome> {
-  const hasPipeline = meta.source.format === 'derived' || !!meta.rawSqlName;
+  const hasPipeline = isGeneratedTable(meta) || !!meta.rawSqlName;
   if (!hasPipeline) {
     // Tanpa langkah: tabel mentah adalah tabel hasil.
     return {
@@ -96,7 +105,7 @@ export async function materializeTable(engine: MaterializeEngine, meta: TableMet
     rowCount: await tableRowCount(engine, meta.sqlName),
     stepIssues: issuesOf(result),
   };
-  if (meta.source.format !== 'derived') patch.rawColumns = source.columns;
+  if (!isGeneratedTable(meta)) patch.rawColumns = source.columns;
   return { patch, result };
 }
 

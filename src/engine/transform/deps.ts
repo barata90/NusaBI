@@ -1,10 +1,11 @@
 import type { TableMeta } from '../../model/types';
 import { referencedTables } from './types';
 
-/** Tabel yang dibutuhkan sebuah tabel: tabel dasar (tabel turunan) dan rujukan merge/append aktif. */
+/** Tabel yang dibutuhkan sebuah tabel: tabel dasar (tabel turunan), sumber rentang tabel tanggal, dan rujukan merge/append aktif. */
 export function tableDependencies(table: TableMeta): string[] {
   const deps = new Set<string>();
   if (table.source.format === 'derived' && table.source.baseTableId) deps.add(table.source.baseTableId);
+  if (table.source.format === 'calendar' && table.source.calendar) deps.add(table.source.calendar.tableId);
   for (const step of table.steps ?? []) {
     if (!step.enabled) continue;
     for (const id of referencedTables(step)) deps.add(id);

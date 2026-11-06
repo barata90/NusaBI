@@ -7,8 +7,12 @@
  * - 2 (Fase 2A): langkah transformasi (`steps`), data mentah terpisah (`rawSqlName`,
  *   `rawColumns`), tabel turunan (`source.format = 'derived'`). `typeOverrides` menjadi
  *   langkah `changeType`; data tertanam selalu berupa data mentah.
+ * - 3 (Sub-fase 2B): penanda tabel tanggal (`dateTable`), tabel tanggal yang dibangkitkan
+ *   (`source.format = 'calendar'`), dan langkah `promoteHeaders`. Struktur lama tidak berubah,
+ *   sehingga migrasi v2 → v3 hanya menaikkan nomor versi; aplikasi versi 2 menolak berkas v3
+ *   karena tidak mengenal bagian baru tersebut.
  */
-export const LATEST_REPORT_VERSION = 2;
+export const LATEST_REPORT_VERSION = 3;
 
 type Obj = Record<string, unknown>;
 
@@ -40,6 +44,14 @@ function v1ToV2(report: Obj): void {
   }
 }
 
+/**
+ * v2 → v3: tidak ada perubahan struktur. Penanda tabel tanggal bersifat opsional dan tidak
+ * ditambahkan otomatis, sehingga angka laporan v2 tidak berubah setelah migrasi.
+ */
+function v2ToV3(report: Obj): void {
+  void report;
+}
+
 /** Menaikkan objek laporan ke versi terbaru. Objek yang bukan laporan dikembalikan apa adanya. */
 export function migrateReport(raw: unknown): unknown {
   if (!isObj(raw)) return raw;
@@ -47,6 +59,7 @@ export function migrateReport(raw: unknown): unknown {
   if (!Number.isFinite(version) || version >= LATEST_REPORT_VERSION) return raw;
   const out = structuredClone(raw);
   if (version < 2) v1ToV2(out);
+  if (version < 3) v2ToV3(out);
   out.version = LATEST_REPORT_VERSION;
   return out;
 }

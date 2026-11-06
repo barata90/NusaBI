@@ -618,6 +618,9 @@ export const en: Dictionary = {
   'transformError.notTextColumn': 'Column "{column}" is not text.',
   'transformError.notNumericColumn': 'Column "{column}" is not numeric.',
   'transformError.missingParam': 'Step parameters are incomplete.',
+  'transformError.notDateColumn': 'Column "{column}" is not a date column.',
+  'transformError.calendarTooLarge':
+    'The date range {start} to {end} is too long for a date table (max. {max} days). Check the source column for unusual date values.',
   'transformError.sqlError': 'The engine rejected this step: {message}',
 
   'common.cancel': 'Cancel',

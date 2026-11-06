@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { csvReadSql } from '../engine/import/csv';
 import { quoteIdent } from '../engine/sql';
 import { materializeAll, rawTableName, type MaterializeEngine } from '../engine/transform/materialize';
-import type { TableMeta } from '../model/types';
+import { isGeneratedTable, type TableMeta } from '../model/types';
 import type { ReportFile } from '../report/serialize';
 import type { TestDb } from './duckdbNode';
 
@@ -26,7 +26,7 @@ export function nodeEngine(db: TestDb): MaterializeEngine {
 export async function loadReportIntoDb(db: TestDb, report: ReportFile, dir = SAMPLES_DIR): Promise<TableMeta[]> {
   let tables = structuredClone(report.model.tables);
   for (const table of tables) {
-    if (table.source.format === 'derived') continue;
+    if (isGeneratedTable(table)) continue;
     const path = table.source.fileName;
     db.db.registerFileText(path, readFileSync(join(dir, path), 'utf8'));
     db.run(

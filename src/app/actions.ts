@@ -30,6 +30,7 @@ import { findAmbiguity } from '../model/graph';
 import { checkRelationship, judgeRelationship, suggestRelationships, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
 import { modelSnapshot, newId, useModelStore } from '../model/store';
 import {
+  isGeneratedTable,
   sqlTypeForDataType,
   type CsvOptions,
   type DataType,
@@ -153,8 +154,8 @@ const updateTable = (id: string, patch: Partial<TableMeta>) => useModelStore.get
  * ditandai galat tanpa merusak aplikasi.
  */
 export async function reloadTableFromFile(meta: TableMeta, file: File): Promise<{ missing: string[]; issues: StepIssue[] }> {
-  if (meta.source.format === 'derived') return { missing: [], issues: [] };
-  const format = meta.source.format;
+  if (isGeneratedTable(meta)) return { missing: [], issues: [] };
+  const format = meta.source.format as SourceFormat;
   const tmp = makeSqlTableName(`${meta.name} tmp`, physicalNames(getTables()));
   await loadIntoTable(file, tmp, format, meta.source.csv, meta.source.excel);
   const cols = await tableColumns(engine, tmp);
@@ -429,7 +430,8 @@ export async function buildReportFile(name: string, embed: boolean): Promise<Rep
     file.data = {};
     for (const table of model.tables) {
       // Yang disimpan adalah data mentah, sehingga langkah transformasi tetap dapat diubah.
-      if (table.source.format === 'derived') continue;
+      // Tabel turunan dan tabel tanggal dibangun ulang dari tabel lain, jadi tidak disimpan.
+      if (isGeneratedTable(table)) continue;
       const raw = rawTableName(table);
       const ipc = await browserEngine.exportIPC(`SELECT * FROM ${quoteIdent(raw)}`);
       file.data[table.id] = await encodeTableData(ipc, await tableRowCount(engine, raw));
@@ -470,7 +472,7 @@ export async function applyReportFile(file: ReportFile): Promise<TableMeta[]> {
   await dropAllTables();
   const pending: TableMeta[] = [];
   for (const table of file.model.tables) {
-    if (table.source.format === 'derived') continue;
+    if (isGeneratedTable(table)) continue;
     const embedded = file.data?.[table.id];
     if (embedded) {
       await browserEngine.importIPC(await decodeTableData(embedded), rawTableName(table));
