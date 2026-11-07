@@ -2,6 +2,8 @@
 
 NusaBI adalah aplikasi *Business Intelligence* yang berjalan penuh di browser, sebagai alternatif Power BI untuk analis data. Semua pengolahan data dilakukan oleh DuckDB-WASM di perangkat pengguna; data tidak pernah dikirim ke server. Aplikasi bersifat statis, sehingga cukup di-deploy ke hosting statis seperti Cloudflare Pages dan dibatasi aksesnya dengan Cloudflare Access.
 
+Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai. Rencana Fase 3 ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
+
 ![Laporan contoh NusaBI](docs/screenshots/laporan.jpg)
 
 ## Menjalankan
@@ -28,6 +30,8 @@ Untuk mencoba filter, undo/redo, dan slicer sinkron: buka laporan contoh, pilih 
 
 Untuk mencoba *time intelligence*: buka laporan contoh, pilih halaman **Time Intelligence**, lalu ubah slicer tahun. Di **Data** → **Tabel tanggal**, buat tabel tanggal baru dari `Penjualan[tanggal]` (relasi dibuat otomatis), atau buka tabel **Kalender** → **Tabel tanggal…** untuk melihat hasil pemeriksaan penanda tabel tanggal. Di **Model** → **Galeri**, pilih pola (YTD, MTD, periode sebelumnya, pertumbuhan YoY/MoM, rata-rata bergerak, kontribusi terhadap total), measure dasar, dan kolom tanggal; measure yang dibuat langsung terbuka di editor.
 
+Untuk mencoba fungsi *measure* lanjutan: buka laporan contoh, pilih halaman **Fungsi Lanjutan** (difilter tahun 2024). Grafik kolom membandingkan penjualan menurut tanggal transaksi dan tanggal lunas (relasi nonaktif yang diaktifkan dengan USERELATIONSHIP), nama bulan urut Januari s.d. Desember berkat *sort by column*, dan batangnya diberi format kondisional (warna dan pola bentuk) beserta keterangannya. Kartu memakai VAR, iterasi dengan *context transition* (`AVERAGEX(VALUES(…), [Total Penjualan])`), dan CALCULATETABLE; tabel memakai ENDOFMONTH dan NEXTMONTH. Di **Data** → **Kalender** → **Urutkan menurut kolom**, ubah atau hapus urutan nama bulan (kolom yang tidak bernilai tunggal ditolak beserta contohnya). Di **Model**, relasi `Penjualan[tanggal_lunas]` yang nonaktif menampilkan cara memakainya. Pilih grafik batang, kolom, garis, area, atau sebar, lalu di **Format kondisional** tambahkan aturan atau skala gradasi (boleh dari *measure* lain).
+
 Perintah lain:
 
 ```bash
@@ -42,7 +46,11 @@ npm run test:e2e
 npm run build
 ```
 
-Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berbasis email) ada di [docs/DEPLOY.md](docs/DEPLOY.md).
+```bash
+npm run perf
+```
+
+Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 atas 1 juta baris sintetis (hasilnya dicatat di [docs/DECISIONS.md](docs/DECISIONS.md) butir 55). Panduan deploy dengan akses terbatas (undangan berbasis email) ada di [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Fitur
 
@@ -177,17 +185,44 @@ Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berba
 
 **Penyimpanan**: format laporan versi 6; laporan versi 1–5 tetap dapat dibuka dengan tampilan dan angka yang sama.
 
-### Belum dikerjakan
+### Sub-fase 2D-2: kedalaman mesin dan mutu (selesai)
 
-- **Fase 1, dibatasi atau ditunda**: relasi dua arah, *many-to-many*, dan USERELATIONSHIP; Excel .xls lama.
-- **Fase 2A, ditunda**: *merge* dengan pencocokan kabur (*fuzzy*) dan ekspansi kolom bersarang (kolom kanan langsung diekspansi); pisah kolom menjadi baris; kolom kondisional berbasis formulir (sudah dapat ditulis dengan IF di kolom kalkulasi); *undo* di dalam editor (draf dapat dibuang dengan **Tutup**).
-- **Sub-fase 2B, ditunda**: referensi *measure* di dalam iterator atau FILTER (*context transition*), termasuk iterasi atas VALUES dan fungsi tabel tanggal; CALCULATETABLE, STARTOFMONTH/ENDOFMONTH, keluarga NEXT…, dan parameter *Extension*/*Truncation* DATEADD terbaru; variabel `VAR/RETURN`; urutan kolom berdasarkan kolom lain (*sort by column*, mis. nama bulan menurut nomor bulan); kalender fiskal berbasis minggu; agregasi awal per tanggal untuk mempercepat YTD harian atas data sangat besar.
-- **Sub-fase 2C-1, dibatasi atau ditunda**: format kondisional pada grafik (batang, garis, dll.); warna dari nilai field (*field value*) dan aturan berbasis persentil; format kondisional pada kolom/baris kunci matriks; bookmark per visual atau yang hanya menyimpan sebagian keadaan (*data*/*display*), grup bookmark, dan tayangan slide bookmark; aksi tombol lain (tautan web, *drill-through*).
-- **Sub-fase 2C-2, dibatasi atau ditunda**: format kondisional pada visual baru; peta dengan TopoJSON, proyeksi ulang, geser/perbesar (*roam*), peta titik/gelembung, drill antarlevel wilayah, dan peta dasar daring (sengaja tidak, karena CSP dan tanpa pihak ketiga); sumur *Breakdown* pada waterfall; rentang warna (pita) pada gauge; urutan baris/kolom heatmap berdasarkan nilai; pemuatan malas modul visual.
-- **Sub-fase 2D-1, dibatasi atau ditunda**: filter berdasarkan nilai *measure* per baris visual (mis. "Total Penjualan > 1 M"); Top N di tingkat halaman/laporan (mengikuti Power BI, hanya tingkat visual); tanggal relatif "N periode berikutnya" dan minggu yang dimulai hari Minggu; menyeret field dari panel Data ke panel Filter (penambahan lewat daftar pilihan kolom); slicer yang disinkronkan tanpa tampil di halaman lain; "Lainnya" sebagai sumber *cross-filter*/*drill*; *undo* atas impor atau penggantian data, pilihan slicer, dan aset GeoJSON.
-- **Sub-fase 2D-2** (berikutnya): fungsi *measure* yang tertunda (VAR/RETURN, *sort by column*, USERELATIONSHIP, STARTOF…/ENDOF…/NEXT…, CALCULATETABLE, *context transition*), format kondisional pada grafik, peninjauan dependensi, pemuatan malas modul visual dan uji performa 1 juta baris, penutup Fase 2.
-- **Fase 3**: asisten bahasa alami (lapisan penyedia LLM), deteksi anomali dan *insight* otomatis, kolaborasi hanya-lihat lewat tautan, template laporan.
-- Autentikasi sungguhan (dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access).
+**Bahasa *measure*** (semantik DAX; perbedaan yang disengaja dicatat di [docs/MEASURES.md](docs/MEASURES.md))
+- Variabel `VAR … RETURN` di posisi ekspresi mana pun, dievaluasi sekali di konteks definisinya (tidak dievaluasi ulang di dalam CALCULATE), termasuk variabel tabel dan konstanta untuk jumlah interval fungsi tanggal.
+- USERELATIONSHIP untuk relasi nonaktif (tanggal ganda), juga sebagai argumen filter TOTALYTD/QTD/MTD; jalur filter yang menjadi ganda ditolak dengan galat yang jelas.
+- STARTOFMONTH/QUARTER/YEAR, ENDOFMONTH/QUARTER/YEAR (sebagai nilai maupun filter, termasuk tahun fiskal), serta NEXTDAY/NEXTMONTH/NEXTQUARTER/NEXTYEAR.
+- CALCULATETABLE sebagai tabel COUNTROWS dan iterator, sebagai variabel, dan sebagai filter CALCULATE berupa VALUES/DISTINCT atau fungsi tabel tanggal.
+- *Context transition* pada iterasi atas satu kolom: `SUMX`/`AVERAGEX`/`MINX`/`MAXX`/`COUNTX` dan `COUNTROWS(FILTER(…))` atas `VALUES`, `DISTINCT`, atau `ALL(Tabel[Kolom])` menerima *measure*, dengan domain iterasi persis seperti DAX (termasuk baris BLANK untuk kunci yatim).
+
+**Model dan visual**
+- Urutkan kolom menurut kolom lain (*sort by column*, mis. nama bulan menurut nomor bulan) dengan pemeriksaan satu nilai pengurut per nilai, berlaku di grafik, legenda, tabel, matriks, heatmap, slicer, dan panel Filter; dapat di-*undo*.
+- Format kondisional pada grafik batang, kolom, garis, area, dan sebar: warna isi dari aturan atau gradasi (boleh dari *measure* lain), dengan pola/simbol berbentuk penanda aturan, keterangan di bawah grafik, dan baris tooltip.
+
+**Mutu dan performa**
+- Visual grafik dimuat malas: bundel utama turun dari 1,88 MB (568 kB gzip) menjadi 1,16 MB (324 kB gzip).
+- Uji performa fitur Fase 2 atas 1 juta baris (`npm run perf`, versi ringan ikut di suite); YTD harian dipercepat ±26 kali dengan agregasi awal sebelum *join* himpunan tanggal.
+- GitHub Actions v7 (Node 24), peninjauan `npm audit` dengan pembaruan patch/minor yang aman, dan pembersihan berkas sisa di root.
+
+**Penyimpanan**: format laporan versi 7; laporan versi 1–6 tetap dapat dibuka dengan tampilan dan angka yang sama.
+
+### Ditunda dari Fase 2
+
+- **Model**: relasi dua arah, *many-to-many*, dan CROSSFILTER; USERELATIONSHIP yang menimbulkan jalur filter ganda (ditolak dengan galat); Excel .xls lama.
+- **Bahasa *measure***: *context transition* atas baris tabel fakta (mis. `SUMX(Penjualan, [M])`), FILTER dengan *measure* sebagai filter CALCULATE, iterasi atas fungsi tabel tanggal atau ALLSELECTED, dan iterasi bertingkat; variabel yang bergantung pada konteks di dalam ekspresi baris dan variabel tabel di konteks lain; CALCULATETABLE atas tabel utuh sebagai filter; parameter *Extension*/*Truncation* DATEADD terbaru; kalender fiskal berbasis minggu. Semua bentuk ini menghasilkan galat yang jelas, bukan angka yang berbeda.
+- **Transformasi**: *merge* dengan pencocokan kabur (*fuzzy*) dan ekspansi kolom bersarang; pisah kolom menjadi baris; kolom kondisional berbasis formulir (sudah dapat ditulis dengan IF); *undo* di dalam editor transformasi.
+- **Format kondisional**: warna dari nilai field dan aturan berbasis persentil; format pada kolom/baris kunci matriks; format pada pai, waterfall, funnel, treemap, heatmap, peta, dan bidang area (kini titik area yang diformat).
+- **Navigasi dan filter**: bookmark per visual atau sebagian, grup bookmark, dan tayangan slide; aksi tombol tautan web dan *drill-through*; filter menurut nilai *measure* per baris visual; Top N tingkat halaman/laporan; tanggal relatif "N periode berikutnya" dan minggu yang dimulai hari Minggu; menyeret field ke panel Filter; slicer sinkron tanpa tampil; "Lainnya" sebagai sumber *cross-filter*.
+- **Visual**: peta dengan TopoJSON, proyeksi ulang, geser/perbesar, peta titik/gelembung, dan drill antarlevel wilayah (peta dasar daring sengaja tidak, karena CSP dan tanpa pihak ketiga); sumur *Breakdown* waterfall; pita warna gauge; urutan baris/kolom heatmap menurut nilai.
+- ***Undo***: impor atau penggantian data, pilihan slicer, dan aset GeoJSON.
+- **Dependensi**: temuan *moderate* `minimatch` pada alat lint (`eslint`, `typescript-eslint`) menunggu rilis yang memakai `minimatch` 11 (alasan di [docs/DECISIONS.md](docs/DECISIONS.md) butir 54).
+
+### Fase 3 (rencana)
+
+- **Asisten bahasa alami**: lapisan penyedia LLM yang dapat diganti (tanpa kunci di sisi klien; dipanggil lewat layanan yang dikonfigurasi pemilik *deployment*), yang menerjemahkan pertanyaan menjadi visual atau *measure* dengan bahasa *measure* NusaBI. Setiap usulan tampil sebagai ekspresi yang dapat diperiksa dan dijalankan engine yang sama sebelum dipakai; data mentah tidak dikirim, hanya skema dan contoh nilai yang disetujui pengguna.
+- **Deteksi anomali dan *insight* otomatis**: perubahan besar, titik pencilan, dan kontributor utama dihitung di DuckDB (mis. skor-z atas deret waktu, dekomposisi selisih menurut dimensi), disajikan sebagai kartu yang menyebut metode, ambang, dan angkanya sehingga dapat diverifikasi.
+- **Kolaborasi hanya-lihat lewat tautan**: laporan (opsional dengan data tertanam) dibuka dari tautan dalam mode baca, tetap statis dan di belakang Cloudflare Access; penyimpanan dan masa berlaku tautan dirancang bersama fase autentikasi.
+- **Template laporan**: laporan contoh siap pakai (penjualan, keuangan, persediaan) yang memetakan kolom data pengguna ke model template lewat dialog pencocokan, dengan validasi tipe dan laporan kolom yang tidak cocok.
+- Autentikasi sungguhan tetap dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access.
 
 ## Tangkapan layar
 
@@ -213,9 +248,9 @@ Halaman **Visual Lanjutan**: gauge, funnel, peta choropleth, waterfall dengan su
 
 | File | Isi | Dipakai laporan contoh |
 |---|---|---|
-| `penjualan.csv` | 6.211 transaksi 2023–2024 | ya |
+| `penjualan.csv` | 6.211 transaksi 2023–2024 | ya, ditambah kolom kalkulasi `tanggal_lunas` (tunai 0, QRIS 1, kartu 2, transfer 3 hari) dengan relasi nonaktif ke Kalender |
 | `produk.csv` | 27 produk | ya |
-| `kalender.csv` | tabel tanggal 2023–2024 (731 hari) | ya, ditandai sebagai tabel tanggal dan ditambah kolom kalkulasi `periode_kuartal` dan `tahun_bulan` |
+| `kalender.csv` | tabel tanggal 2023–2024 (731 hari) | ya, ditandai sebagai tabel tanggal, ditambah kolom kalkulasi `periode_kuartal` dan `tahun_bulan`, dan `nama_bulan` diurutkan menurut `bulan` |
 | `toko_mentah.csv` | 12 toko versi "kotor": baris kosong, baris ganda, spasi berlebih, kota dan provinsi digabung | ya, dibersihkan dengan 5 langkah menjadi tabel Toko |
 | `target_bulanan.csv` | target per toko format lebar (satu kolom per bulan) | ya, di-*unpivot* menjadi tabel Target |
 | `toko.csv`, `target.csv` | versi bersih kedua tabel di atas | acuan test dan laporan format versi 1 |
@@ -230,3 +265,6 @@ Halaman **Time Intelligence** memakai *measure* YTD, YTD tahun lalu, pertumbuhan
 Halaman **Filter & Interaksi** memuat filter halaman "tahun berjalan" (tanggal acuan 31 Desember 2024) dan filter tersembunyi serta terkunci yang membuang kode produk P099, tabel dengan filter Top 5 produk, slicer kategori yang disinkronkan dengan slicer kategori di halaman Ringkasan, pai subkategori dengan "Lainnya", treemap produk dengan ambang "Lainnya" 4%, serta tombol dan bookmark "Top 3 produk" yang menyimpan filter. Kolom kunci Penjualan dan *measure* bantu gauge disembunyikan dari panel field. Test mencocokkan kartu, Top N (termasuk seri), irisan dan nilai "Lainnya", serta efek slicer sinkron dan bookmark dengan agregasi langsung dari CSV.
 
 Halaman **Visual Lanjutan** memuat gauge penjualan terhadap target, funnel jumlah transaksi per metode bayar, peta penjualan per pulau, waterfall selisih penjualan terhadap target per toko dengan subtotal per pulau, treemap kategori → subkategori → produk, dan heatmap bulan × kategori. Test mencocokkan setiap langkah dan total berjalan waterfall, urutan dan persentase funnel, gauge, nilai treemap (datar, bertingkat, dan setelah drill), setiap sel heatmap, dan pencocokan peta dengan agregasi langsung dari CSV. Nama "JAWA" dan "kalimantan" di GeoJSON sengaja berbeda huruf besar/kecilnya dari data; Maluku dan Papua tampil sebagai wilayah tanpa data.
+
+Halaman **Fungsi Lanjutan** (filter halaman tahun 2024) memuat kartu rata-rata bulanan (*context transition*), jumlah bulan di atas rata-rata (VAR dengan iterasi), penjualan menurut tanggal lunas (USERELATIONSHIP), dan transaksi Elektronik ≥ 2 unit (CALCULATETABLE); grafik kolom per nama bulan (urut menurut nomor bulan) dengan format kondisional bulan kuat/lemah; dan tabel porsi bulan dalam tahun, penjualan hari terakhir bulan (ENDOFMONTH), dan bulan berikutnya (NEXTMONTH). Test mencocokkan setiap angka, urutan bulan, dan format kondisional dengan agregasi langsung dari CSV; Desember 2024 tidak punya bulan berikutnya karena Januari 2025 di luar tabel tanggal.
+

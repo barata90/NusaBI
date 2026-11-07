@@ -35,16 +35,18 @@ src/
     measure/         lexer, parser, AST, kompilator (atom + lapisan CALCULATE), galat
     import/          impor CSV (DuckDB), Excel/JSON/Parquet (parser JS), inferensi tipe
     transform/       langkah transformasi: tipe, kompilator ke SQL, pipeline CTE, dependensi, materialisasi, tabel tanggal
-  model/             tipe model, graf relasi, filter, query planner (+ himpunan tanggal dinamis), galeri measure, validasi relasi, store
+  model/             tipe model, graf relasi, filter, query planner (+ himpunan tanggal dinamis, USERELATIONSHIP, context transition,
+                     agregasi awal), sort by column (sortBy.ts), galeri measure, validasi relasi, store
   visuals/           registry visual, pembangun query visual, renderer ECharts/tabel/matriks/slicer, format kondisional,
                      waterfall/funnel/gauge/treemap/heatmap/peta (data murni *Data.ts, models2c2.ts), GeoJSON (geo.ts),
-                     Top N panel Filter (topN.ts), kategori "Lainnya" (othersData.ts)
+                     Top N panel Filter (topN.ts), kategori "Lainnya" (othersData.ts), format kondisional grafik (chartCf.ts);
+                     visual ECharts dimuat malas dari VisualFrame dan mendaftarkan jenis grafiknya sendiri (registerCharts)
   report/            tipe laporan, store halaman/visual, konteks filter, kartu panel Filter (filterPane.ts), slicer sinkron
                      (sync.ts), interaksi, bookmark, serialisasi dan migrasi .nusabi.json
   ui/                komponen antarmuka (common, data, model, report, transform)
   app/               aksi aplikasi (impor, simpan, buka, ekspor), riwayat undo/redo (history.ts), store UI (mode edit/baca), laporan contoh
   i18n/              kamus id (sumber kunci) dan en
-  test/              harness DuckDB untuk Node, pemuat laporan (loadReport.ts), dan fixture
+  test/              harness DuckDB untuk Node, pemuat laporan (loadReport.ts), fixture, dan uji performa (perf.test.ts)
 e2e/                 test Playwright
 samples/             dataset sintetis kecil (< 1 MB) dan laporan contoh
 scripts/             generator sampel, server statis ber-header
@@ -69,10 +71,13 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 - Galat untuk pengguna memakai kode + parameter (`MeasureError`, `PlanError`, `ImportError`, `TransformError`) dan dirender via `describeError`.
 - Operasi transformasi baru: tambah tipe parameter di `transform/types.ts`, kompilasi di `transform/compile.ts` (wajib membawa kolom urutan `__nusabi_rn`), nilai default dan form di `ui/transform`, lalu test dengan hasil yang dihitung manual termasuk BLANK, duplikat, dan tipe campuran. Tambahkan contoh operasi baru ke daftar di test "ketahanan engine" agar setiap pasangannya dengan operasi lain ikut diuji.
 - Perubahan struktur `.nusabi.json`: naikkan `LATEST_REPORT_VERSION` dan tambah fungsi migrasi di `src/report/migrate.ts` beserta test-nya. Simpan salinan laporan contoh versi sebelumnya di `src/test/fixtures/` sebagai uji kompatibilitas.
+- Variabel (`VAR`) dikompilasi di konteks definisinya; fungsi baru yang menerima argumen tabel harus memanggil `derefTable` agar variabel tabel bekerja, dan lingkungan baris dibuat dengan `rowEnv` agar variabel ikut terlihat.
+- Atom yang dihitung dengan relasi berbeda (USERELATIONSHIP) atau dengan kunci *context transition* ditangani *planner* (`plannerFor`, `TRANSITION_BASE`); jangan menyusun JOIN relasi di luar `fromClause`.
+- Visual berbasis ECharts dimuat malas (`React.lazy` di `VisualFrame`) dan mendaftarkan jenis grafiknya dengan `registerCharts` di modulnya sendiri; jangan mengimpor modul visual grafik dari kode yang dimuat langsung.
 - Fungsi *measure* baru yang menghasilkan angka diuji dengan menjalankan SQL hasil kompilasi di DuckDB atas fixture yang angkanya dihitung manual (`src/test/fixtures.ts`, `src/test/timeFixtures.ts`), termasuk total, kasus tepi, dan galat yang jelas untuk penggunaan yang belum didukung.
 - State global memakai Zustand dengan selector sempit; nilai turunan yang berupa objek diserialisasi (JSON) di selector agar tidak memicu render berlebih.
 - Warna grafik hanya dari `src/visuals/theme.ts` (palet tervalidasi); teks tidak memakai warna seri. Format kondisional memakai warna bernama `CF_COLORS` (varian terang/gelap yang diuji kontrasnya) dan selalu menyertakan penanda bentuk atau teks pendamping.
-- Format kondisional: logika murni di `src/visuals/conditionalFormat.ts` (aturan, gradasi, data bar, ikon) dan `cfData.ts` (vektor nilai per sel dan kelompok rentang). Aturan atau jenis baru diuji dengan angka manual termasuk batas inklusif/eksklusif, BLANK, dan sel total/subtotal.
+- Format kondisional: logika murni di `src/visuals/conditionalFormat.ts` (aturan, gradasi, data bar, ikon), `cfData.ts` (vektor nilai per sel dan kelompok rentang), dan `chartCf.ts` (titik/batang grafik). Aturan atau jenis baru diuji dengan angka manual termasuk batas inklusif/eksklusif, BLANK, dan sel total/subtotal. Pada grafik, setiap aturan wajib membawa penanda bentuk (pola atau simbol) dan keterangan teks.
 - Visual yang menghasilkan angka: pembentukan data di modul murni (`*Data.ts`) yang diuji dengan angka manual, dihubungkan ke hasil query lewat `models2c2.ts` yang juga dipakai tampilan tabel alternatif dan test integrasi laporan contoh. Data yang tidak dapat digambar (nilai negatif pada treemap, BLANK, lokasi peta tidak cocok) wajib dilaporkan lewat `Notes` dan status di tampilan tabel, tidak dibuang diam-diam.
 - Peta: pencocokan lokasi hanya lewat `geo.ts` (`matchGeo`), bukan pencarian nama ECharts. GeoJSON baru dalam laporan selalu disimpan metadatanya; isinya mengikuti batas `GEO_EMBED_LIMIT`.
 - Undo/redo (`src/app/history.ts`) bekerja dari cuplikan store. Bagian laporan atau model baru yang merupakan konfigurasi wajib ikut `UndoState` dan `describeChange` (beserta test di `history.test.ts`); keadaan interaksi (pilihan slicer, *cross-filter*, *drill*, halaman aktif) sengaja tidak dicatat. Perubahan otomatis yang bukan tindakan pengguna dijalankan lewat `withoutHistory`.
