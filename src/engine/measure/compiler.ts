@@ -94,7 +94,11 @@ export type SetExpr =
   | { kind: 'previous'; input: SetExpr; interval: Interval; yearEnd?: { month: number; day: number } }
   | { kind: 'between'; start: AnchorExpr; end: AnchorExpr }
   | { kind: 'inPeriod'; start: AnchorExpr; n: number; interval: Interval }
-  | { kind: 'edge'; which: 'first' | 'last'; input: SetExpr };
+  | { kind: 'edge'; which: 'first' | 'last'; input: SetExpr }
+  /** STARTOF…/ENDOF…: tanggal pertama/terakhir di kolom pada periode yang memuat tanggal pertama/terakhir terlihat. */
+  | { kind: 'periodEdge'; which: 'start' | 'end'; period: 'month' | 'quarter' | 'year'; input: SetExpr; yearEnd?: { month: number; day: number } }
+  /** NEXTDAY/NEXTMONTH/NEXTQUARTER/NEXTYEAR: periode penuh sesudah periode tanggal terakhir yang terlihat. */
+  | { kind: 'next'; interval: Interval; input: SetExpr; yearEnd?: { month: number; day: number } };
 
 /** Filter dinamis: kolom dibatasi pada himpunan yang dihitung dari konteks di luar lapisan. */
 export interface DynamicFilter {
@@ -328,6 +332,16 @@ export const FUNCTION_SIGNATURES: Record<string, string> = {
   DATESINPERIOD: 'DATESINPERIOD(Tanggal[Tanggal], awal, jumlah, DAY | MONTH | QUARTER | YEAR)',
   FIRSTDATE: 'FIRSTDATE(Tanggal[Tanggal])',
   LASTDATE: 'LASTDATE(Tanggal[Tanggal])',
+  STARTOFMONTH: 'STARTOFMONTH(Tanggal[Tanggal])',
+  STARTOFQUARTER: 'STARTOFQUARTER(Tanggal[Tanggal])',
+  STARTOFYEAR: 'STARTOFYEAR(Tanggal[Tanggal], ["12-31"])',
+  ENDOFMONTH: 'ENDOFMONTH(Tanggal[Tanggal])',
+  ENDOFQUARTER: 'ENDOFQUARTER(Tanggal[Tanggal])',
+  ENDOFYEAR: 'ENDOFYEAR(Tanggal[Tanggal], ["12-31"])',
+  NEXTDAY: 'NEXTDAY(Tanggal[Tanggal])',
+  NEXTMONTH: 'NEXTMONTH(Tanggal[Tanggal])',
+  NEXTQUARTER: 'NEXTQUARTER(Tanggal[Tanggal])',
+  NEXTYEAR: 'NEXTYEAR(Tanggal[Tanggal], ["12-31"])',
   EOMONTH: 'EOMONTH(tanggal, bulan)',
   EDATE: 'EDATE(tanggal, bulan)',
   DATEDIFF: 'DATEDIFF(tanggal1, tanggal2, DAY | MONTH | QUARTER | YEAR)',
@@ -402,7 +416,20 @@ export const TIME_TABLE_FUNCTIONS = new Set([
   'DATESINPERIOD',
   'FIRSTDATE',
   'LASTDATE',
+  'STARTOFMONTH',
+  'STARTOFQUARTER',
+  'STARTOFYEAR',
+  'ENDOFMONTH',
+  'ENDOFQUARTER',
+  'ENDOFYEAR',
+  'NEXTDAY',
+  'NEXTMONTH',
+  'NEXTQUARTER',
+  'NEXTYEAR',
 ]);
+
+/** Fungsi tabel tanggal yang menghasilkan satu tanggal dan dapat dipakai sebagai nilai. */
+const SINGLE_DATE_FUNCTIONS = new Set(['FIRSTDATE', 'LASTDATE', 'STARTOFMONTH', 'STARTOFQUARTER', 'STARTOFYEAR', 'ENDOFMONTH', 'ENDOFQUARTER', 'ENDOFYEAR']);
 
 /** Fungsi yang hanya bermakna sebagai argumen tabel/filter. */
 const TABLE_ONLY_FUNCTIONS = new Set(['ALL', 'REMOVEFILTERS', 'KEEPFILTERS', 'ALLEXCEPT', 'ALLSELECTED', 'FILTER', 'USERELATIONSHIP']);
@@ -528,7 +555,7 @@ export class MeasureCompiler {
       declared.add(key);
       const defEnv: Env = { ...env, vars: scope };
       const isTable = this.isTableExpr(v.value, defEnv);
-      const dual = isTable && v.value.type === 'call' && (v.value.name === 'FIRSTDATE' || v.value.name === 'LASTDATE');
+      const dual = isTable && v.value.type === 'call' && SINGLE_DATE_FUNCTIONS.has(v.value.name);
       const binding: VarBinding = { name: v.name, node: v.value, env: defEnv, isTable, dual, atoms: new Set() };
       if (!isTable || dual) {
         // Dikompilasi sekarang (galat semantik langsung terlihat), atom dicatat terpisah agar
@@ -1052,13 +1079,15 @@ export class MeasureCompiler {
       return this.node(node.args[0]!, { ...env, layers: [...env.layers, layer] });
     }
 
-    if (name === 'FIRSTDATE' || name === 'LASTDATE') {
+    if (SINGLE_DATE_FUNCTIONS.has(name)) {
       this.requireScalar(node, env);
-      this.arity(node, 1, 1);
-      const dates = this.datesArgument(node.args[0]!, name, env);
-      const agg = name === 'FIRSTDATE' ? 'min' : 'max';
+      const isEdge = name === 'FIRSTDATE' || name === 'LASTDATE';
+      if (isEdge) this.arity(node, 1, 1);
+      // STARTOF…/ENDOF… sebagai nilai: tanggal tunggal himpunan periodenya.
+      const dates = isEdge ? this.datesArgument(node.args[0]!, name, env) : this.timeTable(node, env);
+      const agg = name === 'LASTDATE' ? 'max' : 'min';
       const value = this.colFrag(dates.col.tableId, dates.col.column, 'date');
-      if (dates.set.kind === 'visible') return this.makeAtom(dates.col.tableId, agg, value, env, 'date', { span: node.span });
+      if (isEdge && dates.set.kind === 'visible') return this.makeAtom(dates.col.tableId, agg, value, env, 'date', { span: node.span });
       // Tanggal pertama/terakhir himpunan turunan: MIN/MAX kolom di bawah filter himpunan itu,
       // dengan filter lain pada tabel tanggal dihapus agar hasilnya persis batas himpunan.
       const layer = this.newLayer();
@@ -1304,6 +1333,29 @@ export class MeasureCompiler {
         this.arity(node, 1, 1);
         const d = this.datesArgument(a[0]!, name, env);
         return { col: d.col, set: { kind: 'edge', which: name === 'FIRSTDATE' ? 'first' : 'last', input: d.set } };
+      }
+      case 'STARTOFMONTH':
+      case 'STARTOFQUARTER':
+      case 'STARTOFYEAR':
+      case 'ENDOFMONTH':
+      case 'ENDOFQUARTER':
+      case 'ENDOFYEAR': {
+        const isYear = name.endsWith('YEAR');
+        this.arity(node, 1, isYear ? 2 : 1);
+        const d = this.datesArgument(a[0]!, name, env);
+        const period = isYear ? 'year' : name.endsWith('QUARTER') ? 'quarter' : 'month';
+        const yearEnd = a[1] ? this.yearEndArg(a[1], env) : undefined;
+        return { col: d.col, set: { kind: 'periodEdge', which: name.startsWith('START') ? 'start' : 'end', period, input: d.set, ...(yearEnd ? { yearEnd } : {}) } };
+      }
+      case 'NEXTDAY':
+      case 'NEXTMONTH':
+      case 'NEXTQUARTER':
+      case 'NEXTYEAR': {
+        this.arity(node, 1, name === 'NEXTYEAR' ? 2 : 1);
+        const d = this.datesArgument(a[0]!, name, env);
+        const interval = INTERVALS[name.slice('NEXT'.length)]!;
+        const yearEnd = a[1] ? this.yearEndArg(a[1], env) : undefined;
+        return { col: d.col, set: { kind: 'next', interval, input: d.set, ...(yearEnd ? { yearEnd } : {}) } };
       }
       default:
         throw new MeasureError('unknownFunction', node.nameSpan, { name });

@@ -132,6 +132,9 @@ Setiap fungsi menghasilkan himpunan tanggal yang dihitung dari tanggal yang terl
 | `DATESBETWEEN(dates, awal, akhir)` | Tanggal dari `awal` sampai `akhir` (inklusif). BLANK sebagai `awal`/`akhir` berarti tanggal paling awal/akhir di kolom. |
 | `DATESINPERIOD(dates, awal, n, interval)` | `n > 0`: `[awal, awal + n interval)`; `n < 0`: `(awal + n interval, awal]`. |
 | `FIRSTDATE(dates)`, `LASTDATE(dates)` | Tanggal pertama/terakhir yang terlihat (mis. saldo akhir: `CALCULATE([Saldo], LASTDATE(Kalender[tanggal]))`). |
+| `STARTOFMONTH(dates)`, `STARTOFQUARTER(dates)`, `STARTOFYEAR(dates, ["MM-DD"])` | Tanggal pertama di kolom pada bulan/kuartal/tahun (fiskal) yang memuat tanggal **pertama** yang terlihat. Per tahun 2024: 1 Januari 2024. |
+| `ENDOFMONTH(dates)`, `ENDOFQUARTER(dates)`, `ENDOFYEAR(dates, ["MM-DD"])` | Tanggal terakhir di kolom pada periode yang memuat tanggal **terakhir** yang terlihat (saldo akhir bulan: `CALCULATE([Saldo], ENDOFMONTH(Kalender[tanggal]))`). |
+| `NEXTDAY(dates)`, `NEXTMONTH(dates)`, `NEXTQUARTER(dates)`, `NEXTYEAR(dates, ["MM-DD"])` | Hari/bulan/kuartal/tahun (fiskal) penuh sesudah periode tanggal **terakhir** yang terlihat, mengikuti dokumentasi Microsoft terbaru (dokumentasi lama menyebut tanggal pertama). |
 
 Jumlah interval (`n`) harus bilangan bulat tetap. Batas `awal`/`akhir` pada `DATESBETWEEN` dan `DATESINPERIOD` boleh berupa konstanta atau `MIN`/`MAX`/`FIRSTDATE`/`LASTDATE` kolom tanggal yang sama (dievaluasi di konteks luar per baris visual), dan boleh diolah dengan `EOMONTH`, `EDATE`, `DATE`, `YEAR`, serta `± hari`. Akhir tahun fiskal ditulis sebagai teks `"06-30"`, `"6/30"` (bulan/hari seperti DAX), atau `"2024-06-30"` (tahun diabaikan).
 
@@ -142,6 +145,7 @@ Jumlah interval (`n`) harus bilangan bulat tetap. Batas `awal`/`akhir` pada `DAT
 | `TOTALYTD(ekspr, dates, [filter], ["MM-DD"])` | `CALCULATE(ekspr, DATESYTD(dates, ["MM-DD"]), [filter])`. Argumen ketiga berupa teks dianggap akhir tahun. |
 | `TOTALQTD(ekspr, dates, [filter])`, `TOTALMTD(ekspr, dates, [filter])` | `CALCULATE(ekspr, DATESQTD/DATESMTD(dates), [filter])`. |
 | `FIRSTDATE(dates)`, `LASTDATE(dates)` sebagai nilai | Tanggal pertama/terakhir yang terlihat (atau batas himpunan bila argumennya fungsi tabel tanggal). |
+| `STARTOF…(dates)`, `ENDOF…(dates)` sebagai nilai | Tanggal tunggal hasil fungsi itu, mis. `ENDOFMONTH(Kalender[tanggal])` = 29 Februari 2024 pada baris Februari 2024. |
 | `COUNTROWS(fungsi tabel tanggal)` | Jumlah tanggal dalam himpunan, mis. jumlah hari YTD. |
 
 ### Fungsi tanggal skalar
@@ -249,7 +253,7 @@ Baris visual yang semua measure-nya BLANK disembunyikan, sama dengan Power BI. K
 - Variabel yang nilainya bergantung pada konteks filter (mis. `VAR m = MAX(Produk[harga])`) belum dapat dibaca di dalam ekspresi baris (kondisi FILTER, filter boolean CALCULATE, iterator); DAX mengizinkannya. Penggunaan ini menghasilkan galat `varInRowContext`. Untuk "tanggal sampai batas", gunakan `DATESBETWEEN(Kalender[tanggal], BLANK(), Akhir)`.
 - Variabel tabel hanya dapat dipakai di konteks filter yang sama dengan definisinya; DAX tetap memakai isi tabel dari konteks definisi walaupun dipakai di dalam CALCULATE lain. Penggunaan di konteks berbeda menghasilkan galat `varTableContext`, bukan angka yang berbeda.
 - USERELATIONSHIP yang menimbulkan jalur filter ganda dari tabel agregasi ditolak dengan galat; DAX menyelesaikan sebagian kasus ini dengan aturan prioritas jalur. CROSSFILTER belum didukung.
-- Belum didukung: CALCULATETABLE, STARTOFMONTH/ENDOFMONTH dan keluarga NEXT…, dan CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
+- Belum didukung: CALCULATETABLE dan CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
 
 ## Contoh
 

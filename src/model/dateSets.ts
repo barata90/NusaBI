@@ -114,6 +114,36 @@ export function renderSet(set: SetExpr, ctx: SetSqlContext): string {
 
     case 'edge':
       return `SELECT ${lead()}${set.which === 'first' ? 'MIN' : 'MAX'}(v) AS v FROM (${renderSet(set.input, ctx)}) AS i${groupBy}`;
+
+    case 'periodEdge': {
+      // Periode yang memuat tanggal pertama (STARTOF…) atau terakhir (ENDOF…) yang terlihat; hasilnya
+      // tanggal pertama/terakhir di kolom pada periode itu (selalu satu tanggal per baris konteks).
+      const d = set.which === 'start' ? 'x.lo' : 'x.hi';
+      const lo = set.period === 'year' ? yearStart(d, set.yearEnd) : periodStart(d, set.period);
+      const hi = set.period === 'year' ? `${addMonths(yearStart(d, set.yearEnd), 12)} - 1` : periodEnd(d, set.period);
+      const keySel = keys.map((k) => `x.${k} AS ${k}, `).join('');
+      const keyGroup = keys.length ? ` GROUP BY ${keys.map((k) => `x.${k}`).join(', ')}` : '';
+      return `SELECT ${keySel}${set.which === 'start' ? 'MIN' : 'MAX'}(a.v) AS v FROM (${bounds(renderSet(set.input, ctx))}) AS x JOIN (${ctx.all}) AS a ON a.v BETWEEN ${lo} AND ${hi}${keyGroup}`;
+    }
+
+    case 'next': {
+      // Periode penuh sesudah periode tanggal terakhir yang terlihat (dokumentasi DAX terbaru).
+      const from = bounds(renderSet(set.input, ctx));
+      switch (set.interval) {
+        case 'day':
+          return range(from, addDays('x.hi', 1), addDays('x.hi', 1));
+        case 'month':
+        case 'quarter': {
+          const s = addMonths(periodStart('x.hi', set.interval), MONTHS[set.interval]);
+          return range(from, s, `${addMonths(s, MONTHS[set.interval])} - 1`);
+        }
+        case 'year': {
+          const s = addMonths(yearStart('x.hi', set.yearEnd), 12);
+          return range(from, s, `${addMonths(s, 12)} - 1`);
+        }
+      }
+      break;
+    }
   }
   throw new Error('himpunan tidak dikenal');
 }
