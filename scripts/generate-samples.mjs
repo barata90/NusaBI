@@ -807,8 +807,9 @@ const report = {
                   apply: 'background',
                   thresholds: 'percent',
                   rules: [
-                    { op: 'gte', value: 50, color: 'blue', icon: 'circle', label: 'Bulan kuat (≥ 50% rentang)' },
-                    { op: 'notBlank', color: 'orange', icon: 'triangle', label: 'Bulan lemah' },
+                    // Warna dipilih berbeda dari warna seri (biru, oranye) agar tidak tertukar dengan seri lain.
+                    { op: 'gte', value: 50, color: 'teal', icon: 'circle', label: 'Bulan kuat (≥ 50% rentang)' },
+                    { op: 'notBlank', color: 'gray', icon: 'triangle', label: 'Bulan lemah' },
                   ],
                 },
               ],

@@ -3198,13 +3198,13 @@
                   {
                     "op": "gte",
                     "value": 50,
-                    "color": "blue",
+                    "color": "teal",
                     "icon": "circle",
                     "label": "Bulan kuat (≥ 50% rentang)"
                   },
                   {
                     "op": "notBlank",
-                    "color": "orange",
+                    "color": "gray",
                     "icon": "triangle",
                     "label": "Bulan lemah"
                   }

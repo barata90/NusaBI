@@ -234,6 +234,10 @@ Halaman **Visual Lanjutan**: gauge, funnel, peta choropleth, waterfall dengan su
 
 ![Halaman Visual Lanjutan](docs/screenshots/visual-lanjutan.jpg)
 
+Halaman **Fungsi Lanjutan**: kartu dengan *context transition*, VAR, USERELATIONSHIP, dan CALCULATETABLE; grafik nama bulan yang diurutkan menurut nomor bulan dengan format kondisional (warna dan pola bentuk, keterangan di bawah grafik); tabel ENDOFMONTH dan NEXTMONTH.
+
+![Halaman Fungsi Lanjutan](docs/screenshots/fungsi-lanjutan.jpg)
+
 ## Dokumentasi
 
 - [docs/PANDUAN-PENGEMBANGAN.md](docs/PANDUAN-PENGEMBANGAN.md): ringkasan proyek, perintah, struktur folder, konvensi kode.
