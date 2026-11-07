@@ -11,9 +11,22 @@ async function ready(page: Page) {
 async function openSample(page: Page) {
   await page.getByTestId('open-sample').click();
   await expect(page.getByTestId('visual-card').first()).toContainText('Rp 6,1 M');
+  // Sinyal eksplisit bahwa seluruh tabel contoh selesai dimuat (overlay proses hilang).
+  await expect(page.getByTestId('busy-overlay')).toHaveCount(0);
 }
 
 const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name });
+
+/**
+ * Menunggu sinyal eksplisit bahwa grafik siap diklik: data visual sudah final (`data-status`)
+ * dan ECharts selesai menggambar opsi terakhir (`data-chart-ready`), tanpa waktu tunggu tetap.
+ */
+async function chartReady(page: Page, visualId: string) {
+  const visual = page.locator(`[data-visual-id="${visualId}"]`);
+  await expect(visual).toHaveAttribute('data-status', 'ready');
+  await expect(visual.locator('[data-chart-ready="true"]')).toHaveCount(1);
+  return visual;
+}
 
 test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
@@ -38,8 +51,9 @@ test('slicer dan cross-filter memfilter visual lain', async ({ page }) => {
   await expect(card).toContainText('Rp 4,4 M');
   await page.locator('[data-visual-id="s_kat"]').getByRole('button', { name: 'Hapus pilihan' }).click();
   await expect(card).toContainText('Rp 6,1 M');
-  // Klik batang 2024 pada grafik kolom (cross-filter).
-  const canvas = page.locator('[data-visual-id="col_tren"] canvas').first();
+  // Klik batang 2024 pada grafik kolom (cross-filter) setelah grafik selesai dirender.
+  await expect(card).toContainText('Rp 6,1 M');
+  const canvas = (await chartReady(page, 'col_tren')).locator('canvas').first();
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.73, box.y + box.height * 0.6);
   await expect(card).toContainText('Rp 3,2 M');
@@ -47,8 +61,10 @@ test('slicer dan cross-filter memfilter visual lain', async ({ page }) => {
 
 test('drill-down hierarki tanggal', async ({ page }) => {
   await openSample(page);
-  const visual = page.locator('[data-visual-id="col_tren"]');
+  const visual = await chartReady(page, 'col_tren');
   await visual.getByRole('button', { name: /Mode telusur/ }).click();
+  await expect(visual.getByRole('button', { name: /Mode telusur/ })).toHaveAttribute('aria-pressed', 'true');
+  await chartReady(page, 'col_tren');
   const canvas = visual.locator('canvas').first();
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + box.width * 0.73, box.y + box.height * 0.6);

@@ -1,6 +1,6 @@
 {
   "format": "nusabi-report",
-  "version": 3,
+  "version": 4,
   "app": "NusaBI 0.1.0",
   "savedAt": "2026-11-05T00:00:00.000Z",
   "name": "Contoh Penjualan NusaMart",
@@ -1964,6 +1964,650 @@
             }
           }
         ]
+      },
+      {
+        "id": "pg_format",
+        "name": "Format & Navigasi",
+        "visuals": [
+          {
+            "id": "b_ringkasan",
+            "type": "button",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 3
+            },
+            "fields": {},
+            "options": {
+              "button": {
+                "label": "Ringkasan",
+                "icon": "home",
+                "style": "primary",
+                "action": {
+                  "kind": "page",
+                  "pageId": "pg_ringkasan"
+                }
+              }
+            }
+          },
+          {
+            "id": "b_elek",
+            "type": "button",
+            "layout": {
+              "x": 4,
+              "y": 0,
+              "w": 5,
+              "h": 3
+            },
+            "fields": {},
+            "options": {
+              "button": {
+                "label": "Elektronik 2024",
+                "icon": "bookmark",
+                "style": "outline",
+                "action": {
+                  "kind": "bookmark",
+                  "bookmarkId": "bm_elek_2024"
+                }
+              }
+            }
+          },
+          {
+            "id": "b_kuartal",
+            "type": "button",
+            "layout": {
+              "x": 9,
+              "y": 0,
+              "w": 5,
+              "h": 3
+            },
+            "fields": {},
+            "options": {
+              "button": {
+                "label": "Tren kuartal 2024",
+                "icon": "bookmark",
+                "style": "outline",
+                "action": {
+                  "kind": "bookmark",
+                  "bookmarkId": "bm_kuartal_2024"
+                }
+              }
+            }
+          },
+          {
+            "id": "b_kembali",
+            "type": "button",
+            "layout": {
+              "x": 14,
+              "y": 0,
+              "w": 3,
+              "h": 3
+            },
+            "fields": {},
+            "options": {
+              "button": {
+                "label": "",
+                "icon": "arrowLeft",
+                "style": "secondary",
+                "action": {
+                  "kind": "back"
+                }
+              }
+            }
+          },
+          {
+            "id": "b_hapus",
+            "type": "button",
+            "layout": {
+              "x": 17,
+              "y": 0,
+              "w": 3,
+              "h": 3
+            },
+            "fields": {},
+            "options": {
+              "button": {
+                "label": "Hapus filter",
+                "icon": "filterOff",
+                "style": "ghost",
+                "action": {
+                  "kind": "clearFilters"
+                }
+              }
+            }
+          },
+          {
+            "id": "s_fmt_pulau",
+            "type": "slicer",
+            "layout": {
+              "x": 20,
+              "y": 0,
+              "w": 4,
+              "h": 3
+            },
+            "fields": {
+              "field": [
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "pulau"
+                }
+              ]
+            },
+            "options": {
+              "slicerMode": "dropdown"
+            }
+          },
+          {
+            "id": "c_fmt_capaian",
+            "type": "card",
+            "layout": {
+              "x": 0,
+              "y": 3,
+              "w": 6,
+              "h": 5
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_capaian"
+                }
+              ]
+            },
+            "options": {},
+            "conditionalFormats": [
+              {
+                "id": "cf_c_capaian",
+                "target": {
+                  "kind": "measure",
+                  "measureId": "m_capaian"
+                },
+                "kind": "icons",
+                "thresholds": "number",
+                "rules": [
+                  {
+                    "op": "gte",
+                    "value": 1,
+                    "color": "green",
+                    "icon": "check",
+                    "label": "Mencapai target"
+                  },
+                  {
+                    "op": "gte",
+                    "value": 0.98,
+                    "color": "yellow",
+                    "icon": "warning",
+                    "label": "Hampir tercapai (≥ 98%)"
+                  },
+                  {
+                    "op": "notBlank",
+                    "color": "red",
+                    "icon": "cross",
+                    "label": "Di bawah 98% target"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "k_fmt_total",
+            "type": "kpi",
+            "layout": {
+              "x": 6,
+              "y": 3,
+              "w": 6,
+              "h": 5
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ],
+              "target": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_target"
+                }
+              ]
+            },
+            "options": {},
+            "conditionalFormats": [
+              {
+                "id": "cf_k_total",
+                "target": {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                "basis": {
+                  "kind": "measure",
+                  "measureId": "m_capaian"
+                },
+                "kind": "rules",
+                "apply": "background",
+                "thresholds": "number",
+                "rules": [
+                  {
+                    "op": "gte",
+                    "value": 1,
+                    "color": "teal",
+                    "icon": "circle",
+                    "label": "Target tercapai"
+                  },
+                  {
+                    "op": "lt",
+                    "value": 1,
+                    "color": "orange",
+                    "icon": "diamond",
+                    "label": "Belum mencapai target"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "tb_fmt_toko",
+            "type": "table",
+            "layout": {
+              "x": 12,
+              "y": 3,
+              "w": 12,
+              "h": 13
+            },
+            "fields": {
+              "columns": [
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "nama_toko"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "pulau"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_capaian"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx"
+                }
+              ]
+            },
+            "options": {
+              "totals": true
+            },
+            "conditionalFormats": [
+              {
+                "id": "cf_tb_bar",
+                "target": {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                "kind": "dataBar",
+                "bar": {
+                  "min": {
+                    "kind": "auto"
+                  },
+                  "max": {
+                    "kind": "auto"
+                  },
+                  "positive": "blue",
+                  "negative": "orange"
+                }
+              },
+              {
+                "id": "cf_tb_capaian",
+                "target": {
+                  "kind": "measure",
+                  "measureId": "m_capaian"
+                },
+                "kind": "icons",
+                "thresholds": "number",
+                "scope": {
+                  "values": true,
+                  "subtotals": false,
+                  "totals": true
+                },
+                "rules": [
+                  {
+                    "op": "gte",
+                    "value": 1,
+                    "color": "green",
+                    "icon": "check",
+                    "label": "Mencapai target"
+                  },
+                  {
+                    "op": "gte",
+                    "value": 0.98,
+                    "color": "yellow",
+                    "icon": "warning",
+                    "label": "Hampir tercapai (≥ 98%)"
+                  },
+                  {
+                    "op": "notBlank",
+                    "color": "red",
+                    "icon": "cross",
+                    "label": "Di bawah 98% target"
+                  }
+                ]
+              },
+              {
+                "id": "cf_tb_pulau",
+                "target": {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "pulau"
+                },
+                "kind": "rules",
+                "apply": "background",
+                "rules": [
+                  {
+                    "op": "contains",
+                    "value": "jawa",
+                    "color": "purple",
+                    "icon": "star",
+                    "label": "Pulau Jawa"
+                  }
+                ]
+              },
+              {
+                "id": "cf_tb_trx",
+                "target": {
+                  "kind": "measure",
+                  "measureId": "m_trx"
+                },
+                "kind": "gradient",
+                "apply": "font",
+                "gradient": {
+                  "min": {
+                    "kind": "auto"
+                  },
+                  "max": {
+                    "kind": "auto"
+                  },
+                  "colors": [
+                    "neutral",
+                    "blue"
+                  ],
+                  "blank": "none"
+                }
+              }
+            ]
+          },
+          {
+            "id": "mx_fmt",
+            "type": "matrix",
+            "layout": {
+              "x": 0,
+              "y": 8,
+              "w": 12,
+              "h": 14
+            },
+            "fields": {
+              "rows": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "subkategori"
+                }
+              ],
+              "columns": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tahun"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {
+              "totals": true
+            },
+            "conditionalFormats": [
+              {
+                "id": "cf_mx_gradasi",
+                "target": {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                "kind": "gradient",
+                "apply": "background",
+                "scope": {
+                  "values": true,
+                  "subtotals": true,
+                  "totals": false
+                },
+                "gradient": {
+                  "min": {
+                    "kind": "auto"
+                  },
+                  "max": {
+                    "kind": "auto"
+                  },
+                  "colors": [
+                    "neutral",
+                    "blue"
+                  ],
+                  "blank": "none"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "bookmarks": [
+      {
+        "id": "bm_elek_2024",
+        "name": "Elektronik 2024",
+        "pageId": "pg_ringkasan",
+        "slicers": {
+          "s_tahun": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tahun"
+            },
+            "label": "tahun",
+            "selection": {
+              "kind": "in",
+              "values": [
+                2024
+              ]
+            }
+          },
+          "s_kat": {
+            "field": {
+              "tableId": "produk",
+              "column": "kategori"
+            },
+            "label": "kategori",
+            "selection": {
+              "kind": "in",
+              "values": [
+                "Elektronik"
+              ]
+            }
+          },
+          "s_tanggal": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tanggal"
+            },
+            "label": "tanggal",
+            "selection": null
+          },
+          "s_jumlah": {
+            "field": {
+              "tableId": "penjualan",
+              "column": "jumlah"
+            },
+            "label": "jumlah",
+            "selection": null
+          },
+          "s_ti_tahun": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tahun"
+            },
+            "label": "tahun",
+            "selection": null
+          },
+          "s_fmt_pulau": {
+            "field": {
+              "tableId": "toko",
+              "column": "pulau"
+            },
+            "label": "pulau",
+            "selection": null
+          }
+        },
+        "crossFilters": {},
+        "drill": {}
+      },
+      {
+        "id": "bm_kuartal_2024",
+        "name": "Tren kuartal 2024",
+        "pageId": "pg_ringkasan",
+        "slicers": {
+          "s_tahun": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tahun"
+            },
+            "label": "tahun",
+            "selection": null
+          },
+          "s_kat": {
+            "field": {
+              "tableId": "produk",
+              "column": "kategori"
+            },
+            "label": "kategori",
+            "selection": null
+          },
+          "s_tanggal": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tanggal"
+            },
+            "label": "tanggal",
+            "selection": null
+          },
+          "s_jumlah": {
+            "field": {
+              "tableId": "penjualan",
+              "column": "jumlah"
+            },
+            "label": "jumlah",
+            "selection": null
+          },
+          "s_ti_tahun": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tahun"
+            },
+            "label": "tahun",
+            "selection": null
+          },
+          "s_fmt_pulau": {
+            "field": {
+              "tableId": "toko",
+              "column": "pulau"
+            },
+            "label": "pulau",
+            "selection": null
+          }
+        },
+        "crossFilters": {},
+        "drill": {
+          "col_tren": {
+            "level": 1,
+            "path": [
+              {
+                "value": 2024
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": "bm_format",
+        "name": "Format tanpa filter",
+        "pageId": "pg_format",
+        "slicers": {
+          "s_tahun": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tahun"
+            },
+            "label": "tahun",
+            "selection": null
+          },
+          "s_kat": {
+            "field": {
+              "tableId": "produk",
+              "column": "kategori"
+            },
+            "label": "kategori",
+            "selection": null
+          },
+          "s_tanggal": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tanggal"
+            },
+            "label": "tanggal",
+            "selection": null
+          },
+          "s_jumlah": {
+            "field": {
+              "tableId": "penjualan",
+              "column": "jumlah"
+            },
+            "label": "jumlah",
+            "selection": null
+          },
+          "s_ti_tahun": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tahun"
+            },
+            "label": "tahun",
+            "selection": null
+          },
+          "s_fmt_pulau": {
+            "field": {
+              "tableId": "toko",
+              "column": "pulau"
+            },
+            "label": "pulau",
+            "selection": null
+          }
+        },
+        "crossFilters": {},
+        "drill": {}
       }
     ]
   }

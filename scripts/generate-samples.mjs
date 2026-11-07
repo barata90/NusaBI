@@ -14,6 +14,10 @@
  *
  * Sub-fase 2B: tabel Kalender ditandai sebagai tabel tanggal dan laporan memuat halaman
  * "Time Intelligence" (YTD, tahun lalu, pertumbuhan YoY, rata-rata bergerak, porsi terhadap total visual).
+ *
+ * Sub-fase 2C-1: format laporan versi 4. Halaman "Format & Navigasi" memperlihatkan format
+ * kondisional (data bar, ikon, aturan warna, gradasi matriks dengan subtotal), tombol navigasi,
+ * dan bookmark ("Elektronik 2024", "Tren kuartal 2024", "Format tanpa filter").
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -228,10 +232,43 @@ const derived = (id, name, baseTableId, columns, steps) => ({
 const markDateTable = (meta, column) => ({ ...meta, dateTable: { column } });
 const measure = (id, name, tableId, expression, format, description) => ({ id, name, tableId, expression, format, ...(description ? { description } : {}) });
 const rupiah = { kind: 'currency', currency: 'IDR', compact: true };
+// Sub-fase 2C-1: format kondisional dan tombol.
+const auto = { kind: 'auto' };
+const capaianIcons = (id, scope) => ({
+  id,
+  target: mea('m_capaian'),
+  kind: 'icons',
+  thresholds: 'number',
+  ...(scope ? { scope } : {}),
+  rules: [
+    { op: 'gte', value: 1, color: 'green', icon: 'check', label: 'Mencapai target' },
+    { op: 'gte', value: 0.98, color: 'yellow', icon: 'warning', label: 'Hampir tercapai (≥ 98%)' },
+    { op: 'notBlank', color: 'red', icon: 'cross', label: 'Di bawah 98% target' },
+  ],
+});
+const button = (label, icon, style, action, tooltip) => ({ button: { label, icon, style, action, ...(tooltip ? { tooltip } : {}) } });
+const allSlicers = {
+  s_tahun: { field: { tableId: 'kalender', column: 'tahun' }, label: 'tahun' },
+  s_kat: { field: { tableId: 'produk', column: 'kategori' }, label: 'kategori' },
+  s_tanggal: { field: { tableId: 'kalender', column: 'tanggal' }, label: 'tanggal' },
+  s_jumlah: { field: { tableId: 'penjualan', column: 'jumlah' }, label: 'jumlah' },
+  s_ti_tahun: { field: { tableId: 'kalender', column: 'tahun' }, label: 'tahun' },
+  s_fmt_pulau: { field: { tableId: 'toko', column: 'pulau' }, label: 'pulau' },
+};
+/** Bookmark: semua slicer tercatat; yang tidak disebut tanpa pilihan. */
+const bookmark = (id, name, pageId, selections = {}, extra = {}) => ({
+  id,
+  name,
+  pageId,
+  slicers: Object.fromEntries(Object.entries(allSlicers).map(([k, s]) => [k, { ...s, selection: selections[k] ?? null }])),
+  crossFilters: {},
+  drill: {},
+  ...extra,
+});
 
 const report = {
   format: 'nusabi-report',
-  version: 3,
+  version: 4,
   app: 'NusaBI 0.1.0',
   savedAt: '2026-11-05T00:00:00.000Z',
   name: 'Contoh Penjualan NusaMart',
@@ -476,6 +513,102 @@ const report = {
           v('tb_porsi', 'table', 14, 14, 10, 10, { columns: [col('produk', 'kategori')], values: [mea('m_total'), mea('m_porsi_visual')] }, { totals: true }),
         ],
       },
+      {
+        id: 'pg_format',
+        name: 'Format & Navigasi',
+        visuals: [
+          v('b_ringkasan', 'button', 0, 0, 4, 3, {}, button('Ringkasan', 'home', 'primary', { kind: 'page', pageId: 'pg_ringkasan' })),
+          v('b_elek', 'button', 4, 0, 5, 3, {}, button('Elektronik 2024', 'bookmark', 'outline', { kind: 'bookmark', bookmarkId: 'bm_elek_2024' })),
+          v('b_kuartal', 'button', 9, 0, 5, 3, {}, button('Tren kuartal 2024', 'bookmark', 'outline', { kind: 'bookmark', bookmarkId: 'bm_kuartal_2024' })),
+          v('b_kembali', 'button', 14, 0, 3, 3, {}, button('', 'arrowLeft', 'secondary', { kind: 'back' })),
+          v('b_hapus', 'button', 17, 0, 3, 3, {}, button('Hapus filter', 'filterOff', 'ghost', { kind: 'clearFilters' })),
+          v('s_fmt_pulau', 'slicer', 20, 0, 4, 3, { field: [col('toko', 'pulau')] }, { slicerMode: 'dropdown' }),
+          v('c_fmt_capaian', 'card', 0, 3, 6, 5, { values: [mea('m_capaian')] }, {}, { conditionalFormats: [capaianIcons('cf_c_capaian')] }),
+          v(
+            'k_fmt_total',
+            'kpi',
+            6,
+            3,
+            6,
+            5,
+            { values: [mea('m_total')], target: [mea('m_target')] },
+            {},
+            {
+              conditionalFormats: [
+                {
+                  id: 'cf_k_total',
+                  target: mea('m_total'),
+                  basis: mea('m_capaian'),
+                  kind: 'rules',
+                  apply: 'background',
+                  thresholds: 'number',
+                  rules: [
+                    { op: 'gte', value: 1, color: 'teal', icon: 'circle', label: 'Target tercapai' },
+                    { op: 'lt', value: 1, color: 'orange', icon: 'diamond', label: 'Belum mencapai target' },
+                  ],
+                },
+              ],
+            },
+          ),
+          v(
+            'tb_fmt_toko',
+            'table',
+            12,
+            3,
+            12,
+            13,
+            { columns: [col('toko', 'nama_toko'), col('toko', 'pulau')], values: [mea('m_total'), mea('m_capaian'), mea('m_trx')] },
+            { totals: true },
+            {
+              conditionalFormats: [
+                { id: 'cf_tb_bar', target: mea('m_total'), kind: 'dataBar', bar: { min: auto, max: auto, positive: 'blue', negative: 'orange' } },
+                capaianIcons('cf_tb_capaian', { values: true, subtotals: false, totals: true }),
+                {
+                  id: 'cf_tb_pulau',
+                  target: col('toko', 'pulau'),
+                  kind: 'rules',
+                  apply: 'background',
+                  rules: [{ op: 'contains', value: 'jawa', color: 'purple', icon: 'star', label: 'Pulau Jawa' }],
+                },
+                {
+                  id: 'cf_tb_trx',
+                  target: mea('m_trx'),
+                  kind: 'gradient',
+                  apply: 'font',
+                  gradient: { min: auto, max: auto, colors: ['neutral', 'blue'], blank: 'none' },
+                },
+              ],
+            },
+          ),
+          v(
+            'mx_fmt',
+            'matrix',
+            0,
+            8,
+            12,
+            14,
+            { rows: [col('produk', 'kategori'), col('produk', 'subkategori')], columns: [col('kalender', 'tahun')], values: [mea('m_total')] },
+            { totals: true },
+            {
+              conditionalFormats: [
+                {
+                  id: 'cf_mx_gradasi',
+                  target: mea('m_total'),
+                  kind: 'gradient',
+                  apply: 'background',
+                  scope: { values: true, subtotals: true, totals: false },
+                  gradient: { min: auto, max: auto, colors: ['neutral', 'blue'], blank: 'none' },
+                },
+              ],
+            },
+          ),
+        ],
+      },
+    ],
+    bookmarks: [
+      bookmark('bm_elek_2024', 'Elektronik 2024', 'pg_ringkasan', { s_tahun: { kind: 'in', values: [2024] }, s_kat: { kind: 'in', values: ['Elektronik'] } }),
+      bookmark('bm_kuartal_2024', 'Tren kuartal 2024', 'pg_ringkasan', {}, { drill: { col_tren: { level: 1, path: [{ value: 2024 }] } } }),
+      bookmark('bm_format', 'Format tanpa filter', 'pg_format'),
     ],
   },
 };

@@ -1,6 +1,8 @@
 import { useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import type { FormatSpec } from '../model/types';
+import { singleValueCf } from './cfData';
+import { CfGlyph, renderCf } from './CfDecor';
 import type { VisualBodyProps } from './common';
 import { EChart } from './EChart';
 import { formatNumber } from './format';
@@ -13,22 +15,58 @@ function cardFormat(field: ResolvedField, value: number): FormatSpec {
   return Math.abs(value) >= 1_000_000 ? { ...f, compact: true } : f;
 }
 
-export function CardVisual({ queries, results, env }: VisualBodyProps) {
-  const field = queries.mainMeasures[0]!;
-  const raw = results.main!.rows[0]?.[0] ?? null;
-  const full = env.valueText(field, raw);
-  const text = typeof raw === 'number' ? formatNumber(raw, env.locale, cardFormat(field, raw)) : full;
+/** Format kondisional kartu/KPI: latar seluruh isi, warna dan ikon pada angka, teks pendamping terlihat. */
+function useSingleCf({ visual, queries, results, env }: Pick<VisualBodyProps, 'visual' | 'queries' | 'results' | 'env'>) {
+  const cf = useMemo(() => singleValueCf(visual, queries, results, env.mode), [visual, queries, results, env.mode]);
+  return cf ? { fmt: renderCf(cf.cell, cf.runtime.fields, env), style: cf.cell?.style ?? null } : { fmt: null, style: null };
+}
+
+function SingleBar({ bar }: { bar: { start: number; end: number; axis: number; color: string } }) {
   return (
-    <div className="@container flex h-full flex-col items-center justify-center px-3 text-center" title={full}>
-      <div className="max-w-full truncate text-[clamp(1.25rem,14cqw,3rem)] font-semibold leading-tight text-[var(--text-primary)]">
-        {text}
-      </div>
-      <div className="mt-1 max-w-full truncate text-sm text-[var(--text-secondary)]">{env.fieldLabel(field)}</div>
+    <div className="relative mt-1 h-2 w-3/4 max-w-48 overflow-hidden rounded-full bg-[var(--surface-2)] ring-1 ring-[var(--border)]" aria-hidden="true">
+      <span className="absolute top-0 bottom-0" style={{ left: `${bar.start}%`, width: `${bar.end - bar.start}%`, backgroundColor: bar.color }} />
+      {bar.axis > 0 && bar.axis < 100 && <span className="absolute top-0 bottom-0 w-px bg-[var(--text-muted)]" style={{ left: `${bar.axis}%` }} />}
     </div>
   );
 }
 
-export function KpiVisual({ visual, queries, results, env }: VisualBodyProps) {
+function Marks({ style, size }: { style: ReturnType<typeof useSingleCf>['style']; size: number }) {
+  return <>{style?.marks.map((m, i) => <CfGlyph key={`${m.formatId}-${i}`} icon={m.icon} color={m.color} size={size} />)}</>;
+}
+
+export function CardVisual(props: VisualBodyProps) {
+  const { queries, results, env } = props;
+  const field = queries.mainMeasures[0]!;
+  const raw = results.main!.rows[0]?.[0] ?? null;
+  const full = env.valueText(field, raw);
+  const text = typeof raw === 'number' ? formatNumber(raw, env.locale, cardFormat(field, raw)) : full;
+  const { fmt, style } = useSingleCf(props);
+  const background = fmt?.style.backgroundColor;
+  return (
+    <div
+      className="@container flex h-full flex-col items-center justify-center px-3 text-center"
+      title={fmt?.labels.length ? `${full} (${fmt.labels.join('; ')})` : full}
+      style={background ? { backgroundColor: background, color: fmt.style.color } : undefined}
+      {...fmt?.data}
+    >
+      <div
+        className={`flex max-w-full items-center gap-2 text-[clamp(1.25rem,14cqw,3rem)] font-semibold leading-tight ${background || fmt?.style.color ? '' : 'text-[var(--text-primary)]'}`}
+        style={fmt?.style.color ? { color: fmt.style.color } : undefined}
+      >
+        <Marks style={style} size={22} />
+        {style?.barOnly ? <span className="sr-only">{text}</span> : <span className="truncate">{text}</span>}
+      </div>
+      {style?.bar && <SingleBar bar={style.bar} />}
+      <div className={`mt-1 max-w-full truncate text-sm ${background ? '' : 'text-[var(--text-secondary)]'}`}>{env.fieldLabel(field)}</div>
+      {fmt && fmt.labels.length > 0 && <div className="max-w-full truncate text-xs font-medium">{fmt.labels.join(' · ')}</div>}
+    </div>
+  );
+}
+
+export function KpiVisual(props: VisualBodyProps) {
+  const { visual, queries, results, env } = props;
+  const { fmt, style } = useSingleCf(props);
+  const background = fmt?.style.backgroundColor;
   const valueField = queries.mainMeasures[0]!;
   const targetField = queries.mainMeasures[1];
   const row = results.main!.rows[0] ?? [];
@@ -69,19 +107,32 @@ export function KpiVisual({ visual, queries, results, env }: VisualBodyProps) {
 
   const valueText = typeof value === 'number' ? formatNumber(value, env.locale, cardFormat(valueField, value)) : env.valueText(valueField, value);
   return (
-    <div className="@container flex h-full flex-col px-3 py-2">
+    <div
+      className="@container flex h-full flex-col px-3 py-2"
+      style={background ? { backgroundColor: background, color: fmt.style.color } : undefined}
+      title={fmt?.labels.length ? fmt.labels.join('; ') : undefined}
+      {...fmt?.data}
+    >
       <div className="flex flex-1 flex-col justify-center">
-        <div className="truncate text-xs text-[var(--text-secondary)]">{env.fieldLabel(valueField)}</div>
-        <div className="truncate text-[clamp(1.25rem,12cqw,2.75rem)] font-semibold leading-tight text-[var(--text-primary)]" title={env.valueText(valueField, value)}>
-          {valueText}
+        <div className={`truncate text-xs ${background ? '' : 'text-[var(--text-secondary)]'}`}>{env.fieldLabel(valueField)}</div>
+        <div
+          className={`flex items-center gap-1.5 text-[clamp(1.25rem,12cqw,2.75rem)] font-semibold leading-tight ${background || fmt?.style.color ? '' : 'text-[var(--text-primary)]'}`}
+          style={fmt?.style.color ? { color: fmt.style.color } : undefined}
+          title={env.valueText(valueField, value)}
+        >
+          <Marks style={style} size={20} />
+          {style?.barOnly ? <span className="sr-only">{valueText}</span> : <span className="truncate">{valueText}</span>}
         </div>
+        {style?.bar && <SingleBar bar={style.bar} />}
+        {fmt && fmt.labels.length > 0 && <div className="truncate text-xs font-medium">{fmt.labels.join(' · ')}</div>}
         {targetField && (
           <div className="mt-0.5 flex flex-col text-xs leading-5">
-            <span className="truncate text-[var(--text-secondary)]">{env.t('kpi.target', { value: env.valueText(targetField, target) })}</span>
+            <span className={`truncate ${background ? '' : 'text-[var(--text-secondary)]'}`}>{env.t('kpi.target', { value: env.valueText(targetField, target) })}</span>
             {ratio !== null && (
               <span
                 className="inline-flex items-center gap-1 truncate font-medium"
-                style={{ color: good ? env.tokens.good : env.tokens.critical }}
+                // Di atas latar format kondisional, warna teks mengikuti latar agar kontras tetap terjaga (▲/▼ tetap ada).
+                style={{ color: background ? undefined : good ? env.tokens.good : env.tokens.critical }}
                 title={good ? env.t('kpi.onTarget') : env.t('kpi.belowTarget')}
               >
                 <span aria-hidden="true">{good ? '▲' : '▼'}</span>

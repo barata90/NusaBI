@@ -30,6 +30,7 @@ test.beforeEach(async ({ page }) => {
 test('laporan contoh: tabel hasil transformasi dan tabel turunan', async ({ page }) => {
   await page.getByTestId('open-sample').click();
   await expect(page.locator('[data-visual-id="c_total"]')).toContainText('Rp 6,1 M');
+  await expect(page.getByTestId('busy-overlay')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Hasil Transformasi' }).click();
   // Tabel turunan Ringkasan Produk (group by + merge) menghasilkan total yang sama.
   await expect(page.locator('[data-visual-id="c_ring_total"]')).toContainText('Rp 6,1 M');

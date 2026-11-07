@@ -54,7 +54,7 @@ export function Overlays() {
         </Dialog>
       )}
       {busy && (
-        <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/30" role="alert" aria-busy="true">
+        <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/30" role="alert" aria-busy="true" data-testid="busy-overlay">
           <div className="card flex items-center gap-3 px-5 py-4 shadow-xl">
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
             <span className="text-sm">{busy}</span>

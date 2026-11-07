@@ -7,6 +7,7 @@ import { useModelStore } from '../../model/store';
 import { useReportStore } from '../../report/store';
 import type { WellDef } from '../../visuals/registry';
 import { EmptyState } from '../data/DataView';
+import { BookmarksPane } from './BookmarksPane';
 import { Canvas } from './Canvas';
 import { dragFieldLabel, refsForWell, type DragField } from './fieldDrag';
 import { FieldsPane } from './FieldsPane';
@@ -21,12 +22,12 @@ export function ReportView() {
   const [dragging, setDragging] = useState<DragField | null>(null);
   const [panes, setPanes] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem('nusabi.panes') ?? '') as { visuals: boolean; fields: boolean };
+      return { bookmarks: false, ...(JSON.parse(localStorage.getItem('nusabi.panes') ?? '') as { visuals: boolean; fields: boolean }) };
     } catch {
-      return { visuals: true, fields: true };
+      return { visuals: true, fields: true, bookmarks: false };
     }
   });
-  const togglePane = (key: 'visuals' | 'fields') =>
+  const togglePane = (key: 'visuals' | 'fields' | 'bookmarks') =>
     setPanes((p) => {
       const next = { ...p, [key]: !p[key] };
       try {
@@ -62,7 +63,8 @@ export function ReportView() {
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
       <div className="flex h-full min-h-0">
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="min-h-0 flex-1 overflow-auto">
+          {/* relative: elemen sr-only di kanvas tetap terpotong oleh area gulir, sehingga dokumen tidak ikut bergulir. */}
+          <div className="relative min-h-0 flex-1 overflow-auto">
             <Canvas />
           </div>
           <div className="flex items-center border-t border-[var(--border)] bg-[var(--surface)]">
@@ -76,9 +78,13 @@ export function ReportView() {
               <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.fields} onClick={() => togglePane('fields')}>
                 {t('pane.fields')}
               </button>
+              <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.bookmarks} onClick={() => togglePane('bookmarks')} data-testid="toggle-bookmarks">
+                {t('pane.bookmarks')}
+              </button>
             </div>
           </div>
         </div>
+        {panes.bookmarks && <BookmarksPane />}
         {panes.visuals && <VisualizationsPane />}
         {panes.fields && <FieldsPane />}
       </div>

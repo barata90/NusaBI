@@ -7,6 +7,10 @@ import type { TableMeta } from '../model/types';
 import { parseReportText } from '../report/serialize';
 import { VisualQueryBuilder } from '../visuals/query';
 import { filtersForVisual } from '../report/filterContext';
+import { checkBookmark } from '../report/bookmarks';
+import type { QueryResult } from '../engine/result';
+import { singleValueCf, tableCf, matrixCf } from '../visuals/cfData';
+import { buildMatrixData } from '../visuals/matrixData';
 import { createTestDb, type TestDb } from './duckdbNode';
 import { loadReportIntoDb, SAMPLES_DIR } from './loadReport';
 
@@ -211,5 +215,88 @@ describe('laporan contoh', () => {
     const rows = db.run(builder.build(visual, [], undefined).plans.main!.sql).rows;
     const blank = rows.find((r) => r[0] === null);
     expect(blank?.[1]).toBe(450000);
+  });
+
+  it('halaman Format & Navigasi: semua format kondisional terikat, ikon capaian sesuai hitungan manual', () => {
+    const builder = new VisualQueryBuilder({ ...report.model, tables });
+    const page = report.report.pages.find((p) => p.id === 'pg_format')!;
+    const run = (id: string) => {
+      const visual = page.visuals.find((v) => v.id === id)!;
+      const queries = builder.build(visual, [], undefined);
+      const results: Record<string, QueryResult> = {};
+      for (const [name, plan] of Object.entries(queries.plans)) results[name] = db.run(plan.sql);
+      return { visual, queries, results };
+    };
+    const tb = run('tb_fmt_toko');
+    const cf = tableCf(tb.visual, tb.queries, tb.results, 'light', 5000)!;
+    expect(cf.runtime.issues).toEqual([]);
+    // Capaian = penjualan / target per toko, dihitung langsung dari tabel hasil.
+    const manual = new Map(
+      db
+        .run(
+          `SELECT t.nama_toko, s.total / g.target FROM tbl_toko t
+           JOIN (SELECT id_toko, SUM(nilai_penjualan) AS total FROM tbl_penjualan GROUP BY 1) s USING (id_toko)
+           JOIN (SELECT id_toko, SUM(target_penjualan) AS target FROM tbl_target GROUP BY 1) g USING (id_toko)`,
+        )
+        .rows.map((r) => [r[0], Number(r[1])]),
+    );
+    const expected = (ratio: number) => (ratio >= 1 ? 'check' : ratio >= 0.98 ? 'warning' : 'cross');
+    const counts: Record<string, number> = {};
+    tb.results.main!.rows.forEach((row, i) => {
+      const icon = cf.cell(i, 3)!.style!.marks[0]!.icon;
+      expect(icon, String(row[0])).toBe(expected(manual.get(row[0])!));
+      counts[icon] = (counts[icon] ?? 0) + 1;
+    });
+    expect(counts).toEqual({ check: 3, warning: 6, cross: 3 });
+    // Baris total ikut diberi ikon (cakupan total diaktifkan): 6,098 M / 6,175 M = 98,75% → peringatan.
+    expect(cf.total(3)!.style!.marks[0]!.icon).toBe('warning');
+    // Aturan teks pada kolom pulau: hanya toko di Jawa.
+    const jawa = tb.results.main!.rows.filter((_, i) => cf.cell(i, 1)?.style).map((r) => r[1]);
+    expect(new Set(jawa)).toEqual(new Set(['Jawa']));
+    expect(jawa).toHaveLength(5);
+
+    const mx = run('mx_fmt');
+    const data = buildMatrixData(mx.results, 2, 1, 20000);
+    const mcf = matrixCf(mx.visual, mx.queries, mx.results, data, 'light')!;
+    expect(mcf.runtime.issues).toEqual([]);
+    expect(mcf.cell({ level: 1, prefix: ['Elektronik'], combo: [2024], grand: false }, 0)!.style?.background).toBeTruthy();
+    expect(mcf.cell({ level: 0, prefix: [], combo: [2024], grand: true }, 0)!.style).toBeNull();
+
+    for (const id of ['c_fmt_capaian', 'k_fmt_total']) {
+      const r = run(id);
+      expect(singleValueCf(r.visual, r.queries, r.results, 'light')!.runtime.issues, id).toEqual([]);
+    }
+    const kpi = run('k_fmt_total');
+    expect(singleValueCf(kpi.visual, kpi.queries, kpi.results, 'light')!.cell!.style!.marks[0]!.icon).toBe('diamond');
+  });
+
+  it('bookmark dan tombol contoh merujuk elemen yang ada', () => {
+    const state = { pages: report.report.pages, activePageId: 'pg_format', crossFilters: {}, drill: {} };
+    const bookmarks = report.report.bookmarks ?? [];
+    expect(bookmarks.map((b) => b.name)).toEqual(['Elektronik 2024', 'Tren kuartal 2024', 'Format tanpa filter']);
+    for (const b of bookmarks) expect(checkBookmark(b, state, tables), b.name).toEqual([]);
+    const pageIds = new Set(report.report.pages.map((p) => p.id));
+    const bookmarkIds = new Set(bookmarks.map((b) => b.id));
+    const buttons = report.report.pages.flatMap((p) => p.visuals).filter((v) => v.type === 'button');
+    expect(buttons.length).toBeGreaterThanOrEqual(4);
+    for (const btn of buttons) {
+      const action = btn.options.button!.action;
+      if (action.kind === 'page') expect(pageIds.has(action.pageId)).toBe(true);
+      if (action.kind === 'bookmark') expect(bookmarkIds.has(action.bookmarkId)).toBe(true);
+    }
+  });
+
+  it('bookmark Elektronik 2024 memberi angka sama dengan agregasi langsung', () => {
+    const builder = new VisualQueryBuilder({ ...report.model, tables });
+    const b = report.report.bookmarks!.find((x) => x.id === 'bm_elek_2024')!;
+    const page = report.report.pages.find((p) => p.id === b.pageId)!;
+    const pages = report.report.pages.map((p) => ({ ...p, visuals: p.visuals.map((v) => (b.slicers[v.id] ? { ...v, selection: b.slicers[v.id]!.selection } : v)) }));
+    const applied = pages.find((p) => p.id === page.id)!;
+    const card = applied.visuals.find((v) => v.id === 'c_total')!;
+    const value = db.run(builder.build(card, filtersForVisual(applied, card, null, undefined), undefined).plans.main!.sql).rows[0]![0];
+    const direct = db.run(
+      `SELECT SUM(s.nilai_penjualan) FROM tbl_penjualan s JOIN tbl_produk p USING (id_produk) WHERE year(s.tanggal) = 2024 AND p.kategori = 'Elektronik'`,
+    ).rows[0]![0];
+    expect(value).toBe(direct);
   });
 });

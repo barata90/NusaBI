@@ -35,8 +35,8 @@ src/
     import/          impor CSV (DuckDB), Excel/JSON/Parquet (parser JS), inferensi tipe
     transform/       langkah transformasi: tipe, kompilator ke SQL, pipeline CTE, dependensi, materialisasi, tabel tanggal
   model/             tipe model, graf relasi, filter, query planner (+ himpunan tanggal dinamis), galeri measure, validasi relasi, store
-  visuals/           registry visual, pembangun query visual, renderer ECharts/tabel/matriks/slicer
-  report/            tipe laporan, store halaman/visual, konteks filter, interaksi, serialisasi dan migrasi .nusabi.json
+  visuals/           registry visual, pembangun query visual, renderer ECharts/tabel/matriks/slicer, format kondisional
+  report/            tipe laporan, store halaman/visual, konteks filter, interaksi, bookmark, serialisasi dan migrasi .nusabi.json
   ui/                komponen antarmuka (common, data, model, report, transform)
   app/               aksi aplikasi (impor, simpan, buka, ekspor), store UI, laporan contoh
   i18n/              kamus id (sumber kunci) dan en
@@ -67,7 +67,10 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 - Perubahan struktur `.nusabi.json`: naikkan `LATEST_REPORT_VERSION` dan tambah fungsi migrasi di `src/report/migrate.ts` beserta test-nya. Simpan salinan laporan contoh versi sebelumnya di `src/test/fixtures/` sebagai uji kompatibilitas.
 - Fungsi *measure* baru yang menghasilkan angka diuji dengan menjalankan SQL hasil kompilasi di DuckDB atas fixture yang angkanya dihitung manual (`src/test/fixtures.ts`, `src/test/timeFixtures.ts`), termasuk total, kasus tepi, dan galat yang jelas untuk penggunaan yang belum didukung.
 - State global memakai Zustand dengan selector sempit; nilai turunan yang berupa objek diserialisasi (JSON) di selector agar tidak memicu render berlebih.
-- Warna grafik hanya dari `src/visuals/theme.ts` (palet tervalidasi); teks tidak memakai warna seri.
+- Warna grafik hanya dari `src/visuals/theme.ts` (palet tervalidasi); teks tidak memakai warna seri. Format kondisional memakai warna bernama `CF_COLORS` (varian terang/gelap yang diuji kontrasnya) dan selalu menyertakan penanda bentuk atau teks pendamping.
+- Format kondisional: logika murni di `src/visuals/conditionalFormat.ts` (aturan, gradasi, data bar, ikon) dan `cfData.ts` (vektor nilai per sel dan kelompok rentang). Aturan atau jenis baru diuji dengan angka manual termasuk batas inklusif/eksklusif, BLANK, dan sel total/subtotal.
+- Elemen kanvas yang dapat dirujuk (halaman, slicer, visual) boleh dihapus kapan saja: rujukan dari bookmark dan tombol divalidasi saat ditampilkan/diterapkan dan dilaporkan, bukan dibersihkan diam-diam.
+- Test e2e yang mengklik posisi pada grafik menunggu `data-status="ready"` pada bingkai visual dan `data-chart-ready="true"` pada grafik, bukan waktu tunggu tetap.
 - Aksesibilitas: setiap kontrol punya label, dapat dioperasikan dengan keyboard, fokus terlihat.
 - Komentar kode dan dokumentasi berbahasa Indonesia; istilah teknis tetap dalam bahasa asli.
 - Commit kecil dan bermakna; satu fase atau sub-fase = satu branch dan satu PR.

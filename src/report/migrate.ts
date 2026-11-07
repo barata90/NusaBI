@@ -11,8 +11,11 @@
  *   (`source.format = 'calendar'`), dan langkah `promoteHeaders`. Struktur lama tidak berubah,
  *   sehingga migrasi v2 → v3 hanya menaikkan nomor versi; aplikasi versi 2 menolak berkas v3
  *   karena tidak mengenal bagian baru tersebut.
+ * - 4 (Sub-fase 2C-1): format kondisional per visual (`conditionalFormats`), elemen kanvas
+ *   `button` (`options.button`), dan daftar bookmark (`report.bookmarks`). Semua bagian baru
+ *   opsional, sehingga migrasi v3 → v4 hanya menaikkan versi dan menambah daftar bookmark kosong.
  */
-export const LATEST_REPORT_VERSION = 3;
+export const LATEST_REPORT_VERSION = 4;
 
 type Obj = Record<string, unknown>;
 
@@ -52,6 +55,11 @@ function v2ToV3(report: Obj): void {
   void report;
 }
 
+/** v3 → v4: tidak ada perubahan struktur; laporan lama belum memiliki bookmark. */
+function v3ToV4(report: Obj): void {
+  if (isObj(report.report) && report.report.bookmarks === undefined) report.report.bookmarks = [];
+}
+
 /** Menaikkan objek laporan ke versi terbaru. Objek yang bukan laporan dikembalikan apa adanya. */
 export function migrateReport(raw: unknown): unknown {
   if (!isObj(raw)) return raw;
@@ -60,6 +68,7 @@ export function migrateReport(raw: unknown): unknown {
   const out = structuredClone(raw);
   if (version < 2) v1ToV2(out);
   if (version < 3) v2ToV3(out);
+  if (version < 4) v3ToV4(out);
   out.version = LATEST_REPORT_VERSION;
   return out;
 }

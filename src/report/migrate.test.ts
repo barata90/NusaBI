@@ -12,6 +12,8 @@ import { VisualQueryBuilder } from '../visuals/query';
 const FASE1 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase1.nusabi.json'), 'utf8');
 /** Laporan contoh Sub-fase 2A (format v2), disimpan apa adanya sebelum format v3. */
 const FASE2A = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2a.nusabi.json'), 'utf8');
+/** Laporan contoh Sub-fase 2B (format v3), disimpan apa adanya sebelum format v4. */
+const FASE2B = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2b.nusabi.json'), 'utf8');
 
 let db: TestDb;
 beforeAll(async () => {
@@ -109,13 +111,13 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(out.patch.stepIssues).toEqual([]);
   });
 
-  it('laporan Sub-fase 2A (v2) terbuka sebagai v3 tanpa perubahan isi dan angka', async () => {
+  it('laporan Sub-fase 2A (v2) terbuka sebagai format terbaru tanpa perubahan isi dan angka', async () => {
     const v2 = JSON.parse(FASE2A) as ReportFile;
     expect(v2.version).toBe(2);
     const report = parseReportText(FASE2A);
-    expect(report.version).toBe(3);
+    expect(report.version).toBe(LATEST_REPORT_VERSION);
     expect(report.model).toEqual(v2.model);
-    expect(report.report).toEqual(v2.report);
+    expect(report.report).toEqual({ ...v2.report, bookmarks: [] });
     expect(report.model.tables.some((t) => t.dateTable)).toBe(false);
     const tables = await loadReportIntoDb(db, report);
     expect(tables.flatMap((t) => t.stepIssues ?? [])).toEqual([]);
@@ -150,6 +152,72 @@ describe('migrasi berkas .nusabi.json', () => {
     bad.model.tables[bad.model.tables.length - 1]!.source.calendar = { tableId: 'penjualan', column: 'tanggal', fullYears: true, locale: 'fr' as 'id' };
     expect(() => parseReportText(JSON.stringify(bad))).toThrow(/locale/);
     expect(() => parseReportText(JSON.stringify({ ...v3, version: LATEST_REPORT_VERSION + 1 }))).toThrow();
+  });
+
+  it('laporan Sub-fase 2B (v3) terbuka sebagai v4: model dan halaman identik, angka sama dengan agregasi langsung', async () => {
+    const v3 = JSON.parse(FASE2B) as ReportFile;
+    expect(v3.version).toBe(3);
+    const report = parseReportText(FASE2B);
+    expect(report.version).toBe(4);
+    expect(report.model).toEqual(v3.model);
+    expect(report.report).toEqual({ ...v3.report, bookmarks: [] });
+    // Tanpa format kondisional, visual tidak membawa query tambahan.
+    const tables = await loadReportIntoDb(db, report);
+    expect(tables.flatMap((t) => t.stepIssues ?? [])).toEqual([]);
+    const builder = new VisualQueryBuilder({ ...report.model, tables });
+    let plans = 0;
+    for (const page of report.report.pages) {
+      for (const visual of page.visuals) {
+        const queries = builder.build(visual, filtersForVisual(page, visual, null, undefined), undefined);
+        expect(queries.cfBasis).toEqual([]);
+        expect(Object.keys(queries.plans).some((k) => k.startsWith('cf:'))).toBe(false);
+        for (const plan of Object.values(queries.plans)) {
+          expect(() => db.run(plan.sql)).not.toThrow();
+          plans++;
+        }
+      }
+    }
+    expect(plans).toBeGreaterThan(40);
+    const value = (pageId: string, visualId: string) => {
+      const visual = report.report.pages.find((p) => p.id === pageId)!.visuals.find((v) => v.id === visualId)!;
+      return db.run(builder.build(visual, [], undefined).plans.main!.sql).rows[0]![0];
+    };
+    expect(value('pg_ringkasan', 'c_total')).toBe(db.run('SELECT SUM(nilai_penjualan) FROM tbl_penjualan').rows[0]![0]);
+    expect(value('pg_ringkasan', 'c_trx')).toBe(db.run('SELECT COUNT(*) FROM tbl_penjualan').rows[0]![0]);
+    expect(value('pg_ti', 'c_ytd')).toBe(db.run('SELECT SUM(nilai_penjualan) FROM tbl_penjualan WHERE year(tanggal) = 2024').rows[0]![0]);
+  });
+
+  it('bagian baru v4 divalidasi: format kondisional, tombol, dan bookmark', () => {
+    const v4 = parseReportText(FASE2B);
+    const page = v4.report.pages[0]!;
+    const card = page.visuals.find((v) => v.id === 'c_total')!;
+    card.conditionalFormats = [
+      { id: 'cf1', target: { kind: 'measure', measureId: 'm_total' }, kind: 'rules', apply: 'background', rules: [{ op: 'gt', value: 0, color: 'blue', icon: 'circle' }] },
+      { id: 'cf2', target: { kind: 'measure', measureId: 'm_total' }, kind: 'gradient', gradient: { min: { kind: 'number', value: 0 }, max: { kind: 'auto' }, colors: ['neutral', 'blue'], blank: 'none' } },
+    ];
+    page.visuals.push({
+      id: 'btn',
+      type: 'button',
+      layout: { x: 0, y: 30, w: 4, h: 3 },
+      fields: {},
+      options: { button: { label: 'Produk', icon: 'arrowRight', style: 'primary', action: { kind: 'page', pageId: 'pg_produk' } } },
+    });
+    v4.report.bookmarks = [{ id: 'bm1', name: 'Awal', pageId: 'pg_ringkasan', slicers: {}, crossFilters: {}, drill: {} }];
+    expect(() => parseReportText(JSON.stringify(v4))).not.toThrow();
+    const reason = (mutate: (r: ReportFile) => void) => {
+      const copy = structuredClone(v4);
+      mutate(copy);
+      try {
+        parseReportText(JSON.stringify(copy));
+      } catch (e) {
+        return String((e as Error).message);
+      }
+      return '';
+    };
+    expect(reason((r) => (r.report.pages[0]!.visuals.find((v) => v.id === 'c_total')!.conditionalFormats![0]!.rules![0]!.color = 'pink' as 'blue'))).toMatch(/conditionalFormats\[0\]\.rules\[0\]\.color/);
+    expect(reason((r) => (r.report.pages[0]!.visuals.find((v) => v.id === 'c_total')!.conditionalFormats![1]!.gradient!.colors = ['blue']))).toMatch(/gradient\.colors/);
+    expect(reason((r) => (r.report.pages[0]!.visuals.find((v) => v.id === 'btn')!.options.button!.action = { kind: 'page' } as never))).toMatch(/action\.pageId/);
+    expect(reason((r) => (r.report.bookmarks![0]!.name = 5 as never))).toMatch(/bookmarks\[0\]\.name/);
   });
 
   it('berkas tanpa versi atau bukan laporan tetap ditolak oleh validasi', () => {

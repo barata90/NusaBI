@@ -5,6 +5,7 @@ import { QueryPlanner, type PlannedQuery, type SortSpec } from '../model/planner
 import type { DataType, DatePart, FormatSpec, ModelSnapshot } from '../model/types';
 import { columnTarget, effectiveDrill, hierarchyFields } from '../report/filterContext';
 import type { DrillState, FieldRef, ImplicitAgg, VisualConfig, WellId } from '../report/types';
+import { fieldRefKey } from './conditionalFormat';
 
 /**
  * Menerjemahkan konfigurasi visual menjadi satu atau beberapa query bernama.
@@ -33,7 +34,16 @@ export interface VisualQueries {
   drill: DrillState;
   hierarchy: ResolvedField[];
   limit?: number;
+  /**
+   * Measure dasar format kondisional yang tidak ada di `mainMeasures`. Nilainya diambil dari
+   * query terpisah berawalan `cf:` dengan kunci yang sama (mis. `cf:main`, `cf:r2`), lalu
+   * dicocokkan per kunci, sehingga baris visual tidak berubah karena format kondisional.
+   */
+  cfBasis: ResolvedField[];
 }
+
+/** Awalan nama query nilai dasar format kondisional. */
+export const CF_PLAN_PREFIX = 'cf:';
 
 export class VisualQueryError extends Error {
   constructor(
@@ -127,6 +137,29 @@ export class VisualQueryBuilder {
     return this.planner.plan({ keys: keys.map((k) => k.target!), measures, filters, ...extra });
   }
 
+  /**
+   * Field dasar format kondisional yang perlu dihitung terpisah. Measure yang hilang atau galat
+   * dilewati; format yang memakainya dilaporkan di panel dan tidak diterapkan.
+   */
+  private cfBasisFields(visual: VisualConfig, mainMeasures: ResolvedField[]): Array<{ field: ResolvedField; compiled: CompiledMeasure }> {
+    const seen = new Set(mainMeasures.map((m) => fieldRefKey(m.ref)));
+    const out: Array<{ field: ResolvedField; compiled: CompiledMeasure }> = [];
+    for (const cf of visual.conditionalFormats ?? []) {
+      if (!cf.basis || cf.enabled === false) continue;
+      const key = fieldRefKey(cf.basis);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      try {
+        const field = this.resolve(cf.basis);
+        if (field.role !== 'measure') continue;
+        out.push({ field, compiled: this.compile(field) });
+      } catch {
+        // dilaporkan oleh bindFormats sebagai basisMissing
+      }
+    }
+    return out;
+  }
+
   build(visual: VisualConfig, filters: ColumnFilter[], drillState: DrillState | undefined, runtime: RuntimeOptions = {}): VisualQueries {
     const fields: Partial<Record<WellId, ResolvedField[]>> = {};
     for (const [well, refs] of Object.entries(visual.fields) as Array<[WellId, FieldRef[]]>) {
@@ -156,12 +189,15 @@ export class VisualQueryBuilder {
     let mainKeys: ResolvedField[] = [];
     let mainMeasures: ResolvedField[] = [];
     let limit: number | undefined;
+    /** Kunci setiap query yang mendukung format kondisional. */
+    const cfKeys: Record<string, ResolvedField[]> = {};
 
     switch (visual.type) {
       case 'card': {
         need(list('values').length > 0);
         mainMeasures = list('values').slice(0, 1);
         plans.main = this.plan([], mainMeasures.map((m) => this.compile(m)), filters);
+        cfKeys.main = [];
         break;
       }
       case 'kpi': {
@@ -169,6 +205,7 @@ export class VisualQueryBuilder {
         mainMeasures = [...list('values').slice(0, 1), ...list('target').slice(0, 1)];
         const compiled = mainMeasures.map((m) => this.compile(m));
         plans.main = this.plan([], compiled, filters);
+        cfKeys.main = [];
         const trend = list('trend')[0];
         if (trend) {
           plans.trend = this.plan([trend], [compiled[0]!], filters, { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: 1000 });
@@ -224,7 +261,11 @@ export class VisualQueryBuilder {
         limit = 5000;
         const sort = runtime.tableSort ? [runtime.tableSort] : mainKeys.length ? [] : [];
         plans.main = this.plan(mainKeys, compiled, filters, { sort, limit: limit + 1 });
-        if (opts.totals !== false && compiled.length && mainKeys.length) plans.total = this.plan([], compiled, filters);
+        cfKeys.main = mainKeys;
+        if (opts.totals !== false && compiled.length && mainKeys.length) {
+          plans.total = this.plan([], compiled, filters);
+          cfKeys.total = [];
+        }
         break;
       }
       case 'matrix': {
@@ -238,11 +279,19 @@ export class VisualQueryBuilder {
         for (let p = 1; p <= rows.length; p++) {
           const prefix = rows.slice(0, p);
           plans[`r${p}`] = this.plan([...prefix, ...cols], compiled, filters, { limit: limit + 1 });
-          if (cols.length && opts.totals !== false) plans[`r${p}t`] = this.plan(prefix, compiled, filters, { limit: limit + 1 });
+          cfKeys[`r${p}`] = [...prefix, ...cols];
+          if (cols.length && opts.totals !== false) {
+            plans[`r${p}t`] = this.plan(prefix, compiled, filters, { limit: limit + 1 });
+            cfKeys[`r${p}t`] = prefix;
+          }
         }
         if (opts.totals !== false) {
-          if (cols.length) plans.c = this.plan(cols, compiled, filters, { limit: limit + 1 });
+          if (cols.length) {
+            plans.c = this.plan(cols, compiled, filters, { limit: limit + 1 });
+            cfKeys.c = cols;
+          }
           plans.g = this.plan([], compiled, filters);
+          cfKeys.g = [];
         }
         // Daftar kolom matriks (kombinasi nilai) diambil dari query terpisah tanpa measure.
         if (cols.length) plans.colKeys = this.plan(cols, [], filters, { limit: 201 });
@@ -264,6 +313,13 @@ export class VisualQueryBuilder {
       }
     }
 
-    return { plans, fields, mainKeys, mainMeasures, drill, hierarchy, limit };
+    const basis = Object.keys(cfKeys).length ? this.cfBasisFields(visual, mainMeasures) : [];
+    if (basis.length) {
+      const compiled = basis.map((b) => b.compiled);
+      for (const [name, keys] of Object.entries(cfKeys)) {
+        plans[`${CF_PLAN_PREFIX}${name}`] = this.plan(keys, compiled, filters, keys.length ? { limit: (limit ?? 0) + 1 } : {});
+      }
+    }
+    return { plans, fields, mainKeys, mainMeasures, drill, hierarchy, limit, cfBasis: basis.map((b) => b.field) };
   }
 }

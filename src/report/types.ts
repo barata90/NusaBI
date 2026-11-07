@@ -1,4 +1,4 @@
-import type { FilterPredicate } from '../model/filters';
+import type { FieldTarget, FilterPredicate } from '../model/filters';
 import type { DatePart } from '../model/types';
 
 export type VisualType =
@@ -12,7 +12,8 @@ export type VisualType =
   | 'scatter'
   | 'table'
   | 'matrix'
-  | 'slicer';
+  | 'slicer'
+  | 'button';
 
 export type WellId =
   | 'values'
@@ -61,6 +62,106 @@ export interface VisualOptions {
   totals?: boolean;
   slicerMode?: SlicerMode;
   singleSelect?: boolean;
+  /** Pengaturan elemen "Tombol" (Sub-fase 2C-1). */
+  button?: ButtonOptions;
+}
+
+// -----------------------------------------------------------------------------
+// Format kondisional (Sub-fase 2C-1)
+
+/** Jenis format: warna berdasarkan aturan, skala gradasi, data bar, atau ikon. */
+export type CfKind = 'rules' | 'gradient' | 'dataBar' | 'icons';
+/** Warna aturan/gradasi diterapkan ke latar sel atau ke warna teks. */
+export type CfApply = 'background' | 'font';
+export type CfColor = 'blue' | 'teal' | 'green' | 'yellow' | 'orange' | 'red' | 'purple' | 'gray';
+/** Titik warna skala gradasi; `neutral` = abu-abu sangat terang/gelap sesuai tema. */
+export type CfScaleColor = CfColor | 'neutral';
+export type CfIcon = 'up' | 'right' | 'down' | 'circle' | 'diamond' | 'square' | 'triangle' | 'check' | 'warning' | 'cross' | 'star' | 'flag';
+export type CfOperator = 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | 'neq' | 'between' | 'contains' | 'notContains' | 'blank' | 'notBlank';
+
+export interface CfRule {
+  op: CfOperator;
+  /** Ambang (angka) atau teks pembanding. */
+  value?: number | string | null;
+  /** Batas atas untuk `between`. */
+  value2?: number | null;
+  /** `between`: batas bawah/atas termasuk (bawaan true). */
+  lowerInclusive?: boolean;
+  upperInclusive?: boolean;
+  color: CfColor;
+  /** Ikon (jenis `icons`) atau penanda bentuk yang mendampingi warna (jenis `rules`). */
+  icon: CfIcon;
+  /** Teks pendamping; bila kosong dibentuk otomatis dari kondisi. */
+  label?: string;
+}
+
+export type CfBound = { kind: 'auto' } | { kind: 'number'; value: number };
+
+export interface CfGradient {
+  min: CfBound;
+  max: CfBound;
+  /** Titik tengah skala tiga warna; `auto` = (min + maks) / 2. */
+  mid?: CfBound;
+  /** Dua atau tiga titik warna (min, [tengah], maks). */
+  colors: CfScaleColor[];
+  /** BLANK tidak diformat, atau diperlakukan sebagai nol. */
+  blank: 'none' | 'zero';
+}
+
+export interface CfDataBar {
+  min: CfBound;
+  max: CfBound;
+  positive: CfColor;
+  negative: CfColor;
+  /** Sembunyikan angka, tampilkan batang saja. */
+  barOnly?: boolean;
+}
+
+/** Bagian sel yang diformat. Tabel: nilai dan baris total; matriks: nilai, subtotal, dan total. */
+export interface CfScope {
+  values: boolean;
+  subtotals: boolean;
+  totals: boolean;
+}
+
+export interface ConditionalFormat {
+  id: string;
+  /** Kolom/nilai visual yang diformat. */
+  target: FieldRef;
+  /** Dasar nilai; kosong = nilai target itu sendiri, atau measure lain. */
+  basis?: FieldRef;
+  kind: CfKind;
+  apply?: CfApply;
+  /** Aturan (`rules`, `icons`), dievaluasi berurutan; aturan pertama yang cocok dipakai. */
+  rules?: CfRule[];
+  /** Ambang aturan berupa angka atau persen dari rentang min..maks. */
+  thresholds?: 'number' | 'percent';
+  gradient?: CfGradient;
+  bar?: CfDataBar;
+  scope?: CfScope;
+  enabled?: boolean;
+}
+
+// -----------------------------------------------------------------------------
+// Tombol navigasi (Sub-fase 2C-1)
+
+export type ButtonAction =
+  | { kind: 'none' }
+  | { kind: 'page'; pageId: string }
+  | { kind: 'bookmark'; bookmarkId: string }
+  | { kind: 'back' }
+  | { kind: 'clearFilters' };
+
+export type ButtonStyle = 'primary' | 'secondary' | 'outline' | 'ghost';
+export type ButtonIcon = 'none' | 'arrowLeft' | 'arrowRight' | 'home' | 'bookmark' | 'filterOff' | 'info';
+
+export interface ButtonOptions {
+  label: string;
+  icon: ButtonIcon;
+  style: ButtonStyle;
+  action: ButtonAction;
+  /** Tooltip; bila kosong dibentuk dari aksi. */
+  tooltip?: string;
 }
 
 export interface VisualConfig {
@@ -72,6 +173,8 @@ export interface VisualConfig {
   options: VisualOptions;
   /** Pilihan slicer (ikut disimpan di laporan). */
   selection?: FilterPredicate | null;
+  /** Format kondisional (tabel, matriks, kartu, KPI). */
+  conditionalFormats?: ConditionalFormat[];
 }
 
 export interface Page {
@@ -100,4 +203,28 @@ export interface CrossFilter {
   tuples: Array<Array<string | number | boolean | null>>;
   /** Filter per kolom kunci (nilai unik per posisi tuple). */
   filters: Array<{ target: { tableId: string; column: string; datePart?: DatePart }; values: Array<string | number | boolean | null> }>;
+}
+
+// -----------------------------------------------------------------------------
+// Bookmark (Sub-fase 2C-1)
+
+export interface BookmarkSlicer {
+  /** Field slicer saat bookmark dibuat, untuk mendeteksi slicer yang fieldnya diganti. */
+  field: FieldTarget | null;
+  selection: FilterPredicate | null;
+  /** Nama slicer saat bookmark dibuat (untuk pesan bila slicer sudah dihapus). */
+  label?: string;
+}
+
+/** Keadaan laporan yang disimpan: halaman aktif, pilihan slicer, cross-filter, dan drill. */
+export interface Bookmark {
+  id: string;
+  name: string;
+  pageId: string;
+  /** Per id visual slicer, di semua halaman. */
+  slicers: Record<string, BookmarkSlicer>;
+  /** Per id halaman. */
+  crossFilters: Record<string, CrossFilter>;
+  /** Per id visual. */
+  drill: Record<string, DrillState>;
 }

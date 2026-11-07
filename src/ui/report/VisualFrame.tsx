@@ -4,7 +4,8 @@ import type { SortSpec } from '../../model/planner';
 import { effectiveDrill, hierarchyFields } from '../../report/filterContext';
 import { canDrillDown, drillDown, drillUp, nextLevel, toggleCrossFilter } from '../../report/interactions';
 import { GRID_COLS, useReportStore } from '../../report/store';
-import type { VisualConfig } from '../../report/types';
+import { runButtonAction } from '../../app/navigation';
+import type { ButtonOptions, ButtonStyle, VisualConfig } from '../../report/types';
 import { CardVisual, KpiVisual } from '../../visuals/CardVisual';
 import { CartesianVisual } from '../../visuals/CartesianVisual';
 import { autoTitle, useChartEnv } from '../../visuals/chartEnv';
@@ -25,8 +26,137 @@ interface Props {
   selected: boolean;
 }
 
+/** Navigasi keyboard bingkai visual: Enter memilih; panah memindah, Shift+panah mengubah ukuran, Delete menghapus. */
+function useFrameKeys(visual: VisualConfig, pageId: string, selected: boolean) {
+  const select = useReportStore((s) => s.select);
+  const removeVisual = useReportStore((s) => s.removeVisual);
+  const setLayouts = useReportStore((s) => s.setLayouts);
+  return (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      select(visual.id);
+      return;
+    }
+    if (!selected) return;
+    const l = visual.layout;
+    const move = (dx: number, dy: number, dw: number, dh: number) => {
+      e.preventDefault();
+      const next = {
+        i: visual.id,
+        x: Math.max(0, Math.min(GRID_COLS - l.w - dw, l.x + dx)),
+        y: Math.max(0, l.y + dy),
+        w: Math.max(2, Math.min(GRID_COLS - l.x, l.w + dw)),
+        h: Math.max(2, l.h + dh),
+      };
+      setLayouts(pageId, [next]);
+    };
+    if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault();
+      removeVisual(visual.id);
+      return;
+    }
+    const deltas: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const d = deltas[e.key];
+    if (!d) return;
+    if (e.shiftKey) move(0, 0, d[0], d[1]);
+    else move(d[0], d[1], 0, 0);
+  };
+}
+
 /** Bingkai visual: judul, kontrol drill, menu, status data, dan pengalihan ke renderer per jenis. */
-export const VisualFrame = memo(function VisualFrame({ visual, pageId, selected }: Props) {
+export const VisualFrame = memo(function VisualFrame(props: Props) {
+  return props.visual.type === 'button' ? <ButtonFrame {...props} /> : <DataVisualFrame {...props} />;
+});
+
+const BUTTON_STYLE: Record<ButtonStyle, string> = {
+  primary: 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)] hover:brightness-110',
+  secondary: 'border-[var(--border-strong)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:bg-[var(--hover)]',
+  outline: 'border-[var(--accent)] bg-[var(--surface)] text-[var(--accent-text)] hover:bg-[var(--selected)]',
+  ghost: 'border-transparent bg-transparent text-[var(--accent-text)] hover:bg-[var(--hover)]',
+};
+
+const DEFAULT_BUTTON: ButtonOptions = { label: '', icon: 'none', style: 'primary', action: { kind: 'none' } };
+
+/** Elemen kanvas "Tombol": aksi pindah halaman, terapkan bookmark, kembali, atau hapus filter. */
+function ButtonFrame({ visual, pageId, selected }: Props) {
+  const t = useT();
+  const select = useReportStore((s) => s.select);
+  const removeVisual = useReportStore((s) => s.removeVisual);
+  const duplicateVisual = useReportStore((s) => s.duplicateVisual);
+  const onKeyDown = useFrameKeys(visual, pageId, selected);
+  const opts = { ...DEFAULT_BUTTON, ...visual.options.button };
+  const action = opts.action;
+  const targetName = useReportStore((s) =>
+    action.kind === 'page' ? (s.pages.find((p) => p.id === action.pageId)?.name ?? null) : action.kind === 'bookmark' ? (s.bookmarks.find((b) => b.id === action.bookmarkId)?.name ?? null) : '',
+  );
+  const missing = targetName === null;
+  const auto =
+    action.kind === 'page' || action.kind === 'bookmark'
+      ? missing
+        ? t(action.kind === 'page' ? 'btn.missing.page' : 'btn.missing.bookmark')
+        : t(`btn.tip.${action.kind}`, { name: targetName })
+      : t(`btn.tip.${action.kind}`);
+  const tooltip = opts.tooltip?.trim() || auto;
+  const label = opts.label.trim() || (opts.icon === 'none' ? t('btn.defaultLabel') : '');
+  return (
+    <div
+      className={`group flex h-full flex-col overflow-hidden rounded-[10px] border outline-none ${
+        selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-transparent hover:border-dashed hover:border-[var(--border-strong)]'
+      }`}
+      tabIndex={0}
+      role="group"
+      aria-label={`${t('vt.button')}: ${label || tooltip}`}
+      aria-describedby={selected ? 'canvas-keyboard-hint' : undefined}
+      onMouseDown={() => !selected && select(visual.id)}
+      onKeyDown={(e) => onKeyDown(e)}
+      data-testid="visual-button"
+      data-visual-id={visual.id}
+    >
+      <div
+        className={`visual-drag-handle flex h-6 shrink-0 cursor-move items-center justify-end gap-0.5 px-1 ${selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
+        data-export-ignore="true"
+      >
+        <Icon name="grip" size={14} className="mr-auto text-[var(--text-muted)]" />
+        <div className="no-drag">
+          <Menu
+            label={t('visual.menu', { name: label || tooltip })}
+            align="right"
+            triggerClassName="icon-btn h-5 w-5"
+            trigger={<Icon name="more" size={14} />}
+            items={[
+              { label: t('visual.duplicate'), onSelect: () => duplicateVisual(visual.id), icon: <Icon name="copy" size={15} /> },
+              { label: t('visual.delete'), onSelect: () => removeVisual(visual.id), danger: true, icon: <Icon name="trash" size={15} /> },
+            ]}
+          />
+        </div>
+      </div>
+      <div className="no-drag min-h-0 flex-1 px-1 pb-1">
+        <button
+          type="button"
+          className={`inline-flex h-full w-full items-center justify-center gap-1.5 rounded-md border px-2 text-sm font-medium transition-colors ${BUTTON_STYLE[opts.style]} ${missing ? 'opacity-70' : ''}`}
+          title={tooltip}
+          aria-label={label ? undefined : tooltip}
+          aria-describedby={label && tooltip !== label ? `${visual.id}-tip` : undefined}
+          onClick={() => runButtonAction(action)}
+          data-testid="nav-button"
+          data-action={action.kind}
+        >
+          {missing && <Icon name="alert" size={15} />}
+          {opts.icon !== 'none' && <Icon name={opts.icon} size={16} />}
+          {label && <span className="truncate">{label}</span>}
+        </button>
+        {label && tooltip !== label && (
+          <span id={`${visual.id}-tip`} className="sr-only">
+            {tooltip}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DataVisualFrame({ visual, pageId, selected }: Props) {
   const t = useT();
   const env = useChartEnv();
   const [tableSort, setTableSort] = useState<SortSpec | null>(null);
@@ -36,7 +166,6 @@ export const VisualFrame = memo(function VisualFrame({ visual, pageId, selected 
   const select = useReportStore((s) => s.select);
   const removeVisual = useReportStore((s) => s.removeVisual);
   const duplicateVisual = useReportStore((s) => s.duplicateVisual);
-  const setLayouts = useReportStore((s) => s.setLayouts);
   const setCrossFilter = useReportStore((s) => s.setCrossFilter);
   const setDrill = useReportStore((s) => s.setDrill);
   const toggleDrillMode = useReportStore((s) => s.toggleDrillMode);
@@ -69,38 +198,7 @@ export const VisualFrame = memo(function VisualFrame({ visual, pageId, selected 
     [visual, drillMode, drill, levels, setDrill, setCrossFilter, pageId, crossFilter],
   );
 
-  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) return;
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      select(visual.id);
-      return;
-    }
-    if (!selected) return;
-    const l = visual.layout;
-    const move = (dx: number, dy: number, dw: number, dh: number) => {
-      e.preventDefault();
-      const next = {
-        i: visual.id,
-        x: Math.max(0, Math.min(GRID_COLS - l.w - dw, l.x + dx)),
-        y: Math.max(0, l.y + dy),
-        w: Math.max(2, Math.min(GRID_COLS - l.x, l.w + dw)),
-        h: Math.max(2, l.h + dh),
-      };
-      setLayouts(pageId, [next]);
-    };
-    if (e.key === 'Delete' || e.key === 'Backspace') {
-      e.preventDefault();
-      removeVisual(visual.id);
-      return;
-    }
-    // Panah memindah visual; Shift+panah mengubah ukuran.
-    const deltas: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    const d = deltas[e.key];
-    if (!d) return;
-    if (e.shiftKey) move(0, 0, d[0], d[1]);
-    else move(d[0], d[1], 0, 0);
-  };
+  const onKeyDown = useFrameKeys(visual, pageId, selected);
 
   const showChartControls = ['bar', 'column', 'line', 'area', 'pie', 'scatter'].includes(visual.type);
 
@@ -117,6 +215,7 @@ export const VisualFrame = memo(function VisualFrame({ visual, pageId, selected 
       onKeyDown={onKeyDown}
       data-testid={`visual-${visual.type}`}
       data-visual-id={visual.id}
+      data-status={data.status}
     >
       <div className="visual-drag-handle flex h-8 shrink-0 cursor-move items-center gap-1 pr-1 pl-3">
         <h3 className={`min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)] ${showTitle ? '' : 'sr-only'}`} title={title}>
@@ -207,7 +306,7 @@ export const VisualFrame = memo(function VisualFrame({ visual, pageId, selected 
       </div>
     </div>
   );
-});
+}
 
 function VisualContent({
   visual,

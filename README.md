@@ -20,6 +20,8 @@ Buka http://localhost:5173, lalu klik **Buka laporan contoh** atau seret file CS
 
 Untuk mencoba transformasi data: buka laporan contoh, pilih **Data** → tabel **Toko** → **Transformasi**. Klik setiap langkah untuk melihat pratinjau dan jumlah baris yang dibuang, ubah parameternya, lalu **Terapkan ke model**. Halaman laporan **Hasil Transformasi** memakai tabel hasil tersebut beserta tabel turunan **Ringkasan Produk**.
 
+Untuk mencoba format kondisional dan navigasi: buka laporan contoh, pilih halaman **Format & Navigasi**. Klik tombol **Elektronik 2024** atau **Tren kuartal 2024** (menerapkan bookmark), lalu tombol panah untuk kembali. Pilih tabel atau matriks, lalu di panel **Visualisasi** → **Format kondisional** tambah atau ubah aturan; kanvas langsung mengikuti. Buka panel **Bookmark** di bilah bawah untuk menyimpan keadaan halaman, slicer, cross-filter, dan drill.
+
 Untuk mencoba *time intelligence*: buka laporan contoh, pilih halaman **Time Intelligence**, lalu ubah slicer tahun. Di **Data** → **Tabel tanggal**, buat tabel tanggal baru dari `Penjualan[tanggal]` (relasi dibuat otomatis), atau buka tabel **Kalender** → **Tabel tanggal…** untuk melihat hasil pemeriksaan penanda tabel tanggal. Di **Model** → **Galeri**, pilih pola (YTD, MTD, periode sebelumnya, pertumbuhan YoY/MoM, rata-rata bergerak, kontribusi terhadap total), measure dasar, dan kolom tanggal; measure yang dibuat langsung terbuka di editor.
 
 Perintah lain:
@@ -114,12 +116,35 @@ Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berba
 
 **Penyimpanan**: format laporan versi 3; laporan versi 1 dan 2 tetap dapat dibuka lewat migrasi otomatis.
 
+### Sub-fase 2C-1: format kondisional dan navigasi laporan (selesai)
+
+**Format kondisional** (tabel per kolom/nilai, matriks per nilai, kartu, dan KPI)
+- Warna latar atau warna teks berdasarkan aturan: lebih besar/kecil dari (dengan atau tanpa batas), antara (batas inklusif/eksklusif per sisi), sama/tidak sama dengan, teks berisi/tidak berisi, kosong (BLANK), dan tidak kosong. Ambang berupa angka atau persen dari rentang min–maks; aturan dievaluasi berurutan.
+- Skala gradasi dua atau tiga warna dengan min/tengah/maks otomatis atau manual, data bar (nilai negatif tumbuh ke kiri dari sumbu nol, opsi batang saja), dan set ikon (panah, bentuk, tanda) atau ikon per aturan.
+- Dasar nilai dapat berupa field itu sendiri atau measure lain (dihitung terpisah sehingga baris visual tidak berubah).
+- Matriks: penerapan pada sel nilai, subtotal (baris induk dan kolom Total), dan baris Total dapat diatur masing-masing; rentang otomatis dihitung per kelompok sel.
+- Palet bernama dengan varian terang/gelap yang diuji kontrasnya; setiap aturan warna disertai penanda bentuk dan teks pendamping (tooltip, pembaca layar, dan teks terlihat di kartu/KPI), sehingga makna tidak hanya lewat warna.
+- Panel pengaturan di **Format** dengan pratinjau langsung (kanvas ikut berubah), format yang rusak ditandai beserta alasannya, dan semua aturan tersimpan di laporan.
+
+**Bookmark**
+- Menyimpan halaman aktif, pilihan slicer, cross-filter, dan keadaan drill. Daftar bookmark dapat diterapkan, diganti nama, diurutkan ulang, diperbarui dengan keadaan saat ini, dan dihapus.
+- Bookmark yang merujuk halaman, slicer, visual, atau kolom yang sudah tidak ada ditandai di daftar; saat diterapkan, bagian yang hilang dilewati dan dilaporkan tanpa merusak laporan.
+
+**Tombol navigasi**
+- Elemen kanvas **Tombol** dengan teks dan/atau ikon, empat gaya (utama, sekunder, garis tepi, tanpa latar), dan aksi pindah ke halaman, terapkan bookmark, kembali, atau hapus semua filter halaman. Dapat dioperasikan dengan keyboard, punya tooltip, mengikuti tema terang/gelap, dan menandai tujuan yang sudah dihapus.
+- Riwayat halaman untuk aksi kembali, juga lewat tombol panah di bilah halaman.
+
+**Penyimpanan**: format laporan versi 4; laporan versi 1–3 tetap dapat dibuka dengan tampilan dan angka yang sama.
+
+**Mutu**: test e2e yang mengklik grafik kini menunggu sinyal selesai render (`data-chart-ready`), sehingga stabil saat mesin sibuk.
+
 ### Belum dikerjakan
 
 - **Fase 1, dibatasi atau ditunda**: *undo/redo*; filter tingkat visual/halaman di panel Filter (filter saat ini lewat slicer, *cross-filter*, dan *drill*); slicer yang disinkronkan antar halaman; relasi dua arah, *many-to-many*, dan USERELATIONSHIP; kategori "Lainnya" pada pai; penyembunyian kolom lewat UI; Excel .xls lama.
 - **Fase 2A, ditunda**: *merge* dengan pencocokan kabur (*fuzzy*) dan ekspansi kolom bersarang (kolom kanan langsung diekspansi); pisah kolom menjadi baris; kolom kondisional berbasis formulir (sudah dapat ditulis dengan IF di kolom kalkulasi); *undo* di dalam editor (draf dapat dibuang dengan **Tutup**).
 - **Sub-fase 2B, ditunda**: referensi *measure* di dalam iterator atau FILTER (*context transition*), termasuk iterasi atas VALUES dan fungsi tabel tanggal; CALCULATETABLE, STARTOFMONTH/ENDOFMONTH, keluarga NEXT…, dan parameter *Extension*/*Truncation* DATEADD terbaru; variabel `VAR/RETURN`; urutan kolom berdasarkan kolom lain (*sort by column*, mis. nama bulan menurut nomor bulan); kalender fiskal berbasis minggu; agregasi awal per tanggal untuk mempercepat YTD harian atas data sangat besar.
-- **Fase 2, sub-fase berikutnya**: *conditional formatting*, *bookmark*, tombol navigasi halaman, visual waterfall/funnel/gauge/treemap/heatmap/peta choropleth.
+- **Sub-fase 2C-1, dibatasi atau ditunda**: format kondisional pada grafik (batang, garis, dll.); warna dari nilai field (*field value*) dan aturan berbasis persentil; format kondisional pada kolom/baris kunci matriks; bookmark per visual atau yang hanya menyimpan sebagian keadaan (*data*/*display*), grup bookmark, dan tayangan slide bookmark; mode baca terpisah untuk tombol (saat ini klik di kanvas langsung menjalankan aksi); aksi tombol lain (tautan web, *drill-through*).
+- **Sub-fase 2C-2 (berikutnya)**: visual waterfall, funnel, gauge, treemap, heatmap, dan peta choropleth.
 - **Fase 3**: asisten bahasa alami (lapisan penyedia LLM), deteksi anomali dan *insight* otomatis, kolaborasi hanya-lihat lewat tautan, template laporan.
 - Autentikasi sungguhan (dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access).
 
@@ -151,5 +176,7 @@ Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berba
 | `toko.csv`, `target.csv` | versi bersih kedua tabel di atas | acuan test dan laporan format versi 1 |
 
 Laporan contoh juga memuat tabel turunan **Ringkasan Produk** (dari Penjualan: *group by* per produk lalu *merge* dengan Produk). Test memastikan Toko dan Target hasil transformasi identik baris demi baris dengan `toko.csv` dan `target.csv`, dan total Ringkasan Produk sama dengan total Penjualan.
+
+Halaman **Format & Navigasi** memperlihatkan format kondisional (data bar, ikon capaian target, aturan teks, gradasi warna teks, gradasi matriks dengan subtotal), tombol navigasi, dan tiga bookmark. Test memastikan ikon capaian setiap toko sama dengan rasio penjualan/target yang dihitung langsung, dan bookmark "Elektronik 2024" memberi angka yang sama dengan agregasi langsung.
 
 Halaman **Time Intelligence** memakai *measure* YTD, YTD tahun lalu, pertumbuhan YTD dan YoY, rata-rata 3 bulan, porsi dari total visual, dan bulan terpilih. Test mencocokkan setiap angka bulanan, subtotal tahun, dan total halaman ini dengan agregasi langsung dari `penjualan.csv`.
