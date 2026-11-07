@@ -2,11 +2,14 @@ import { useCallback, useMemo } from 'react';
 import type { EChartsCoreOption } from 'echarts/core';
 import { cardFormat } from './CardVisual';
 import { baseTextStyle, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
-import { EChart } from './EChart';
+import { EChart, registerCharts } from './EChart';
 import { formatCompact, formatNumber } from './format';
 import { gaugeView } from './models2c2';
 import { seriesColor } from './theme';
 import { Notes } from './VisualNotes';
+import { GaugeChart } from 'echarts/charts';
+
+registerCharts(GaugeChart);
 
 /**
  * Gauge: busur dari minimum ke maksimum, isian sampai nilai, penanda garis untuk target.

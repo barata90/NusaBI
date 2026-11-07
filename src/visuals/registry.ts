@@ -206,7 +206,7 @@ export const VISUALS: Record<VisualType, VisualDef> = {
 };
 
 /** Visual yang mendukung format kondisional. */
-export const CF_VISUALS: VisualType[] = ['table', 'matrix', 'card', 'kpi'];
+export const CF_VISUALS: VisualType[] = ['table', 'matrix', 'card', 'kpi', 'bar', 'column', 'line', 'area', 'scatter'];
 
 export const VISUAL_ORDER: VisualType[] = [
   'card',

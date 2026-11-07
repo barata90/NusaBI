@@ -1,6 +1,6 @@
 # Keputusan teknis
 
-Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, Sub-fase 2C-2, dan Sub-fase 2D-1 beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
+Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, Sub-fase 2C-2, Sub-fase 2D-1, dan Sub-fase 2D-2 beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
 
 ## 1. Versi stack
 
@@ -126,7 +126,7 @@ Fungsi tabel tanggal (DATESYTD, SAMEPERIODLASTYEAR, DATEADD, …) dan `VALUES` s
 
 Alternatif yang ditolak: *window function* (jumlah berjalan) hanya benar untuk agregasi aditif dan tidak menangani tabel tanggal yang difilter sebagian, PARALLELPERIOD, atau himpunan tidak kontinu; menghitung di JavaScript melanggar prinsip total dihitung engine. Pendekatan relasi jangkar memakai *planner* yang sama untuk semua agregasi (termasuk DISTINCTCOUNT dan rata-rata) dan untuk total/subtotal.
 
-Konsekuensi performa: setiap baris fakta ikut dihitung sekali untuk setiap baris visual yang himpunannya memuat tanggal baris itu (YTD bulanan: paling banyak 12 kali; YTD harian: sampai 366 kali). Untuk visual bulanan atas jutaan baris ini masih wajar; agregasi awal per tanggal sebelum *join* dapat ditambahkan bila diperlukan.
+Konsekuensi performa: setiap baris fakta ikut dihitung sekali untuk setiap baris visual yang himpunannya memuat tanggal baris itu (YTD bulanan: paling banyak 12 kali; YTD harian: sampai 366 kali). Sejak Sub-fase 2D-2, tabel rumah diagregasi lebih dulu sebelum *join* bila agregasinya dapat diuraikan (butir 55).
 
 ## 19. Urutan penerapan lapisan CALCULATE
 
@@ -142,7 +142,7 @@ Bila sebuah grup atom tidak membawa sebagian kunci visual, domain kunci yang hil
 
 Tabel tanggal yang dibangkitkan memakai `source.format = 'calendar'`, diperlakukan seperti tabel turunan: sumber pipeline-nya adalah deret tanggal (`generate_series`) yang dihitung dari rentang kolom sumber setiap kali tabel dimaterialisasi, tidak memiliki data mentah, tidak disimpan sebagai data tertanam, dan dibangun ulang lewat `deps.ts` saat tabel sumber berubah. Langkah transformasi tetap dapat ditambahkan. Penanda tabel tanggal (`TableMeta.dateTable`) adalah metadata biasa yang dibaca kompilator; pemeriksaan syarat (BLANK, duplikat, tanggal terlewat, jam) dijalankan dengan satu query agregat ditambah query contoh nilai.
 
-## 22. Context transition ditunda
+## 22. Context transition ditunda (sebagian diselesaikan di butir 53)
 
 Measure di dalam iterator atau FILTER membutuhkan evaluasi measure per baris iterasi. Cara yang benar adalah merencanakan ulang measure dengan kunci tambahan, lalu mengagregasi hasilnya atas domain iterasi yang persis (semua nilai yang terlihat, termasuk yang measure-nya BLANK, karena rumus seperti `[M] + 0` atau `COUNTROWS(FILTER(VALUES(…), ISBLANK([M])))` bergantung padanya), dan konteksnya dapat memuat filter dinamis. Karena *planner* saat ini membentuk kunci dari data, domain itu belum dapat dijamin persis, sehingga fitur ini ditunda dan pemakaiannya menghasilkan galat `measureInRowContext` atau `iteratorTableUnsupported`. Rata-rata bergerak di galeri memakai rumus tanpa *context transition*.
 
@@ -222,7 +222,7 @@ Versi 5 menambah jenis visual dan sumur baru, opsi `showTotal`, `subtotals`, `fu
 
 ## 41. Ukuran bundel
 
-Modul ECharts tambahan (custom, gauge, heatmap, map/geo, treemap, funnel) menambah bundel utama ±0,3 MB (1,7 MB, ±0,55 MB gzip). Semua berkas build tetap di bawah 20 MiB. Pemuatan malas per jenis visual dapat ditambahkan bila ukuran bundel menjadi masalah.
+Modul ECharts tambahan (custom, gauge, heatmap, map/geo, treemap, funnel) menambah bundel utama ±0,3 MB (1,7 MB, ±0,55 MB gzip). Semua berkas build tetap di bawah 20 MiB. Sejak Sub-fase 2D-2 visual grafik dimuat malas (butir 55).
 
 ## 42. Undo/redo dari cuplikan store immutable, bukan pola perintah
 
@@ -255,6 +255,75 @@ Mode laporan adalah keadaan sesi di `useUiStore`, bukan bagian berkas: berkas ya
 ## 48. Format laporan versi 6
 
 Versi 6 menambah kartu filter tiga tingkat, filter di bookmark, `syncGroup`, `others`, dan penanda tersembunyi pada tabel/kolom/*measure*. Semua opsional dan ketiadaannya berarti perilaku lama, sehingga migrasi v5 → v6 tidak mengubah isi. Validasi struktural memeriksa bentuk kartu (jenis, operator, tanggal acuan, id unik per tingkat) dan menolak Top N di luar tingkat visual; kecocokan kolom diperiksa saat dirender. Test membandingkan SQL dan hasil setiap visual salinan persis laporan contoh Sub-fase 2C-2 (`src/test/fixtures/laporan-fase2c2.nusabi.json`) sebelum dan sesudah migrasi, dan memastikan bookmark lama diterapkan tanpa mengubah filter.
+
+## 49. Variabel sebagai fragmen yang dikompilasi di konteks definisi
+
+`VAR` diikat di lingkungan kompilasi (`Env.vars`). Variabel skalar dikompilasi sekali dengan lapisan CALCULATE tempat ia didefinisikan, sehingga fragmennya merujuk atom dengan konteks definisi; memakainya di dalam CALCULATE lain tidak mengubah atom itu. Inilah semantik DAX ("variabel adalah konstanta"), dan *planner* tidak perlu berubah. Atom variabel dicatat terpisah dan baru dimasukkan ke measure saat variabel dipakai, sehingga variabel yang tidak dipakai (mis. dari tabel fakta lain) tidak menambah CTE atau baris kunci. Variabel tabel tidak dapat dinyatakan sebagai fragmen; ekspresinya disubstitusi ke posisi argumen tabel, dan substitusi hanya diizinkan bila tanda tangan lapisan di tempat pakai sama dengan tempat definisi (bukti bahwa konteks evaluasinya sama). Alternatif menyalin teks ekspresi (makro) ditolak karena memberi angka yang salah ketika variabel dipakai di dalam CALCULATE.
+
+## 50. Sort by column lewat peta urutan di ORDER BY
+
+Kolom pengurut disimpan sebagai metadata tabel (`TableMeta.sortBy`) dan diterapkan *planner* pada `ORDER BY` hasil akhir: setiap kunci yang punya kolom pengurut di-`LEFT JOIN` ke subquery `SELECT kolom AS v, MIN(pengurut) AS s … GROUP BY 1` (satu baris per nilai, sehingga jumlah baris tidak berubah), lalu diurutkan menurut `s` dengan nilai kunci sebagai pemutus seri. Kolom hasil tetap sama (`SELECT q.*`), sehingga renderer, format kondisional, Top N, dan cache tidak perlu tahu. Visual yang mengurutkan di klien (legenda, kolom heatmap, sumbu pai dengan "Lainnya", legenda sebar) mendapat query urutan kunci `order:{i}` hanya bila kolomnya punya kolom pengurut, sehingga SQL visual lain tidak berubah. Alternatif menambah kolom urutan tersembunyi ke hasil query ditolak karena banyak penghubung membaca nilai measure berdasarkan posisi kolom.
+
+## 51. USERELATIONSHIP sebagai graf relasi per atom
+
+Lapisan CALCULATE mencatat id relasi yang diaktifkan (`useRelationships`). Untuk setiap atom, relasi efektif dihitung dari lapisan luar ke dalam (`effectiveRelationships`), lalu *planner* memakai *planner* turunan dengan `ModelGraph` atas relasi efektif itu untuk seluruh perhitungan atom tersebut: penerapan lapisan (perluasan tabel), pembatasan konteks pada tabel yang terjangkau, `JOIN` dari tabel rumah, dan relasi himpunan tanggal. Grup atom dibedakan menurut kunci himpunan relasi, sehingga measure yang memakai relasi aktif dan relasi yang diaktifkan dapat berada di satu visual dan digabung per baris kunci seperti biasa. Kompilator memeriksa bahwa jalur dari tabel rumah tetap unik pada graf efektif; bila tidak, galat dilaporkan (lewat measure yang dirujuk pun tetap dengan kode aslinya). Alternatif menulis ulang relasi model secara global selama query ditolak karena satu query visual dapat memuat measure dengan relasi berbeda.
+
+## 52. CALCULATETABLE: lapisan pada tabel, atau lapisan dasar himpunan dinamis
+
+Sebagai argumen tabel, filter CALCULATETABLE menjadi lapisan tambahan pada atom iterator/COUNTROWS, persis seperti CALCULATE yang membungkus agregasinya. Sebagai filter CALCULATE, isi tabel (nilai satu kolom atau himpunan tanggal) dihitung di konteks luar yang sudah diubah filter CALCULATETABLE: filter dinamis mendapat `baseLayers`, dan *planner* menerapkan lapisan itu pada konteks luar sebelum membentuk relasi nilai yang terlihat. Dengan begitu `ALL`, filter boolean yang menimpa, dan fungsi tanggal di dalam CALCULATETABLE berperilaku sama dengan di CALCULATE. Tabel utuh sebagai filter membutuhkan filter tabel diperluas dengan konteks yang berbeda dari konteks luar, yang belum dapat dinyatakan oleh lapisan saat ini, sehingga ditolak dengan galat.
+
+## 53. Context transition sebagai kunci tambahan dan CTE iterasi
+
+Iterasi atas satu kolom dikompilasi menjadi atom iterasi: ekspresi per nilai dikompilasi dengan lapisan *transition* (kolom iterasi) sesudah lapisan luar, sehingga atom di dalamnya punya konteks "konteks luar + kolom = nilai". *Planner* menyatakan lapisan *transition* sebagai kunci tambahan (indeks ≥ 1000) yang menimpa filter kolom itu; atom dalam dihitung di grup CTE biasa dengan kunci tambahan tersebut. CTE iterasi lalu menggabungkan, per baris kunci visual, domain iterasi dengan grup dalam (`LEFT JOIN` pada kunci visual dan nilai domain) dan mengagregasi ekspresinya. Domain dihitung dari tabel kolom itu di konteks luar atom iterasi (relasi yang sama dengan nilai terlihat himpunan dinamis), ditambah baris BLANK virtual bila kondisi keberadaannya (anti-join setiap relasi aktif yang menuju tabel itu, termasuk rantai lewat baris BLANK tabel perantara) terpenuhi dan filter luar meloloskan baris yang seluruh kolomnya BLANK.
+
+Karena hasil iterasi dapat bernilai di luar baris data (mis. `[M] + 0`), baris kunci visual untuk measure dengan iterasi ditambah domain seluruh kunci (beserta baris BLANK virtual), lalu baris yang semua measure-nya BLANK dibuang, sama dengan SUMMARIZECOLUMNS. Visual tanpa iterasi tidak berubah. Iterasi atas tabel fakta (transisi semua kolom baris), FILTER dengan measure sebagai filter CALCULATE, dan iterasi bertingkat tetap ditolak: bentuk itu membutuhkan kunci gabungan atau himpunan yang bergantung pada measure, yang belum dapat diuji kebenarannya dengan cakupan yang sama.
+
+## 54. Peninjauan dependensi (npm audit, November 2026)
+
+`npm audit` melaporkan 10 temuan bertingkat *moderate* yang semuanya berasal dari satu kerentanan: `minimatch` 7.0.0–11.0.0 (GHSA-g3hv-75wg-m249, *denial of service* lewat pola glob tertentu). Paket yang terdampak hanya alat pengembangan: `eslint` 10, `@eslint/js`, `@eslint/config-array`, dan rantai `typescript-eslint` 8.72 (`@typescript-eslint/*`). Tidak ada yang masuk ke berkas build produksi, dan pola glob yang diproses berasal dari konfigurasi repo sendiri, bukan dari masukan pengguna, sehingga risikonya rendah.
+
+| Paket | Tingkat | Dipakai di produksi | Status |
+|---|---|---|---|
+| `minimatch` 10.2.6 (transitif) | moderate | tidak (lint) | Ditunda. Semua rilis 10.x terdampak; versi yang diperbaiki (11.0.1+) adalah major dan berada di luar rentang yang diminta `eslint`/`typescript-eslint`. |
+| `eslint` 10.14, `@eslint/js` 10.0, `@eslint/config-array` 0.23 | moderate (lewat `minimatch`) | tidak | Ditunda. `npm audit fix --force` menurunkan `eslint` ke 9.39 (major, mundur) dan tidak dipakai. Diperbarui begitu `eslint` merilis versi yang memakai `minimatch` 11. |
+| `typescript-eslint` 8.72 dan `@typescript-eslint/*` | moderate (lewat `minimatch`) | tidak | Ditunda dengan alasan yang sama; perbaikan yang ditawarkan audit (8.36) adalah turun versi. |
+
+Pembaruan yang aman dan diterapkan (seluruh test, lint, typecheck, build, dan e2e hijau): `tailwindcss` dan `@tailwindcss/vite` 4.3.4 → 4.3.5 (patch), `zustand` 5.0.16 → 5.1.0 (minor). Yang sengaja tidak dinaikkan: `@playwright/test` (dipin sama dengan Chromium yang terpasang, butir 1), `typescript` 7 (`typescript-eslint` belum mendukung), `@types/node` 26 (mengikuti Node 22 di CI), dan `apache-arrow` 21 (major; harness test DuckDB memakai salinan Arrow sendiri dan format IPC data tertanam perlu diuji ulang).
+
+## 55. Pemuatan malas visual dan uji performa 1 juta baris
+
+**Pemuatan malas.** Komponen visual berbasis ECharts (kartu/KPI, batang/kolom/garis/area, pai, sebar, waterfall, funnel, gauge, treemap, heatmap, peta) dimuat dengan `React.lazy` dari `VisualFrame`, dengan *spinner* yang sama dengan pemuatan data sebagai *fallback*. `EChart.tsx` hanya mendaftarkan komponen bersama (grid, tooltip, legenda, aria, renderer kanvas); setiap modul visual mendaftarkan jenis grafiknya sendiri (`registerCharts`), sehingga kode peta, treemap, gauge, dan lainnya hanya diunduh saat visual itu tampil. `FunnelChart` tidak lagi didaftarkan karena funnel memakai seri `custom` (butir 35). Tabel, matriks, dan slicer tetap dimuat langsung karena ringan dan tidak memakai ECharts. Test e2e tidak berubah karena sudah menunggu `data-chart-ready`.
+
+| Berkas build | Sebelum | Sesudah |
+|---|---|---|
+| Bundel utama `index-*.js` | 1.884,5 kB (568,4 kB gzip) | 1.156,3 kB (324,4 kB gzip) |
+| Potongan ECharts bersama `EChart-*.js` | (di bundel utama) | 491,2 kB (166,7 kB gzip), dimuat saat grafik pertama tampil |
+| Potongan visual terbesar | (di bundel utama) | peta 45,7 kB, treemap 37,2 kB, kolom/garis 21,3 kB, pai 18,9 kB |
+
+**Uji performa.** `src/test/perf.test.ts` membangkitkan data sintetis (penjualan 3 tahun, 200 produk, 100 toko, kalender ditandai, *sort by column* nama bulan) di DuckDB-WASM varian Node (engine yang sama dengan browser), menjalankan transformasi, *time intelligence* (YTD, tahun lalu, YoY dengan VAR, *context transition*), YTD harian, waterfall, treemap bertingkat, heatmap, funnel, gauge, pai dengan "Lainnya", matriks dengan subtotal dan format kondisional dari *measure* lain, serta tanggal relatif + Top N di panel Filter dengan evaluasi format kondisional di klien. Setiap langkah juga memeriksa angka terhadap agregasi SQL langsung. Di suite biasa dijalankan dengan 100.000 baris dan batas waktu longgar (minimal 20 detik per langkah) agar tidak rapuh; pengukuran penuh dengan `npm run perf` (1.000.000 baris, `NUSABI_PERF_DETAIL=1` mencetak waktu setiap query).
+
+Hasil 1.000.000 baris (ms, satu kali jalan di lingkungan pengembangan; urutan besarnya stabil antarjalan):
+
+| Langkah | Sebelum | Sesudah |
+|---|---:|---:|
+| Transformasi: filter baris + kolom kalkulasi (materialisasi 1 juta → ±800 ribu baris) | 241 | 273 |
+| Kolom per tahun: Sales, YTD, tahun lalu, YoY (VAR), rata-rata bulanan (*context transition*) | 212 | 177 |
+| Garis YTD harian 2024 (366 baris visual) | 607 | 23 |
+| Waterfall kategori dengan subtotal pulau | 84 | 92 |
+| Treemap kategori → subkategori → produk | 36 | 42 |
+| Heatmap nama bulan (urut nomor bulan) × kategori | 75 | 83 |
+| Funnel / gauge | 31 / 5 | 29 / 4 |
+| Pai 200 produk dengan "Lainnya" (5 teratas) | 139 | 137 |
+| Matriks 2 level baris × tahun, subtotal, format kondisional dari *measure* lain (13 query) | 520 | 501 |
+| Panel Filter: tanggal relatif + Top N 50 produk | 28 | 33 |
+| Tabel produk × kota dengan filter di atas | 32 | 34 |
+| Evaluasi format kondisional di klien (± 5.000 baris) | 1 | 1 |
+
+Satu-satunya hambatan yang menonjol adalah YTD harian: setiap baris fakta di-*join* dengan himpunan tanggal sampai 366 kali. Perbaikannya agregasi awal di *planner* (`preAggregate`): bila grup atom memakai filter dinamis dan semua atomnya SUM/COUNT/COUNTROWS/MIN/MAX atas kolom tabel rumah, tabel rumah dikelompokkan dulu menurut kolom yang dibutuhkan konteks (kunci dan filter pada tabel rumah, kolom tanggal, serta kunci relasi ke tabel yang di-JOIN), lalu nilai parsial digabung lagi (jumlah dari jumlah, jumlah dari hitungan, min dari min, maks dari maks). Hasilnya identik dengan query biasa (seluruh test *time intelligence* dan uji performa memeriksanya), dan YTD harian menjadi ±26 kali lebih cepat. Rata-rata dan DISTINCTCOUNT tidak dapat diuraikan dengan cara ini sehingga tetap memakai query biasa. Selisih kecil langkah lain antara dua kolom berada dalam variasi antarjalan. Matriks adalah jumlah 13 query kecil (3–90 ms) tanpa hambatan tunggal.
+
+## 56. Format kondisional grafik memakai mesin format yang sama
+
+Grafik memakai aturan, gradasi, rentang otomatis, dan query dasar `cf:main` yang sama dengan tabel (butir 26–28): `chartCf` mengikat format ke vektor nilai setiap baris hasil query utama, lalu renderer ECharts memberi warna per item data (`itemStyle.color`). Warna aturan memakai varian `scale` palet format kondisional (jenuh, diuji kontrasnya untuk tema terang/gelap), bukan varian `soft` yang dirancang untuk latar sel. Pengenal non-warna: pola `decal` ECharts berbentuk penanda aturan pada batang dan simbol titik berbentuk penanda pada garis/sebar, ditambah keterangan HTML di bawah grafik (dapat dibaca pembaca layar) dan baris tooltip. Pembentukan ini murni dan diuji dengan angka manual (`chartCf.test.ts`); query dasar hanya ditambahkan bila ada format dengan dasar measure lain, sehingga SQL grafik tanpa format tidak berubah. Alternatif `visualMap` ECharts ditolak karena warnanya dihitung ECharts dari nilai seri (tidak dapat memakai measure lain atau aturan berurutan) dan tidak memberi penanda bentuk.
 
 ## Penyimpangan dan tambahan
 

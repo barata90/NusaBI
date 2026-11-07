@@ -159,6 +159,7 @@ export const en: Dictionary = {
   'model.create': 'Create relationship',
   'model.active': 'Active',
   'model.inactive': 'Inactive',
+  'model.inactiveHint': 'Does not filter unless enabled in a measure: CALCULATE(…, USERELATIONSHIP({a}, {b}))',
   'model.toggleActive': 'Toggle relationship active state',
   'model.deleteRelationship': 'Delete relationship',
   'model.flow': 'Filters flow from {one} to {many}',
@@ -258,6 +259,24 @@ export const en: Dictionary = {
   'format.percent': 'Percent',
   'format.text': 'Text',
 
+  'sortBy.open': 'Sort by column',
+  'sortBy.title': 'Sort a column by another column',
+  'sortBy.desc':
+    'Column values are ordered by the sort column in visuals, slicers, and the Filters pane, e.g. month names by month number. Each value must have exactly one sort value.',
+  'sortBy.column': 'Column',
+  'sortBy.by': 'Sort by',
+  'sortBy.self': '(the column’s own values)',
+  'sortBy.checking': 'Checking values…',
+  'sortBy.ok': 'Each value of {column} has exactly one value of {by}.',
+  'sortBy.violation':
+    'Cannot sort: {n} values of {column} have more than one value of {by} (e.g. {sample}). Choose a sort column with a single value for each value.',
+  'sortBy.apply': 'Apply',
+  'sortBy.current': 'Current sort orders',
+  'sortBy.none': 'No column is sorted by another column yet.',
+  'sortBy.item': '{column} by {by}',
+  'sortBy.missing': 'column missing, own values are used',
+  'sortBy.remove': 'Remove sort order of {column}',
+
   'measureError.unterminatedString': 'A string is missing its closing double quote.',
   'measureError.unterminatedBracket': 'A [ bracket is not closed.',
   'measureError.unterminatedQuotedName': "A quoted table name ' is not closed.",
@@ -281,7 +300,7 @@ export const en: Dictionary = {
   'measureError.aggregateInRowContext':
     '{name} cannot be used inside a row expression (the second argument of an iterator or a CALCULATE filter).',
   'measureError.measureInRowContext':
-    'Measure [{name}] cannot be used inside a row expression (iterator, FILTER, or calculated column): context transition is not supported yet.',
+    'Measure [{name}] cannot be used inside a row expression over this table (iterator or FILTER over a table, CALCULATE filter, or calculated column). Context transition is only supported when iterating one column: VALUES(Table[Column]), DISTINCT(…), ALL(Table[Column]), or FILTER over one of them.',
   'measureError.columnOutsideRowContext': 'Column {column} must be wrapped in an aggregation, for example SUM({column}).',
   'measureError.columnNotInRowContext':
     'Column {column} is not part of table {table} being iterated. Use RELATED() for dimension columns.',
@@ -306,6 +325,24 @@ export const en: Dictionary = {
     '{name} over {table}(…) needs context transition, which is not supported yet. Use a table name, ALL(Table), or FILTER(Table, condition).',
   'measureError.tableFilterOnDimension':
     'FILTER over table {table} cannot filter an aggregation on table {home} yet. Use a column filter, e.g. CALCULATE(…, {home}[column] = value).',
+  'measureError.varNameExpected': 'VAR must be followed by a variable name without spaces, found "{found}".',
+  'measureError.varNameConflict':
+    'The variable name "{name}" cannot be used: it is already defined in the same block, matches a table name, or is a keyword.',
+  'measureError.varInRowContext':
+    'Variable {name} depends on the filter context and cannot be used inside a row expression (iterator, FILTER, or CALCULATE filter) yet. Variables holding constants or row columns can be used.',
+  'measureError.varTableContext':
+    'Table variable {name} is used in a different filter context than where it is defined (e.g. inside another CALCULATE). Define the variable inside that CALCULATE.',
+  'measureError.varNotTable': 'Variable {name} holds a value, not a table.',
+  'measureError.useRelationshipNotFound':
+    'There is no relationship between {a} and {b}. USERELATIONSHIP needs the two columns of an existing (active or inactive) relationship.',
+  'measureError.useRelationshipAmbiguous':
+    'USERELATIONSHIP creates more than one filter path from {home} to {table}, so the result is ambiguous. Deactivate or remove one relationship on that path.',
+  'measureError.tableExpressionAsValue':
+    '{name} returns a table. Use it inside COUNTROWS, an iterator (SUMX, AVERAGEX, …), or as a CALCULATE filter.',
+  'measureError.calculateTableFilterUnsupported':
+    'CALCULATETABLE over {table} cannot be used as a CALCULATE filter yet. As a filter, use CALCULATETABLE(VALUES(Table[Column]), …) or a date table function, or write the filters directly in CALCULATE.',
+  'measureError.nestedContextTransition':
+    'Context transition inside another context-transition iteration is not supported yet. Rewrite the formula as a single iteration.',
   'measureError.multipleValues':
     'VALUES returned more than one value where a single value is expected. Use SELECTEDVALUE or an aggregation.',
 
@@ -714,6 +751,8 @@ export const en: Dictionary = {
   'vt.button': 'Button',
   'pane.bookmarks': 'Bookmarks',
   'report.back': 'Back to the previous page',
+  'cf.chartLegend': 'Conditional formatting legend',
+  'cf.kind.fill': 'Fill color',
   'cf.section': 'Conditional formatting',
   'cf.add': 'Add conditional format',
   'cf.none': 'No conditional formats yet.',

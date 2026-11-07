@@ -155,3 +155,7 @@ playwright-report/
 blob-report/
 playwright/.cache/
 *.local
+
+# Tangkapan layar sementara di root (gambar dokumentasi disimpan di docs/screenshots)
+/*.png
+/*.jpg

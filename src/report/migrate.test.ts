@@ -19,6 +19,8 @@ const FASE2B = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-f
 const FASE2C1 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2c1.nusabi.json'), 'utf8');
 /** Laporan contoh Sub-fase 2C-2 (format v5), disimpan apa adanya sebelum format v6. */
 const FASE2C2 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2c2.nusabi.json'), 'utf8');
+/** Laporan contoh Sub-fase 2D-1 (format v6), disimpan apa adanya sebelum format v7. */
+const FASE2D1 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2d1.nusabi.json'), 'utf8');
 
 let db: TestDb;
 beforeAll(async () => {
@@ -305,8 +307,7 @@ describe('migrasi berkas .nusabi.json', () => {
     const v5 = JSON.parse(FASE2C2) as ReportFile;
     expect(v5.version).toBe(5);
     const report = parseReportText(FASE2C2);
-    expect(report.version).toBe(6);
-    expect(LATEST_REPORT_VERSION).toBe(6);
+    expect(report.version).toBe(LATEST_REPORT_VERSION);
     // Tidak ada bagian v6 yang ditambahkan: tanpa kartu filter, grup sinkronisasi, atau field tersembunyi.
     expect(report.model).toEqual(v5.model);
     expect(report.report).toEqual(v5.report);
@@ -378,6 +379,48 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(reason((r) => (r.model.tables[0]!.hiddenColumns = [1] as never))).toMatch(/hiddenColumns\[0\]/);
     expect(reason((r) => (r.model.measures[0]!.hidden = 'ya' as never))).toMatch(/measures\[0\]\.hidden/);
     expect(reason((r) => (r.report.bookmarks![0]!.filters!.pages = [] as never))).toMatch(/bookmarks\[0\]\.filters\.pages/);
+  });
+
+  it('laporan Sub-fase 2D-1 (v6) terbuka sebagai v7: isi identik, SQL dan angka setiap visual sama', async () => {
+    const v6 = JSON.parse(FASE2D1) as ReportFile;
+    expect(v6.version).toBe(6);
+    const report = parseReportText(FASE2D1);
+    expect(report.version).toBe(7);
+    expect(LATEST_REPORT_VERSION).toBe(7);
+    // Tidak ada bagian v7 yang ditambahkan: tanpa kolom pengurut atau format kondisional grafik.
+    expect(report.model).toEqual(v6.model);
+    expect(report.report).toEqual(v6.report);
+    const tables = await loadReportIntoDb(db, report);
+    expect(tables.flatMap((t) => t.stepIssues ?? [])).toEqual([]);
+    expect(tables.some((t) => t.sortBy)).toBe(false);
+    const builderNew = new VisualQueryBuilder({ ...report.model, tables });
+    const builderOld = new VisualQueryBuilder({ ...v6.model, tables });
+    let compared = 0;
+    report.report.pages.forEach((page, pi) => {
+      page.visuals.forEach((visual, vi) => {
+        if (visual.type === 'button') return;
+        const oldPage = v6.report.pages[pi]!;
+        const a = builderNew.build(visual, filtersForVisual(page, visual, null, undefined, { reportFilters: report.report.filters }), undefined);
+        const b = builderOld.build(oldPage.visuals[vi]!, filtersForVisual(oldPage, oldPage.visuals[vi]!, null, undefined, { reportFilters: v6.report.filters }), undefined);
+        expect(Object.keys(a.plans), visual.id).toEqual(Object.keys(b.plans));
+        for (const [name, plan] of Object.entries(a.plans)) {
+          expect(plan.sql, `${visual.id}.${name}`).toBe(b.plans[name]!.sql);
+          expect(db.run(plan.sql).rows).toEqual(db.run(b.plans[name]!.sql).rows);
+          compared++;
+        }
+      });
+    });
+    expect(compared).toBeGreaterThanOrEqual(75);
+  });
+
+  it('bagian baru v7 divalidasi: kolom pengurut', () => {
+    const v7 = parseReportText(FASE2D1);
+    v7.model.tables[0]!.sortBy = { nama: 'kode' };
+    expect(() => parseReportText(JSON.stringify(v7))).not.toThrow();
+    v7.model.tables[0]!.sortBy = { nama: 3 } as never;
+    expect(() => parseReportText(JSON.stringify(v7))).toThrow(/tables\[0\]\.sortBy\.nama/);
+    v7.model.tables[0]!.sortBy = ['x'] as never;
+    expect(() => parseReportText(JSON.stringify(v7))).toThrow(/tables\[0\]\.sortBy/);
   });
 
   it('berkas tanpa versi atau bukan laporan tetap ditolak oleh validasi', () => {

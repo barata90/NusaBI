@@ -2,13 +2,16 @@ import { useMemo } from 'react';
 import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import type { Scalar } from '../model/filters';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type PointKey, type VisualBodyProps } from './common';
-import { EChart } from './EChart';
+import { EChart, registerCharts } from './EChart';
 import { formatCompact } from './format';
 import { waterfallView } from './models2c2';
 import { seriesColor } from './theme';
 import { waterfallBarLabel, waterfallKindLabel } from './labels2c2';
 import { nameList, Notes, StripeSwatch, Swatch, stripeFill } from './VisualNotes';
 import type { WaterfallBar } from './waterfallData';
+import { CustomChart } from 'echarts/charts';
+
+registerCharts(CustomChart);
 
 
 /**

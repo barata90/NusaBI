@@ -125,7 +125,13 @@ test('membangun visual lewat menu field (alternatif keyboard) dan drag-and-drop'
   const search = page.getByRole('searchbox', { name: 'Cari field…' });
   await search.fill('pulau');
   await drag('field-pulau', 'well-axis');
-  await search.fill('');
+  // Tunggu hasil seret masuk sumur, lalu pastikan pencarian benar-benar kosong (seret-lepas yang baru
+  // selesai dapat menelan pengosongan pertama saat mesin sibuk).
+  await expect(page.getByTestId('well-axis')).toContainText('pulau');
+  await expect(async () => {
+    await search.fill('');
+    await expect(page.getByTestId('field-Total Penjualan')).toBeVisible({ timeout: 2_000 });
+  }).toPass();
   await drag('field-Total Penjualan', 'well-values');
   const col = page.getByTestId('visual-column');
   await expect(col.locator('h3')).toHaveText('Total Penjualan menurut pulau');

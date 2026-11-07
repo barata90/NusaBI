@@ -4,9 +4,12 @@ import type { FormatSpec } from '../model/types';
 import { singleValueCf } from './cfData';
 import { CfGlyph, renderCf } from './CfDecor';
 import type { VisualBodyProps } from './common';
-import { EChart } from './EChart';
+import { EChart, registerCharts } from './EChart';
 import { formatNumber } from './format';
 import type { ResolvedField } from './query';
+import { LineChart } from 'echarts/charts';
+
+registerCharts(LineChart);
 
 /** Format "auto" untuk angka besar di kartu memakai satuan ringkas (rb/jt/M) seperti Power BI. */
 export function cardFormat(field: ResolvedField, value: number): FormatSpec {

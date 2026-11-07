@@ -292,6 +292,8 @@ const derived = (id, name, baseTableId, columns, steps) => ({
   columns: columnsOf(columns),
   steps: steps.map((st, i) => ({ id: `${id}_${i + 1}`, enabled: true, ...st })),
 });
+/** Sub-fase 2D-2: urutkan kolom menurut kolom lain (nama bulan menurut nomor bulan). */
+const sortColumns = (meta, sortBy) => ({ ...meta, sortBy });
 /** Penanda tabel tanggal (Sub-fase 2B). */
 const markDateTable = (meta, column) => ({ ...meta, dateTable: { column } });
 const measure = (id, name, tableId, expression, format, description) => ({ id, name, tableId, expression, format, ...(description ? { description } : {}) });
@@ -343,23 +345,49 @@ const topProduk = (id, n) => ({ id, field: { tableId: 'produk', column: 'nama_pr
 
 const report = {
   format: 'nusabi-report',
-  version: 6,
+  version: 7,
   app: 'NusaBI 0.1.0',
   savedAt: '2026-11-07T00:00:00.000Z',
   name: 'Contoh Penjualan NusaMart',
   model: {
     tables: [
-      hideColumns(tableMeta('penjualan', 'Penjualan', 'penjualan.csv', [
-        ['id_transaksi', 'VARCHAR', 'text'],
-        ['tanggal', 'DATE', 'date'],
-        ['id_produk', 'VARCHAR', 'text'],
-        ['id_toko', 'VARCHAR', 'text'],
-        ['jumlah', 'BIGINT', 'integer'],
-        ['harga_satuan', 'BIGINT', 'integer'],
-        ['diskon', 'DOUBLE', 'decimal'],
-        ['nilai_penjualan', 'BIGINT', 'integer'],
-        ['metode_bayar', 'VARCHAR', 'text'],
-      ]), ['id_transaksi', 'id_produk', 'id_toko']),
+      // Sub-fase 2D-2: kolom kalkulasi tanggal lunas (sintetis) untuk contoh USERELATIONSHIP.
+      hideColumns(
+        transformed(
+          tableMeta('penjualan', 'Penjualan', 'penjualan.csv', [
+            ['id_transaksi', 'VARCHAR', 'text'],
+            ['tanggal', 'DATE', 'date'],
+            ['id_produk', 'VARCHAR', 'text'],
+            ['id_toko', 'VARCHAR', 'text'],
+            ['jumlah', 'BIGINT', 'integer'],
+            ['harga_satuan', 'BIGINT', 'integer'],
+            ['diskon', 'DOUBLE', 'decimal'],
+            ['nilai_penjualan', 'BIGINT', 'integer'],
+            ['metode_bayar', 'VARCHAR', 'text'],
+            ['tanggal_lunas', 'DATE', 'date'],
+          ]),
+          [
+            ['id_transaksi', 'VARCHAR', 'text'],
+            ['tanggal', 'DATE', 'date'],
+            ['id_produk', 'VARCHAR', 'text'],
+            ['id_toko', 'VARCHAR', 'text'],
+            ['jumlah', 'BIGINT', 'integer'],
+            ['harga_satuan', 'BIGINT', 'integer'],
+            ['diskon', 'DOUBLE', 'decimal'],
+            ['nilai_penjualan', 'BIGINT', 'integer'],
+            ['metode_bayar', 'VARCHAR', 'text'],
+          ],
+          [
+            {
+              kind: 'addColumn',
+              name: 'tanggal_lunas',
+              expression: '[tanggal] + SWITCH([metode_bayar], "QRIS", 1, "Kartu", 2, "Transfer", 3, 0)',
+              label: 'Tanggal dana diterima: tunai 0, QRIS 1, kartu 2, transfer 3 hari',
+            },
+          ],
+        ),
+        ['id_transaksi', 'id_produk', 'id_toko'],
+      ),
       transformed(
         tableMeta('target', 'Target', 'target_bulanan.csv', [
           ['id_toko', 'VARCHAR', 'text'],
@@ -375,7 +403,7 @@ const report = {
           { kind: 'selectColumns', columns: ['id_toko', 'tanggal', 'target_penjualan'] },
         ],
       ),
-      markDateTable(transformed(
+      sortColumns(markDateTable(transformed(
         tableMeta('kalender', 'Kalender', 'kalender.csv', [
           ['tanggal', 'DATE', 'date'],
           ['tahun', 'BIGINT', 'integer'],
@@ -398,7 +426,7 @@ const report = {
           { kind: 'addColumn', name: 'periode_kuartal', expression: '[tahun] & " " & [kuartal]', label: 'Periode kuartal (urut kronologis)' },
           { kind: 'addColumn', name: 'tahun_bulan', expression: '[tahun] & "-" & IF([bulan] < 10, "0", "") & [bulan]', label: 'Tahun-bulan (urut kronologis)' },
         ],
-      ), 'tanggal'),
+      ), 'tanggal'), { nama_bulan: 'bulan' }),
       tableMeta('produk', 'Produk', 'produk.csv', [
         ['id_produk', 'VARCHAR', 'text'],
         ['nama_produk', 'VARCHAR', 'text'],
@@ -475,6 +503,8 @@ const report = {
       { id: 'r_pj_tko', fromTableId: 'penjualan', fromColumn: 'id_toko', toTableId: 'toko', toColumn: 'id_toko', active: true },
       { id: 'r_tg_kal', fromTableId: 'target', fromColumn: 'tanggal', toTableId: 'kalender', toColumn: 'tanggal', active: true },
       { id: 'r_tg_tko', fromTableId: 'target', fromColumn: 'id_toko', toTableId: 'toko', toColumn: 'id_toko', active: true },
+      // Sub-fase 2D-2: relasi nonaktif (tanggal ganda), diaktifkan oleh USERELATIONSHIP.
+      { id: 'r_pj_kal_lunas', fromTableId: 'penjualan', fromColumn: 'tanggal_lunas', toTableId: 'kalender', toColumn: 'tanggal', active: false },
     ],
     measures: [
       measure('m_total', 'Total Penjualan', 'penjualan', 'SUM(Penjualan[nilai_penjualan])', rupiah, 'Nilai penjualan setelah diskon.'),
@@ -522,6 +552,27 @@ const report = {
       // Sub-fase 2C-2: selisih terhadap target (waterfall) dan batas atas gauge.
       measure('m_selisih', 'Selisih Target', 'penjualan', '[Total Penjualan] - [Target]', rupiah, 'Positif bila penjualan melampaui target.'),
       { ...measure('m_target_atas', 'Batas Atas Target', 'target', '[Target] * 1.25', rupiah, 'Maksimum gauge: 125% target.'), hidden: true },
+      // Sub-fase 2D-2: fungsi measure lanjutan.
+      measure('m_lunas', 'Penjualan per Tanggal Lunas', 'penjualan', 'CALCULATE([Total Penjualan], USERELATIONSHIP(Penjualan[tanggal_lunas], Kalender[tanggal]))', rupiah, 'Penjualan menurut tanggal dana diterima (relasi nonaktif).'),
+      measure('m_rata_bulan', 'Rata-rata Bulanan', 'penjualan', 'AVERAGEX(VALUES(Kalender[tahun_bulan]), [Total Penjualan])', rupiah, 'Rata-rata penjualan per bulan (context transition).'),
+      measure(
+        'm_bulan_atas',
+        'Bulan di Atas Rata-rata',
+        'penjualan',
+        'VAR Rata = [Rata-rata Bulanan]\nRETURN COUNTROWS(FILTER(VALUES(Kalender[tahun_bulan]), [Total Penjualan] > Rata))',
+        { kind: 'number', decimals: 0 },
+        'Jumlah bulan yang penjualannya melebihi rata-rata bulanan.',
+      ),
+      measure('m_akhir_bulan', 'Penjualan Hari Terakhir Bulan', 'penjualan', 'CALCULATE([Total Penjualan], ENDOFMONTH(Kalender[tanggal]))', rupiah),
+      measure('m_bulan_depan', 'Penjualan Bulan Berikutnya', 'penjualan', 'CALCULATE([Total Penjualan], NEXTMONTH(Kalender[tanggal]))', rupiah),
+      measure(
+        'm_porsi_tahun',
+        'Porsi dalam Tahun',
+        'penjualan',
+        'VAR Bulan = [Total Penjualan]\nVAR Tahun = CALCULATE([Total Penjualan], ALL(Kalender), VALUES(Kalender[tahun]))\nRETURN DIVIDE(Bulan, Tahun)',
+        { kind: 'percent', decimals: 1 },
+      ),
+      measure('m_trx_besar', 'Transaksi Elektronik ≥ 2 Unit', 'penjualan', 'COUNTROWS(CALCULATETABLE(FILTER(Penjualan, Penjualan[jumlah] >= 2), Produk[kategori] = "Elektronik"))', { kind: 'number', decimals: 0 }),
     ],
   },
   report: {
@@ -724,6 +775,56 @@ const report = {
           v('pie_flt_sub', 'pie', 4, 4, 10, 9, { category: [col('produk', 'subkategori')], values: [mea('m_total')] }, { donut: true, showLegend: true, sort: 'valueDesc', others: { mode: 'topN', n: 5 } }),
           v('tb_flt_top', 'table', 14, 0, 10, 13, { columns: [col('produk', 'nama_produk')], values: [mea('m_total')] }, { totals: true }, { title: 'Produk teratas', filters: [topProduk('tf_top', 5)] }),
           v('tm_flt_produk', 'treemap', 0, 13, 24, 10, { category: [col('produk', 'nama_produk')], values: [mea('m_total')] }, { maxCategories: 100, dataLabels: true, others: { mode: 'percent', percent: 4 } }),
+        ],
+      },
+      {
+        // Sub-fase 2D-2: sort by column, USERELATIONSHIP, VAR, context transition, STARTOF/ENDOF/NEXT, CALCULATETABLE.
+        id: 'pg_fungsi',
+        name: 'Fungsi Lanjutan',
+        filters: [{ id: 'pf_fl_tahun', field: { tableId: 'kalender', column: 'tahun' }, filter: { kind: 'basic', mode: 'include', values: [2024] } }],
+        visuals: [
+          v('c_fl_rata', 'card', 0, 0, 6, 4, { values: [mea('m_rata_bulan')] }),
+          v('c_fl_atas', 'card', 6, 0, 6, 4, { values: [mea('m_bulan_atas')] }),
+          v('c_fl_lunas', 'card', 12, 0, 6, 4, { values: [mea('m_lunas')] }),
+          v('c_fl_besar', 'card', 18, 0, 6, 4, { values: [mea('m_trx_besar')] }),
+          v(
+            'col_fl_bulan',
+            'column',
+            0,
+            4,
+            24,
+            10,
+            { axis: [col('kalender', 'nama_bulan')], values: [mea('m_total'), mea('m_lunas')] },
+            { stacking: 'clustered', showLegend: true, sort: 'axisAsc', maxCategories: 50 },
+            {
+              title: 'Penjualan per bulan: tanggal transaksi dan tanggal lunas',
+              // Format kondisional grafik: batang tanggal transaksi diwarnai menurut posisinya dalam rentang.
+              conditionalFormats: [
+                {
+                  id: 'cf_fl_bulan',
+                  target: mea('m_total'),
+                  kind: 'rules',
+                  apply: 'background',
+                  thresholds: 'percent',
+                  rules: [
+                    // Warna dipilih berbeda dari warna seri (biru, oranye) agar tidak tertukar dengan seri lain.
+                    { op: 'gte', value: 50, color: 'teal', icon: 'circle', label: 'Bulan kuat (≥ 50% rentang)' },
+                    { op: 'notBlank', color: 'gray', icon: 'triangle', label: 'Bulan lemah' },
+                  ],
+                },
+              ],
+            },
+          ),
+          v(
+            'tb_fl_bulan',
+            'table',
+            0,
+            14,
+            24,
+            10,
+            { columns: [col('kalender', 'nama_bulan')], values: [mea('m_total'), mea('m_porsi_tahun'), mea('m_akhir_bulan'), mea('m_bulan_depan')] },
+            { totals: true },
+          ),
         ],
       },
     ],

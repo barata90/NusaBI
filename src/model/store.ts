@@ -29,6 +29,8 @@ interface ModelState extends ModelSnapshot {
   setTableHidden(id: string, hidden: boolean): void;
   setColumnHidden(tableId: string, column: string, hidden: boolean): void;
   setMeasureHidden(id: string, hidden: boolean): void;
+  /** Urutkan kolom menurut kolom lain (null = urutan nilai kolom itu sendiri). */
+  setSortBy(tableId: string, column: string, sortColumn: string | null): void;
 
   bumpData(): void;
   replaceAll(snapshot: ModelSnapshot): void;
@@ -139,6 +141,23 @@ export const useModelStore = create<ModelState>((set) => ({
         else delete next.hidden;
         return next;
       }),
+      revision: s.revision + 1,
+    })),
+
+  setSortBy: (tableId, column, sortColumn) =>
+    set((s) => ({
+      tables: s.tables.map((t) => {
+        if (t.id !== tableId) return t;
+        const map = { ...(t.sortBy ?? {}) };
+        if (sortColumn && sortColumn !== column) map[column] = sortColumn;
+        else delete map[column];
+        const next = { ...t };
+        if (Object.keys(map).length) next.sortBy = map;
+        else delete next.sortBy;
+        return next;
+      }),
+      // Urutan memengaruhi SQL visual (ORDER BY), sehingga cache query ikut diperbarui.
+      dataVersion: s.dataVersion + 1,
       revision: s.revision + 1,
     })),
 

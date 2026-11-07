@@ -60,6 +60,30 @@ export class ModelGraph {
   }
 }
 
+/**
+ * Tabel yang dapat dicapai dari `fromTableId` lewat lebih dari satu jalur relasi aktif (null bila
+ * jalurnya unik). Dipakai saat USERELATIONSHIP mengaktifkan relasi yang menimbulkan jalur ganda.
+ */
+export function ambiguousTarget(fromTableId: string, relationships: Relationship[]): string | null {
+  const out = new Map<string, string[]>();
+  for (const r of relationships) if (r.active) out.set(r.fromTableId, [...(out.get(r.fromTableId) ?? []), r.toTableId]);
+  const count = new Map<string, number>();
+  const seen = new Set<string>();
+  const walk = (id: string, depth: number): void => {
+    if (depth > relationships.length) return; // siklus: dihentikan, jalur tidak dihitung ulang
+    for (const next of out.get(id) ?? []) {
+      count.set(next, (count.get(next) ?? 0) + 1);
+      if (!seen.has(`${id}>${next}>${depth}`)) {
+        seen.add(`${id}>${next}>${depth}`);
+        walk(next, depth + 1);
+      }
+    }
+  };
+  walk(fromTableId, 0);
+  for (const [target, n] of count) if (n > 1 || target === fromTableId) return target;
+  return null;
+}
+
 export type AmbiguityProblem =
   | { kind: 'selfRelationship'; relationshipId: string }
   | { kind: 'cycle'; tableIds: string[] }

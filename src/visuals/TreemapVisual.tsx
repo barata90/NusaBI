@@ -2,12 +2,15 @@ import { useMemo } from 'react';
 import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import type { Scalar } from '../model/filters';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type PointKey, type VisualBodyProps } from './common';
-import { EChart } from './EChart';
+import { EChart, registerCharts } from './EChart';
 import { formatCompact, formatNumber } from './format';
 import { treemapView } from './models2c2';
 import { inkOn, seriesColor } from './theme';
 import type { TreemapNode } from './treemapData';
 import { nameList, Notes } from './VisualNotes';
+import { TreemapChart } from 'echarts/charts';
+
+registerCharts(TreemapChart);
 
 interface EchNode {
   name: string;

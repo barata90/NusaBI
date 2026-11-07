@@ -158,6 +158,7 @@ export const id = {
   'model.create': 'Buat relasi',
   'model.active': 'Aktif',
   'model.inactive': 'Nonaktif',
+  'model.inactiveHint': 'Tidak memfilter, kecuali diaktifkan di measure: CALCULATE(…, USERELATIONSHIP({a}, {b}))',
   'model.toggleActive': 'Aktif/nonaktifkan relasi',
   'model.deleteRelationship': 'Hapus relasi',
   'model.flow': 'Filter mengalir dari {one} ke {many}',
@@ -257,6 +258,24 @@ export const id = {
   'format.percent': 'Persen',
   'format.text': 'Teks',
 
+  'sortBy.open': 'Urutkan menurut kolom',
+  'sortBy.title': 'Urutkan kolom menurut kolom lain',
+  'sortBy.desc':
+    'Nilai kolom diurutkan menurut kolom pengurut di visual, slicer, dan panel Filter, mis. nama bulan menurut nomor bulan. Setiap nilai kolom harus memiliki tepat satu nilai pengurut.',
+  'sortBy.column': 'Kolom',
+  'sortBy.by': 'Urutkan menurut',
+  'sortBy.self': '(nilai kolom itu sendiri)',
+  'sortBy.checking': 'Memeriksa nilai…',
+  'sortBy.ok': 'Setiap nilai {column} memiliki tepat satu nilai {by}.',
+  'sortBy.violation':
+    'Tidak dapat diurutkan: {n} nilai {column} memiliki lebih dari satu nilai {by} (contoh: {sample}). Pilih kolom pengurut yang bernilai tunggal untuk setiap nilai.',
+  'sortBy.apply': 'Terapkan',
+  'sortBy.current': 'Urutan yang berlaku',
+  'sortBy.none': 'Belum ada kolom yang diurutkan menurut kolom lain.',
+  'sortBy.item': '{column} menurut {by}',
+  'sortBy.missing': 'kolom tidak ada, urutan nilai sendiri dipakai',
+  'sortBy.remove': 'Hapus urutan kolom {column}',
+
   'measureError.unterminatedString': 'String belum ditutup dengan tanda kutip ganda.',
   'measureError.unterminatedBracket': 'Kurung siku [ belum ditutup.',
   'measureError.unterminatedQuotedName': "Nama tabel berkutip ' belum ditutup.",
@@ -280,7 +299,7 @@ export const id = {
   'measureError.aggregateInRowContext':
     '{name} tidak dapat dipakai di dalam ekspresi baris (argumen kedua iterator atau filter CALCULATE).',
   'measureError.measureInRowContext':
-    'Measure [{name}] tidak dapat dipakai di dalam ekspresi baris (iterator, FILTER, atau kolom kalkulasi): context transition belum didukung.',
+    'Measure [{name}] tidak dapat dipakai di dalam ekspresi baris tabel ini (iterator atau FILTER atas tabel, filter CALCULATE, atau kolom kalkulasi). Context transition hanya didukung pada iterasi atas satu kolom: VALUES(Tabel[Kolom]), DISTINCT(…), ALL(Tabel[Kolom]), atau FILTER atas salah satunya.',
   'measureError.columnOutsideRowContext': 'Kolom {column} harus dibungkus agregasi, misalnya SUM({column}).',
   'measureError.columnNotInRowContext':
     'Kolom {column} bukan bagian dari tabel {table} yang sedang diiterasi. Gunakan RELATED() untuk kolom dimensi.',
@@ -305,6 +324,24 @@ export const id = {
     '{name} atas {table}(…) membutuhkan context transition yang belum didukung. Gunakan nama tabel, ALL(Tabel), atau FILTER(Tabel, kondisi).',
   'measureError.tableFilterOnDimension':
     'FILTER atas tabel {table} belum dapat memfilter agregasi pada tabel {home}. Gunakan filter kolom, mis. CALCULATE(…, {home}[kolom] = nilai).',
+  'measureError.varNameExpected': 'Setelah VAR harus ada nama variabel tanpa spasi, ditemukan "{found}".',
+  'measureError.varNameConflict':
+    'Nama variabel "{name}" tidak dapat dipakai: sudah didefinisikan di blok yang sama, sama dengan nama tabel, atau kata kunci.',
+  'measureError.varInRowContext':
+    'Variabel {name} bergantung pada konteks filter dan belum dapat dipakai di dalam ekspresi baris (iterator, FILTER, atau filter CALCULATE). Variabel berisi konstanta atau kolom baris dapat dipakai.',
+  'measureError.varTableContext':
+    'Variabel tabel {name} dipakai di konteks filter yang berbeda dari tempat definisinya (mis. di dalam CALCULATE lain). Definisikan variabel di dalam CALCULATE itu.',
+  'measureError.varNotTable': 'Variabel {name} berisi nilai, bukan tabel.',
+  'measureError.useRelationshipNotFound':
+    'Tidak ada relasi antara {a} dan {b}. USERELATIONSHIP membutuhkan dua kolom dari relasi yang sudah ada (aktif atau nonaktif).',
+  'measureError.useRelationshipAmbiguous':
+    'USERELATIONSHIP membuat lebih dari satu jalur filter dari {home} ke {table}, sehingga hasilnya ambigu. Nonaktifkan atau hapus salah satu relasi pada jalur itu.',
+  'measureError.tableExpressionAsValue':
+    '{name} menghasilkan tabel. Gunakan di dalam COUNTROWS, iterator (SUMX, AVERAGEX, …), atau sebagai filter CALCULATE.',
+  'measureError.calculateTableFilterUnsupported':
+    'CALCULATETABLE atas {table} belum dapat dipakai sebagai filter CALCULATE. Sebagai filter, gunakan CALCULATETABLE(VALUES(Tabel[Kolom]), …) atau fungsi tabel tanggal; atau tulis filternya langsung di CALCULATE.',
+  'measureError.nestedContextTransition':
+    'Iterasi dengan context transition di dalam iterasi lain belum didukung. Susun ulang rumusnya menjadi satu iterasi.',
   'measureError.multipleValues':
     'VALUES menghasilkan lebih dari satu nilai di tempat yang membutuhkan satu nilai. Gunakan SELECTEDVALUE atau agregasi.',
 
@@ -713,6 +750,8 @@ export const id = {
   'vt.button': 'Tombol',
   'pane.bookmarks': 'Bookmark',
   'report.back': 'Kembali ke halaman sebelumnya',
+  'cf.chartLegend': 'Keterangan format kondisional',
+  'cf.kind.fill': 'Warna isi',
   'cf.section': 'Format kondisional',
   'cf.add': 'Tambah format kondisional',
   'cf.none': 'Belum ada format kondisional.',

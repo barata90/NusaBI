@@ -51,7 +51,18 @@ export type MeasureErrorCode =
   | 'tiAnchorUnsupported'
   | 'tableFunctionAsValue'
   | 'iteratorTableUnsupported'
-  | 'tableFilterOnDimension';
+  | 'tableFilterOnDimension'
+  // Sub-fase 2D-2: variabel, relasi, dan fungsi tabel
+  | 'varNameExpected'
+  | 'varNameConflict'
+  | 'varInRowContext'
+  | 'varTableContext'
+  | 'varNotTable'
+  | 'useRelationshipNotFound'
+  | 'useRelationshipAmbiguous'
+  | 'tableExpressionAsValue'
+  | 'calculateTableFilterUnsupported'
+  | 'nestedContextTransition';
 
 export class MeasureError extends Error {
   readonly code: MeasureErrorCode;

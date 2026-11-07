@@ -55,7 +55,11 @@ function RelationshipsPanel() {
               <span className="font-medium">
                 {name(r.toTableId)}[{r.toColumn}]
               </span>
-              <span className="text-xs text-[var(--text-muted)]">{t('model.flow', { one: name(r.toTableId), many: name(r.fromTableId) })}</span>
+              <span className="text-xs text-[var(--text-muted)]">
+                {r.active
+                  ? t('model.flow', { one: name(r.toTableId), many: name(r.fromTableId) })
+                  : t('model.inactiveHint', { a: `${name(r.fromTableId)}[${r.fromColumn}]`, b: `${name(r.toTableId)}[${r.toColumn}]` })}
+              </span>
               <div className="flex-1" />
               <button
                 type="button"

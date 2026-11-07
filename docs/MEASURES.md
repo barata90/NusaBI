@@ -19,6 +19,35 @@ Nama tabel, kolom, measure, dan fungsi tidak peka huruf besar/kecil. Pemisah arg
 
 Presedensi operator (tinggi ke rendah): `^`, tanda `+`/`-`, `*` `/`, `+` `-`, `&` (gabung teks), perbandingan (`=`, `==`, `<>`, `!=`, `<`, `<=`, `>`, `>=`, `IN`), `NOT`, `&&`, `||`.
 
+## Variabel (`VAR … RETURN`)
+
+```
+Porsi Kategori =
+VAR Penjualan_Kini = [Total Penjualan]
+VAR Semua_Produk = CALCULATE([Total Penjualan], ALL(Produk))
+RETURN DIVIDE(Penjualan_Kini, Semua_Produk)
+```
+
+Blok `VAR nama = ekspresi … RETURN ekspresi` boleh muncul di posisi ekspresi mana pun, termasuk di dalam argumen fungsi dan ekspresi baris iterator. Setiap variabel dapat merujuk variabel sebelumnya di blok yang sama dan variabel blok luar. Nama variabel tidak peka huruf besar/kecil, tidak boleh sama dengan nama tabel, kata kunci (`VAR`, `RETURN`, `TRUE`, `FALSE`, `IN`, `NOT`, `BLANK`), atau interval (`DAY`, `MONTH`, `QUARTER`, `YEAR`), dan tidak boleh didefinisikan dua kali di blok yang sama.
+
+Semantik mengikuti DAX: variabel dievaluasi **sekali di konteks tempat ia didefinisikan**, sehingga `VAR s = [Total Penjualan] RETURN CALCULATE(s, ALL(Produk))` tetap menghasilkan penjualan kategori di baris itu, bukan total semua produk. Variabel yang tidak dipakai tidak dihitung (tidak menambah baris atau query). Measure yang dirujuk tidak melihat variabel pemanggilnya.
+
+| Jenis variabel | Dapat dipakai |
+|---|---|
+| Konstanta (`VAR batas = 2`, `VAR k = "Elektronik"`) | Di mana pun, termasuk kondisi `FILTER`, filter boolean CALCULATE, ekspresi baris iterator, jumlah interval `DATEADD`/`PARALLELPERIOD`/`DATESINPERIOD`, dan akhir tahun fiskal. |
+| Nilai yang bergantung konteks filter (`VAR s = [Total Penjualan]`, `VAR akhir = MAX(Kalender[tanggal])`) | Di ekspresi measure, argumen CALCULATE, dan batas `DATESBETWEEN`/`DATESINPERIOD` (bila berupa MIN/MAX kolom tanggal yang sama). Di dalam ekspresi baris (iterator, `FILTER`, filter boolean CALCULATE) menghasilkan galat `varInRowContext`. |
+| Kolom baris (`SUMX(T, VAR q = T[qty] RETURN q * 2)`) | Di ekspresi baris tempat ia didefinisikan. |
+| Tabel (`VAR t = FILTER(Penjualan, …)`, `VALUES(…)`, fungsi tabel tanggal) | Sebagai argumen tabel (COUNTROWS, iterator, filter CALCULATE, argumen `dates`) di konteks filter yang sama dengan definisinya. Di dalam CALCULATE lain (konteks berbeda) menghasilkan galat `varTableContext`. |
+| `FIRSTDATE`/`LASTDATE` | Sebagai nilai tanggal maupun sebagai filter. |
+
+Contoh total berjalan:
+
+```
+Penjualan Kumulatif =
+VAR Akhir = MAX(Kalender[tanggal])
+RETURN CALCULATE([Total Penjualan], DATESBETWEEN(Kalender[tanggal], BLANK(), Akhir))
+```
+
 ## Fungsi
 
 ### Agregasi (membentuk konteks filter)
@@ -54,6 +83,7 @@ Agregasi atas nol baris menghasilkan BLANK, termasuk COUNT dan COUNTROWS.
 | `VALUES(T[c])`, `DISTINCT(T[c])` | Kolom `c` dibatasi pada nilai yang terlihat di konteks luar. Bersama `ALL(T)` di lapisan yang sama, hasilnya mempertahankan nilai `c` yang terlihat, termasuk pengaruh filter kolom lain di `T`. |
 | `T` (nama tabel) | Baris `T` yang terlihat di konteks luar (filter tabel diperluas dipertahankan). |
 | Fungsi tabel tanggal (`DATESYTD`, `SAMEPERIODLASTYEAR`, …) | Lihat bagian *Time intelligence*. |
+| `USERELATIONSHIP(T1[c1], T2[c2])` | Mengaktifkan relasi (aktif atau nonaktif) antara dua kolom itu untuk ekspresi di dalam CALCULATE; relasi aktif lain antara dua tabel yang sama dinonaktifkan. Urutan argumen bebas. Lihat bagian *Relasi nonaktif*. |
 
 Dalam satu CALCULATE, semua argumen filter dievaluasi di konteks di luar CALCULATE itu. Penghapusan filter (`ALL`, `REMOVEFILTERS`, `ALLEXCEPT`, `ALLSELECTED`) diterapkan lebih dulu, lalu filter yang ditimpa oleh argumen boolean dilepas, lalu semua argumen filter ditambahkan dan saling diiriskan. Contohnya `CALCULATE([Total], T[x] >= 2, T[x] <= 3)` menghasilkan baris dengan `x` antara 2 dan 3. CALCULATE bertingkat diterapkan dari luar ke dalam. Filter pada tabel yang tidak terhubung ke tabel agregasi diabaikan.
 
@@ -68,7 +98,54 @@ Dalam satu CALCULATE, semua argumen filter dievaluasi di konteks di luar CALCULA
 | `COUNTROWS(FILTER(T, kondisi))`, `COUNTROWS(ALL(T))` | Jumlah baris yang lolos kondisi / tanpa filter pada `T`. |
 | `ISBLANK(x)` | TRUE bila `x` BLANK, termasuk hasil measure. |
 
-Iterator (`SUMX`, `AVERAGEX`, `MINX`, `MAXX`, `COUNTX`) menerima `T`, `ALL(T)`, `FILTER(T, kondisi)`, dan `FILTER` bertingkat sebagai argumen tabel.
+Iterator (`SUMX`, `AVERAGEX`, `MINX`, `MAXX`, `COUNTX`) menerima `T`, `ALL(T)`, `FILTER(T, kondisi)`, `FILTER` bertingkat, dan `CALCULATETABLE(…)` sebagai argumen tabel.
+
+### CALCULATETABLE
+
+`CALCULATETABLE(tabel, filter1, filter2, …)` mengevaluasi tabel di konteks yang diubah filternya; argumen filter sama dengan CALCULATE dan dievaluasi di konteks luar.
+
+| Pemakaian | Contoh | Hasil |
+|---|---|---|
+| Argumen COUNTROWS atau iterator | `COUNTROWS(CALCULATETABLE(Penjualan, Produk[kategori] = "Elektronik"))`, `SUMX(CALCULATETABLE(FILTER(Penjualan, Penjualan[jumlah] >= 2), ALL(Produk)), Penjualan[nilai])` | Sama dengan CALCULATE di luar agregasinya. |
+| `COUNTROWS(CALCULATETABLE(VALUES(T[c]), …))` | `COUNTROWS(CALCULATETABLE(VALUES(Penjualan[id_produk]), Toko[kota] = "Medan"))` | Jumlah nilai unik di konteks yang diubah. |
+| Filter CALCULATE berupa `VALUES`/`DISTINCT` atau fungsi tabel tanggal | `CALCULATE([Total], ALL(Produk), CALCULATETABLE(VALUES(Produk[kategori]), Produk[kategori] <> "Fashion"))`, `CALCULATE([Total], CALCULATETABLE(DATESYTD(Kalender[tanggal]), Kalender[bulan] = 6))` | Nilai kolom (atau himpunan tanggal) dihitung di konteks luar yang diubah filter CALCULATETABLE, lalu menjadi filter. |
+| Variabel | `VAR t = CALCULATETABLE(Penjualan, …) RETURN COUNTROWS(t)` | Lihat bagian Variabel. |
+
+CALCULATETABLE atas tabel utuh sebagai filter CALCULATE (mis. `CALCULATE([Total], CALCULATETABLE(Penjualan, …))`) belum didukung dan menghasilkan galat `calculateTableFilterUnsupported`; tulis filternya langsung di CALCULATE. Sebagai nilai, CALCULATETABLE menghasilkan galat `tableExpressionAsValue`.
+
+## Context transition: iterasi atas nilai kolom
+
+Iterator (`SUMX`, `AVERAGEX`, `MINX`, `MAXX`, `COUNTX`) dan `COUNTROWS(FILTER(…))` atas **satu kolom** dapat memakai *measure* dan agregasi di dalam ekspresinya. Untuk setiap nilai kolom, kolom itu difilter pada nilai tersebut (*context transition*, filter lain pada kolom itu ditimpa), ekspresi dievaluasi, lalu hasilnya diagregasi.
+
+```
+Rata-rata Bulanan       = AVERAGEX(VALUES(Kalender[bulan]), [Total Penjualan])
+Penjualan Bulan Terbaik = MAXX(VALUES(Kalender[tahun_bulan]), [Total Penjualan])
+Kategori di Atas 100 jt = COUNTROWS(FILTER(VALUES(Produk[kategori]), [Total Penjualan] > 100000000))
+Total Semua Kategori    = SUMX(ALL(Produk[kategori]), [Total Penjualan])
+```
+
+| Sumber iterasi | Domain |
+|---|---|
+| `VALUES(T[c])`, `DISTINCT(T[c])` | Nilai `c` yang terlihat di konteks (slicer, baris visual, CALCULATE luar). |
+| `ALL(T[c])` | Semua nilai `c`, tanpa memandang filter. |
+| `FILTER(sumber, kondisi)` | Nilai sumber yang memenuhi kondisi; kondisi boleh memakai *measure* dan kolom `c`. |
+
+Domain sama persis dengan DAX: semua nilai ikut dihitung walaupun *measure*-nya BLANK (penting untuk rumus seperti `[M] + 0`), dan baris BLANK virtual (dibuat DAX bila tabel fakta memiliki kunci yatim atau BLANK) ikut diiterasi bila lolos filter. Seperti DAX, `AVERAGEX`, `MINX`, `MAXX`, dan `COUNTX` melewati hasil BLANK. Di dalam ekspresi, kolom yang diiterasi dapat dibaca langsung (`SUMX(VALUES(Toko[id_toko]), Toko[id_toko] * [Jumlah Transaksi])`); kolom lain harus dibungkus agregasi. CALCULATE di dalam ekspresi (mis. `CALCULATE([M], ALL(Produk))`) dapat menimpa *context transition*.
+
+Visual yang memakai iterasi ini membentuk baris dari semua kombinasi nilai kunci (bukan hanya dari baris data), lalu membuang baris yang semua *measure*-nya BLANK, sama dengan SUMMARIZECOLUMNS.
+
+## Relasi nonaktif dan USERELATIONSHIP
+
+Relasi nonaktif (dibuat nonaktif di tampilan Model, atau otomatis karena menimbulkan jalur filter ganda) tidak memfilter apa pun, kecuali diaktifkan oleh `USERELATIONSHIP` di dalam CALCULATE (termasuk argumen filter `TOTALYTD`/`TOTALQTD`/`TOTALMTD`). Contoh tanggal ganda (*role-playing date*):
+
+```
+Penjualan per Tanggal Kirim = CALCULATE([Total Penjualan], USERELATIONSHIP(Penjualan[tanggal_kirim], Kalender[tanggal]))
+Toko Dibuka                 = CALCULATE(COUNTROWS(Toko), USERELATIONSHIP(Toko[tanggal_buka], Kalender[tanggal]))
+```
+
+Selama ekspresi itu dievaluasi, filter dari tabel sisi *one* (mis. slicer bulan) mengalir lewat relasi yang diaktifkan, dan relasi aktif lain antara dua tabel yang sama tidak berlaku. Pada CALCULATE bertingkat, USERELATIONSHIP paling dalam yang berlaku. Baris fakta yang kolom relasinya BLANK atau tidak cocok masuk baris BLANK, sama dengan relasi aktif.
+
+Bila relasi yang diaktifkan membuat lebih dari satu jalur filter dari tabel agregasi ke tabel lain (mis. `Penjualan → Kalender` langsung dan `Penjualan → Toko → Kalender` lewat tanggal buka), measure ditolak dengan galat `useRelationshipAmbiguous`; agregasi pada tabel yang jalurnya tetap unik (mis. `COUNTROWS(Toko)`) tetap berjalan.
 
 ## Time intelligence
 
@@ -89,6 +166,9 @@ Setiap fungsi menghasilkan himpunan tanggal yang dihitung dari tanggal yang terl
 | `DATESBETWEEN(dates, awal, akhir)` | Tanggal dari `awal` sampai `akhir` (inklusif). BLANK sebagai `awal`/`akhir` berarti tanggal paling awal/akhir di kolom. |
 | `DATESINPERIOD(dates, awal, n, interval)` | `n > 0`: `[awal, awal + n interval)`; `n < 0`: `(awal + n interval, awal]`. |
 | `FIRSTDATE(dates)`, `LASTDATE(dates)` | Tanggal pertama/terakhir yang terlihat (mis. saldo akhir: `CALCULATE([Saldo], LASTDATE(Kalender[tanggal]))`). |
+| `STARTOFMONTH(dates)`, `STARTOFQUARTER(dates)`, `STARTOFYEAR(dates, ["MM-DD"])` | Tanggal pertama di kolom pada bulan/kuartal/tahun (fiskal) yang memuat tanggal **pertama** yang terlihat. Per tahun 2024: 1 Januari 2024. |
+| `ENDOFMONTH(dates)`, `ENDOFQUARTER(dates)`, `ENDOFYEAR(dates, ["MM-DD"])` | Tanggal terakhir di kolom pada periode yang memuat tanggal **terakhir** yang terlihat (saldo akhir bulan: `CALCULATE([Saldo], ENDOFMONTH(Kalender[tanggal]))`). |
+| `NEXTDAY(dates)`, `NEXTMONTH(dates)`, `NEXTQUARTER(dates)`, `NEXTYEAR(dates, ["MM-DD"])` | Hari/bulan/kuartal/tahun (fiskal) penuh sesudah periode tanggal **terakhir** yang terlihat, mengikuti dokumentasi Microsoft terbaru (dokumentasi lama menyebut tanggal pertama). |
 
 Jumlah interval (`n`) harus bilangan bulat tetap. Batas `awal`/`akhir` pada `DATESBETWEEN` dan `DATESINPERIOD` boleh berupa konstanta atau `MIN`/`MAX`/`FIRSTDATE`/`LASTDATE` kolom tanggal yang sama (dievaluasi di konteks luar per baris visual), dan boleh diolah dengan `EOMONTH`, `EDATE`, `DATE`, `YEAR`, serta `± hari`. Akhir tahun fiskal ditulis sebagai teks `"06-30"`, `"6/30"` (bulan/hari seperti DAX), atau `"2024-06-30"` (tahun diabaikan).
 
@@ -99,6 +179,7 @@ Jumlah interval (`n`) harus bilangan bulat tetap. Batas `awal`/`akhir` pada `DAT
 | `TOTALYTD(ekspr, dates, [filter], ["MM-DD"])` | `CALCULATE(ekspr, DATESYTD(dates, ["MM-DD"]), [filter])`. Argumen ketiga berupa teks dianggap akhir tahun. |
 | `TOTALQTD(ekspr, dates, [filter])`, `TOTALMTD(ekspr, dates, [filter])` | `CALCULATE(ekspr, DATESQTD/DATESMTD(dates), [filter])`. |
 | `FIRSTDATE(dates)`, `LASTDATE(dates)` sebagai nilai | Tanggal pertama/terakhir yang terlihat (atau batas himpunan bila argumennya fungsi tabel tanggal). |
+| `STARTOF…(dates)`, `ENDOF…(dates)` sebagai nilai | Tanggal tunggal hasil fungsi itu, mis. `ENDOFMONTH(Kalender[tanggal])` = 29 Februari 2024 pada baris Februari 2024. |
 | `COUNTROWS(fungsi tabel tanggal)` | Jumlah tanggal dalam himpunan, mis. jumlah hari YTD. |
 
 ### Fungsi tanggal skalar
@@ -199,11 +280,15 @@ Baris visual yang semua measure-nya BLANK disembunyikan, sama dengan Power BI. K
 - Kolom TIMESTAMP dibandingkan per hari (jam diabaikan) oleh fungsi *time intelligence*.
 - Aritmetika tanggal dengan BLANK menghasilkan BLANK (DAX memperlakukan BLANK sebagai 30 Desember 1899).
 - `FILTER(TabelFakta, …)` sebagai filter CALCULATE tidak memfilter agregasi pada tabel dimensi (DAX memfilternya lewat tabel yang diperluas); kombinasi ini ditolak dengan galat "FILTER atas tabel … belum dapat memfilter agregasi pada tabel …".
-- `VALUES`/`COUNTROWS(VALUES(…))` tidak menyertakan baris BLANK virtual yang dibuat DAX untuk baris fakta yatim. Pada baris visual BLANK dari kunci yatim, `SELECTEDVALUE(Dimensi[kolom], alt)` menghasilkan `alt` (DAX menghasilkan BLANK).
+- `VALUES`/`COUNTROWS(VALUES(…))` sebagai filter atau hitungan tidak menyertakan baris BLANK virtual yang dibuat DAX untuk baris fakta yatim (iterasi dengan *context transition* menyertakannya, lihat bagian *Context transition*). Pada baris visual BLANK dari kunci yatim, `SELECTEDVALUE(Dimensi[kolom], alt)` menghasilkan `alt` (DAX menghasilkan BLANK).
 - `ALLSELECTED` memakai filter tingkat laporan (slicer, *cross-filter*, *drill*) sebagai konteks yang dipulihkan; filter dari CALCULATE luar di dalam cakupan ikut dilepas.
 - `KEEPFILTERS` atas fungsi tabel tanggal belum didukung.
-- **Referensi measure di dalam iterator atau kondisi FILTER (*context transition*) belum didukung**, termasuk iterasi atas `VALUES(…)` atau fungsi tabel tanggal (mis. `AVERAGEX(VALUES(Kalender[bulan]), [Total])`). Penggunaan ini menghasilkan galat yang jelas. Alasannya: hasil yang benar membutuhkan domain iterasi yang persis (semua nilai yang terlihat, termasuk yang measure-nya BLANK), dan perluasan *planner* untuk itu ditunda. Rata-rata bergerak di galeri memakai rumus tanpa *context transition*.
-- Belum didukung: USERELATIONSHIP, CALCULATETABLE, STARTOFMONTH/ENDOFMONTH dan keluarga NEXT…, variabel `VAR/RETURN`, dan CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
+- ***Context transition* hanya didukung pada iterasi atas satu kolom** (`VALUES`, `DISTINCT`, `ALL(T[c])`, atau `FILTER` atasnya). Measure di dalam iterasi atas tabel (mis. `SUMX(Penjualan, [M])`, yang di DAX mentransisikan seluruh kolom baris fakta), di dalam `FILTER(…)` sebagai filter CALCULATE, iterasi atas fungsi tabel tanggal atau `ALLSELECTED`, dan iterasi bertingkat menghasilkan galat yang jelas.
+- Variabel yang nilainya bergantung pada konteks filter (mis. `VAR m = MAX(Produk[harga])`) belum dapat dibaca di dalam ekspresi baris (kondisi FILTER, filter boolean CALCULATE, iterator); DAX mengizinkannya. Penggunaan ini menghasilkan galat `varInRowContext`. Untuk "tanggal sampai batas", gunakan `DATESBETWEEN(Kalender[tanggal], BLANK(), Akhir)`.
+- Variabel tabel hanya dapat dipakai di konteks filter yang sama dengan definisinya; DAX tetap memakai isi tabel dari konteks definisi walaupun dipakai di dalam CALCULATE lain. Penggunaan di konteks berbeda menghasilkan galat `varTableContext`, bukan angka yang berbeda.
+- USERELATIONSHIP yang menimbulkan jalur filter ganda dari tabel agregasi ditolak dengan galat; DAX menyelesaikan sebagian kasus ini dengan aturan prioritas jalur. CROSSFILTER belum didukung.
+- CALCULATETABLE atas tabel utuh (bukan `VALUES`/`DISTINCT` atau fungsi tabel tanggal) belum dapat dipakai sebagai filter CALCULATE.
+- Belum didukung: CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
 
 ## Contoh
 
@@ -237,4 +322,4 @@ Setiap galat memiliki kode, parameter, dan rentang posisi di teks ekspresi. Edit
 - `Referensi melingkar melalui measure [Siklus A].`
 - `Filter CALCULATE hanya boleh merujuk kolom dari satu tabel.`
 - `Jumlah interval pada DATEADD harus berupa bilangan bulat tetap, misalnya -1.`
-- `Measure [Total Penjualan] tidak dapat dipakai di dalam ekspresi baris (iterator, FILTER, atau kolom kalkulasi): context transition belum didukung.`
+- `Measure [Total Penjualan] tidak dapat dipakai di dalam ekspresi baris tabel ini (…). Context transition hanya didukung pada iterasi atas satu kolom: VALUES(Tabel[Kolom]), DISTINCT(…), ALL(Tabel[Kolom]), atau FILTER atas salah satunya.`

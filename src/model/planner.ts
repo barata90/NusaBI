@@ -1,6 +1,8 @@
 import {
   CANONICAL,
   aggregateSql,
+  effectiveRelationships,
+  relationshipKey,
   type Atom,
   type ColRef,
   type CompiledMeasure,
@@ -20,7 +22,8 @@ import {
   type FieldTarget,
 } from './filters';
 import { renderSet } from './dateSets';
-import type { ModelGraph } from './graph';
+import { sortColumnFor, sortMapSql } from './sortBy';
+import { ModelGraph } from './graph';
 import type { DataType, TableMeta } from './types';
 
 /**
@@ -110,6 +113,8 @@ interface AtomGroup {
   atoms: Atom[];
   /** Indeks kunci visual yang dihasilkan CTE grup (langsung + dibawa himpunan dinamis). */
   outKeys: number[];
+  /** Planner dengan graf relasi efektif grup (berbeda dari model bila memakai USERELATIONSHIP). */
+  planner: QueryPlanner;
 }
 
 /** Status per pemanggilan plan(): CTE himpunan dinamis yang sudah dibuat. */
@@ -127,8 +132,48 @@ interface Relation {
   resolver: Resolver;
 }
 
+/** Indeks kunci *context transition* dimulai dari sini agar tidak bertabrakan dengan kunci visual. */
+const TRANSITION_BASE = 1000;
+
 export class QueryPlanner {
-  constructor(private readonly graph: ModelGraph) {}
+  /** Planner turunan per himpunan relasi aktif (USERELATIONSHIP). */
+  private readonly variants = new Map<string, QueryPlanner>();
+
+  constructor(
+    private readonly graph: ModelGraph,
+    /** Kunci himpunan relasi aktif bila planner ini turunan USERELATIONSHIP (kosong untuk model). */
+    private readonly relKey = '',
+    /** Indeks kunci per kolom context transition (dibagi dengan planner turunan). */
+    private readonly transitionIndex = new Map<string, number>(),
+  ) {}
+
+  /** Indeks kunci tambahan untuk kolom yang difilter oleh context transition. */
+  private transitionKey(col: ColRef): number {
+    const id = `${col.tableId}\u0000${col.column}`;
+    let index = this.transitionIndex.get(id);
+    if (index === undefined) {
+      index = TRANSITION_BASE + this.transitionIndex.size;
+      this.transitionIndex.set(id, index);
+    }
+    return index;
+  }
+
+  /**
+   * Planner untuk sebuah atom: atom yang lapisannya memuat USERELATIONSHIP dihitung dengan graf
+   * relasi efektifnya (propagasi filter, perluasan tabel untuk ALL, dan JOIN mengikuti relasi itu).
+   */
+  private plannerFor(atom: Atom): QueryPlanner {
+    const rels = effectiveRelationships(this.graph.relationships, atom.layers);
+    if (!rels) return this;
+    const key = relationshipKey(rels);
+    if (key === relationshipKey(this.graph.relationships)) return this;
+    let variant = this.variants.get(key);
+    if (!variant) {
+      variant = new QueryPlanner(new ModelGraph(this.graph.tables, rels), key, this.transitionIndex);
+      this.variants.set(key, variant);
+    }
+    return variant;
+  }
 
   private table(id: string): TableMeta {
     const t = this.graph.table(id);
@@ -244,14 +289,69 @@ export class QueryPlanner {
         render: spec.predicate.render,
         signature: spec.signature,
       }));
-      const dyns: CtxDyn[] = (layer.dynamics ?? []).map((spec) => ({
-        spec,
-        base: pre,
-        signature: JSON.stringify([spec.signature, this.stateSignature(pre)]),
-      }));
+      const dyns: CtxDyn[] = (layer.dynamics ?? []).map((spec) => {
+        // CALCULATETABLE sebagai filter: himpunan dihitung di konteks luar yang diubah filternya.
+        const base = spec.baseLayers ? this.applyLayers(pre, spec.baseLayers, outer) : pre;
+        return { spec, base, signature: JSON.stringify([spec.signature, this.stateSignature(base)]) };
+      });
       s = { keys: s.keys, filters: [...s.filters, ...added], dyns: [...s.dyns, ...dyns] };
+      if (layer.transition) {
+        // Context transition: kolom difilter pada nilai baris iterasi (filter lain pada kolom itu
+        // ditimpa), dinyatakan sebagai kunci tambahan yang dicocokkan dengan domain iterasi.
+        const col = layer.transition;
+        s = this.remove(s, { kind: 'columns', cols: [col] });
+        s = { ...s, keys: [...s.keys, { index: this.transitionKey(col), target: { tableId: col.tableId, column: col.column } }] };
+      }
     }
     return s;
+  }
+
+  /**
+   * Kondisi SQL keberadaan baris BLANK virtual sebuah tabel (DAX menambahkannya bila ada baris di sisi
+   * many yang kuncinya BLANK atau tidak cocok, termasuk lewat baris BLANK tabel perantara).
+   */
+  private blankRowSql(tableId: string, depth = 0): string | null {
+    if (depth > this.graph.relationships.length) return null;
+    const target = this.table(tableId);
+    const parts: string[] = [];
+    for (const r of this.graph.relationships) {
+      if (!r.active || r.toTableId !== tableId) continue;
+      const from = this.table(r.fromTableId);
+      const direct = `EXISTS (SELECT 1 FROM ${quoteIdent(from.sqlName)} AS f WHERE NOT EXISTS (SELECT 1 FROM ${quoteIdent(target.sqlName)} AS d WHERE d.${quoteIdent(r.toColumn)} = f.${quoteIdent(r.fromColumn)}))`;
+      const via = this.blankRowSql(r.fromTableId, depth + 1);
+      parts.push(via ? `(${direct} OR ${via})` : direct);
+    }
+    return parts.length ? `(${parts.join(' OR ')})` : null;
+  }
+
+  /**
+   * Domain iterasi context transition (k…, v): nilai kolom yang terlihat di konteks `state`
+   * (VALUES) atau semua nilai kolom (ALL), ditambah baris BLANK virtual bila ada dan lolos filter
+   * (semua kolom tabel itu bernilai BLANK), sama dengan DAX.
+   */
+  private iterDomainSql(col: ColRef, domain: 'visible' | 'all', state: CtxState, pc: PlanCtx): { sql: string; anchor: number[] } {
+    const base: CtxState = domain === 'all' ? { keys: [], filters: [], dyns: [] } : this.restrict(state, col.tableId);
+    const rel = this.relation(col.tableId, base, pc);
+    const anchor = [...rel.keyExprs.keys()];
+    const select = [...anchor.map((i) => `${rel.keyExprs.get(i)} AS k${i}`), `${rel.resolver.col(col)} AS v`];
+    let sql = `SELECT DISTINCT ${select.join(', ')}\n  FROM ${rel.from}${rel.where.length ? `\n  WHERE ${rel.where.join('\n    AND ')}` : ''}`;
+    const blank = this.blankRowSql(col.tableId);
+    if (blank && base.dyns.length === 0) {
+      const typed = (c: ColRef) => `CAST(NULL AS ${this.table(c.tableId).columns.find((x) => x.name === c.column)?.sqlType ?? 'VARCHAR'})`;
+      const nulls: Resolver = {
+        col: typed,
+        atom: () => {
+          throw new Error('atom tidak valid pada baris BLANK');
+        },
+      };
+      const keySelect = anchor.map((i) => {
+        const k = base.keys.find((x) => x.index === i)!;
+        return `${targetExpr(k.target, typed({ tableId: k.target.tableId, column: k.target.column }))} AS k${i}`;
+      });
+      const where = [blank, ...base.filters.map((f) => f.render(nulls))];
+      sql += `\nUNION\nSELECT ${[...keySelect, `${typed(col)} AS v`].join(', ')} WHERE ${where.join(' AND ')}`;
+    }
+    return { sql, anchor };
   }
 
   /** Konteks yang relevan bagi tabel rumah: hanya yang dapat dicapai (filter mengalir one → many). */
@@ -268,7 +368,7 @@ export class QueryPlanner {
    * Membangun klausa FROM dengan LEFT JOIN dari tabel rumah ke setiap tabel yang dibutuhkan
    * mengikuti jalur relasi many → one. Mengembalikan resolver kolom → alias.
    */
-  private fromClause(homeTableId: string, needed: Iterable<string>): { from: string; resolver: Resolver } {
+  private fromClause(homeTableId: string, needed: Iterable<string>, homeSource?: string): { from: string; resolver: Resolver } {
     const home = this.table(homeTableId);
     const alias = new Map<string, string>([[homeTableId, 't0']]);
     const joins: string[] = [];
@@ -296,7 +396,7 @@ export class QueryPlanner {
         throw new Error('atom tidak valid di tingkat baris');
       },
     };
-    return { from: [`${quoteIdent(home.sqlName)} AS t0`, ...joins].join('\n  '), resolver };
+    return { from: [`${homeSource ?? quoteIdent(home.sqlName)} AS t0`, ...joins].join('\n  '), resolver };
   }
 
   /**
@@ -304,13 +404,13 @@ export class QueryPlanner {
    * terjangkau). Setiap filter dinamis di-JOIN sebagai relasi (k…, v): kolomnya harus bernilai v,
    * dan kunci yang ikut menentukan himpunan dicocokkan atau dibawa sebagai kunci keluaran.
    */
-  private relation(homeTableId: string, state: CtxState, pc: PlanCtx, extraCols: ColRef[] = []): Relation {
+  private relation(homeTableId: string, state: CtxState, pc: PlanCtx, extraCols: ColRef[] = [], homeSource?: string): Relation {
     const needed = new Set<string>();
     for (const k of state.keys) needed.add(k.target.tableId);
     for (const f of state.filters) f.cols.forEach((c) => needed.add(c.tableId));
     for (const d of state.dyns) needed.add(d.spec.col.tableId);
     for (const c of extraCols) needed.add(c.tableId);
-    const { from, resolver } = this.fromClause(homeTableId, needed);
+    const { from, resolver } = this.fromClause(homeTableId, needed, homeSource);
     const keyExprs = new Map<number, string>();
     const direct = new Set<number>();
     for (const k of state.keys) {
@@ -340,7 +440,8 @@ export class QueryPlanner {
 
   /** CTE relasi himpunan (k…, v) untuk filter dinamis; dibuat sekali per tanda tangan. */
   private setCte(d: CtxDyn, pc: PlanCtx): { name: string; anchor: number[] } {
-    const existing = pc.sets.get(d.signature);
+    const cacheKey = `${this.relKey}|${d.signature}`;
+    const existing = pc.sets.get(cacheKey);
     if (existing) return existing;
     const col = d.spec.col;
     const table = this.table(col.tableId);
@@ -357,7 +458,7 @@ export class QueryPlanner {
     const name = `s${pc.sets.size}`;
     pc.ctes.push(`${name} AS (\n${sql}\n)`);
     const entry = { name, anchor };
-    pc.sets.set(d.signature, entry);
+    pc.sets.set(cacheKey, entry);
     return entry;
   }
 
@@ -373,61 +474,141 @@ export class QueryPlanner {
       return { sql: this.keysOnly(visualKeys, outer, req), keyColumns, measureColumns, keyTypes };
     }
 
-    // 1–2. Kelompokkan atom berdasarkan tabel rumah dan konteks efektif.
+    // 1–2. Kelompokkan atom berdasarkan tabel rumah dan konteks efektif. Atom iterasi dengan
+    // context transition dihitung terpisah (langkah 3b); atom di dalamnya menjadi grup dalam yang
+    // membawa kunci transition dan tidak ikut membentuk baris kunci.
     const groups = new Map<string, AtomGroup>();
-    const atomLocation = new Map<string, { group: AtomGroup; column: string }>();
+    const innerGroups = new Map<string, AtomGroup>();
+    const atomLocation = new Map<string, { name: string; column: string }>();
     const allAtoms = new Map<string, Atom>();
-    for (const m of req.measures) for (const a of m.atoms) allAtoms.set(a.id, a);
+    // Atom iterasi dapat merujuk atom konteks luar (variabel); semua dihitung sebagai atom tingkat atas.
+    const collect = (a: Atom): void => {
+      if (allAtoms.has(a.id)) return;
+      allAtoms.set(a.id, a);
+      a.iter?.outer.forEach(collect);
+    };
+    for (const m of req.measures) m.atoms.forEach(collect);
     const initial: CtxState = { keys: visualKeys, filters: outer, dyns: [] };
+    // Urutan CTE iterasi: atom luar yang dirujuk iterasi lain dihitung lebih dulu.
+    const iters: Atom[] = [];
+    const orderIter = (a: Atom): void => {
+      if (!a.iter || iters.includes(a)) return;
+      a.iter.outer.forEach(orderIter);
+      iters.push(a);
+    };
+    allAtoms.forEach(orderIter);
 
-    for (const atom of allAtoms.values()) {
-      const state = this.restrict(this.applyLayers(initial, atom.layers, outer), atom.homeTableId);
-      const signature = JSON.stringify([atom.homeTableId, this.stateSignature(state)]);
-      let group = groups.get(signature);
+    const place = (atom: Atom, target: Map<string, AtomGroup>, prefix: string): void => {
+      const planner = this.plannerFor(atom);
+      const state = planner.restrict(planner.applyLayers(initial, atom.layers, outer), atom.homeTableId);
+      const signature = JSON.stringify([atom.homeTableId, planner.relKey, this.stateSignature(state)]);
+      let group = target.get(signature);
       if (!group) {
-        group = { name: `g${groups.size}`, homeTableId: atom.homeTableId, state, atoms: [], outKeys: [] };
-        groups.set(signature, group);
+        group = { name: `${prefix}${target.size}`, homeTableId: atom.homeTableId, state, atoms: [], outKeys: [], planner };
+        target.set(signature, group);
       }
-      group.atoms.push(atom);
-      atomLocation.set(atom.id, { group, column: `a${group.atoms.length - 1}` });
-    }
+      if (!group.atoms.includes(atom)) group.atoms.push(atom);
+      atomLocation.set(`${prefix}:${atom.id}`, { name: group.name, column: `a${group.atoms.indexOf(atom)}` });
+    };
+    for (const atom of allAtoms.values()) if (!atom.iter) place(atom, groups, 'g');
+    for (const it of iters) for (const a of it.iter!.atoms) place(a, innerGroups, 'gi');
 
     const pc: PlanCtx = { ctes: [], sets: new Map() };
-    for (const group of groups.values()) {
-      const sql = this.groupSql(group, pc);
+    for (const group of [...groups.values(), ...innerGroups.values()]) {
+      const sql = group.planner.groupSql(group, pc);
       pc.ctes.push(`${group.name} AS (\n${sql}\n)`);
     }
     const ctes = pc.ctes;
+
+    // 3b. Atom iterasi: per baris kunci visual, ekspresi dievaluasi untuk setiap nilai domain
+    // (kolom iterasi = nilai itu), lalu diagregasi. Dihitung sesudah CTE kunci bila ada kunci.
+    const iterCte = (it: Atom, index: number): string => {
+      const spec = it.iter!;
+      const planner = this.plannerFor(it);
+      const domain = planner.iterDomainSql(spec.col, spec.domain, planner.applyLayers(initial, it.layers, outer), pc);
+      const t = this.transitionKey(spec.col);
+      const name = `it${index}`;
+      const x = `x${index}`;
+      const used = new Map<string, AtomGroup>();
+      for (const a of spec.atoms) {
+        const loc = atomLocation.get(`gi:${a.id}`)!;
+        const group = [...innerGroups.values()].find((g) => g.name === loc.name)!;
+        used.set(group.name, group);
+      }
+      const joins = [...used.values()].map((g) => {
+        const on = g.outKeys.map((k) => {
+          if (k === t) return `${g.name}.${quoteIdent(`k${k}`)} IS NOT DISTINCT FROM ${x}.v`;
+          if (k >= TRANSITION_BASE) throw new Error('kunci transition tidak dikenal');
+          return `${g.name}.${quoteIdent(`k${k}`)} IS NOT DISTINCT FROM keys.${quoteIdent(keyColumns[k]!)}`;
+        });
+        return `LEFT JOIN ${g.name} ON ${on.length ? on.join(' AND ') : 'TRUE'}`;
+      });
+      // Atom konteks luar: CTE grup tingkat atas (kunci visual) atau CTE iterasi lain (semua kunci).
+      const outerNames = new Set<string>();
+      for (const a of spec.outer) {
+        const loc = atomLocation.get(`g:${a.id}`)!;
+        if (outerNames.has(loc.name)) continue;
+        outerNames.add(loc.name);
+        const group = groups.get([...groups.keys()].find((k) => groups.get(k)!.name === loc.name) ?? '');
+        const outKeys = group ? group.outKeys : visualKeys.map((k) => k.index);
+        const on = outKeys.map((k) => `${loc.name}.${quoteIdent(`k${k}`)} IS NOT DISTINCT FROM keys.${quoteIdent(keyColumns[k]!)}`);
+        joins.push(`LEFT JOIN ${loc.name} ON ${on.length ? on.join(' AND ') : 'TRUE'}`);
+      }
+      const resolver: Resolver = {
+        col: (c) => {
+          if (c.tableId === spec.col.tableId && c.column === spec.col.column) return `${x}.v`;
+          throw new Error('kolom tidak valid pada iterasi');
+        },
+        atom: (id) => {
+          const loc = atomLocation.get(`gi:${id}`) ?? atomLocation.get(`g:${id}`)!;
+          return `${loc.name}.${quoteIdent(loc.column)}`;
+        },
+      };
+      const value = aggregateSql(it.agg, spec.frag.render(resolver));
+      atomLocation.set(`g:${it.id}`, { name, column: 'a0' });
+      if (visualKeys.length === 0) {
+        return `${name} AS (\n  SELECT ${value} AS "a0"\n  FROM (${domain.sql}) AS ${x}\n  ${joins.join('\n  ')}\n)`;
+      }
+      const anchorOn = domain.anchor.map((k) => `${x}.k${k} IS NOT DISTINCT FROM keys.${quoteIdent(keyColumns[k]!)}`);
+      const keyCols = keyColumns.map((c) => `keys.${quoteIdent(c)}`);
+      return `${name} AS (\n  SELECT ${[...keyCols, `${value} AS "a0"`].join(', ')}\n  FROM keys\n  JOIN (${domain.sql}) AS ${x} ON ${anchorOn.length ? anchorOn.join(' AND ') : 'TRUE'}\n  ${joins.join('\n  ')}\n  GROUP BY ${keyCols.join(', ')}\n)`;
+    };
 
     const finalResolver: Resolver = {
       col: () => {
         throw new Error('kolom telanjang tidak valid pada tingkat measure');
       },
       atom: (id) => {
-        const loc = atomLocation.get(id)!;
-        return `${loc.group.name}.${quoteIdent(loc.column)}`;
+        const loc = atomLocation.get(`g:${id}`)!;
+        return `${loc.name}.${quoteIdent(loc.column)}`;
       },
     };
 
-    const measureSelect = req.measures.map((m, i) => {
-      const expr = m.frag.render(finalResolver);
-      const casted = m.type === 'number' ? `CAST(${expr} AS DOUBLE)` : expr;
-      return `${casted} AS ${quoteIdent(measureColumns[i]!)}`;
-    });
+    const measureSelect = (): string[] =>
+      req.measures.map((m, i) => {
+        const expr = m.frag.render(finalResolver);
+        const casted = m.type === 'number' ? `CAST(${expr} AS DOUBLE)` : expr;
+        return `${casted} AS ${quoteIdent(measureColumns[i]!)}`;
+      });
 
     let body: string;
     const groupList = [...groups.values()];
     if (visualKeys.length === 0) {
-      // Tanpa kunci: setiap CTE agregat menghasilkan tepat satu baris.
-      const from = groupList.length ? groupList.map((g) => g.name).join(', ') : '(SELECT 1) AS dummy';
-      body = `SELECT ${measureSelect.join(', ')}\nFROM ${from}`;
+      // Tanpa kunci: setiap CTE agregat (dan CTE iterasi) menghasilkan tepat satu baris.
+      iters.forEach((it, i) => ctes.push(iterCte(it, i)));
+      const names = [...groupList.map((g) => g.name), ...iters.map((_, i) => `it${i}`)];
+      const from = names.length ? names.join(', ') : '(SELECT 1) AS dummy';
+      body = `SELECT ${measureSelect().join(', ')}\nFROM ${from}`;
     } else {
       // 3. Himpunan kunci baris.
       const keyParts: string[] = [];
       const domainCache = new Map<string, string>();
-      // Measure tanpa atom (mis. konstanta) memakai domain seluruh kunci.
-      const sourcesForKeys: Array<AtomGroup | null> = groupList.length ? groupList : [null];
+      // Measure tanpa atom (mis. konstanta) memakai domain seluruh kunci. Iterasi dengan context
+      // transition dapat bernilai di luar baris data (mis. [M] + 0), sehingga domain seluruh kunci
+      // ikut membentuk baris (baris yang semua measure-nya BLANK tetap dibuang).
+      const sourcesForKeys: Array<AtomGroup | null> = groupList.length ? [...groupList, ...(iters.length ? [null] : [])] : [null];
       for (const group of sourcesForKeys) {
+        const withBlank = group === null && iters.length > 0;
         const present = new Set(group?.outKeys ?? []);
         const missing = visualKeys.filter((k) => !present.has(k.index));
         const columnSource = new Map<number, string>();
@@ -445,12 +626,12 @@ export class QueryPlanner {
         for (const [tableId, keys] of byTable) {
           const linked = group ? visualKeys.filter((k) => present.has(k.index) && k.target.tableId === tableId) : [];
           const domainKeys = [...linked, ...keys].sort((a, b) => a.index - b.index);
-          const domainSig = JSON.stringify([tableId, domainKeys.map((k) => k.index)]);
+          const domainSig = JSON.stringify([tableId, domainKeys.map((k) => k.index), withBlank]);
           let domainName = domainCache.get(domainSig);
           if (!domainName) {
             domainName = `d${domainCache.size}`;
             domainCache.set(domainSig, domainName);
-            ctes.push(`${domainName} AS (\n${this.domainSql(tableId, domainKeys, outer)}\n)`);
+            ctes.push(`${domainName} AS (\n${this.domainSql(tableId, domainKeys, outer, withBlank)}\n)`);
           }
           for (const k of keys) columnSource.set(k.index, domainName);
           if (!from.length) from.push(domainName);
@@ -463,6 +644,7 @@ export class QueryPlanner {
         keyParts.push(`SELECT ${cols.join(', ')} FROM ${from.join(' ')}`);
       }
       ctes.push(`keys AS (\n${keyParts.join('\nUNION\n')}\n)`);
+      iters.forEach((it, i) => ctes.push(iterCte(it, i)));
 
       const joins = groupList.map((g) => {
         if (g.outKeys.length === 0) return `LEFT JOIN ${g.name} ON TRUE`;
@@ -471,20 +653,95 @@ export class QueryPlanner {
           .join(' AND ');
         return `LEFT JOIN ${g.name} ON ${on}`;
       });
+      iters.forEach((_, i) => {
+        const on = keyColumns.map((c) => `keys.${quoteIdent(c)} IS NOT DISTINCT FROM it${i}.${quoteIdent(c)}`).join(' AND ');
+        joins.push(`LEFT JOIN it${i} ON ${on}`);
+      });
       const keySelect = keyColumns.map((c) => `keys.${quoteIdent(c)}`);
-      body = `SELECT ${[...keySelect, ...measureSelect].join(', ')}\nFROM keys\n${joins.join('\n')}`;
+      body = `SELECT ${[...keySelect, ...measureSelect()].join(', ')}\nFROM keys\n${joins.join('\n')}`;
     }
 
-    let sql = `${ctes.length ? `WITH ${ctes.join(',\n')}\n` : ''}SELECT * FROM (\n${body}\n) AS q`;
+    const order = this.orderAndLimit(req, keyColumns, measureColumns);
+    let sql = `${ctes.length ? `WITH ${ctes.join(',\n')}\n` : ''}SELECT q.* FROM (\n${body}\n) AS q${order.joins}`;
     // Visual tanpa kunci (card) selalu menampilkan satu baris, walaupun nilainya BLANK.
     if (!req.includeEmpty && measureColumns.length && visualKeys.length) {
-      sql += `\nWHERE ${measureColumns.map((c) => `${quoteIdent(c)} IS NOT NULL`).join(' OR ')}`;
+      sql += `\nWHERE ${measureColumns.map((c) => `q.${quoteIdent(c)} IS NOT NULL`).join(' OR ')}`;
     }
-    sql += this.orderAndLimit(req, keyColumns, measureColumns);
+    sql += order.tail;
     return { sql, keyColumns, measureColumns, keyTypes };
   }
 
+  /**
+   * Agregasi awal tabel rumah sebelum JOIN himpunan tanggal (DECISIONS.md butir 18 dan 55). Grup
+   * dengan filter dinamis menggandakan setiap baris fakta untuk setiap baris konteks yang himpunannya
+   * memuat tanggal baris itu (YTD harian: sampai 366 kali). Bila semua atom dapat diuraikan (SUM,
+   * COUNT, COUNTROWS, MIN, MAX atas kolom tabel rumah), baris rumah lebih dulu dikelompokkan menurut
+   * kolom yang dibutuhkan konteks (kunci, filter, kolom tanggal, dan kunci relasi ke tabel yang
+   * di-JOIN), lalu hasil parsial digabung lagi. Hasilnya identik; tanpa syarat itu, query biasa dipakai.
+   */
+  private preAggregate(group: AtomGroup): { source: string; outer: string[] } | null {
+    const state = group.state;
+    if (!state.dyns.length) return null;
+    const home = group.homeTableId;
+    const homeOnly = (f: { cols: ColRef[] } | null | undefined) => !f || f.cols.every((c) => c.tableId === home);
+    const decomposable = new Set(['sum', 'count', 'countrows', 'min', 'max']);
+    if (!group.atoms.every((a) => !a.iter && decomposable.has(a.agg) && homeOnly(a.value) && homeOnly(a.rowFilter))) return null;
+    const cols = new Set<string>();
+    const needed = new Set<string>();
+    for (const k of state.keys) needed.add(k.target.tableId);
+    for (const f of state.filters) f.cols.forEach((c) => needed.add(c.tableId));
+    for (const d of state.dyns) needed.add(d.spec.col.tableId);
+    for (const tableId of needed) {
+      if (tableId === home) continue;
+      const first = this.graph.pathTo(home, tableId)?.[0];
+      if (first) cols.add(first.fromColumn);
+    }
+    for (const k of state.keys) if (k.target.tableId === home) cols.add(k.target.column);
+    for (const f of state.filters) for (const c of f.cols) if (c.tableId === home) cols.add(c.column);
+    for (const d of state.dyns) if (d.spec.col.tableId === home) cols.add(d.spec.col.column);
+    const src: Resolver = {
+      col: (c) => `s.${quoteIdent(c.column)}`,
+      atom: () => {
+        throw new Error('atom tidak valid di tingkat baris');
+      },
+    };
+    const partials = group.atoms.map((a, i) => {
+      const fn = a.agg === 'countrows' || a.agg === 'count' ? 'COUNT' : a.agg.toUpperCase();
+      const value = a.value ? a.value.render(src) : '*';
+      const filter = a.rowFilter ? ` FILTER (WHERE ${a.rowFilter.render(src)})` : '';
+      return `${fn}(${value})${filter} AS ${quoteIdent(`__p${i}`)}`;
+    });
+    const keep = [...cols].map((c) => `s.${quoteIdent(c)}`);
+    const table = this.table(home);
+    const source = `(SELECT ${[...keep, ...partials].join(', ')} FROM ${quoteIdent(table.sqlName)} AS s${keep.length ? ` GROUP BY ${keep.join(', ')}` : ''})`;
+    const outer = group.atoms.map((a, i) => {
+      const p = `t0.${quoteIdent(`__p${i}`)}`;
+      switch (a.agg) {
+        case 'sum':
+          return `SUM(${p})`;
+        case 'min':
+          return `MIN(${p})`;
+        case 'max':
+          return `MAX(${p})`;
+        default:
+          // COUNT/COUNTROWS: jumlah hitungan parsial; nol menjadi BLANK seperti hitungan biasa.
+          return `NULLIF(SUM(${p}), 0)`;
+      }
+    });
+    return { source, outer };
+  }
+
   private groupSql(group: AtomGroup, pc: PlanCtx): string {
+    const pre = this.preAggregate(group);
+    if (pre) {
+      const rel = this.relation(group.homeTableId, group.state, pc, [], pre.source);
+      group.outKeys = [...rel.keyExprs.keys()];
+      const select = [...[...rel.keyExprs].map(([index, expr]) => `${expr} AS ${quoteIdent(`k${index}`)}`), ...pre.outer.map((o, i) => `${o} AS ${quoteIdent(`a${i}`)}`)];
+      let sql = `  SELECT ${select.join(', ')}\n  FROM ${rel.from}`;
+      if (rel.where.length) sql += `\n  WHERE ${rel.where.join('\n    AND ')}`;
+      if (group.outKeys.length) sql += `\n  GROUP BY ${group.outKeys.map((_, i) => i + 1).join(', ')}`;
+      return sql;
+    }
     const extra: ColRef[] = [];
     for (const a of group.atoms) {
       a.value?.cols.forEach((c) => extra.push(c));
@@ -505,7 +762,7 @@ export class QueryPlanner {
   }
 
   /** Nilai unik kolom kunci dari tabelnya sendiri, dengan filter luar yang mencapai tabel tersebut. */
-  private domainSql(tableId: string, keys: CtxKey[], outer: CtxFilter[]): string {
+  private domainSql(tableId: string, keys: CtxKey[], outer: CtxFilter[], withBlank = false): string {
     const reach = this.graph.reachable(tableId);
     const filters = outer.filter((f) => reach.has(f.tableId));
     const needed = new Set<string>([tableId]);
@@ -516,6 +773,20 @@ export class QueryPlanner {
     );
     let sql = `  SELECT DISTINCT ${select.join(', ')}\n  FROM ${from}`;
     if (filters.length) sql += `\n  WHERE ${filters.map((f) => f.render(resolver)).join('\n    AND ')}`;
+    // Baris BLANK virtual (hanya untuk kunci yang dibentuk iterasi context transition, agar visual
+    // lama tidak berubah): semua kolom tabel dan dimensinya BLANK, lalu diuji dengan filter luar.
+    const blank = withBlank ? this.blankRowSql(tableId) : null;
+    if (blank) {
+      const typed = (c: ColRef) => `CAST(NULL AS ${this.table(c.tableId).columns.find((x) => x.name === c.column)?.sqlType ?? 'VARCHAR'})`;
+      const nulls: Resolver = {
+        col: typed,
+        atom: () => {
+          throw new Error('atom tidak valid pada baris BLANK');
+        },
+      };
+      const nullSelect = keys.map((k) => `${targetExpr(k.target, typed({ tableId, column: k.target.column }))} AS ${quoteIdent(`k${k.index}`)}`);
+      sql += `\n  UNION\n  SELECT ${nullSelect.join(', ')} WHERE ${[blank, ...filters.map((f) => f.render(nulls))].join(' AND ')}`;
+    }
     return sql;
   }
 
@@ -535,8 +806,8 @@ export class QueryPlanner {
     );
     let sql = `SELECT DISTINCT ${select.join(', ')}\nFROM ${from}`;
     if (filters.length) sql += `\nWHERE ${filters.map((f) => f.render(resolver)).join('\n  AND ')}`;
-    sql = `SELECT * FROM (\n${sql}\n) AS q`;
-    return sql + this.orderAndLimit(req, keyColumns, []);
+    const order = this.orderAndLimit(req, keyColumns, []);
+    return `SELECT q.* FROM (\n${sql}\n) AS q${order.joins}${order.tail}`;
   }
 
   /** Mencari tabel dasar yang dapat mencapai seluruh tabel kunci (utamakan salah satu tabel kunci). */
@@ -550,20 +821,44 @@ export class QueryPlanner {
     throw new PlanError('noCommonTable', { tables: names.join(', ') });
   }
 
-  private orderAndLimit(req: PlanRequest, keyColumns: string[], measureColumns: string[]): string {
+  /**
+   * ORDER BY/LIMIT hasil akhir. Kunci yang kolomnya diurutkan menurut kolom lain (*sort by column*)
+   * diurutkan lewat LEFT JOIN ke peta urutan (nilai unik per kunci, sehingga baris tidak bertambah)
+   * lalu nilai kunci itu sendiri sebagai pemutus seri; kolom hasil tidak berubah.
+   */
+  private orderAndLimit(req: PlanRequest, keyColumns: string[], measureColumns: string[]): { joins: string; tail: string } {
+    const joins: string[] = [];
+    const sortKey = new Map<number, string>();
+    req.keys.forEach((k, i) => {
+      if (k.datePart) return;
+      const table = this.graph.table(k.tableId);
+      const sortColumn = sortColumnFor(table, k.column);
+      if (!table || !sortColumn) return;
+      joins.push(`\nLEFT JOIN (${sortMapSql(table.sqlName, k.column, sortColumn)}) AS o${i} ON q.${quoteIdent(keyColumns[i]!)} IS NOT DISTINCT FROM o${i}.v`);
+      sortKey.set(i, `o${i}.s`);
+    });
     const order: string[] = [];
+    const used = new Set<string>();
+    const keyOrder = (i: number, dir: 'ASC' | 'DESC') => {
+      const col = `q.${quoteIdent(keyColumns[i]!)}`;
+      if (used.has(col)) return;
+      used.add(col);
+      const s = sortKey.get(i);
+      if (s) order.push(`${s} ${dir} NULLS LAST`);
+      order.push(`${col} ${dir} NULLS LAST`);
+    };
     for (const s of req.sort ?? []) {
-      const col = s.kind === 'key' ? keyColumns[s.index] : measureColumns[s.index];
-      if (col) order.push(`${quoteIdent(col)} ${s.dir === 'desc' ? 'DESC' : 'ASC'} NULLS LAST`);
+      if (s.kind === 'key') {
+        if (keyColumns[s.index]) keyOrder(s.index, s.dir === 'desc' ? 'DESC' : 'ASC');
+      } else if (measureColumns[s.index]) {
+        order.push(`q.${quoteIdent(measureColumns[s.index]!)} ${s.dir === 'desc' ? 'DESC' : 'ASC'} NULLS LAST`);
+      }
     }
     // Urutan deterministik: tambahkan semua kunci sebagai pemutus seri.
-    for (const c of keyColumns) {
-      const clause = `${quoteIdent(c)} ASC NULLS LAST`;
-      if (!order.some((o) => o.startsWith(quoteIdent(c) + ' '))) order.push(clause);
-    }
-    let sql = order.length ? `\nORDER BY ${order.join(', ')}` : '';
-    if (req.limit != null) sql += `\nLIMIT ${Math.max(0, Math.floor(req.limit))}`;
-    if (req.offset) sql += ` OFFSET ${Math.max(0, Math.floor(req.offset))}`;
-    return sql;
+    keyColumns.forEach((_, i) => keyOrder(i, 'ASC'));
+    let tail = order.length ? `\nORDER BY ${order.join(', ')}` : '';
+    if (req.limit != null) tail += `\nLIMIT ${Math.max(0, Math.floor(req.limit))}`;
+    if (req.offset) tail += ` OFFSET ${Math.max(0, Math.floor(req.offset))}`;
+    return { joins: joins.join(''), tail };
   }
 }

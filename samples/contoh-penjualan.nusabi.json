@@ -1,6 +1,6 @@
 {
   "format": "nusabi-report",
-  "version": 6,
+  "version": 7,
   "app": "NusaBI 0.1.0",
   "savedAt": "2026-11-07T00:00:00.000Z",
   "name": "Contoh Penjualan NusaMart",
@@ -65,6 +65,69 @@
             "name": "metode_bayar",
             "sqlType": "VARCHAR",
             "dataType": "text"
+          },
+          {
+            "name": "tanggal_lunas",
+            "sqlType": "DATE",
+            "dataType": "date"
+          }
+        ],
+        "rawSqlName": "tbl_penjualan__sumber",
+        "rawColumns": [
+          {
+            "name": "id_transaksi",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "tanggal",
+            "sqlType": "DATE",
+            "dataType": "date"
+          },
+          {
+            "name": "id_produk",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "id_toko",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "jumlah",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "harga_satuan",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "diskon",
+            "sqlType": "DOUBLE",
+            "dataType": "decimal"
+          },
+          {
+            "name": "nilai_penjualan",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "metode_bayar",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          }
+        ],
+        "steps": [
+          {
+            "id": "penjualan_1",
+            "enabled": true,
+            "kind": "addColumn",
+            "name": "tanggal_lunas",
+            "expression": "[tanggal] + SWITCH([metode_bayar], \"QRIS\", 1, \"Kartu\", 2, \"Transfer\", 3, 0)",
+            "label": "Tanggal dana diterima: tunai 0, QRIS 1, kartu 2, transfer 3 hari"
           }
         ],
         "hiddenColumns": [
@@ -341,6 +404,9 @@
         ],
         "dateTable": {
           "column": "tanggal"
+        },
+        "sortBy": {
+          "nama_bulan": "bulan"
         }
       },
       {
@@ -662,6 +728,14 @@
         "toTableId": "toko",
         "toColumn": "id_toko",
         "active": true
+      },
+      {
+        "id": "r_pj_kal_lunas",
+        "fromTableId": "penjualan",
+        "fromColumn": "tanggal_lunas",
+        "toTableId": "kalender",
+        "toColumn": "tanggal",
+        "active": false
       }
     ],
     "measures": [
@@ -913,6 +987,83 @@
         },
         "description": "Maksimum gauge: 125% target.",
         "hidden": true
+      },
+      {
+        "id": "m_lunas",
+        "name": "Penjualan per Tanggal Lunas",
+        "tableId": "penjualan",
+        "expression": "CALCULATE([Total Penjualan], USERELATIONSHIP(Penjualan[tanggal_lunas], Kalender[tanggal]))",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        },
+        "description": "Penjualan menurut tanggal dana diterima (relasi nonaktif)."
+      },
+      {
+        "id": "m_rata_bulan",
+        "name": "Rata-rata Bulanan",
+        "tableId": "penjualan",
+        "expression": "AVERAGEX(VALUES(Kalender[tahun_bulan]), [Total Penjualan])",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        },
+        "description": "Rata-rata penjualan per bulan (context transition)."
+      },
+      {
+        "id": "m_bulan_atas",
+        "name": "Bulan di Atas Rata-rata",
+        "tableId": "penjualan",
+        "expression": "VAR Rata = [Rata-rata Bulanan]\nRETURN COUNTROWS(FILTER(VALUES(Kalender[tahun_bulan]), [Total Penjualan] > Rata))",
+        "format": {
+          "kind": "number",
+          "decimals": 0
+        },
+        "description": "Jumlah bulan yang penjualannya melebihi rata-rata bulanan."
+      },
+      {
+        "id": "m_akhir_bulan",
+        "name": "Penjualan Hari Terakhir Bulan",
+        "tableId": "penjualan",
+        "expression": "CALCULATE([Total Penjualan], ENDOFMONTH(Kalender[tanggal]))",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        }
+      },
+      {
+        "id": "m_bulan_depan",
+        "name": "Penjualan Bulan Berikutnya",
+        "tableId": "penjualan",
+        "expression": "CALCULATE([Total Penjualan], NEXTMONTH(Kalender[tanggal]))",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        }
+      },
+      {
+        "id": "m_porsi_tahun",
+        "name": "Porsi dalam Tahun",
+        "tableId": "penjualan",
+        "expression": "VAR Bulan = [Total Penjualan]\nVAR Tahun = CALCULATE([Total Penjualan], ALL(Kalender), VALUES(Kalender[tahun]))\nRETURN DIVIDE(Bulan, Tahun)",
+        "format": {
+          "kind": "percent",
+          "decimals": 1
+        }
+      },
+      {
+        "id": "m_trx_besar",
+        "name": "Transaksi Elektronik ≥ 2 Unit",
+        "tableId": "penjualan",
+        "expression": "COUNTROWS(CALCULATETABLE(FILTER(Penjualan, Penjualan[jumlah] >= 2), Produk[kategori] = \"Elektronik\"))",
+        "format": {
+          "kind": "number",
+          "decimals": 0
+        }
       }
     ]
   },
@@ -2898,6 +3049,207 @@
                 "mode": "percent",
                 "percent": 4
               }
+            }
+          }
+        ]
+      },
+      {
+        "id": "pg_fungsi",
+        "name": "Fungsi Lanjutan",
+        "filters": [
+          {
+            "id": "pf_fl_tahun",
+            "field": {
+              "tableId": "kalender",
+              "column": "tahun"
+            },
+            "filter": {
+              "kind": "basic",
+              "mode": "include",
+              "values": [
+                2024
+              ]
+            }
+          }
+        ],
+        "visuals": [
+          {
+            "id": "c_fl_rata",
+            "type": "card",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_rata_bulan"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "c_fl_atas",
+            "type": "card",
+            "layout": {
+              "x": 6,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_bulan_atas"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "c_fl_lunas",
+            "type": "card",
+            "layout": {
+              "x": 12,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_lunas"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "c_fl_besar",
+            "type": "card",
+            "layout": {
+              "x": 18,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx_besar"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "col_fl_bulan",
+            "type": "column",
+            "layout": {
+              "x": 0,
+              "y": 4,
+              "w": 24,
+              "h": 10
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "nama_bulan"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_lunas"
+                }
+              ]
+            },
+            "options": {
+              "stacking": "clustered",
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 50
+            },
+            "title": "Penjualan per bulan: tanggal transaksi dan tanggal lunas",
+            "conditionalFormats": [
+              {
+                "id": "cf_fl_bulan",
+                "target": {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                "kind": "rules",
+                "apply": "background",
+                "thresholds": "percent",
+                "rules": [
+                  {
+                    "op": "gte",
+                    "value": 50,
+                    "color": "teal",
+                    "icon": "circle",
+                    "label": "Bulan kuat (≥ 50% rentang)"
+                  },
+                  {
+                    "op": "notBlank",
+                    "color": "gray",
+                    "icon": "triangle",
+                    "label": "Bulan lemah"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "tb_fl_bulan",
+            "type": "table",
+            "layout": {
+              "x": 0,
+              "y": 14,
+              "w": 24,
+              "h": 10
+            },
+            "fields": {
+              "columns": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "nama_bulan"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_porsi_tahun"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_akhir_bulan"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_bulan_depan"
+                }
+              ]
+            },
+            "options": {
+              "totals": true
             }
           }
         ]

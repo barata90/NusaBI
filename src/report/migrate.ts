@@ -24,8 +24,12 @@
  *   (`table.hidden`, `table.hiddenColumns`, `measure.hidden`). Semua bagian baru opsional dan
  *   ketiadaannya berarti perilaku lama, sehingga migrasi v5 → v6 tidak mengubah isi berkas;
  *   aplikasi versi 5 menolak berkas v6 karena filternya tidak akan diterapkan.
+ * - 7 (Sub-fase 2D-2): urutan kolom menurut kolom lain (`table.sortBy`) dan format kondisional
+ *   pada grafik (`conditionalFormats` dengan target seri grafik). Semua bagian baru opsional,
+ *   sehingga migrasi v6 → v7 tidak mengubah isi berkas; aplikasi versi 6 menolak berkas v7 karena
+ *   urutan dan warna grafik tidak akan sama.
  */
-export const LATEST_REPORT_VERSION = 6;
+export const LATEST_REPORT_VERSION = 7;
 
 type Obj = Record<string, unknown>;
 
@@ -84,6 +88,14 @@ function v5ToV6(report: Obj): void {
   void report;
 }
 
+/**
+ * v6 → v7: tidak ada perubahan struktur. Laporan lama tidak memiliki kolom pengurut atau format
+ * kondisional grafik, sehingga SQL dan angka setiap visual tidak berubah.
+ */
+function v6ToV7(report: Obj): void {
+  void report;
+}
+
 /** Menaikkan objek laporan ke versi terbaru. Objek yang bukan laporan dikembalikan apa adanya. */
 export function migrateReport(raw: unknown): unknown {
   if (!isObj(raw)) return raw;
@@ -95,6 +107,7 @@ export function migrateReport(raw: unknown): unknown {
   if (version < 4) v3ToV4(out);
   if (version < 5) v4ToV5(out);
   if (version < 6) v5ToV6(out);
+  if (version < 7) v6ToV7(out);
   out.version = LATEST_REPORT_VERSION;
   return out;
 }

@@ -361,7 +361,8 @@ describe('galat yang jelas', () => {
     ['CALCULATE([Sales], DATESBETWEEN(Kalender[tanggal], MAX(Penjualan[tanggal]), BLANK()))', 'tiAnchorUnsupported'],
     ['CALCULATE([Sales], DATESBETWEEN(Kalender[tanggal], [Sales], BLANK()))', 'referencedMeasureInvalid'],
     ['SUMX(DATESYTD(Kalender[tanggal]), 1)', 'iteratorTableUnsupported'],
-    ['SUMX(VALUES(Toko[id_toko]), [Sales])', 'iteratorTableUnsupported'],
+    // Sejak Sub-fase 2D-2 iterasi atas VALUES didukung (contextTransition.test.ts); ALLSELECTED belum.
+    ['SUMX(ALLSELECTED(Toko[id_toko]), [Sales])', 'iteratorTableUnsupported'],
     ['KEEPFILTERS(DATESYTD(Kalender[tanggal]))', 'invalidFilterArgument'],
   ])('%s → %s', (expr, code) => {
     const e = errorOf(expr);

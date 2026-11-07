@@ -31,6 +31,7 @@ import {
   type CfIssue,
 } from '../../visuals/conditionalFormat';
 import { formatNumber } from '../../visuals/format';
+import { isChartCf } from '../../visuals/chartCf';
 import type { ResolvedField } from '../../visuals/query';
 import { CF_COLOR_NAMES, CF_COLORS, colorAlong } from '../../visuals/theme';
 import { useQueryBuilder } from '../../visuals/useVisualData';
@@ -52,7 +53,7 @@ interface Target {
   label: string;
 }
 
-/** Field yang dapat diformat: tabel = kolom dan nilai; matriks = nilai; kartu/KPI = nilai pertama. */
+/** Field yang dapat diformat: tabel = kolom dan nilai; matriks dan grafik = nilai (sebar: X, Y, ukuran); kartu/KPI = nilai pertama. */
 function useTargets(visual: VisualConfig): Target[] {
   const builder = useQueryBuilder();
   const t = useT();
@@ -62,7 +63,11 @@ function useTargets(visual: VisualConfig): Target[] {
         ? [...(visual.fields.columns ?? []), ...(visual.fields.values ?? [])]
         : visual.type === 'matrix'
           ? (visual.fields.values ?? [])
-          : (visual.fields.values ?? []).slice(0, 1);
+          : visual.type === 'scatter'
+            ? [...(visual.fields.x ?? []), ...(visual.fields.y ?? []), ...(visual.fields.size ?? [])]
+            : isChartCf(visual.type)
+              ? (visual.fields.values ?? [])
+              : (visual.fields.values ?? []).slice(0, 1);
     const out: Target[] = [];
     for (const ref of refs) {
       try {
@@ -107,6 +112,7 @@ export function ConditionalFormatSection({ visual }: { visual: VisualConfig }) {
   const issues = useIssues(visual, targets);
   const [editing, setEditing] = useState<string | null>(null);
   const single = visual.type === 'card' || visual.type === 'kpi';
+  const chart = isChartCf(visual.type);
 
   const save = (next: ConditionalFormat[]) => setFormats(visual.id, next);
   const update = (id: string, next: ConditionalFormat) => save(formats.map((f) => (f.id === id ? next : f)));
@@ -127,7 +133,7 @@ export function ConditionalFormatSection({ visual }: { visual: VisualConfig }) {
       {formats.length === 0 && <p className="mb-1 text-xs text-[var(--text-muted)]">{t('cf.none')}</p>}
       <ul className="space-y-1.5">
         {formats.map((f, i) => {
-          const name = `${t(`cf.kind.${uiKind(f)}`)} · ${targetLabel(f.target)}`;
+          const name = `${t(chart ? 'cf.kind.fill' : `cf.kind.${uiKind(f)}`)} · ${targetLabel(f.target)}`;
           const issue = issues.get(f.id);
           const open = editing === f.id;
           return (
@@ -160,7 +166,7 @@ export function ConditionalFormatSection({ visual }: { visual: VisualConfig }) {
               {issue && <p className="px-2 pb-1 text-[11px] text-[var(--danger)]">{t(`cf.issue.${issue}`)}</p>}
               {open && (
                 <div className="border-t border-[var(--border)] p-2">
-                  <CfEditor format={f} visual={visual} targets={targets} single={single} onChange={(next) => update(f.id, next)} />
+                  <CfEditor format={f} visual={visual} targets={targets} single={single} chart={chart} onChange={(next) => update(f.id, next)} />
                   <button type="button" className="btn mt-2 h-7 w-full text-xs" onClick={() => setEditing(null)}>
                     {t('cf.done')}
                   </button>
@@ -198,12 +204,15 @@ function CfEditor({
   visual,
   targets,
   single,
+  chart,
   onChange,
 }: {
   format: ConditionalFormat;
   visual: VisualConfig;
   targets: Target[];
   single: boolean;
+  /** Grafik: hanya warna isi (aturan atau gradasi). */
+  chart: boolean;
   onChange(next: ConditionalFormat): void;
 }) {
   const t = useT();
@@ -253,9 +262,9 @@ function CfEditor({
       </Field>
       <Field label={t('cf.kind')} id={`${uid}-kind`}>
         <select id={`${uid}-kind`} className="input h-7 text-xs" value={kind} onChange={(e) => setKind(e.target.value as UiKind)} data-testid="cf-kind">
-          {(['background', 'font', 'dataBar', 'icons'] as const).map((k) => (
+          {(chart ? (['background'] as const) : (['background', 'font', 'dataBar', 'icons'] as const)).map((k) => (
             <option key={k} value={k}>
-              {t(`cf.kind.${k}`)}
+              {t(chart ? 'cf.kind.fill' : `cf.kind.${k}`)}
             </option>
           ))}
         </select>
