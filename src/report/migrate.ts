@@ -14,8 +14,12 @@
  * - 4 (Sub-fase 2C-1): format kondisional per visual (`conditionalFormats`), elemen kanvas
  *   `button` (`options.button`), dan daftar bookmark (`report.bookmarks`). Semua bagian baru
  *   opsional, sehingga migrasi v3 → v4 hanya menaikkan versi dan menambah daftar bookmark kosong.
+ * - 5 (Sub-fase 2C-2): jenis visual waterfall, funnel, gauge, treemap, heatmap, dan peta; sumur
+ *   `group`, `min`, `max`, `location`; opsi visual baru; dan aset GeoJSON (`report.geo`, isi
+ *   opsional). Semua bagian baru opsional, sehingga migrasi v4 → v5 hanya menambah daftar GeoJSON
+ *   kosong; aplikasi versi 4 menolak berkas v5 karena tidak mengenal jenis visual baru.
  */
-export const LATEST_REPORT_VERSION = 4;
+export const LATEST_REPORT_VERSION = 5;
 
 type Obj = Record<string, unknown>;
 
@@ -60,6 +64,11 @@ function v3ToV4(report: Obj): void {
   if (isObj(report.report) && report.report.bookmarks === undefined) report.report.bookmarks = [];
 }
 
+/** v4 → v5: tidak ada perubahan struktur; laporan lama belum memiliki GeoJSON. */
+function v4ToV5(report: Obj): void {
+  if (isObj(report.report) && report.report.geo === undefined) report.report.geo = [];
+}
+
 /** Menaikkan objek laporan ke versi terbaru. Objek yang bukan laporan dikembalikan apa adanya. */
 export function migrateReport(raw: unknown): unknown {
   if (!isObj(raw)) return raw;
@@ -69,6 +78,7 @@ export function migrateReport(raw: unknown): unknown {
   if (version < 2) v1ToV2(out);
   if (version < 3) v2ToV3(out);
   if (version < 4) v3ToV4(out);
+  if (version < 5) v4ToV5(out);
   out.version = LATEST_REPORT_VERSION;
   return out;
 }

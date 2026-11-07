@@ -11,6 +11,7 @@ import type {
   CrossFilter,
   DrillState,
   FieldRef,
+  GeoAsset,
   GridLayout,
   Page,
   ThemeSettings,
@@ -26,12 +27,15 @@ export interface ReportSnapshot {
   pages: Page[];
   theme: ThemeSettings;
   bookmarks?: Bookmark[];
+  /** GeoJSON peta choropleth (Sub-fase 2C-2). */
+  geo?: GeoAsset[];
 }
 
 const HISTORY_LIMIT = 50;
 
 interface ReportState extends ReportSnapshot {
   bookmarks: Bookmark[];
+  geo: GeoAsset[];
   activePageId: string;
   /** Riwayat halaman untuk aksi "Kembali" (tidak disimpan). */
   pageHistory: string[];
@@ -80,6 +84,9 @@ interface ReportState extends ReportSnapshot {
   goBack(): boolean;
   /** Menghapus pilihan slicer dan cross-filter di satu halaman. */
   clearPageFilters(pageId: string): void;
+
+  /** Menambah aset GeoJSON, atau mengganti isi aset dengan id yang sama (impor ulang). */
+  upsertGeo(asset: GeoAsset): void;
 
   setTheme(patch: Partial<ThemeSettings>): void;
   replaceAll(snapshot: ReportSnapshot): void;
@@ -144,6 +151,7 @@ export const useReportStore = create<ReportState>((set, get) => {
     pages: [initialPage],
     theme: { mode: prefersDark() ? 'dark' : 'light', paletteId: 'standar' },
     bookmarks: [],
+    geo: [],
     activePageId: initialPage.id,
     pageHistory: [],
     selectedVisualId: null,
@@ -212,11 +220,19 @@ export const useReportStore = create<ReportState>((set, get) => {
             if (typeChanged && patch.type !== v.type) {
               const def = VISUALS[patch.type!];
               const fields: VisualConfig['fields'] = {};
-              const columns = [...(v.fields.axis ?? []), ...(v.fields.category ?? []), ...(v.fields.rows ?? []), ...(v.fields.details ?? []), ...(v.fields.field ?? [])];
+              const columns = [
+                ...(v.fields.axis ?? []),
+                ...(v.fields.category ?? []),
+                ...(v.fields.rows ?? []),
+                ...(v.fields.details ?? []),
+                ...(v.fields.location ?? []),
+                ...(v.fields.field ?? []),
+              ];
               const measures = [...(v.fields.values ?? []), ...(v.fields.x ?? []), ...(v.fields.y ?? [])];
+              const optional: WellId[] = ['tooltips', 'target', 'size', 'trend', 'min', 'max', 'group'];
               for (const well of def.wells) {
                 const pool = well.accepts === 'column' ? columns : measures;
-                const picked = well.id === 'tooltips' || well.id === 'target' || well.id === 'size' || well.id === 'trend' ? [] : pool.splice(0, well.max ?? pool.length);
+                const picked = optional.includes(well.id) ? [] : pool.splice(0, well.max ?? pool.length);
                 if (picked.length) fields[well.id] = picked;
               }
               if (v.fields.legend && def.wells.some((w) => w.id === 'legend')) fields.legend = v.fields.legend;
@@ -429,12 +445,19 @@ export const useReportStore = create<ReportState>((set, get) => {
         };
       }),
 
+    upsertGeo: (asset) =>
+      set((s) => ({
+        geo: s.geo.some((g) => g.id === asset.id) ? s.geo.map((g) => (g.id === asset.id ? asset : g)) : [...s.geo, asset],
+        ...touch(s),
+      })),
+
     setTheme: (patch) => set((s) => ({ theme: { ...s.theme, ...patch } })),
     replaceAll: (snapshot) =>
       set({
         pages: snapshot.pages.length ? snapshot.pages : [makePage('Halaman 1')],
         theme: snapshot.theme,
         bookmarks: snapshot.bookmarks ?? [],
+        geo: snapshot.geo ?? [],
         pageHistory: [],
         activePageId: snapshot.pages[0]?.id ?? '',
         selectedVisualId: null,
@@ -449,6 +472,7 @@ export const useReportStore = create<ReportState>((set, get) => {
         pages: [page],
         theme: s.theme,
         bookmarks: [],
+        geo: [],
         pageHistory: [],
         activePageId: page.id,
         selectedVisualId: null,

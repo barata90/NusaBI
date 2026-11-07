@@ -57,6 +57,12 @@ const PATHS = {
   vMatrix: 'M3 5h18v14H3zM3 10h18M9 5v14M15 5v14',
   vSlicer: 'M4 6h16M4 12h10M4 18h6M18 15l2 2 2-2',
   vButton: 'M3 8h18v8H3zM8 12h8',
+  vWaterfall: 'M3 20h18M5 20v-7h3v7M10 13V7h3v6M15 7v6h3V7',
+  vFunnel: 'M3 5h18M6 10h12M9 15h6M11 20h2',
+  vGauge: 'M4 17a8 8 0 1 1 16 0M12 17l4-5',
+  vTreemap: 'M3 4h18v16H3zM12 4v16M12 12h9M3 14h9',
+  vHeatmap: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18M6 6h.01M12 12h.01M18 18h.01',
+  vMap: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
 } as const;
 
 export type IconName = keyof typeof PATHS;

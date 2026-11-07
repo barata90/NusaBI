@@ -13,7 +13,13 @@ export type VisualType =
   | 'table'
   | 'matrix'
   | 'slicer'
-  | 'button';
+  | 'button'
+  | 'waterfall'
+  | 'funnel'
+  | 'gauge'
+  | 'treemap'
+  | 'heatmap'
+  | 'map';
 
 export type WellId =
   | 'values'
@@ -29,7 +35,11 @@ export type WellId =
   | 'trend'
   | 'columns'
   | 'rows'
-  | 'field';
+  | 'field'
+  | 'group'
+  | 'min'
+  | 'max'
+  | 'location';
 
 export type ImplicitAgg = 'sum' | 'avg' | 'min' | 'max' | 'count' | 'distinctcount';
 
@@ -64,6 +74,64 @@ export interface VisualOptions {
   singleSelect?: boolean;
   /** Pengaturan elemen "Tombol" (Sub-fase 2C-1). */
   button?: ButtonOptions;
+  // --- Sub-fase 2C-2 ---
+  /** Waterfall: batang total di akhir (bawaan true). */
+  showTotal?: boolean;
+  /** Waterfall: batang subtotal setelah setiap grup (bawaan true bila sumur Grup terisi). */
+  subtotals?: boolean;
+  /** Funnel: persentase label relatif terhadap tahap pertama (bawaan) atau tahap sebelumnya. */
+  funnelPercent?: 'first' | 'previous';
+  /** Gauge: batas tetap yang dipakai bila sumur Minimum/Maksimum kosong. */
+  gaugeMin?: number;
+  gaugeMax?: number;
+  /** Heatmap dan peta: skala warna berurutan (satu warna) atau divergen oranye–biru. */
+  colorScale?: ColorScaleId;
+  /** Peta choropleth: GeoJSON yang dipakai dan properti fitur yang dicocokkan dengan lokasi data. */
+  map?: MapOptions;
+}
+
+export type ColorScaleId = CfColor | 'diverging';
+
+export interface MapOptions {
+  /** Id aset GeoJSON di `report.geo`. */
+  geoId: string;
+  /** Properti fitur GeoJSON yang dicocokkan; kosong = dipilih otomatis (kecocokan terbanyak). */
+  property?: string;
+}
+
+// -----------------------------------------------------------------------------
+// GeoJSON untuk peta choropleth (Sub-fase 2C-2)
+
+export type GeoPosition = number[];
+export type GeoGeometry = { type: 'Polygon'; coordinates: GeoPosition[][] } | { type: 'MultiPolygon'; coordinates: GeoPosition[][][] };
+export type GeoProperty = string | number | boolean | null;
+
+export interface GeoFeature {
+  type: 'Feature';
+  properties: Record<string, GeoProperty>;
+  geometry: GeoGeometry;
+}
+
+export interface GeoFeatureCollection {
+  type: 'FeatureCollection';
+  features: GeoFeature[];
+}
+
+/**
+ * Aset GeoJSON yang diimpor pengguna. Metadata selalu disimpan di laporan; isi (`data`)
+ * hanya disimpan bila pengguna memilihnya dan ukurannya tidak melebihi batas simpan.
+ * Tanpa `data`, peta meminta berkas yang sama diimpor ulang.
+ */
+export interface GeoAsset {
+  id: string;
+  name: string;
+  fileName: string;
+  /** Ukuran GeoJSON yang sudah dirapikan (byte, JSON ringkas). */
+  bytes: number;
+  featureCount: number;
+  /** Nama properti fitur (gabungan semua fitur, urutan kemunculan). */
+  properties: string[];
+  data?: GeoFeatureCollection;
 }
 
 // -----------------------------------------------------------------------------

@@ -2,7 +2,8 @@ import { STEP_KINDS } from '../engine/transform/types';
 import type { ModelSnapshot } from '../model/types';
 import { VISUALS } from '../visuals/registry';
 import { LATEST_REPORT_VERSION, migrateReport } from './migrate';
-import type { Bookmark, Page, ThemeSettings, VisualType } from './types';
+import { isGeoCollection } from '../visuals/geo';
+import type { Bookmark, GeoAsset, Page, ThemeSettings, VisualType } from './types';
 
 /**
  * Format file laporan `.nusabi.json`. Berisi model (tabel + sumber + tipe kolom), relasi,
@@ -25,7 +26,7 @@ export interface ReportFile {
   savedAt: string;
   name: string;
   model: ModelSnapshot;
-  report: { pages: Page[]; theme: ThemeSettings; bookmarks?: Bookmark[] };
+  report: { pages: Page[]; theme: ThemeSettings; bookmarks?: Bookmark[]; geo?: GeoAsset[] };
   data?: Record<string, EmbeddedTable>;
 }
 
@@ -180,6 +181,41 @@ function bookmarks(v: Json, path: string): void {
     }
   });
 }
+const SCALES = ['diverging', ...CF_COLORS];
+
+/** Opsi visual Sub-fase 2C-2 (v5). Rujukan GeoJSON yang hilang dilaporkan saat dirender. */
+function visualOptions2c2(o: Record<string, Json>, path: string): void {
+  for (const k of ['showTotal', 'subtotals']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
+  if (o.funnelPercent !== undefined) oneOf(o.funnelPercent, ['first', 'previous'], `${path}.funnelPercent`);
+  for (const k of ['gaugeMin', 'gaugeMax']) if (o[k] !== undefined) num(o[k], `${path}.${k}`);
+  if (o.colorScale !== undefined) oneOf(o.colorScale, SCALES, `${path}.colorScale`);
+  if (o.map !== undefined) {
+    obj(o.map, `${path}.map`);
+    const m = o.map as Record<string, Json>;
+    str(m.geoId, `${path}.map.geoId`);
+    if (m.property !== undefined) str(m.property, `${path}.map.property`);
+  }
+}
+
+/** Aset GeoJSON (v5): metadata wajib, isi opsional tetapi harus GeoJSON poligon yang sah. */
+function geoAssets(v: Json, path: string): void {
+  arr(v, path);
+  const ids = new Set<string>();
+  (v as Json[]).forEach((g, i) => {
+    const p = `${path}[${i}]`;
+    obj(g, p);
+    const gg = g as Record<string, Json>;
+    for (const k of ['id', 'name', 'fileName']) str(gg[k], `${p}.${k}`);
+    num(gg.bytes, `${p}.bytes`);
+    num(gg.featureCount, `${p}.featureCount`);
+    arr(gg.properties, `${p}.properties`);
+    (gg.properties as Json[]).forEach((x, j) => str(x, `${p}.properties[${j}]`));
+    if (gg.data !== undefined) expect(isGeoCollection(gg.data), `${p}.data`, 'expected GeoJSON FeatureCollection of polygons');
+    expect(!ids.has(gg.id as string), `${p}.id`, 'duplicate id');
+    ids.add(gg.id as string);
+  });
+}
+
 const DATA_TYPES = ['integer', 'decimal', 'text', 'boolean', 'date', 'datetime', 'time', 'other'];
 
 /** Validasi struktural; pesan galat menunjuk jalur properti yang bermasalah. */
@@ -293,12 +329,14 @@ export function validateReport(raw: Json): ReportFile {
       obj(vv.options, `${vp}.options`);
       const options = vv.options as Record<string, Json>;
       if (options.button !== undefined) buttonOptions(options.button, `${vp}.options.button`);
+      visualOptions2c2(options, `${vp}.options`);
       if (vv.conditionalFormats !== undefined) conditionalFormats(vv.conditionalFormats, `${vp}.conditionalFormats`);
       (vv as { type: VisualType }).type = vv.type as VisualType;
     });
   });
   obj(report.theme, '$.report.theme');
   if (report.bookmarks !== undefined) bookmarks(report.bookmarks, '$.report.bookmarks');
+  if (report.geo !== undefined) geoAssets(report.geo, '$.report.geo');
   if (r.data !== undefined) {
     obj(r.data, '$.data');
     for (const [id, d] of Object.entries(r.data as Record<string, Json>)) {

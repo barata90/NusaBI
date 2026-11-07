@@ -21,6 +21,12 @@ export const VISUAL_ICON: Record<VisualType, IconName> = {
   matrix: 'vMatrix',
   slicer: 'vSlicer',
   button: 'vButton',
+  waterfall: 'vWaterfall',
+  funnel: 'vFunnel',
+  gauge: 'vGauge',
+  treemap: 'vTreemap',
+  heatmap: 'vHeatmap',
+  map: 'vMap',
 };
 
 export function VisualizationsPane() {

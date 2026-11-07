@@ -6,6 +6,7 @@ import type { DataType, DatePart, FormatSpec, ModelSnapshot } from '../model/typ
 import { columnTarget, effectiveDrill, hierarchyFields } from '../report/filterContext';
 import type { DrillState, FieldRef, ImplicitAgg, VisualConfig, WellId } from '../report/types';
 import { fieldRefKey } from './conditionalFormat';
+import { treemapLevels } from './treemapData';
 
 /**
  * Menerjemahkan konfigurasi visual menjadi satu atau beberapa query bernama.
@@ -295,6 +296,73 @@ export class VisualQueryBuilder {
         }
         // Daftar kolom matriks (kombinasi nilai) diambil dari query terpisah tanpa measure.
         if (cols.length) plans.colKeys = this.plan(cols, [], filters, { limit: 201 });
+        break;
+      }
+      case 'waterfall': {
+        need(hierarchy.length > 0 && list('values').length > 0);
+        const category = hierarchy[drill.level]!;
+        const group = list('group')[0];
+        mainKeys = group ? [group, category] : [category];
+        mainMeasures = [...list('values').slice(0, 1), ...list('tooltips')];
+        const compiled = mainMeasures.map((m) => this.compile(m));
+        limit = opts.maxCategories ?? 50;
+        // Dengan grup: kategori diurutkan di dalam setiap grup (grup naik).
+        const sort = group ? [{ kind: 'key' as const, index: 0, dir: 'asc' as const }, ...sortSpec(1)] : sortSpec(0);
+        plans.main = this.plan(mainKeys, compiled, filters, { sort, limit: limit + 1 });
+        // Total dan nilai grup dihitung engine (bukan dijumlah di klien).
+        plans.total = this.plan([], [compiled[0]!], filters);
+        if (group) plans.groupTotals = this.plan([group], [compiled[0]!], filters, { limit: limit + 1 });
+        break;
+      }
+      case 'funnel': {
+        need(hierarchy.length > 0 && list('values').length > 0);
+        mainKeys = [hierarchy[drill.level]!];
+        mainMeasures = [...list('values').slice(0, 1), ...list('tooltips')];
+        limit = opts.maxCategories ?? 20;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { sort: sortSpec(0), limit: limit + 1 });
+        break;
+      }
+      case 'gauge': {
+        need(list('values').length > 0);
+        mainMeasures = [...list('values').slice(0, 1), ...list('min').slice(0, 1), ...list('max').slice(0, 1), ...list('target').slice(0, 1)];
+        plans.main = this.plan([], mainMeasures.map((m) => this.compile(m)), filters);
+        break;
+      }
+      case 'treemap': {
+        need(hierarchy.length > 0 && list('values').length > 0);
+        // "Tampilkan level berikutnya" menampilkan level induk dan anak sekaligus (bertingkat).
+        mainKeys = treemapLevels(drill.level, drill.path).map((i) => hierarchy[i]!);
+        mainMeasures = [...list('values').slice(0, 1), ...list('tooltips')];
+        const compiled = mainMeasures.map((m) => this.compile(m));
+        limit = opts.maxCategories ?? 100;
+        plans.main = this.plan(mainKeys, compiled, filters, { sort: [{ kind: 'measure', index: 0, dir: 'desc' }], limit: limit + 1 });
+        // Nilai induk dari engine untuk tooltip (benar untuk measure non-aditif).
+        for (let p = 1; p < mainKeys.length; p++) {
+          plans[`parent${p}`] = this.plan(mainKeys.slice(0, p), [compiled[0]!], filters, { limit: 10_000 });
+        }
+        break;
+      }
+      case 'heatmap': {
+        const column = list('columns')[0];
+        need(hierarchy.length > 0 && !!column && list('values').length > 0);
+        mainKeys = [hierarchy[drill.level]!, column!];
+        mainMeasures = [...list('values').slice(0, 1), ...list('tooltips')];
+        limit = 50_000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, {
+          sort: [
+            { kind: 'key', index: 0, dir: 'asc' },
+            { kind: 'key', index: 1, dir: 'asc' },
+          ],
+          limit: limit + 1,
+        });
+        break;
+      }
+      case 'map': {
+        need(list('location').length > 0 && list('values').length > 0);
+        mainKeys = [list('location')[0]!];
+        mainMeasures = [...list('values').slice(0, 1), ...list('tooltips')];
+        limit = 5000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: limit + 1 });
         break;
       }
       case 'slicer': {
