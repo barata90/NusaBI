@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { handleDroppedFiles, isDirty } from './app/actions';
+import { redo, undo } from './app/history';
 import { useUiStore, type View } from './app/uiStore';
 import { getDuckDB } from './engine/duckdb';
 import { useLangStore, useT, type MessageKey } from './i18n';
@@ -85,13 +86,24 @@ export default function App() {
     };
   }, []);
 
-  // Pintasan keyboard: Ctrl/Cmd+S simpan.
+  // Pintasan keyboard: Ctrl/Cmd+S simpan; Ctrl/Cmd+Z urungkan; Ctrl/Cmd+Shift+Z atau Ctrl+Y ulangi.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 's') {
         e.preventDefault();
         useUiStore.getState().setSaveOpen(true);
+        return;
       }
+      if (key !== 'z' && key !== 'y') return;
+      // Di kolom isian, undo bawaan browser untuk teks tetap berlaku; dialog terbuka juga tidak diubah.
+      const target = e.target as HTMLElement | null;
+      if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
+      if (document.querySelector('[aria-modal="true"]') || useUiStore.getState().busy) return;
+      e.preventDefault();
+      if (key === 'y' || e.shiftKey) void redo();
+      else void undo();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

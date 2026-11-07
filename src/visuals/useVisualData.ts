@@ -124,10 +124,17 @@ export function useVisualData(visual: VisualConfig, runtime: RuntimeOptions = {}
     let cancelled = false;
     const plans = built.queries.plans;
     const timer = setTimeout(() => {
+      const followUp = built.queries.followUp;
       Promise.all(Object.entries(plans).map(async ([name, plan]) => [name, await runQuery(plan.sql)] as const))
-        .then((entries) => {
+        .then(async (entries) => {
+          let results: Record<string, QueryResult> = Object.fromEntries(entries);
+          // Query lanjutan (mis. nilai "Lainnya") bergantung pada hasil query utama.
+          const more = followUp?.(results) ?? {};
+          if (Object.keys(more).length) {
+            const extra = await Promise.all(Object.entries(more).map(async ([name, plan]) => [name, await runQuery(plan.sql)] as const));
+            results = { ...results, ...Object.fromEntries(extra) };
+          }
           if (cancelled) return;
-          const results = Object.fromEntries(entries);
           lastResults.current = results;
           setState({ signature, version: dataVersion, results, error: null });
         })

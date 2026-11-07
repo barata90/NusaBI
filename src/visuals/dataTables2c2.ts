@@ -3,7 +3,7 @@ import type { GeoAsset, VisualConfig } from '../report/types';
 import type { ChartEnv } from './chartEnv';
 import { featureName } from './geo';
 import { pctText, rowRegion, rowStatus, waterfallBarLabel, waterfallKindLabel } from './labels2c2';
-import { funnelView, gaugeView, heatmapView, mapView, treemapView, waterfallView } from './models2c2';
+import { funnelView, gaugeView, heatmapView, mapView, pieView, treemapView, waterfallView } from './models2c2';
 import type { VisualQueries } from './query';
 
 /**
@@ -81,13 +81,41 @@ export function tableSpec2c2(visual: VisualConfig, queries: VisualQueries, resul
       }
       return { columns: [{ label: '' }, { label: env.fieldLabel(v.value), numeric: true }], rows };
     }
+    case 'pie': {
+      // Tanpa "Lainnya", tampilan tabel umum (baris query apa adanya) tetap dipakai.
+      if (!queries.others) return null;
+      const v = pieView(visual, queries, results);
+      const key = queries.mainKeys[0]!;
+      const value = queries.mainMeasures[0]!;
+      const othersOk = !!v.others && v.others.value !== null && v.others.value > 0;
+      const total = v.rows.reduce((s, r) => s + (typeof r[1] === 'number' && r[1] > 0 ? r[1] : 0), 0) + (othersOk ? v.others!.value! : 0);
+      const share = (x: unknown) => (typeof x === 'number' && x > 0 && total > 0 ? pctText(x / total, env.locale) : '');
+      const rows = v.rows.map((r) => [env.keyText(key, r[0] ?? null), env.valueText(value, r[1] ?? null), share(r[1])]);
+      if (v.others) {
+        const count = t(v.others.atLeast ? 'others.countAtLeast' : 'others.count', { n: v.others.count });
+        rows.push([`${t('others.label')} (${count})`, env.valueText(value, v.others.value), share(v.others.value)]);
+      }
+      return { columns: [{ label: env.fieldLabel(key) }, { label: env.fieldLabel(value), numeric: true }, { label: t('visual.share'), numeric: true }], rows };
+    }
     case 'treemap': {
       const v = treemapView(queries, results);
       const depth = v.levels.length;
-      const total = v.model.nodes.reduce((s, n) => s + n.value, 0);
+      const othersOk = !!v.others && v.others.value !== null && v.others.value > 0;
+      const total = v.model.nodes.reduce((s, n) => s + n.value, 0) + (othersOk ? v.others!.value! : 0);
+      const othersRow = v.others
+        ? [
+            [
+              `${t('others.label')} (${t(v.others.atLeast ? 'others.countAtLeast' : 'others.count', { n: v.others.count })})`,
+              ...v.levels.slice(1).map(() => ''),
+              env.valueText(v.value, v.others.value),
+              othersOk && total > 0 ? pctText(v.others.value! / total, env.locale) : '',
+              othersOk ? drawn : notDrawn(v.others.value === null ? 'blank' : v.others.value === 0 ? 'zero' : 'negative'),
+            ],
+          ]
+        : [];
       return {
         columns: [...v.levels.map((f) => ({ label: env.fieldLabel(f) })), { label: env.fieldLabel(v.value), numeric: true }, { label: t('visual.share'), numeric: true }, { label: t('visual.status') }],
-        rows: v.rows.map((r) => {
+        rows: [...v.rows.map((r) => {
           const value = r[depth] ?? null;
           const ok = typeof value === 'number' && value > 0;
           const x = v.model.excluded.find((e) => JSON.stringify(e.path) === JSON.stringify(r.slice(0, depth)));
@@ -97,7 +125,7 @@ export function tableSpec2c2(visual: VisualConfig, queries: VisualQueries, resul
             ok && total > 0 ? pctText((value as number) / total, env.locale) : '',
             ok ? drawn : notDrawn(x?.reason ?? 'blank'),
           ];
-        }),
+        }), ...othersRow],
       };
     }
     case 'heatmap': {

@@ -5,7 +5,9 @@ import { QueryPlanner, type PlannedQuery, type SortSpec } from '../model/planner
 import type { DataType, DatePart, FormatSpec, ModelSnapshot } from '../model/types';
 import { columnTarget, effectiveDrill, hierarchyFields } from '../report/filterContext';
 import type { DrillState, FieldRef, ImplicitAgg, VisualConfig, WellId } from '../report/types';
+import type { QueryResult } from '../engine/result';
 import { fieldRefKey } from './conditionalFormat';
+import { OTHERS_COUNT_LIMIT, othersConfig, othersFetch, othersSelectionFor, type OthersInfo } from './othersData';
 import { treemapLevels } from './treemapData';
 
 /**
@@ -41,6 +43,13 @@ export interface VisualQueries {
    * dicocokkan per kunci, sehingga baris visual tidak berubah karena format kondisional.
    */
   cfBasis: ResolvedField[];
+  /** Kategori "Lainnya" (pai/donat, treemap) bila aktif. */
+  others?: OthersInfo;
+  /**
+   * Query lanjutan yang bergantung pada hasil query utama (mis. nilai "Lainnya" atas kategori yang
+   * tidak tampil). Dijalankan sesudah `plans`; hasilnya digabung ke hasil visual.
+   */
+  followUp?: (results: Record<string, QueryResult>) => Record<string, PlannedQuery>;
 }
 
 /** Awalan nama query nilai dasar format kondisional. */
@@ -190,6 +199,17 @@ export class VisualQueryBuilder {
     let mainKeys: ResolvedField[] = [];
     let mainMeasures: ResolvedField[] = [];
     let limit: number | undefined;
+    let others: OthersInfo | undefined;
+    let followUp: VisualQueries['followUp'];
+    /** Query nilai "Lainnya": measure atas kategori level teratas yang tidak tampil (dihitung engine). */
+    const othersFollowUp = (info: OthersInfo, key: ResolvedField, measure: CompiledMeasure): VisualQueries['followUp'] => (results) => {
+      const sel = othersSelectionFor(info, results);
+      if (!sel.grouped) return {};
+      const rest: ColumnFilter[] = [...filters, { target: key.target!, predicate: { kind: 'notIn', values: sel.shown } }];
+      const out: Record<string, PlannedQuery> = { others: this.plan([], [measure], rest) };
+      if (sel.more) out.othersCount = this.plan([key], [measure], rest, { limit: OTHERS_COUNT_LIMIT + 1 });
+      return out;
+    };
     /** Kunci setiap query yang mendukung format kondisional. */
     const cfKeys: Record<string, ResolvedField[]> = {};
 
@@ -239,11 +259,25 @@ export class VisualQueryBuilder {
         need(hierarchy.length > 0 && list('values').length > 0);
         mainKeys = [hierarchy[drill.level]!];
         mainMeasures = [...list('values').slice(0, 1), ...list('tooltips')];
-        limit = opts.maxCategories ?? 8;
-        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, {
-          sort: sortSpec(0),
-          limit: limit + 1,
-        });
+        const compiled = mainMeasures.map((m) => this.compile(m));
+        const oc = othersConfig(opts.others);
+        if (oc) {
+          // Peringkat menurut nilai (seri menurut kunci); urutan tampilan irisan diatur renderer.
+          limit = othersFetch(oc);
+          others = { config: oc, source: 'main', fetch: limit };
+          plans.main = this.plan(mainKeys, compiled, filters, {
+            sort: [
+              { kind: 'measure', index: 0, dir: 'desc' },
+              { kind: 'key', index: 0, dir: 'asc' },
+            ],
+            limit: limit + 1,
+          });
+          plans.total = this.plan([], [compiled[0]!], filters);
+          followUp = othersFollowUp(others, mainKeys[0]!, compiled[0]!);
+        } else {
+          limit = opts.maxCategories ?? 8;
+          plans.main = this.plan(mainKeys, compiled, filters, { sort: sortSpec(0), limit: limit + 1 });
+        }
         break;
       }
       case 'scatter': {
@@ -340,6 +374,14 @@ export class VisualQueryBuilder {
         for (let p = 1; p < mainKeys.length; p++) {
           plans[`parent${p}`] = this.plan(mainKeys.slice(0, p), [compiled[0]!], filters, { limit: 10_000 });
         }
+        const oc = othersConfig(opts.others);
+        if (oc) {
+          // "Lainnya" pada level teratas yang tampil: peringkat dari baris utama (satu level) atau
+          // dari nilai engine level induk (bertingkat).
+          others = mainKeys.length > 1 ? { config: oc, source: 'parent1', fetch: limit, parentLimit: 10_000 } : { config: oc, source: 'main', fetch: limit };
+          plans.total = this.plan([], [compiled[0]!], filters);
+          followUp = othersFollowUp(others, mainKeys[0]!, compiled[0]!);
+        }
         break;
       }
       case 'heatmap': {
@@ -388,6 +430,6 @@ export class VisualQueryBuilder {
         plans[`${CF_PLAN_PREFIX}${name}`] = this.plan(keys, compiled, filters, keys.length ? { limit: (limit ?? 0) + 1 } : {});
       }
     }
-    return { plans, fields, mainKeys, mainMeasures, drill, hierarchy, limit, cfBasis: basis.map((b) => b.field) };
+    return { plans, fields, mainKeys, mainMeasures, drill, hierarchy, limit, cfBasis: basis.map((b) => b.field), ...(others ? { others, followUp } : {}) };
   }
 }

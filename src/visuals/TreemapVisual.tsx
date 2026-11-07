@@ -13,6 +13,8 @@ interface EchNode {
   name: string;
   value: number;
   path: Scalar[];
+  /** Persegi "Lainnya" (gabungan kategori level teratas). */
+  others?: boolean;
   children?: EchNode[];
   itemStyle: { color: string; opacity: number };
   label: { color: string };
@@ -28,7 +30,10 @@ export function TreemapVisual({ visual, queries, results, env, selectedKeys, onP
   const view = useMemo(() => treemapView(queries, results), [queries, results]);
   const { model } = view;
   const depth = view.levels.length;
-  const total = useMemo(() => model.nodes.reduce((s, n) => s + n.value, 0), [model.nodes]);
+  const othersValue = view.others && view.others.value !== null && view.others.value > 0 ? view.others.value : null;
+  const total = useMemo(() => model.nodes.reduce((s, n) => s + n.value, 0) + (othersValue ?? 0), [model.nodes, othersValue]);
+  const othersLabel = view.others ? env.t('others.label') : '';
+  const othersCount = view.others ? env.t(view.others.atLeast ? 'others.countAtLeast' : 'others.count', { n: view.others.count }) : '';
 
   const option = useMemo((): EChartsCoreOption => {
     const tokens = env.tokens;
@@ -67,6 +72,12 @@ export function TreemapVisual({ visual, queries, results, env, selectedKeys, onP
         formatter: (p: { data?: EchNode; color: string }) => {
           const d = p.data;
           if (!d) return '';
+          if (d.others) {
+            let html = tooltipHeader(`${othersLabel} (${othersCount})`);
+            html += tooltipRow(p.color, env.fieldLabel(view.value), env.valueText(view.value, d.value), env);
+            if (total > 0) html += tooltipRow(null, env.t('visual.share'), formatNumber(d.value / total, env.locale, { kind: 'percent', decimals: 1 }), env);
+            return html;
+          }
           const node = nodeByPath.get(selectionKey(d.path));
           if (!node) return '';
           let html = tooltipHeader(d.path.map((v, i) => env.keyText(view.levels[i]!, v)).join(' › '));
@@ -107,15 +118,31 @@ export function TreemapVisual({ visual, queries, results, env, selectedKeys, onP
                   ...Array.from({ length: depth - 1 }, () => ({ itemStyle: { borderColor: tokens.surface, borderWidth: 2, gapWidth: 1 } })),
                 ]
               : undefined,
-          data: model.nodes.map(toEch),
+          data: [
+            ...model.nodes.map(toEch),
+            ...(othersValue !== null
+              ? [
+                  {
+                    name: othersLabel,
+                    value: othersValue,
+                    path: [],
+                    others: true,
+                    itemStyle: { color: seriesColor(env.palette, 99, tokens), opacity: hasSelection ? 0.3 : 1 },
+                    label: { color: inkOn(seriesColor(env.palette, 99, tokens)) },
+                  },
+                ]
+              : []),
+          ],
         },
       ],
     };
-  }, [model, env, view, depth, total, visual.options.dataLabels, selectedKeys]);
+  }, [model, env, view, depth, total, visual.options.dataLabels, selectedKeys, othersValue, othersLabel, othersCount]);
 
   const onClick = (e: ECElementEvent, native?: MouseEvent) => {
-    const path = (e.data as { path?: Scalar[] } | undefined)?.path;
-    if (!path) return;
+    const data = e.data as { path?: Scalar[]; others?: boolean } | undefined;
+    // "Lainnya" bukan satu nilai kunci, sehingga tidak menjadi sumber cross-filter atau drill.
+    const path = data?.path;
+    if (!path || data?.others) return;
     // Level terdalam dari persegi yang diklik lebih dulu: dipakai sebagai nilai drill.
     const keys: PointKey[] = path.map((value, i) => ({ field: view.levels[i]!, value })).reverse();
     onPoint(keys, Boolean(native && (native.ctrlKey || native.metaKey)));
@@ -129,6 +156,7 @@ export function TreemapVisual({ visual, queries, results, env, selectedKeys, onP
       <Notes
         items={[
           view.truncated && env.t('tm.truncated', { n: view.limit }),
+          view.others && env.t(othersValue === null ? 'others.notDrawn' : 'others.note', { count: othersCount, value: env.valueText(view.value, view.others.value) }),
           model.excluded.length > 0 &&
             env.t('tm.excluded', {
               n: model.excluded.length,

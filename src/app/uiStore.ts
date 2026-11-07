@@ -2,6 +2,13 @@ import { create } from 'zustand';
 
 export type View = 'report' | 'data' | 'model';
 
+/**
+ * Mode laporan: `edit` untuk menyusun (klik tombol hanya memilihnya, Ctrl/Cmd+klik menjalankan
+ * aksi), `read` untuk membaca (tombol langsung bekerja, panel penyusunan dan tata letak terkunci,
+ * kartu filter tersembunyi tidak tampil dan kartu terkunci tidak dapat diubah).
+ */
+export type ReportMode = 'edit' | 'read';
+
 export interface Toast {
   id: number;
   kind: 'info' | 'success' | 'error' | 'warning';
@@ -31,6 +38,7 @@ interface UiState {
   measureEditorId: string | null;
   /** Tabel yang sedang dibuka di editor transformasi. */
   transformTableId: string | null;
+  reportMode: ReportMode;
 
   setView(view: View): void;
   selectTable(id: string | null): void;
@@ -45,6 +53,7 @@ interface UiState {
   setBusy(message: string | null): void;
   editMeasure(id: string | null): void;
   openTransform(id: string | null): void;
+  setReportMode(mode: ReportMode): void;
 }
 
 let toastId = 0;
@@ -60,6 +69,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   busy: null,
   measureEditorId: null,
   transformTableId: null,
+  reportMode: 'edit',
 
   setView: (view) => set({ view }),
   selectTable: (id) => set({ selectedTableId: id }),
@@ -85,6 +95,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   setBusy: (busy) => set({ busy }),
   editMeasure: (measureEditorId) => set({ measureEditorId }),
   openTransform: (transformTableId) => set({ transformTableId }),
+  setReportMode: (reportMode) => set({ reportMode }),
 }));
 
 export const toast = (kind: Toast['kind'], message: string) => useUiStore.getState().toast(kind, message);

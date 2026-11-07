@@ -1,8 +1,9 @@
 import { useDroppable } from '@dnd-kit/core';
-import { useMemo, useRef } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import { importGeoFile } from '../../app/actions';
 import { useLocale, useT, type MessageKey } from '../../i18n';
 import { findVisual, useReportStore } from '../../report/store';
+import { syncConflicts, syncMembers } from '../../report/sync';
 import type {
   ButtonAction,
   ButtonIcon,
@@ -260,13 +261,123 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
             </select>
           </div>
           {(o.slicerMode ?? 'list') !== 'dateRange' && (o.slicerMode ?? 'list') !== 'numberRange' && check('singleSelect', 'opt.singleSelect', false)}
+          <SyncSettings visual={visual} />
         </>
       )}
+      {(type === 'pie' || type === 'treemap') && <OthersSettings visual={visual} />}
     </>
   );
 }
 
 const SCALE_COLORS = ['blue', 'teal', 'green', 'orange', 'purple'] as const;
+
+/**
+ * Sinkronisasi slicer antar halaman: nama grup dan halaman tempat slicer ini disinkronkan.
+ * Mencentang halaman menambahkan salinan slicer (dalam grup yang sama) ke halaman itu.
+ */
+function SyncSettings({ visual }: { visual: VisualConfig }) {
+  const t = useT();
+  const pages = useReportStore((s) => s.pages);
+  const setSyncGroup = useReportStore((s) => s.setSyncGroup);
+  const syncToPage = useReportStore((s) => s.syncSlicerToPage);
+  const groupId = useId();
+  const [draft, setDraft] = useState<string | null>(null);
+  const group = visual.options.syncGroup ?? '';
+  const members = syncMembers(pages, visual);
+  const conflicts = syncConflicts(pages, visual);
+  const ownPage = pages.find((p) => p.visuals.some((v) => v.id === visual.id));
+  const commit = () => {
+    if (draft !== null && draft.trim() !== group) setSyncGroup(visual.id, draft.trim() || null);
+    setDraft(null);
+  };
+  return (
+    <fieldset className="space-y-1.5 rounded-md border border-[var(--border)] p-2" data-testid="sync-settings">
+      <legend className="px-1 text-xs font-semibold text-[var(--text-secondary)]">{t('sync.title')}</legend>
+      <div>
+        <label className="label" htmlFor={groupId}>
+          {t('sync.group')}
+        </label>
+        <input
+          id={groupId}
+          className="input h-8"
+          placeholder={t('sync.groupPlaceholder')}
+          value={draft ?? group}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+          data-testid="sync-group"
+        />
+      </div>
+      <p className="text-xs text-[var(--text-muted)]">{t('sync.pagesHint')}</p>
+      <ul className="space-y-0.5">
+        {pages.map((p) => {
+          const own = p.id === ownPage?.id;
+          const on = own || members.some((m) => m.page.id === p.id);
+          return (
+            <li key={p.id}>
+              <label className={`flex items-center gap-2 text-sm ${own ? 'opacity-70' : ''}`}>
+                <input type="checkbox" checked={on} disabled={own} onChange={(e) => syncToPage(visual.id, p.id, e.target.checked)} data-testid={`sync-page-${p.name}`} />
+                <span className="truncate">{p.name}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      {conflicts.length > 0 && (
+        <p className="text-xs text-[var(--danger)]" role="note">
+          <Icon name="alert" size={12} className="mr-1 inline" />
+          {t('sync.conflict', { pages: [...new Set(conflicts.map((c) => c.page.name))].join(', ') })}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/** Kategori "Lainnya" (pai/donat, treemap): N terbesar atau ambang persen; nilainya dihitung engine. */
+function OthersSettings({ visual }: { visual: VisualConfig }) {
+  const t = useT();
+  const update = useReportStore((s) => s.updateOptions);
+  const modeId = useId();
+  const valueId = useId();
+  const others = visual.options.others ?? { mode: 'off' as const };
+  const set = (patch: Partial<typeof others>) => update(visual.id, { others: { ...others, ...patch } });
+  return (
+    <div className="space-y-1" data-testid="others-settings">
+      <label className="label" htmlFor={modeId}>
+        {t('others.mode')}
+      </label>
+      <select id={modeId} className="input h-8" value={others.mode} onChange={(e) => set({ mode: e.target.value as 'off' | 'topN' | 'percent' })} data-testid="others-mode">
+        <option value="off">{t('others.off')}</option>
+        <option value="topN">{t('others.topN')}</option>
+        <option value="percent">{t('others.percent')}</option>
+      </select>
+      {others.mode !== 'off' && (
+        <>
+          <label className="label" htmlFor={valueId}>
+            {t(others.mode === 'topN' ? 'others.n' : 'others.threshold')}
+          </label>
+          <input
+            id={valueId}
+            type="number"
+            min={others.mode === 'topN' ? 1 : 0.1}
+            max={others.mode === 'topN' ? 100 : 50}
+            step={others.mode === 'topN' ? 1 : 0.5}
+            className="input h-8"
+            value={others.mode === 'topN' ? (others.n ?? 5) : (others.percent ?? 5)}
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (!Number.isFinite(v)) return;
+              if (others.mode === 'topN') set({ n: Math.max(1, Math.min(100, Math.floor(v))) });
+              else set({ percent: Math.max(0.1, Math.min(50, v)) });
+            }}
+            data-testid="others-value"
+          />
+          <p className="text-xs text-[var(--text-muted)]">{t('others.hint')}</p>
+        </>
+      )}
+    </div>
+  );
+}
 
 /** Batas gauge tetap; kosong = otomatis. Sumur Minimum/Maksimum (measure) didahulukan. */
 function GaugeRange({ visual }: { visual: VisualConfig }) {

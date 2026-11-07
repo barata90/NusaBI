@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { loadSample } from '../../app/actions';
-import { toast } from '../../app/uiStore';
+import { toast, useUiStore } from '../../app/uiStore';
 import { useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
 import { useReportStore } from '../../report/store';
@@ -11,6 +11,7 @@ import { BookmarksPane } from './BookmarksPane';
 import { Canvas } from './Canvas';
 import { dragFieldLabel, refsForWell, type DragField } from './fieldDrag';
 import { FieldsPane } from './FieldsPane';
+import { FiltersPane } from './FiltersPane';
 import { PageTabs } from './PageTabs';
 import { VisualizationsPane } from './VisualizationsPane';
 
@@ -20,14 +21,15 @@ export function ReportView() {
   const addField = useReportStore((s) => s.addField);
   const pages = useReportStore((s) => s.pages);
   const [dragging, setDragging] = useState<DragField | null>(null);
+  const reading = useUiStore((s) => s.reportMode === 'read');
   const [panes, setPanes] = useState(() => {
     try {
-      return { bookmarks: false, ...(JSON.parse(localStorage.getItem('nusabi.panes') ?? '') as { visuals: boolean; fields: boolean }) };
+      return { bookmarks: false, filters: false, ...(JSON.parse(localStorage.getItem('nusabi.panes') ?? '') as { visuals: boolean; fields: boolean }) };
     } catch {
-      return { visuals: true, fields: true, bookmarks: false };
+      return { visuals: true, fields: true, bookmarks: false, filters: false };
     }
   });
-  const togglePane = (key: 'visuals' | 'fields' | 'bookmarks') =>
+  const togglePane = (key: 'visuals' | 'fields' | 'bookmarks' | 'filters') =>
     setPanes((p) => {
       const next = { ...p, [key]: !p[key] };
       try {
@@ -72,21 +74,29 @@ export function ReportView() {
               <PageTabs />
             </div>
             <div className="flex shrink-0 gap-1 px-2">
-              <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.visuals} onClick={() => togglePane('visuals')}>
-                {t('pane.visuals')}
+              <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.filters} onClick={() => togglePane('filters')} data-testid="toggle-filters">
+                {t('pane.filters')}
               </button>
-              <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.fields} onClick={() => togglePane('fields')}>
-                {t('pane.fields')}
-              </button>
+              {!reading && (
+                <>
+                  <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.visuals} onClick={() => togglePane('visuals')}>
+                    {t('pane.visuals')}
+                  </button>
+                  <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.fields} onClick={() => togglePane('fields')}>
+                    {t('pane.fields')}
+                  </button>
+                </>
+              )}
               <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.bookmarks} onClick={() => togglePane('bookmarks')} data-testid="toggle-bookmarks">
                 {t('pane.bookmarks')}
               </button>
             </div>
           </div>
         </div>
+        {panes.filters && <FiltersPane />}
         {panes.bookmarks && <BookmarksPane />}
-        {panes.visuals && <VisualizationsPane />}
-        {panes.fields && <FieldsPane />}
+        {panes.visuals && !reading && <VisualizationsPane />}
+        {panes.fields && !reading && <FieldsPane />}
       </div>
       <DragOverlay dropAnimation={null}>
         {dragging && (

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { exportPage, loadSample, newReport, openReportFile } from '../app/actions';
-import { useUiStore } from '../app/uiStore';
+import { redo, undo, useHistoryStore } from '../app/history';
+import { useUiStore, type ReportMode } from '../app/uiStore';
 import { getEngineStatus, subscribeEngineStatus, type EngineStatus } from '../engine/duckdb';
 import { LANGS, useLangStore, useT } from '../i18n';
 import { useReportStore } from '../report/store';
@@ -81,6 +82,8 @@ export function Header() {
           e.target.value = '';
         }}
       />
+      <HistoryButtons />
+      <ModeToggle />
       <div className="flex-1" />
       <EngineBadge status={status} />
       <label className="sr-only" htmlFor="palette-select">
@@ -126,6 +129,73 @@ export function Header() {
         ))}
       </select>
     </header>
+  );
+}
+
+/** Tombol Urungkan/Ulangi dengan nama perubahan di tooltip. */
+function HistoryButtons() {
+  const t = useT();
+  const last = useHistoryStore((s) => s.past[s.past.length - 1]?.kind ?? null);
+  const next = useHistoryStore((s) => s.future[s.future.length - 1]?.kind ?? null);
+  const busy = useUiStore((s) => s.busy !== null);
+  const undoLabel = last ? t('history.undoWhat', { what: t(`history.kind.${last}`) }) : t('history.undo');
+  const redoLabel = next ? t('history.redoWhat', { what: t(`history.kind.${next}`) }) : t('history.redo');
+  return (
+    <div className="flex items-center gap-0.5" role="group" aria-label={t('history.group')}>
+      <button
+        type="button"
+        className="icon-btn h-8 w-8"
+        disabled={!last || busy}
+        onClick={() => void undo()}
+        aria-label={undoLabel}
+        title={`${undoLabel} (Ctrl+Z)`}
+        aria-keyshortcuts="Control+Z Meta+Z"
+        data-testid="undo"
+      >
+        <Icon name="undo" />
+      </button>
+      <button
+        type="button"
+        className="icon-btn h-8 w-8"
+        disabled={!next || busy}
+        onClick={() => void redo()}
+        aria-label={redoLabel}
+        title={`${redoLabel} (Ctrl+Shift+Z)`}
+        aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+        data-testid="redo"
+      >
+        <Icon name="redo" />
+      </button>
+    </div>
+  );
+}
+
+/** Pengalih mode laporan: Edit (menyusun) dan Baca (tombol bekerja, tata letak terkunci). */
+function ModeToggle() {
+  const t = useT();
+  const mode = useUiStore((s) => s.reportMode);
+  const setMode = useUiStore((s) => s.setReportMode);
+  const choose = (m: ReportMode) => {
+    setMode(m);
+    if (m === 'read') useReportStore.getState().select(null);
+  };
+  return (
+    <div className="ml-1 flex items-center rounded-md border border-[var(--border)] p-0.5" role="group" aria-label={t('mode.label')}>
+      {(['edit', 'read'] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={mode === m}
+          onClick={() => choose(m)}
+          title={t(`mode.${m}Hint`)}
+          className={`inline-flex h-7 items-center gap-1 rounded px-2 text-xs font-medium ${mode === m ? 'bg-[var(--selected)] text-[var(--accent-text)]' : 'text-[var(--text-secondary)] hover:bg-[var(--hover)]'}`}
+          data-testid={`mode-${m}`}
+        >
+          <Icon name={m === 'edit' ? 'pencil' : 'eye'} size={14} />
+          {t(`mode.${m}`)}
+        </button>
+      ))}
+    </div>
   );
 }
 

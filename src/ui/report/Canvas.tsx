@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import ReactGridLayout, { useContainerWidth, verticalCompactor, type Layout } from 'react-grid-layout';
+import { withoutHistory } from '../../app/history';
+import { useUiStore } from '../../app/uiStore';
 import { useT } from '../../i18n';
 import { GRID_COLS, useActivePage, useReportStore } from '../../report/store';
 import { VisualFrame } from './VisualFrame';
@@ -13,7 +15,17 @@ export function Canvas() {
   const selectedId = useReportStore((s) => s.selectedVisualId);
   const select = useReportStore((s) => s.select);
   const setLayouts = useReportStore((s) => s.setLayouts);
+  const reading = useUiStore((s) => s.reportMode === 'read');
   const { width, containerRef, mounted } = useContainerWidth();
+  // Perubahan tata letak dari geser/ubah ukuran dicatat di riwayat undo; pemadatan otomatis oleh
+  // grid (mis. sesudah laporan dimuat atau visual dihapus) tidak dicatat sebagai langkah sendiri.
+  const interactingUntil = useRef(0);
+  const begin = () => {
+    interactingUntil.current = Number.POSITIVE_INFINITY;
+  };
+  const end = () => {
+    interactingUntil.current = Date.now() + 400;
+  };
 
   const layout: Layout = useMemo(
     () => page.visuals.map((v) => ({ i: v.id, x: v.layout.x, y: v.layout.y, w: v.layout.w, h: v.layout.h, minW: 2, minH: 3 })),
@@ -40,10 +52,18 @@ export function Canvas() {
           width={width}
           layout={layout}
           gridConfig={{ cols: GRID_COLS, rowHeight: ROW_HEIGHT, margin: [12, 12], containerPadding: [16, 16] }}
-          dragConfig={{ enabled: true, handle: '.visual-drag-handle', cancel: '.no-drag' }}
-          resizeConfig={{ enabled: true, handles: ['se'] }}
+          dragConfig={{ enabled: !reading, handle: '.visual-drag-handle', cancel: '.no-drag' }}
+          resizeConfig={{ enabled: !reading, handles: ['se'] }}
           compactor={verticalCompactor}
-          onLayoutChange={(next) => setLayouts(page.id, next.map((l) => ({ i: l.i, x: l.x, y: l.y, w: l.w, h: l.h })))}
+          onDragStart={begin}
+          onResizeStart={begin}
+          onDragStop={end}
+          onResizeStop={end}
+          onLayoutChange={(next) => {
+            const apply = () => setLayouts(page.id, next.map((l) => ({ i: l.i, x: l.x, y: l.y, w: l.w, h: l.h })));
+            if (Date.now() <= interactingUntil.current) apply();
+            else withoutHistory(apply);
+          }}
         >
           {page.visuals.map((v) => (
             <div key={v.id}>
