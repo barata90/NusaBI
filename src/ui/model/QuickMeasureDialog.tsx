@@ -119,7 +119,7 @@ export function QuickMeasureDialog({ onClose }: { onClose(): void }) {
       <div className="grid gap-4 md:grid-cols-[16rem_1fr]">
         <fieldset>
           <legend className="label">{t('gallery.kind')}</legend>
-          <div className="space-y-1" role="radiogroup">
+          <div className="space-y-1">
             {QUICK_KINDS.map((k) => (
               <label
                 key={k}

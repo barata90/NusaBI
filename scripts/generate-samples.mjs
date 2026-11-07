@@ -272,6 +272,7 @@ const report = {
           ['nama_bulan', 'VARCHAR', 'text'],
           ['akhir_pekan', 'BOOLEAN', 'boolean'],
           ['periode_kuartal', 'VARCHAR', 'text'],
+          ['tahun_bulan', 'VARCHAR', 'text'],
         ]),
         [
           ['tanggal', 'DATE', 'date'],
@@ -281,7 +282,10 @@ const report = {
           ['nama_bulan', 'VARCHAR', 'text'],
           ['akhir_pekan', 'BOOLEAN', 'boolean'],
         ],
-        [{ kind: 'addColumn', name: 'periode_kuartal', expression: '[tahun] & " " & [kuartal]', label: 'Periode kuartal (urut kronologis)' }],
+        [
+          { kind: 'addColumn', name: 'periode_kuartal', expression: '[tahun] & " " & [kuartal]', label: 'Periode kuartal (urut kronologis)' },
+          { kind: 'addColumn', name: 'tahun_bulan', expression: '[tahun] & "-" & IF([bulan] < 10, "0", "") & [bulan]', label: 'Tahun-bulan (urut kronologis)' },
+        ],
       ), 'tanggal'),
       tableMeta('produk', 'Produk', 'produk.csv', [
         ['id_produk', 'VARCHAR', 'text'],
@@ -384,6 +388,14 @@ const report = {
         'IF(ISBLANK([Total Penjualan]), BLANK(), DIVIDE([Total Penjualan] - [Penjualan Tahun Lalu], [Penjualan Tahun Lalu]))',
         { kind: 'percent', decimals: 1 },
       ),
+      measure(
+        'm_yoy_ytd',
+        'Pertumbuhan YTD',
+        'penjualan',
+        'DIVIDE([Penjualan YTD] - [Penjualan YTD Tahun Lalu], [Penjualan YTD Tahun Lalu])',
+        { kind: 'percent', decimals: 1 },
+        'YTD dibanding YTD periode yang sama tahun lalu.',
+      ),
       measure('m_ytd_ly', 'Penjualan YTD Tahun Lalu', 'penjualan', 'CALCULATE([Penjualan YTD], SAMEPERIODLASTYEAR(Kalender[tanggal]))', rupiah),
       measure(
         'm_ma3',
@@ -456,10 +468,10 @@ const report = {
           v('s_ti_tahun', 'slicer', 0, 0, 4, 4, { field: [col('kalender', 'tahun')] }, { slicerMode: 'dropdown' }),
           v('c_ytd', 'card', 4, 0, 5, 4, { values: [mea('m_ytd')] }),
           v('c_ly', 'card', 9, 0, 5, 4, { values: [mea('m_ytd_ly')] }),
-          v('c_yoy', 'card', 14, 0, 5, 4, { values: [mea('m_yoy')] }),
+          v('c_yoy', 'card', 14, 0, 5, 4, { values: [mea('m_yoy_ytd')] }),
           v('c_bulan', 'card', 19, 0, 5, 4, { values: [mea('m_bulan_terpilih')] }),
-          v('line_ytd', 'line', 0, 4, 14, 10, { axis: dateHierarchy('kalender', 'tanggal'), values: [mea('m_ytd'), mea('m_ytd_ly')] }, { showLegend: true, sort: 'axisAsc', maxCategories: 500 }),
-          v('col_ma', 'column', 14, 4, 10, 10, { axis: [col('kalender', 'tanggal', { datePart: 'month' })], values: [mea('m_total'), mea('m_ma3')] }, { stacking: 'clustered', showLegend: true, sort: 'axisAsc', maxCategories: 50 }),
+          v('line_ytd', 'line', 0, 4, 14, 10, { axis: [col('kalender', 'tahun_bulan')], values: [mea('m_ytd'), mea('m_ytd_ly')] }, { showLegend: true, sort: 'axisAsc', maxCategories: 500 }),
+          v('col_ma', 'column', 14, 4, 10, 10, { axis: [col('kalender', 'tahun_bulan')], values: [mea('m_total'), mea('m_ma3')] }, { stacking: 'clustered', showLegend: true, sort: 'axisAsc', maxCategories: 50 }),
           v('mx_yoy', 'matrix', 0, 14, 14, 10, { rows: [col('kalender', 'tahun'), col('kalender', 'bulan')], values: [mea('m_total'), mea('m_ly'), mea('m_yoy'), mea('m_ytd')] }, { totals: true }),
           v('tb_porsi', 'table', 14, 14, 10, 10, { columns: [col('produk', 'kategori')], values: [mea('m_total'), mea('m_porsi_visual')] }, { totals: true }),
         ],

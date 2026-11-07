@@ -68,7 +68,8 @@ describe('laporan contoh', () => {
     expect(got).toHaveLength(24 * 12);
   });
 
-  it('kolom terhitung periode_kuartal di tabel tanggal', () => {
+  it('kolom terhitung periode_kuartal dan tahun_bulan di tabel tanggal', () => {
+    expect(db.run(`SELECT COUNT(DISTINCT tahun_bulan), MIN(tahun_bulan), MAX(tahun_bulan) FROM tbl_kalender`).rows).toEqual([[24, '2023-01', '2024-12']]);
     const rows = db.run(`SELECT DISTINCT periode_kuartal FROM tbl_kalender ORDER BY 1`).rows.map((r) => r[0]);
     expect(rows).toEqual(['2023 K1', '2023 K2', '2023 K3', '2023 K4', '2024 K1', '2024 K2', '2024 K3', '2024 K4']);
     expect(db.run('SELECT COUNT(*) FROM tbl_kalender').rows[0]![0]).toBe(731);
@@ -195,7 +196,12 @@ describe('laporan contoh', () => {
     const sumYear = (y: number) => Number(db.run(`SELECT SUM(nilai_penjualan) FROM tbl_penjualan WHERE year(tanggal) = ${y}`).rows[0]![0]);
     expect(value('c_ytd')).toBe(sumYear(2024));
     expect(value('c_ly')).toBe(sumYear(2023));
+    // Kartu pertumbuhan memakai YTD vs YTD tahun lalu agar bermakna juga tanpa filter tahun.
     expect(value('c_yoy')).toBeCloseTo((sumYear(2024) - sumYear(2023)) / sumYear(2023), 12);
+    expect(db.run(builder.build(page.visuals.find((v) => v.id === 'c_yoy')!, [], undefined).plans.main!.sql).rows[0]![0]).toBeCloseTo(
+      (sumYear(2024) - sumYear(2023)) / sumYear(2023),
+      12,
+    );
     expect(value('c_bulan')).toBe('Beberapa bulan');
   });
 
