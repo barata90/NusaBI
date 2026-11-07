@@ -20,6 +20,7 @@ import {
   type FieldTarget,
 } from './filters';
 import { renderSet } from './dateSets';
+import { sortColumnFor, sortMapSql } from './sortBy';
 import type { ModelGraph } from './graph';
 import type { DataType, TableMeta } from './types';
 
@@ -475,12 +476,13 @@ export class QueryPlanner {
       body = `SELECT ${[...keySelect, ...measureSelect].join(', ')}\nFROM keys\n${joins.join('\n')}`;
     }
 
-    let sql = `${ctes.length ? `WITH ${ctes.join(',\n')}\n` : ''}SELECT * FROM (\n${body}\n) AS q`;
+    const order = this.orderAndLimit(req, keyColumns, measureColumns);
+    let sql = `${ctes.length ? `WITH ${ctes.join(',\n')}\n` : ''}SELECT q.* FROM (\n${body}\n) AS q${order.joins}`;
     // Visual tanpa kunci (card) selalu menampilkan satu baris, walaupun nilainya BLANK.
     if (!req.includeEmpty && measureColumns.length && visualKeys.length) {
-      sql += `\nWHERE ${measureColumns.map((c) => `${quoteIdent(c)} IS NOT NULL`).join(' OR ')}`;
+      sql += `\nWHERE ${measureColumns.map((c) => `q.${quoteIdent(c)} IS NOT NULL`).join(' OR ')}`;
     }
-    sql += this.orderAndLimit(req, keyColumns, measureColumns);
+    sql += order.tail;
     return { sql, keyColumns, measureColumns, keyTypes };
   }
 
@@ -535,8 +537,8 @@ export class QueryPlanner {
     );
     let sql = `SELECT DISTINCT ${select.join(', ')}\nFROM ${from}`;
     if (filters.length) sql += `\nWHERE ${filters.map((f) => f.render(resolver)).join('\n  AND ')}`;
-    sql = `SELECT * FROM (\n${sql}\n) AS q`;
-    return sql + this.orderAndLimit(req, keyColumns, []);
+    const order = this.orderAndLimit(req, keyColumns, []);
+    return `SELECT q.* FROM (\n${sql}\n) AS q${order.joins}${order.tail}`;
   }
 
   /** Mencari tabel dasar yang dapat mencapai seluruh tabel kunci (utamakan salah satu tabel kunci). */
@@ -550,20 +552,44 @@ export class QueryPlanner {
     throw new PlanError('noCommonTable', { tables: names.join(', ') });
   }
 
-  private orderAndLimit(req: PlanRequest, keyColumns: string[], measureColumns: string[]): string {
+  /**
+   * ORDER BY/LIMIT hasil akhir. Kunci yang kolomnya diurutkan menurut kolom lain (*sort by column*)
+   * diurutkan lewat LEFT JOIN ke peta urutan (nilai unik per kunci, sehingga baris tidak bertambah)
+   * lalu nilai kunci itu sendiri sebagai pemutus seri; kolom hasil tidak berubah.
+   */
+  private orderAndLimit(req: PlanRequest, keyColumns: string[], measureColumns: string[]): { joins: string; tail: string } {
+    const joins: string[] = [];
+    const sortKey = new Map<number, string>();
+    req.keys.forEach((k, i) => {
+      if (k.datePart) return;
+      const table = this.graph.table(k.tableId);
+      const sortColumn = sortColumnFor(table, k.column);
+      if (!table || !sortColumn) return;
+      joins.push(`\nLEFT JOIN (${sortMapSql(table.sqlName, k.column, sortColumn)}) AS o${i} ON q.${quoteIdent(keyColumns[i]!)} IS NOT DISTINCT FROM o${i}.v`);
+      sortKey.set(i, `o${i}.s`);
+    });
     const order: string[] = [];
+    const used = new Set<string>();
+    const keyOrder = (i: number, dir: 'ASC' | 'DESC') => {
+      const col = `q.${quoteIdent(keyColumns[i]!)}`;
+      if (used.has(col)) return;
+      used.add(col);
+      const s = sortKey.get(i);
+      if (s) order.push(`${s} ${dir} NULLS LAST`);
+      order.push(`${col} ${dir} NULLS LAST`);
+    };
     for (const s of req.sort ?? []) {
-      const col = s.kind === 'key' ? keyColumns[s.index] : measureColumns[s.index];
-      if (col) order.push(`${quoteIdent(col)} ${s.dir === 'desc' ? 'DESC' : 'ASC'} NULLS LAST`);
+      if (s.kind === 'key') {
+        if (keyColumns[s.index]) keyOrder(s.index, s.dir === 'desc' ? 'DESC' : 'ASC');
+      } else if (measureColumns[s.index]) {
+        order.push(`q.${quoteIdent(measureColumns[s.index]!)} ${s.dir === 'desc' ? 'DESC' : 'ASC'} NULLS LAST`);
+      }
     }
     // Urutan deterministik: tambahkan semua kunci sebagai pemutus seri.
-    for (const c of keyColumns) {
-      const clause = `${quoteIdent(c)} ASC NULLS LAST`;
-      if (!order.some((o) => o.startsWith(quoteIdent(c) + ' '))) order.push(clause);
-    }
-    let sql = order.length ? `\nORDER BY ${order.join(', ')}` : '';
-    if (req.limit != null) sql += `\nLIMIT ${Math.max(0, Math.floor(req.limit))}`;
-    if (req.offset) sql += ` OFFSET ${Math.max(0, Math.floor(req.offset))}`;
-    return sql;
+    keyColumns.forEach((_, i) => keyOrder(i, 'ASC'));
+    let tail = order.length ? `\nORDER BY ${order.join(', ')}` : '';
+    if (req.limit != null) tail += `\nLIMIT ${Math.max(0, Math.floor(req.limit))}`;
+    if (req.offset) tail += ` OFFSET ${Math.max(0, Math.floor(req.offset))}`;
+    return { joins: joins.join(''), tail };
   }
 }

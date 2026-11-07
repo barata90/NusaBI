@@ -7,7 +7,7 @@ import { buildGauge, type GaugeModel } from './gaugeData';
 import { matchGeo, suggestProperty, type GeoMatch } from './geo';
 import { buildHeatmap, type HeatmapModel } from './heatmapData';
 import { othersSelectionFor, othersSlice, type OthersSlice } from './othersData';
-import type { ResolvedField, VisualQueries } from './query';
+import { keyComparator, type ResolvedField, type VisualQueries } from './query';
 import { buildTreemap, type TreemapModel } from './treemapData';
 import { buildWaterfall, type WaterfallModel } from './waterfallData';
 
@@ -18,7 +18,6 @@ import { buildWaterfall, type WaterfallModel } from './waterfallData';
 
 type Results = Record<string, QueryResult>;
 
-const cmp = (a: Scalar, b: Scalar) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1);
 
 export interface WaterfallView {
   model: WaterfallModel;
@@ -132,10 +131,10 @@ export function pieView(visual: VisualConfig, queries: VisualQueries, results: R
       rows.reverse();
       break;
     case 'axisAsc':
-      rows.sort((a, b) => cmp(a[0] ?? null, b[0] ?? null));
+      rows.sort((a, b) => keyComparator(results, 0)(a[0] ?? null, b[0] ?? null));
       break;
     case 'axisDesc':
-      rows.sort((a, b) => cmp(b[0] ?? null, a[0] ?? null));
+      rows.sort((a, b) => keyComparator(results, 0)(b[0] ?? null, a[0] ?? null));
       break;
     default:
       break;
@@ -225,7 +224,7 @@ export function heatmapView(queries: VisualQueries, results: Results): HeatmapVi
       colKeys.push(r[1] ?? null);
     }
   }
-  colKeys.sort(cmp);
+  colKeys.sort(keyComparator(results, 1));
   return {
     model: buildHeatmap(rows, rowKeys, colKeys),
     row: queries.mainKeys[0]!,

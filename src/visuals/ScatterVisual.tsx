@@ -5,6 +5,7 @@ import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, ty
 import { EChart } from './EChart';
 import { formatCompact } from './format';
 import { seriesColor } from './theme';
+import { keyComparator } from './query';
 
 export function ScatterVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
   const { mainKeys, mainMeasures, limit = 2000 } = queries;
@@ -25,9 +26,8 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
       if (!groups.has(k)) groups.set(k, { legendValue: lv, rows: [] });
       groups.get(k)!.rows.push(r);
     }
-    const ordered = [...groups.values()].sort((a, b) =>
-      a.legendValue === null ? 1 : b.legendValue === null ? -1 : a.legendValue < b.legendValue ? -1 : 1,
-    );
+    const compare = keyComparator(results, 1);
+    const ordered = [...groups.values()].sort((a, b) => compare(a.legendValue, b.legendValue));
     const sizes = sizeField ? rows.map((r) => Math.abs((r[offset + 2] as number) ?? 0)) : [];
     const maxSize = Math.max(1, ...sizes);
     return { groups: ordered, truncated: results.main!.rows.length > limit, maxSize };

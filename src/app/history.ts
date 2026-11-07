@@ -34,6 +34,7 @@ interface TableUndo {
   dateTable?: { column: string };
   hidden?: boolean;
   hiddenColumns?: string[];
+  sortBy?: Record<string, string>;
 }
 
 export interface UndoState {
@@ -76,7 +77,7 @@ let restoring = false;
 let unsubscribe: (() => void) | null = null;
 
 function tableUndo(t: TableMeta): TableUndo {
-  return { name: t.name, steps: t.steps, dateTable: t.dateTable, hidden: t.hidden, hiddenColumns: t.hiddenColumns };
+  return { name: t.name, steps: t.steps, dateTable: t.dateTable, hidden: t.hidden, hiddenColumns: t.hiddenColumns, sortBy: t.sortBy };
 }
 
 export function captureUndoState(): UndoState {
@@ -131,7 +132,7 @@ export function describeChange(a: UndoState, b: UndoState): { kind: ChangeKind; 
     const ta = a.tables[id];
     if (!ta) continue;
     if (ta.steps !== tb.steps && json(ta.steps) !== json(tb.steps)) stepChanged.push(id);
-    else if (ta.name !== tb.name || json(ta.dateTable) !== json(tb.dateTable) || !!ta.hidden !== !!tb.hidden || json(ta.hiddenColumns) !== json(tb.hiddenColumns)) otherChanged.push(id);
+    else if (ta.name !== tb.name || json(ta.dateTable) !== json(tb.dateTable) || !!ta.hidden !== !!tb.hidden || json(ta.hiddenColumns) !== json(tb.hiddenColumns) || json(ta.sortBy) !== json(tb.sortBy)) otherChanged.push(id);
   }
   if (stepChanged.length) return { kind: 'transform', key: `transform:${stepChanged.sort().join(',')}` };
   if (otherChanged.length) return { kind: 'model', key: `model:${otherChanged.sort().join(',')}` };
@@ -289,10 +290,10 @@ async function restore(target: UndoState, pageId: string): Promise<void> {
     const tables = model.tables.map((t) => {
       const u = target.tables[t.id];
       if (!u) return t;
-      const next: TableMeta = { ...t, name: u.name, steps: u.steps, dateTable: u.dateTable, hidden: u.hidden, hiddenColumns: u.hiddenColumns };
-      for (const k of ['steps', 'dateTable', 'hidden', 'hiddenColumns'] as const) if (next[k] === undefined) delete next[k];
+      const next: TableMeta = { ...t, name: u.name, steps: u.steps, dateTable: u.dateTable, hidden: u.hidden, hiddenColumns: u.hiddenColumns, sortBy: u.sortBy };
+      for (const k of ['steps', 'dateTable', 'hidden', 'hiddenColumns', 'sortBy'] as const) if (next[k] === undefined) delete next[k];
       if (json(t.steps) !== json(u.steps)) rematerialize.push(t.id);
-      if (t.name !== u.name || json(t.dateTable) !== json(u.dateTable)) dataChanged = true;
+      if (t.name !== u.name || json(t.dateTable) !== json(u.dateTable) || json(t.sortBy) !== json(u.sortBy)) dataChanged = true;
       return next;
     });
     useModelStore.setState({

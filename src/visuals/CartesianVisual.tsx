@@ -5,6 +5,7 @@ import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, ty
 import { EChart } from './EChart';
 import { formatCompact } from './format';
 import { seriesColor } from './theme';
+import { keyComparator } from './query';
 
 const MAX_SERIES = 20;
 
@@ -51,7 +52,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
           legendValues.push(r[1]!);
         }
       }
-      legendValues.sort((a, b) => (a === null ? 1 : b === null ? -1 : a < b ? -1 : a > b ? 1 : 0));
+      legendValues.sort(keyComparator(results, 1));
       if (legendValues.length > MAX_SERIES) truncated = true;
       const shown = legendValues.slice(0, MAX_SERIES);
       const sIndex = new Map(shown.map((v, i) => [selectionKey([v]), i]));

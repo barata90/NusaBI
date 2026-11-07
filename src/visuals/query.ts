@@ -6,6 +6,8 @@ import type { DataType, DatePart, FormatSpec, ModelSnapshot } from '../model/typ
 import { columnTarget, effectiveDrill, hierarchyFields } from '../report/filterContext';
 import type { DrillState, FieldRef, ImplicitAgg, VisualConfig, WellId } from '../report/types';
 import type { QueryResult } from '../engine/result';
+import type { Scalar } from '../model/filters';
+import { orderComparator, sortColumnFor } from '../model/sortBy';
 import { fieldRefKey } from './conditionalFormat';
 import { OTHERS_COUNT_LIMIT, othersConfig, othersFetch, othersSelectionFor, type OthersInfo } from './othersData';
 import { treemapLevels } from './treemapData';
@@ -54,6 +56,19 @@ export interface VisualQueries {
 
 /** Awalan nama query nilai dasar format kondisional. */
 export const CF_PLAN_PREFIX = 'cf:';
+
+/** Awalan query urutan nilai kunci (`order:{indeks kunci utama}`) untuk kolom yang diurutkan menurut kolom lain. */
+export const ORDER_PLAN_PREFIX = 'order:';
+
+/**
+ * Pembanding nilai kunci utama ke-`index` untuk pengurutan di klien (legenda, kolom heatmap,
+ * sumbu pai). Bila kolomnya diurutkan menurut kolom lain, urutan diambil dari query `order:{index}`;
+ * selain itu urutan nilai bawaan (naik, BLANK di akhir).
+ */
+export function keyComparator(results: Record<string, QueryResult | undefined>, index: number): (a: Scalar, b: Scalar) => number {
+  const res = results[`${ORDER_PLAN_PREFIX}${index}`];
+  return orderComparator(res ? res.rows.map((r) => r[0] ?? null) : undefined);
+}
 
 export class VisualQueryError extends Error {
   constructor(
@@ -421,6 +436,18 @@ export class VisualQueryBuilder {
         }
         break;
       }
+    }
+
+    // Kunci yang diurutkan di klien: urutan nilainya diambil dari engine bila kolomnya punya kolom pengurut.
+    const clientSorted: number[] = [];
+    if (['bar', 'column', 'line', 'area', 'scatter', 'heatmap'].includes(visual.type) && mainKeys.length > 1) clientSorted.push(1);
+    if (visual.type === 'pie' && others && (opts.sort === 'axisAsc' || opts.sort === 'axisDesc')) clientSorted.push(0);
+    for (const i of clientSorted) {
+      const key = mainKeys[i];
+      if (!key?.target || key.target.datePart) continue;
+      const table = this.model.tables.find((t) => t.id === key.target!.tableId);
+      if (!sortColumnFor(table, key.target.column)) continue;
+      plans[`${ORDER_PLAN_PREFIX}${i}`] = this.plan([key], [], filters, { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: 10_001 });
     }
 
     const basis = Object.keys(cfKeys).length ? this.cfBasisFields(visual, mainMeasures) : [];

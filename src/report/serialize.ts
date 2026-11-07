@@ -367,6 +367,10 @@ export function validateReport(raw: Json): ReportFile {
       arr(tt.hiddenColumns, `${p}.hiddenColumns`);
       (tt.hiddenColumns as Json[]).forEach((x, j) => str(x, `${p}.hiddenColumns[${j}]`));
     }
+    if (tt.sortBy !== undefined) {
+      obj(tt.sortBy, `${p}.sortBy`);
+      for (const [k, v] of Object.entries(tt.sortBy as Record<string, Json>)) str(v, `${p}.sortBy.${k}`);
+    }
     if (tt.rawColumns !== undefined) checkColumns(tt.rawColumns, `${p}.rawColumns`);
     if (tt.steps !== undefined) {
       arr(tt.steps, `${p}.steps`);

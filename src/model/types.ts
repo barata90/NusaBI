@@ -103,6 +103,11 @@ export interface TableMeta {
   hidden?: boolean;
   /** Nama kolom yang disembunyikan dari panel field laporan. */
   hiddenColumns?: string[];
+  /**
+   * Urutan kolom berdasarkan kolom lain (*sort by column*): nama kolom → nama kolom pengurut,
+   * mis. `{ nama_bulan: 'bulan' }`. Dicocokkan dengan nama (lihat src/model/sortBy.ts).
+   */
+  sortBy?: Record<string, string>;
 }
 
 /**

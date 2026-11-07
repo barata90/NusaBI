@@ -13,6 +13,7 @@ import { TransformEditor } from '../transform/TransformEditor';
 import { CalendarDialog } from './CalendarDialog';
 import { DataGrid, TYPE_ICON } from './DataGrid';
 import { DateTableDialog, describeDateTableProblem } from './DateTableDialog';
+import { SortByDialog } from './SortByDialog';
 import { TypeChangeDialog } from './TypeChangeDialog';
 
 export function DataView() {
@@ -127,6 +128,7 @@ function TableToolbar({
   const locale = useLocale();
   const [name, setName] = useState(table.name);
   const [markOpen, setMarkOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
   useEffect(() => setName(table.name), [table.name]);
   const tables = useModelStore((s) => s.tables);
   const sourceLabel =
@@ -163,6 +165,10 @@ function TableToolbar({
         <Icon name="calendar" size={15} /> {t('dateTable.mark')}
       </button>
       {markOpen && <DateTableDialog table={table} onClose={() => setMarkOpen(false)} />}
+      <button type="button" className="btn" onClick={() => setSortOpen(true)} data-testid="open-sort-by">
+        <Icon name="arrowDown" size={15} /> {t('sortBy.open')}
+      </button>
+      {sortOpen && <SortByDialog table={table} onClose={() => setSortOpen(false)} />}
       <button type="button" className="btn" onClick={onTransform} data-testid="open-transform">
         <Icon name="wand" size={15} /> {t('transform.open')}
       </button>

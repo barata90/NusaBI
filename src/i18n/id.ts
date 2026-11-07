@@ -257,6 +257,24 @@ export const id = {
   'format.percent': 'Persen',
   'format.text': 'Teks',
 
+  'sortBy.open': 'Urutkan menurut kolom',
+  'sortBy.title': 'Urutkan kolom menurut kolom lain',
+  'sortBy.desc':
+    'Nilai kolom diurutkan menurut kolom pengurut di visual, slicer, dan panel Filter, mis. nama bulan menurut nomor bulan. Setiap nilai kolom harus memiliki tepat satu nilai pengurut.',
+  'sortBy.column': 'Kolom',
+  'sortBy.by': 'Urutkan menurut',
+  'sortBy.self': '(nilai kolom itu sendiri)',
+  'sortBy.checking': 'Memeriksa nilai…',
+  'sortBy.ok': 'Setiap nilai {column} memiliki tepat satu nilai {by}.',
+  'sortBy.violation':
+    'Tidak dapat diurutkan: {n} nilai {column} memiliki lebih dari satu nilai {by} (contoh: {sample}). Pilih kolom pengurut yang bernilai tunggal untuk setiap nilai.',
+  'sortBy.apply': 'Terapkan',
+  'sortBy.current': 'Urutan yang berlaku',
+  'sortBy.none': 'Belum ada kolom yang diurutkan menurut kolom lain.',
+  'sortBy.item': '{column} menurut {by}',
+  'sortBy.missing': 'kolom tidak ada, urutan nilai sendiri dipakai',
+  'sortBy.remove': 'Hapus urutan kolom {column}',
+
   'measureError.unterminatedString': 'String belum ditutup dengan tanda kutip ganda.',
   'measureError.unterminatedBracket': 'Kurung siku [ belum ditutup.',
   'measureError.unterminatedQuotedName': "Nama tabel berkutip ' belum ditutup.",

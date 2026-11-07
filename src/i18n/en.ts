@@ -258,6 +258,24 @@ export const en: Dictionary = {
   'format.percent': 'Percent',
   'format.text': 'Text',
 
+  'sortBy.open': 'Sort by column',
+  'sortBy.title': 'Sort a column by another column',
+  'sortBy.desc':
+    'Column values are ordered by the sort column in visuals, slicers, and the Filters pane, e.g. month names by month number. Each value must have exactly one sort value.',
+  'sortBy.column': 'Column',
+  'sortBy.by': 'Sort by',
+  'sortBy.self': '(the column’s own values)',
+  'sortBy.checking': 'Checking values…',
+  'sortBy.ok': 'Each value of {column} has exactly one value of {by}.',
+  'sortBy.violation':
+    'Cannot sort: {n} values of {column} have more than one value of {by} (e.g. {sample}). Choose a sort column with a single value for each value.',
+  'sortBy.apply': 'Apply',
+  'sortBy.current': 'Current sort orders',
+  'sortBy.none': 'No column is sorted by another column yet.',
+  'sortBy.item': '{column} by {by}',
+  'sortBy.missing': 'column missing, own values are used',
+  'sortBy.remove': 'Remove sort order of {column}',
+
   'measureError.unterminatedString': 'A string is missing its closing double quote.',
   'measureError.unterminatedBracket': 'A [ bracket is not closed.',
   'measureError.unterminatedQuotedName': "A quoted table name ' is not closed.",

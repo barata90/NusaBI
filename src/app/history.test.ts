@@ -175,6 +175,19 @@ describe('undo/redo per jenis perubahan', () => {
     expect(model().tables.find((t) => t.id === 'penjualan')!.hiddenColumns).toBeUndefined();
     expect(model().measures.find((m) => m.id === 'm_rows')!.hidden).toBeUndefined();
   });
+
+  it('urutan kolom menurut kolom lain (sort by column)', async () => {
+    model().setSortBy('produk', 'nama', 'id_produk');
+    step();
+    expect(kinds()).toEqual(['model']);
+    expect(model().tables.find((t) => t.id === 'produk')!.sortBy).toEqual({ nama: 'id_produk' });
+    await undo();
+    expect(model().tables.find((t) => t.id === 'produk')!.sortBy).toBeUndefined();
+    await redo();
+    expect(model().tables.find((t) => t.id === 'produk')!.sortBy).toEqual({ nama: 'id_produk' });
+    model().setSortBy('produk', 'nama', null);
+    expect(model().tables.find((t) => t.id === 'produk')!.sortBy).toBeUndefined();
+  });
 });
 
 describe('batas riwayat', () => {
