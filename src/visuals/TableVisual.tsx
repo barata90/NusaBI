@@ -1,7 +1,9 @@
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { SortSpec } from '../model/planner';
 import { isNumericType } from '../model/types';
+import { tableCf } from './cfData';
+import { renderCf } from './CfDecor';
 import { selectionKey, type VisualBodyProps } from './common';
 import type { ResolvedField } from './query';
 
@@ -28,6 +30,7 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
   const rows = results.main!.rows.slice(0, limit);
   const truncated = results.main!.rows.length > limit;
   const total = results.total?.rows[0];
+  const cf = useMemo(() => tableCf(visual, queries, results, env.mode, limit), [visual, queries, results, env.mode, limit]);
   const parentRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -89,16 +92,21 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
                   onClick={(e) => keys.length && onPoint(keys.map((f, i) => ({ field: f, value: keyValues[i]! })), e.ctrlKey || e.metaKey)}
                 >
                   {columns.map((c) => {
-                    const v = c.kind === 'key' ? row[c.index]! : row[keys.length + c.index]!;
+                    const col = c.kind === 'key' ? c.index : keys.length + c.index;
+                    const v = row[col]!;
                     const text = c.kind === 'key' ? env.keyText(c.field, v) : env.valueText(c.field, v);
+                    const fmt = cf ? renderCf(cf.cell(vr.index, col), cf.runtime.fields, env) : null;
+                    const right = alignRight(c.field);
                     return (
                       <div
                         role="cell"
                         key={`${c.kind}${c.index}`}
-                        className={`truncate px-2 leading-[30px] text-[var(--text-primary)] ${alignRight(c.field) ? 'text-right tabular-nums' : ''}`}
-                        title={text}
+                        className={`relative truncate px-2 leading-[30px] text-[var(--text-primary)] ${right ? 'text-right tabular-nums' : ''}`}
+                        title={fmt?.labels.length ? `${text} (${fmt.labels.join('; ')})` : text}
+                        style={fmt?.style}
+                        {...fmt?.data}
                       >
-                        {text}
+                        {fmt ? fmt.inner(text, right ? 'right' : 'left') : text}
                       </div>
                     );
                   })}
@@ -110,11 +118,23 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
       </div>
       {total && (
         <div role="row" className="grid border-t-2 border-[var(--border-strong)] bg-[var(--surface)] font-semibold" style={{ gridTemplateColumns: template }}>
-          {columns.map((c, i) => (
-            <div role="cell" key={`${c.kind}${c.index}`} className={`truncate px-2 py-1.5 ${alignRight(c.field) ? 'text-right tabular-nums' : ''}`}>
-              {c.kind === 'measure' ? env.valueText(c.field, total[c.index] ?? null) : i === 0 ? env.t('table.total') : ''}
-            </div>
-          ))}
+          {columns.map((c, i) => {
+            const text = c.kind === 'measure' ? env.valueText(c.field, total[c.index] ?? null) : i === 0 ? env.t('table.total') : '';
+            const fmt = cf && c.kind === 'measure' ? renderCf(cf.total(keys.length + c.index), cf.runtime.fields, env) : null;
+            const right = alignRight(c.field);
+            return (
+              <div
+                role="cell"
+                key={`${c.kind}${c.index}`}
+                className={`relative truncate px-2 py-1.5 ${right ? 'text-right tabular-nums' : ''}`}
+                title={fmt?.labels.length ? `${text} (${fmt.labels.join('; ')})` : undefined}
+                style={fmt?.style}
+                {...fmt?.data}
+              >
+                {fmt ? fmt.inner(text, right ? 'right' : 'left') : text}
+              </div>
+            );
+          })}
         </div>
       )}
       {truncated && <p className="px-2 py-1 text-xs text-[var(--text-muted)]">{env.t('visual.rowsTruncated', { n: limit })}</p>}

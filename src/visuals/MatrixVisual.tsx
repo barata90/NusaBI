@@ -1,14 +1,9 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { Scalar } from '../model/filters';
+import { matrixCf, type MatrixCellRef } from './cfData';
+import { renderCf } from './CfDecor';
 import { selectionKey, type VisualBodyProps } from './common';
-
-const MAX_COL_COMBOS = 50;
-
-interface Node {
-  prefix: Scalar[];
-  key: string;
-  level: number;
-}
+import { buildMatrixData, MAX_COL_COMBOS, type MatrixNode } from './matrixData';
 
 /**
  * Matriks/pivot: baris bertingkat dengan subtotal per level, kolom dari kombinasi nilai,
@@ -23,55 +18,10 @@ export function MatrixVisual({ visual, queries, results, env, selectedKeys, onPo
   const showTotals = visual.options.totals !== false;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
 
-  const data = useMemo(() => {
-    const combos: Scalar[][] = m ? (results.colKeys?.rows ?? []).slice(0, MAX_COL_COMBOS).map((r) => r.slice(0, m)) : [[]];
-    const combosTruncated = m > 0 && (results.colKeys?.rows.length ?? 0) > MAX_COL_COMBOS;
-    const cells: Array<Map<string, Map<string, Scalar[]>>> = [];
-    const levelNodes: Node[][] = [];
-    let truncated = false;
-    for (let p = 1; p <= n; p++) {
-      const res = results[`r${p}`];
-      const map = new Map<string, Map<string, Scalar[]>>();
-      const nodes: Node[] = [];
-      if (res) {
-        if (res.rows.length > (queries.limit ?? 20000)) truncated = true;
-        for (const r of res.rows) {
-          const prefix = r.slice(0, p);
-          const pk = selectionKey(prefix);
-          if (!map.has(pk)) {
-            map.set(pk, new Map());
-            nodes.push({ prefix, key: pk, level: p });
-          }
-          map.get(pk)!.set(selectionKey(r.slice(p, p + m)), r.slice(p + m));
-        }
-      }
-      cells[p] = map;
-      levelNodes[p] = nodes;
-    }
-    const rowTotals: Array<Map<string, Scalar[]>> = [];
-    for (let p = 1; p <= n; p++) {
-      const res = results[`r${p}t`];
-      const map = new Map<string, Scalar[]>();
-      res?.rows.forEach((r) => map.set(selectionKey(r.slice(0, p)), r.slice(p)));
-      rowTotals[p] = map;
-    }
-    const colTotals = new Map<string, Scalar[]>();
-    results.c?.rows.forEach((r) => colTotals.set(selectionKey(r.slice(0, m)), r.slice(m)));
-    const grand = results.g?.rows[0] ?? null;
-    // Anak per node: node level p+1 yang prefiksnya diawali prefiks node.
-    const children = new Map<string, Node[]>();
-    children.set('root', levelNodes[1] ?? []);
-    for (let p = 1; p < n; p++) {
-      for (const child of levelNodes[p + 1] ?? []) {
-        const parentKey = selectionKey(child.prefix.slice(0, p));
-        if (!children.has(parentKey)) children.set(parentKey, []);
-        children.get(parentKey)!.push(child);
-      }
-    }
-    return { combos, combosTruncated, cells, rowTotals, colTotals, grand, children, truncated };
-  }, [results, n, m, queries.limit]);
+  const data = useMemo(() => buildMatrixData(results, n, m, queries.limit ?? 20000), [results, n, m, queries.limit]);
+  const cf = useMemo(() => matrixCf(visual, queries, results, data, env.mode), [visual, queries, results, data, env.mode]);
 
-  const visibleRows: Node[] = [];
+  const visibleRows: MatrixNode[] = [];
   const walk = (parentKey: string) => {
     for (const node of data.children.get(parentKey) ?? []) {
       visibleRows.push(node);
@@ -92,6 +42,15 @@ export function MatrixVisual({ visual, queries, results, env, selectedKeys, onPo
   const measureHeader = measures.length > 1 || m === 0;
   const showTotalCol = m > 0 && showTotals;
   const valueCell = (vals: Scalar[] | undefined, mi: number) => env.valueText(measures[mi]!, vals?.[mi] ?? null);
+  /** Sel nilai berformat kondisional: atribut td (gaya, judul, data) dan isinya. */
+  const cfCell = (ref: MatrixCellRef, mi: number, text: string): { props: Record<string, unknown>; content: ReactNode } => {
+    const fmt = cf ? renderCf(cf.cell(ref, mi), cf.runtime.fields, env) : null;
+    if (!fmt) return { props: {}, content: text };
+    return {
+      props: { style: fmt.style, title: fmt.labels.length ? `${text} (${fmt.labels.join('; ')})` : undefined, ...fmt.data },
+      content: fmt.inner(text, 'right'),
+    };
+  };
   const comboLabel = (combo: Scalar[]) => combo.map((v, i) => env.keyText(colFields[i]!, v)).join(' · ');
   const rowHeaderLabel = rowFields.map((f) => env.fieldLabel(f)).join(' / ');
 
@@ -169,10 +128,12 @@ export function MatrixVisual({ visual, queries, results, env, selectedKeys, onPo
                     measures.map((_, mi) => {
                       const keyVals = [...node.prefix, ...combo];
                       const sel = !hasSelection || selectedKeys!.has(selectionKey(keyVals));
+                      const fc = cfCell({ level: node.level, prefix: node.prefix, combo, grand: false }, mi, valueCell(cellMap?.get(selectionKey(combo)), mi));
                       return (
                         <td
                           key={`${selectionKey(combo)}-${mi}`}
-                          className={`cursor-default px-2 py-1 text-right tabular-nums text-[var(--text-primary)] ${sel ? '' : 'opacity-40'}`}
+                          {...fc.props}
+                          className={`relative cursor-default px-2 py-1 text-right tabular-nums text-[var(--text-primary)] ${sel ? '' : 'opacity-40'}`}
                           onClick={(e) =>
                             onPoint(
                               [
@@ -183,17 +144,20 @@ export function MatrixVisual({ visual, queries, results, env, selectedKeys, onPo
                             )
                           }
                         >
-                          {valueCell(cellMap?.get(selectionKey(combo)), mi)}
+                          {fc.content}
                         </td>
                       );
                     }),
                   )}
                   {showTotalCol &&
-                    measures.map((_, mi) => (
-                      <td key={`t-${mi}`} className="px-2 py-1 text-right font-semibold tabular-nums">
-                        {valueCell(data.rowTotals[node.level]!.get(node.key), mi)}
-                      </td>
-                    ))}
+                    measures.map((_, mi) => {
+                      const fc = cfCell({ level: node.level, prefix: node.prefix, combo: null, grand: false }, mi, valueCell(data.rowTotals[node.level]!.get(node.key), mi));
+                      return (
+                        <td key={`t-${mi}`} {...fc.props} className="relative px-2 py-1 text-right font-semibold tabular-nums">
+                          {fc.content}
+                        </td>
+                      );
+                    })}
                 </tr>
               );
             })}
@@ -205,18 +169,24 @@ export function MatrixVisual({ visual, queries, results, env, selectedKeys, onPo
                   {env.t('table.total')}
                 </th>
                 {data.combos.map((combo) =>
-                  measures.map((_, mi) => (
-                    <td key={`${selectionKey(combo)}-${mi}`} className="px-2 py-1.5 text-right tabular-nums">
-                      {valueCell(m ? data.colTotals.get(selectionKey(combo)) : data.grand!, mi)}
-                    </td>
-                  )),
+                  measures.map((_, mi) => {
+                    const fc = cfCell({ level: 0, prefix: [], combo, grand: true }, mi, valueCell(m ? data.colTotals.get(selectionKey(combo)) : data.grand!, mi));
+                    return (
+                      <td key={`${selectionKey(combo)}-${mi}`} {...fc.props} className="relative px-2 py-1.5 text-right tabular-nums">
+                        {fc.content}
+                      </td>
+                    );
+                  }),
                 )}
                 {showTotalCol &&
-                  measures.map((_, mi) => (
-                    <td key={`g-${mi}`} className="px-2 py-1.5 text-right tabular-nums">
-                      {valueCell(data.grand!, mi)}
-                    </td>
-                  ))}
+                  measures.map((_, mi) => {
+                    const fc = cfCell({ level: 0, prefix: [], combo: null, grand: true }, mi, valueCell(data.grand!, mi));
+                    return (
+                      <td key={`g-${mi}`} {...fc.props} className="relative px-2 py-1.5 text-right tabular-nums">
+                        {fc.content}
+                      </td>
+                    );
+                  })}
               </tr>
             </tfoot>
           )}
