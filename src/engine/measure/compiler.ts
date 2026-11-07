@@ -106,6 +106,11 @@ export interface DynamicFilter {
   /** true untuk himpunan tanggal (nilai dibandingkan sebagai DATE, BLANK diabaikan). */
   isDate: boolean;
   set: SetExpr;
+  /**
+   * CALCULATETABLE sebagai filter: lapisan yang diterapkan pada konteks luar sebelum nilai yang
+   * terlihat dihitung (filter CALCULATETABLE mengubah konteks evaluasi tabelnya).
+   */
+  baseLayers?: ContextLayer[];
   signature: string;
 }
 
@@ -304,6 +309,7 @@ export const FUNCTION_SIGNATURES: Record<string, string> = {
   COUNTX: 'COUNTX(Tabel, ekspresi)',
   RELATED: 'RELATED(Dimensi[Kolom])',
   CALCULATE: 'CALCULATE(ekspresi, filter1, filter2, …)',
+  CALCULATETABLE: 'CALCULATETABLE(Tabel, filter1, filter2, …)',
   ALL: 'ALL(Tabel | Tabel[Kolom], …)',
   REMOVEFILTERS: 'REMOVEFILTERS(Tabel | Tabel[Kolom], …)',
   KEEPFILTERS: 'KEEPFILTERS(Tabel[Kolom] = nilai)',
@@ -1126,6 +1132,10 @@ export class MeasureCompiler {
       throw new MeasureError('tableFunctionAsValue', node.nameSpan, { name });
     }
 
+    if (name === 'CALCULATETABLE') {
+      throw new MeasureError('tableExpressionAsValue', node.nameSpan, { name });
+    }
+
     if (TABLE_ONLY_FUNCTIONS.has(name)) {
       throw new MeasureError('invalidFilterArgument', node.nameSpan, { name });
     }
@@ -1140,6 +1150,10 @@ export class MeasureCompiler {
   /** COUNTROWS atas tabel, FILTER, ALL, VALUES/DISTINCT, atau fungsi tabel tanggal. */
   private countRows(argIn: Node, node: NodeOf<'call'>, envIn: Env): Frag {
     const { node: arg, env } = this.derefTable(argIn, envIn);
+    if (arg.type === 'call' && arg.name === 'CALCULATETABLE') {
+      const { inner } = this.calculateTableLayer(arg, env);
+      return this.countRows(arg.args[0]!, node, inner);
+    }
     if (arg.type === 'call' && (arg.name === 'VALUES' || arg.name === 'DISTINCT')) {
       this.arity(arg, 1, 1);
       const { table, column, type } = this.columnArg(arg, 0);
@@ -1166,6 +1180,13 @@ export class MeasureCompiler {
     const { node: arg, env } = this.derefTable(argIn, envIn);
     if (env.mode !== 'scalar') throw new Error('iterator di luar konteks skalar');
     if (arg.type === 'table') return { tableId: this.resolveTable(arg.table, arg.span).id };
+    if (arg.type === 'call' && arg.name === 'CALCULATETABLE') {
+      // Tabel dievaluasi di konteks yang diubah filter CALCULATETABLE; ekspresi baris iterator
+      // hanya membaca kolom baris, sehingga hasilnya sama dengan CALCULATE di luar agregasi.
+      const { inner } = this.calculateTableLayer(arg, env);
+      const source = this.iterTable(arg.args[0]!, fnName, inner);
+      return { ...source, layers: source.layers ?? (inner.mode === 'scalar' ? inner.layers : undefined) };
+    }
     if (arg.type === 'call' && (arg.name === 'ALL' || arg.name === 'REMOVEFILTERS') && arg.args.length === 1 && arg.args[0]!.type === 'table') {
       const table = this.resolveTable(arg.args[0]!.table, arg.args[0]!.span);
       const layer = this.newLayer();
@@ -1377,12 +1398,46 @@ export class MeasureCompiler {
   }
 
   /** Menambah filter dinamis ke lapisan beserta penghapusan filter yang menyertainya. */
-  private addDynamic(layer: ContextLayer, target: { col: ColRef }, set: SetExpr, implicitRemoval = true, isDate = true): void {
+  private addDynamic(layer: ContextLayer, target: { col: ColRef }, set: SetExpr, implicitRemoval = true, isDate = true, baseLayers?: ContextLayer[]): void {
     if (implicitRemoval && isDate && this.isDateTableColumn(target.col)) {
       layer.removals.push({ kind: 'table', tableId: target.col.tableId });
     }
-    const signature = JSON.stringify([target.col.tableId, target.col.column, isDate, setSignature(set)]);
-    (layer.dynamics ??= []).push({ col: target.col, isDate, set, signature });
+    const base = baseLayers?.length ? baseLayers : undefined;
+    const signature = JSON.stringify([target.col.tableId, target.col.column, isDate, setSignature(set), ...(base ? [layersSignature(base)] : [])]);
+    (layer.dynamics ??= []).push({ col: target.col, isDate, set, signature, ...(base ? { baseLayers: base } : {}) });
+  }
+
+  /** Lapisan filter CALCULATETABLE (argumen filter dievaluasi di konteks luar, seperti CALCULATE). */
+  private calculateTableLayer(node: NodeOf<'call'>, env: Env): { layer: ContextLayer; inner: Env } {
+    if (env.mode !== 'scalar') throw new MeasureError('aggregateInRowContext', node.nameSpan, { name: node.name });
+    this.arity(node, 1, Infinity);
+    const layer = this.newLayer();
+    for (const arg of node.args.slice(1)) this.filterArgument(arg, layer, env);
+    return { layer, inner: { ...env, layers: [...env.layers, layer] } };
+  }
+
+  /**
+   * CALCULATETABLE sebagai argumen filter CALCULATE. Didukung bila tabelnya berupa nilai satu kolom
+   * yang dapat dinyatakan sebagai himpunan: VALUES/DISTINCT dan fungsi tabel tanggal (boleh bertingkat
+   * dengan CALCULATETABLE lain). Himpunan dihitung di konteks luar yang diubah filter CALCULATETABLE.
+   */
+  private calculateTableFilter(node: NodeOf<'call'>, layer: ContextLayer, env: Env, base: ContextLayer[] = []): void {
+    const { layer: sub, inner } = this.calculateTableLayer(node, env);
+    const { node: table, env: tableEnv } = this.derefTable(node.args[0]!, inner);
+    const layers = [...base, sub];
+    if (table.type === 'call' && table.name === 'CALCULATETABLE') return this.calculateTableFilter(table, layer, tableEnv, layers);
+    if (table.type === 'call' && (table.name === 'VALUES' || table.name === 'DISTINCT')) {
+      this.arity(table, 1, 1);
+      const { table: t, column } = this.columnArg(table, 0);
+      this.addDynamic(layer, { col: { tableId: t.id, column } }, { kind: 'visible' }, false, false, layers);
+      return;
+    }
+    if (table.type === 'call' && TIME_TABLE_FUNCTIONS.has(table.name)) {
+      const dates = this.timeTable(table, tableEnv);
+      this.addDynamic(layer, dates, dates.set, true, true, layers);
+      return;
+    }
+    throw new MeasureError('calculateTableFilterUnsupported', node.span, { table: table.type === 'call' ? `${table.name}(…)` : table.type === 'table' ? table.table : '…' });
   }
 
   /** Menerjemahkan argumen filter CALCULATE ke lapisan konteks. */
@@ -1401,6 +1456,10 @@ export class MeasureCompiler {
         return;
       }
       layer.removals.push({ kind: 'columns', cols: this.sameTableColumns(arg) });
+      return;
+    }
+    if (arg.type === 'call' && arg.name === 'CALCULATETABLE') {
+      this.calculateTableFilter(arg, layer, env);
       return;
     }
     if (arg.type === 'call' && arg.name === 'USERELATIONSHIP') {
@@ -1458,7 +1517,7 @@ export class MeasureCompiler {
         this.filterArgument(inner, layer, env);
         return;
       }
-      if (inner.type === 'call' && (TIME_TABLE_FUNCTIONS.has(inner.name) || TABLE_ONLY_FUNCTIONS.has(inner.name) || inner.name === 'VALUES')) {
+      if (inner.type === 'call' && (TIME_TABLE_FUNCTIONS.has(inner.name) || TABLE_ONLY_FUNCTIONS.has(inner.name) || inner.name === 'VALUES' || inner.name === 'CALCULATETABLE')) {
         throw new MeasureError('invalidFilterArgument', inner.span, { name: `KEEPFILTERS(${inner.name})` });
       }
       layer.filters.push(this.booleanFilter(inner, true, env));

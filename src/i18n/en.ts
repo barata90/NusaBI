@@ -337,6 +337,10 @@ export const en: Dictionary = {
     'There is no relationship between {a} and {b}. USERELATIONSHIP needs the two columns of an existing (active or inactive) relationship.',
   'measureError.useRelationshipAmbiguous':
     'USERELATIONSHIP creates more than one filter path from {home} to {table}, so the result is ambiguous. Deactivate or remove one relationship on that path.',
+  'measureError.tableExpressionAsValue':
+    '{name} returns a table. Use it inside COUNTROWS, an iterator (SUMX, AVERAGEX, …), or as a CALCULATE filter.',
+  'measureError.calculateTableFilterUnsupported':
+    'CALCULATETABLE over {table} cannot be used as a CALCULATE filter yet. As a filter, use CALCULATETABLE(VALUES(Table[Column]), …) or a date table function, or write the filters directly in CALCULATE.',
   'measureError.multipleValues':
     'VALUES returned more than one value where a single value is expected. Use SELECTEDVALUE or an aggregation.',
 

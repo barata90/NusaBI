@@ -273,11 +273,11 @@ export class QueryPlanner {
         render: spec.predicate.render,
         signature: spec.signature,
       }));
-      const dyns: CtxDyn[] = (layer.dynamics ?? []).map((spec) => ({
-        spec,
-        base: pre,
-        signature: JSON.stringify([spec.signature, this.stateSignature(pre)]),
-      }));
+      const dyns: CtxDyn[] = (layer.dynamics ?? []).map((spec) => {
+        // CALCULATETABLE sebagai filter: himpunan dihitung di konteks luar yang diubah filternya.
+        const base = spec.baseLayers ? this.applyLayers(pre, spec.baseLayers, outer) : pre;
+        return { spec, base, signature: JSON.stringify([spec.signature, this.stateSignature(base)]) };
+      });
       s = { keys: s.keys, filters: [...s.filters, ...added], dyns: [...s.dyns, ...dyns] };
     }
     return s;

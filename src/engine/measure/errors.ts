@@ -59,7 +59,9 @@ export type MeasureErrorCode =
   | 'varTableContext'
   | 'varNotTable'
   | 'useRelationshipNotFound'
-  | 'useRelationshipAmbiguous';
+  | 'useRelationshipAmbiguous'
+  | 'tableExpressionAsValue'
+  | 'calculateTableFilterUnsupported';
 
 export class MeasureError extends Error {
   readonly code: MeasureErrorCode;

@@ -98,7 +98,20 @@ Dalam satu CALCULATE, semua argumen filter dievaluasi di konteks di luar CALCULA
 | `COUNTROWS(FILTER(T, kondisi))`, `COUNTROWS(ALL(T))` | Jumlah baris yang lolos kondisi / tanpa filter pada `T`. |
 | `ISBLANK(x)` | TRUE bila `x` BLANK, termasuk hasil measure. |
 
-Iterator (`SUMX`, `AVERAGEX`, `MINX`, `MAXX`, `COUNTX`) menerima `T`, `ALL(T)`, `FILTER(T, kondisi)`, dan `FILTER` bertingkat sebagai argumen tabel.
+Iterator (`SUMX`, `AVERAGEX`, `MINX`, `MAXX`, `COUNTX`) menerima `T`, `ALL(T)`, `FILTER(T, kondisi)`, `FILTER` bertingkat, dan `CALCULATETABLE(…)` sebagai argumen tabel.
+
+### CALCULATETABLE
+
+`CALCULATETABLE(tabel, filter1, filter2, …)` mengevaluasi tabel di konteks yang diubah filternya; argumen filter sama dengan CALCULATE dan dievaluasi di konteks luar.
+
+| Pemakaian | Contoh | Hasil |
+|---|---|---|
+| Argumen COUNTROWS atau iterator | `COUNTROWS(CALCULATETABLE(Penjualan, Produk[kategori] = "Elektronik"))`, `SUMX(CALCULATETABLE(FILTER(Penjualan, Penjualan[jumlah] >= 2), ALL(Produk)), Penjualan[nilai])` | Sama dengan CALCULATE di luar agregasinya. |
+| `COUNTROWS(CALCULATETABLE(VALUES(T[c]), …))` | `COUNTROWS(CALCULATETABLE(VALUES(Penjualan[id_produk]), Toko[kota] = "Medan"))` | Jumlah nilai unik di konteks yang diubah. |
+| Filter CALCULATE berupa `VALUES`/`DISTINCT` atau fungsi tabel tanggal | `CALCULATE([Total], ALL(Produk), CALCULATETABLE(VALUES(Produk[kategori]), Produk[kategori] <> "Fashion"))`, `CALCULATE([Total], CALCULATETABLE(DATESYTD(Kalender[tanggal]), Kalender[bulan] = 6))` | Nilai kolom (atau himpunan tanggal) dihitung di konteks luar yang diubah filter CALCULATETABLE, lalu menjadi filter. |
+| Variabel | `VAR t = CALCULATETABLE(Penjualan, …) RETURN COUNTROWS(t)` | Lihat bagian Variabel. |
+
+CALCULATETABLE atas tabel utuh sebagai filter CALCULATE (mis. `CALCULATE([Total], CALCULATETABLE(Penjualan, …))`) belum didukung dan menghasilkan galat `calculateTableFilterUnsupported`; tulis filternya langsung di CALCULATE. Sebagai nilai, CALCULATETABLE menghasilkan galat `tableExpressionAsValue`.
 
 ## Relasi nonaktif dan USERELATIONSHIP
 
@@ -253,7 +266,8 @@ Baris visual yang semua measure-nya BLANK disembunyikan, sama dengan Power BI. K
 - Variabel yang nilainya bergantung pada konteks filter (mis. `VAR m = MAX(Produk[harga])`) belum dapat dibaca di dalam ekspresi baris (kondisi FILTER, filter boolean CALCULATE, iterator); DAX mengizinkannya. Penggunaan ini menghasilkan galat `varInRowContext`. Untuk "tanggal sampai batas", gunakan `DATESBETWEEN(Kalender[tanggal], BLANK(), Akhir)`.
 - Variabel tabel hanya dapat dipakai di konteks filter yang sama dengan definisinya; DAX tetap memakai isi tabel dari konteks definisi walaupun dipakai di dalam CALCULATE lain. Penggunaan di konteks berbeda menghasilkan galat `varTableContext`, bukan angka yang berbeda.
 - USERELATIONSHIP yang menimbulkan jalur filter ganda dari tabel agregasi ditolak dengan galat; DAX menyelesaikan sebagian kasus ini dengan aturan prioritas jalur. CROSSFILTER belum didukung.
-- Belum didukung: CALCULATETABLE dan CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
+- CALCULATETABLE atas tabel utuh (bukan `VALUES`/`DISTINCT` atau fungsi tabel tanggal) belum dapat dipakai sebagai filter CALCULATE.
+- Belum didukung: CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
 
 ## Contoh
 

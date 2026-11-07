@@ -268,6 +268,10 @@ Kolom pengurut disimpan sebagai metadata tabel (`TableMeta.sortBy`) dan diterapk
 
 Lapisan CALCULATE mencatat id relasi yang diaktifkan (`useRelationships`). Untuk setiap atom, relasi efektif dihitung dari lapisan luar ke dalam (`effectiveRelationships`), lalu *planner* memakai *planner* turunan dengan `ModelGraph` atas relasi efektif itu untuk seluruh perhitungan atom tersebut: penerapan lapisan (perluasan tabel), pembatasan konteks pada tabel yang terjangkau, `JOIN` dari tabel rumah, dan relasi himpunan tanggal. Grup atom dibedakan menurut kunci himpunan relasi, sehingga measure yang memakai relasi aktif dan relasi yang diaktifkan dapat berada di satu visual dan digabung per baris kunci seperti biasa. Kompilator memeriksa bahwa jalur dari tabel rumah tetap unik pada graf efektif; bila tidak, galat dilaporkan (lewat measure yang dirujuk pun tetap dengan kode aslinya). Alternatif menulis ulang relasi model secara global selama query ditolak karena satu query visual dapat memuat measure dengan relasi berbeda.
 
+## 52. CALCULATETABLE: lapisan pada tabel, atau lapisan dasar himpunan dinamis
+
+Sebagai argumen tabel, filter CALCULATETABLE menjadi lapisan tambahan pada atom iterator/COUNTROWS, persis seperti CALCULATE yang membungkus agregasinya. Sebagai filter CALCULATE, isi tabel (nilai satu kolom atau himpunan tanggal) dihitung di konteks luar yang sudah diubah filter CALCULATETABLE: filter dinamis mendapat `baseLayers`, dan *planner* menerapkan lapisan itu pada konteks luar sebelum membentuk relasi nilai yang terlihat. Dengan begitu `ALL`, filter boolean yang menimpa, dan fungsi tanggal di dalam CALCULATETABLE berperilaku sama dengan di CALCULATE. Tabel utuh sebagai filter membutuhkan filter tabel diperluas dengan konteks yang berbeda dari konteks luar, yang belum dapat dinyatakan oleh lapisan saat ini, sehingga ditolak dengan galat.
+
 ## Penyimpangan dan tambahan
 
 - **SheetJS (`xlsx`) tidak dipakai.** Versi di npm (0.18.5) tidak lagi diperbarui dan memiliki kerentanan yang diketahui; distribusi resminya ada di CDN SheetJS yang tidak dapat dijangkau dari lingkungan build ini. `read-excel-file` dipakai sebagai gantinya.

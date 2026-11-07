@@ -336,6 +336,10 @@ export const id = {
     'Tidak ada relasi antara {a} dan {b}. USERELATIONSHIP membutuhkan dua kolom dari relasi yang sudah ada (aktif atau nonaktif).',
   'measureError.useRelationshipAmbiguous':
     'USERELATIONSHIP membuat lebih dari satu jalur filter dari {home} ke {table}, sehingga hasilnya ambigu. Nonaktifkan atau hapus salah satu relasi pada jalur itu.',
+  'measureError.tableExpressionAsValue':
+    '{name} menghasilkan tabel. Gunakan di dalam COUNTROWS, iterator (SUMX, AVERAGEX, …), atau sebagai filter CALCULATE.',
+  'measureError.calculateTableFilterUnsupported':
+    'CALCULATETABLE atas {table} belum dapat dipakai sebagai filter CALCULATE. Sebagai filter, gunakan CALCULATETABLE(VALUES(Tabel[Kolom]), …) atau fungsi tabel tanggal; atau tulis filternya langsung di CALCULATE.',
   'measureError.multipleValues':
     'VALUES menghasilkan lebih dari satu nilai di tempat yang membutuhkan satu nilai. Gunakan SELECTEDVALUE atau agregasi.',
 
