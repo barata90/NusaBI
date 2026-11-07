@@ -193,6 +193,37 @@ describe('tingkat laporan, halaman, dan visual diiriskan', () => {
   });
 });
 
+describe('interaksi dengan bahasa measure', () => {
+  it('ALLSELECTED memulihkan kartu filter seperti slicer; CALCULATE dapat menimpanya', () => {
+    const model = {
+      ...MODEL,
+      measures: [
+        ...MODEL.measures,
+        { id: 'm_vis', name: 'Porsi Visual', tableId: 'penjualan', expression: 'DIVIDE([Total Penjualan], CALCULATE([Total Penjualan], ALLSELECTED()))', format: { kind: 'auto' as const } },
+        { id: 'm_pak', name: 'Pakaian', tableId: 'penjualan', expression: 'CALCULATE([Total Penjualan], Produk[kategori] = "Pakaian")', format: { kind: 'auto' as const } },
+      ],
+    };
+    const b = new VisualQueryBuilder(model);
+    const table: VisualConfig = {
+      id: 't',
+      type: 'table',
+      layout: { x: 0, y: 0, w: 8, h: 8 },
+      fields: { columns: [{ kind: 'column', ...T.nama }], values: [{ kind: 'measure', measureId: 'm_vis' }, { kind: 'measure', measureId: 'm_pak' }] },
+      options: {},
+    };
+    const pg = page([card(T.kategori, { kind: 'basic', mode: 'include', values: ['Elektronik'] })], [table]);
+    const rows = db.run(b.build(table, filtersForVisual(pg, table, null, undefined, { today: '2024-02-11' }), undefined).plans.main!.sql).rows;
+    // Elektronik: Laptop 30, Ponsel 20 → porsi dari total visual 50. Measure Pakaian menimpa filter
+    // halaman pada kolom yang sama (CALCULATE), sehingga baris Kemeja muncul dengan nilai 10, seperti DAX.
+    expect(rows.map((r) => [r[0], r[1], r[2]]).sort()).toEqual([
+      ['Kemeja', null, 10],
+      ['Laptop', 0.6, null],
+      ['Ponsel', 0.4, null],
+    ]);
+    expect(db.run(b.build(table, filtersForVisual(pg, table, null, undefined, { today: '2024-02-11' }), undefined).plans.total!.sql).rows[0]).toEqual([1, 10]);
+  });
+});
+
 describe('Top N (tingkat visual)', () => {
   const table: VisualConfig = { id: 't1', type: 'table', layout: { x: 0, y: 0, w: 8, h: 8 }, fields: { columns: [{ kind: 'column', ...T.nama }], values: [sales] }, options: { totals: true } };
 

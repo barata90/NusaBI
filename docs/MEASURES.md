@@ -47,7 +47,7 @@ Agregasi atas nol baris menghasilkan BLANK, termasuk COUNT dan COUNTROWS.
 | `ALL(T[c1], T[c2])` / `REMOVEFILTERS(T[c])` | Menghapus filter pada kolom tertentu. |
 | `REMOVEFILTERS()` / `ALL()` | Menghapus semua filter. |
 | `ALLEXCEPT(T, T[c1], …)` | Menghapus filter pada tabel diperluas `T` kecuali filter pada kolom yang disebut. Bila kolom itu tidak sedang difilter, hasilnya sama dengan `ALL(T)` (perilaku DAX). |
-| `ALLSELECTED()`, `ALLSELECTED(T)`, `ALLSELECTED(T[c])` | Melepas pengelompokan visual (baris, kolom, sumbu) dan filter CALCULATE di dalam cakupan, lalu memulihkan filter tingkat laporan: slicer, *cross-filter*, dan *drill*. Dipakai untuk "porsi terhadap total visual". |
+| `ALLSELECTED()`, `ALLSELECTED(T)`, `ALLSELECTED(T[c])` | Melepas pengelompokan visual (baris, kolom, sumbu) dan filter CALCULATE di dalam cakupan, lalu memulihkan filter tingkat laporan: slicer, kartu panel Filter (laporan, halaman, visual), *cross-filter*, dan *drill*. Dipakai untuk "porsi terhadap total visual". |
 | `FILTER(T, kondisi)` | Baris `T` yang terlihat di konteks luar dan memenuhi kondisi (konteks baris `T`, boleh memakai `RELATED`). Konteks luar atas tabel diperluas `T` dipertahankan walaupun lapisan yang sama memuat `ALL`. |
 | `FILTER(ALL(T), kondisi)`, `FILTER(ALL(T[c]), kondisi)` | Menghapus filter pada `T` (atau kolom `c`), lalu menerapkan kondisi. |
 | `FILTER(VALUES(T[c]), kondisi)` | Nilai `c` yang terlihat di konteks luar dan memenuhi kondisi. |

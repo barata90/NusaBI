@@ -1,6 +1,6 @@
 # Keputusan teknis
 
-Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, dan Sub-fase 2C-2 beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
+Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, Sub-fase 2C-2, dan Sub-fase 2D-1 beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
 
 ## 1. Versi stack
 
@@ -223,6 +223,38 @@ Versi 5 menambah jenis visual dan sumur baru, opsi `showTotal`, `subtotals`, `fu
 ## 41. Ukuran bundel
 
 Modul ECharts tambahan (custom, gauge, heatmap, map/geo, treemap, funnel) menambah bundel utama ±0,3 MB (1,7 MB, ±0,55 MB gzip). Semua berkas build tetap di bawah 20 MiB. Pemuatan malas per jenis visual dapat ditambahkan bila ukuran bundel menjadi masalah.
+
+## 42. Undo/redo dari cuplikan store immutable, bukan pola perintah
+
+Store Zustand diperbarui secara immutable, sehingga cuplikan keadaan cukup menyimpan rujukan ke `pages`, `bookmarks`, `filters`, `relationships`, `measures`, dan proyeksi kecil per tabel (nama, langkah, penanda tabel tanggal, penyembunyian). `src/app/history.ts` berlangganan kedua store, menggabungkan perubahan dalam satu *microtask* (satu aksi yang mengubah dua store, mis. hapus *measure* + hapus field yang memakainya, menjadi satu langkah), membandingkan cuplikan sebelum/sesudah, dan mencatat cuplikan sebelumnya bila bagian yang dicatat berubah. Jenis dan kunci perubahan (`describeChange`) dipakai untuk label tombol dan untuk menggabungkan perubahan beruntun pada properti yang sama.
+
+Pola perintah (setiap aksi menyimpan fungsi kebalikannya) ditolak: ada puluhan aksi store dan aksi aplikasi yang menyentuh dua store, sehingga setiap aksi baru berisiko lupa didaftarkan dan kebalikannya mudah keliru. Dengan cuplikan, aksi baru otomatis tercatat selama mengubah bagian yang dicatat.
+
+Hal yang sengaja tidak dicatat: pilihan slicer, *cross-filter*, *drill*, dan halaman aktif (keadaan interaksi); saat dipulihkan, pilihan slicer saat ini dipertahankan. Data DuckDB tidak ikut cuplikan, sehingga riwayat dikosongkan bila daftar tabel berubah. Langkah transformasi yang dipulihkan dibangun ulang lewat `rematerializeTables` (jalur yang sama dengan menerapkan langkah). Pemadatan tata letak otomatis oleh grid dijalankan lewat `withoutHistory` agar tidak menjadi langkah palsu sesudah laporan dibuka atau visual dihapus.
+
+## 43. Kartu filter sebagai predikat kolom planner
+
+Kartu panel Filter (`src/report/filterPane.ts`) diterjemahkan menjadi `ColumnFilter` yang sama dengan slicer dan *cross-filter*, lalu diteruskan ke *planner* sebagai filter konteks luar. Dengan begitu propagasi relasi, CALCULATE (yang dapat menimpa filter ini), ALLSELECTED (yang memulihkannya), total, dan subtotal berlaku tanpa jalur baru. `FilterPredicate` mendapat jenis `conditions` (filter lanjutan) dan batas eksklusif pada `range`; keduanya data murni yang aman disimpan dan dirender lewat `quoteString`/`sqlLiteral`. Tanggal relatif dihitung menjadi rentang tanggal konkret di klien saat query dibentuk (dari jam perangkat atau tanggal acuan kartu), sehingga SQL dan cache query mengikuti tanggal yang benar-benar dipakai.
+
+## 44. Top N dua tahap: peringkat engine, lalu filter `in`
+
+Top N tidak dapat dinyatakan sebagai predikat tetap karena bergantung pada konteks filter visual. `src/visuals/topN.ts` menyusun rencana *planner* (kunci field + *measure*) dalam konteks filter non-Top N visual, membungkusnya dengan `rank() OVER (ORDER BY m DESC)` sehingga nilai seri ikut seperti TOPN di DAX, lalu hasilnya menjadi filter `in` untuk query visual (`useVisualData` menunggu tahap ini sebelum menjalankan query utama). Alternatif menyisipkan subquery mentah ke predikat ditolak: `FilterPredicate` ikut tersimpan di laporan dan bookmark, dan predikat berisi SQL dari berkas akan membuka celah injeksi. Batas 10.000 nilai menjaga ukuran filter `in`.
+
+## 45. Query lanjutan untuk kategori "Lainnya"
+
+Nilai "Lainnya" dihitung engine sebagai *measure* dengan filter `notIn` atas kategori yang tampil, sehingga benar untuk *measure* tidak aditif dan BLANK ikut tergabung bila tidak tampil. Kategori yang tampil baru diketahui setelah query peringkat selesai, jadi `VisualQueries` mendapat `followUp(results)` yang menghasilkan query tambahan (`others`, dan `othersCount` bila peringkat terpotong). Penghubung murni (`othersData.ts`, `pieView`, `treemapView`) dipakai bersama oleh renderer, tampilan tabel, dan test. Menghitung total dikurangi jumlah irisan di klien ditolak karena salah untuk *measure* tidak aditif (butir 5).
+
+## 46. Slicer sinkron sebagai salinan per halaman dengan pilihan yang disalin
+
+Grup sinkronisasi disimpan sebagai `options.syncGroup` pada setiap slicer; `setSelection` menyalin pilihan ke semua anggota (grup + field sama). Satu slicer global yang tampil di banyak halaman ditolak karena memecah model "visual milik satu halaman" yang dipakai kanvas, ekspor, bookmark, dan validasi berkas. Karena setiap anggota tetap memiliki `selection`, bookmark lama dan laporan lama tetap berlaku; ketidakseragaman (mis. bookmark dibuat sebelum grup) diselesaikan saat bookmark diterapkan (`normalizeSyncGroups`).
+
+## 47. Mode edit/baca di store UI
+
+Mode laporan adalah keadaan sesi di `useUiStore`, bukan bagian berkas: berkas yang sama dapat disusun dan dibaca, dan mode bawaan edit menjaga perilaku penyusunan yang sudah ada. Mode baca menonaktifkan seret/ubah ukuran grid, pemilihan dan penghapusan visual, panel Visualisasi dan Data, serta pengubahan halaman dan bookmark; kartu filter terkunci/tersembunyi juga diterapkan di sini. Di mode edit, tombol mengikuti Power BI Desktop (Ctrl/Cmd+klik menjalankan aksi).
+
+## 48. Format laporan versi 6
+
+Versi 6 menambah kartu filter tiga tingkat, filter di bookmark, `syncGroup`, `others`, dan penanda tersembunyi pada tabel/kolom/*measure*. Semua opsional dan ketiadaannya berarti perilaku lama, sehingga migrasi v5 → v6 tidak mengubah isi. Validasi struktural memeriksa bentuk kartu (jenis, operator, tanggal acuan, id unik per tingkat) dan menolak Top N di luar tingkat visual; kecocokan kolom diperiksa saat dirender. Test membandingkan SQL dan hasil setiap visual salinan persis laporan contoh Sub-fase 2C-2 (`src/test/fixtures/laporan-fase2c2.nusabi.json`) sebelum dan sesudah migrasi, dan memastikan bookmark lama diterapkan tanpa mengubah filter.
 
 ## Penyimpangan dan tambahan
 

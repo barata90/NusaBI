@@ -24,6 +24,8 @@ Untuk mencoba format kondisional dan navigasi: buka laporan contoh, pilih halama
 
 Untuk mencoba visual lanjutan: buka laporan contoh, pilih halaman **Visual Lanjutan**. Klik tahap funnel untuk memfilter visual lain, aktifkan **Mode telusur** pada treemap lalu klik sebuah kategori, dan pakai tombol tabel di sudut visual untuk melihat angka di balik waterfall, peta, atau heatmap. Untuk membuat peta sendiri: tambah visual **Peta choropleth**, isi sumur **Lokasi** dan **Nilai**, lalu di panel **Format** klik **Impor GeoJSON…** dan pilih `samples/wilayah-sederhana.geojson` (atau seret berkas `.geojson` ke jendela). Lokasi yang tidak cocok dan wilayah tanpa data dilaporkan di bawah peta.
 
+Untuk mencoba filter, undo/redo, dan slicer sinkron: buka laporan contoh, pilih halaman **Filter & Interaksi**, lalu buka panel **Filter** di bilah bawah. Halaman ini difilter "tahun berjalan" dengan tanggal acuan 31 Desember 2024; ubah tanggal acuannya atau jenis filternya dan angka langsung mengikuti. Pilih tabel **Produk teratas** untuk melihat filter Top 5 tingkat visual. Pilih kategori di slicer, lalu buka halaman **Ringkasan**: slicer kategori di sana ikut terpilih. Klik **Baca** di header untuk mode baca (tombol **Top 3 produk** langsung bekerja, kartu filter tersembunyi tidak tampil), lalu **Edit** untuk kembali menyusun. Setiap perubahan susunan dapat diurungkan dengan Ctrl/Cmd+Z atau tombol panah di header.
+
 Untuk mencoba *time intelligence*: buka laporan contoh, pilih halaman **Time Intelligence**, lalu ubah slicer tahun. Di **Data** → **Tabel tanggal**, buat tabel tanggal baru dari `Penjualan[tanggal]` (relasi dibuat otomatis), atau buka tabel **Kalender** → **Tabel tanggal…** untuk melihat hasil pemeriksaan penanda tabel tanggal. Di **Model** → **Galeri**, pilih pola (YTD, MTD, periode sebelumnya, pertumbuhan YoY/MoM, rata-rata bergerak, kontribusi terhadap total), measure dasar, dan kolom tanggal; measure yang dibuat langsung terbuka di editor.
 
 Perintah lain:
@@ -155,13 +157,35 @@ Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berba
 
 **Penyimpanan**: format laporan versi 5; laporan versi 1–4 tetap dapat dibuka dengan tampilan dan angka yang sama.
 
+### Sub-fase 2D-1: pengalaman mengedit dan memfilter (selesai)
+
+**Undo/redo**
+- Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z (atau Ctrl+Y), dan tombol di header dengan nama perubahan di tooltip. Mencakup tata letak, konfigurasi dan format visual, halaman, kartu filter, bookmark, grup sinkronisasi, relasi, *measure*, langkah transformasi (tabel dibangun ulang dari data mentah), nama tabel, penanda tabel tanggal, dan penyembunyian field.
+- Riwayat 100 langkah; perubahan beruntun (mengetik judul, menggeser dengan panah) digabung. Riwayat dikosongkan saat laporan baru/dibuka dan saat tabel ditambah atau dihapus; data (impor, ganti file sumber), pilihan slicer, *cross-filter*, dan *drill* tidak ikut di-*undo*.
+
+**Panel Filter** (tingkat visual, halaman, dan seluruh laporan)
+- Filter dasar (sertakan/kecualikan nilai), lanjutan (sampai empat kondisi dengan DAN/ATAU, termasuk kosong/tidak kosong), rentang angka/tanggal dengan batas inklusif atau eksklusif, tanggal relatif (N hari/minggu/bulan/kuartal/tahun terakhir, periode berjalan, N periode kalender sebelumnya, opsional dengan tanggal acuan tetap), dan Top N menurut *measure* di tingkat visual (nilai seri ikut, seperti TOPN).
+- Setiap kartu dapat dikunci dan disembunyikan untuk mode baca. Semua tingkat diiriskan dengan slicer, *cross-filter*, dan *drill*; ALLSELECTED memulihkannya seperti slicer. Bookmark kini menyimpan kartu filter; bookmark lama tetap diterapkan tanpa mengubah filter.
+
+**Slicer yang disinkronkan**: grup sinkronisasi per slicer dan daftar halaman untuk menambahkan salinan slicer yang disinkronkan; pilihan sama di semua halaman, juga saat bookmark diterapkan.
+
+**Field tersembunyi**: tabel, kolom, dan *measure* dapat disembunyikan dari panel field laporan (tetap dapat dipakai di model, *measure*, filter, dan visual yang sudah memakainya), dengan opsi "Tampilkan item tersembunyi".
+
+**Mode edit dan mode baca**: pengalih di header. Di mode edit klik tombol navigasi memilihnya (Ctrl/Cmd+klik menjalankan aksi); di mode baca tombol langsung bekerja, tata letak dan panel penyusunan dikunci.
+
+**Kategori "Lainnya"** pada pai/donat dan treemap: N kategori terbesar atau ambang persen; nilai "Lainnya" dihitung engine atas kategori yang digabung sehingga total tetap benar, juga untuk *measure* tidak aditif.
+
+**Penyimpanan**: format laporan versi 6; laporan versi 1–5 tetap dapat dibuka dengan tampilan dan angka yang sama.
+
 ### Belum dikerjakan
 
-- **Fase 1, dibatasi atau ditunda**: *undo/redo*; filter tingkat visual/halaman di panel Filter (filter saat ini lewat slicer, *cross-filter*, dan *drill*); slicer yang disinkronkan antar halaman; relasi dua arah, *many-to-many*, dan USERELATIONSHIP; kategori "Lainnya" pada pai; penyembunyian kolom lewat UI; Excel .xls lama.
+- **Fase 1, dibatasi atau ditunda**: relasi dua arah, *many-to-many*, dan USERELATIONSHIP; Excel .xls lama.
 - **Fase 2A, ditunda**: *merge* dengan pencocokan kabur (*fuzzy*) dan ekspansi kolom bersarang (kolom kanan langsung diekspansi); pisah kolom menjadi baris; kolom kondisional berbasis formulir (sudah dapat ditulis dengan IF di kolom kalkulasi); *undo* di dalam editor (draf dapat dibuang dengan **Tutup**).
 - **Sub-fase 2B, ditunda**: referensi *measure* di dalam iterator atau FILTER (*context transition*), termasuk iterasi atas VALUES dan fungsi tabel tanggal; CALCULATETABLE, STARTOFMONTH/ENDOFMONTH, keluarga NEXT…, dan parameter *Extension*/*Truncation* DATEADD terbaru; variabel `VAR/RETURN`; urutan kolom berdasarkan kolom lain (*sort by column*, mis. nama bulan menurut nomor bulan); kalender fiskal berbasis minggu; agregasi awal per tanggal untuk mempercepat YTD harian atas data sangat besar.
-- **Sub-fase 2C-1, dibatasi atau ditunda**: format kondisional pada grafik (batang, garis, dll.); warna dari nilai field (*field value*) dan aturan berbasis persentil; format kondisional pada kolom/baris kunci matriks; bookmark per visual atau yang hanya menyimpan sebagian keadaan (*data*/*display*), grup bookmark, dan tayangan slide bookmark; mode baca terpisah untuk tombol (saat ini klik di kanvas langsung menjalankan aksi); aksi tombol lain (tautan web, *drill-through*).
-- **Sub-fase 2C-2, dibatasi atau ditunda**: format kondisional pada visual baru; peta dengan TopoJSON, proyeksi ulang, geser/perbesar (*roam*), peta titik/gelembung, drill antarlevel wilayah, dan peta dasar daring (sengaja tidak, karena CSP dan tanpa pihak ketiga); sumur *Breakdown* pada waterfall; rentang warna (pita) pada gauge; urutan baris/kolom heatmap berdasarkan nilai; kategori "Lainnya" pada treemap; pemuatan malas modul visual.
+- **Sub-fase 2C-1, dibatasi atau ditunda**: format kondisional pada grafik (batang, garis, dll.); warna dari nilai field (*field value*) dan aturan berbasis persentil; format kondisional pada kolom/baris kunci matriks; bookmark per visual atau yang hanya menyimpan sebagian keadaan (*data*/*display*), grup bookmark, dan tayangan slide bookmark; aksi tombol lain (tautan web, *drill-through*).
+- **Sub-fase 2C-2, dibatasi atau ditunda**: format kondisional pada visual baru; peta dengan TopoJSON, proyeksi ulang, geser/perbesar (*roam*), peta titik/gelembung, drill antarlevel wilayah, dan peta dasar daring (sengaja tidak, karena CSP dan tanpa pihak ketiga); sumur *Breakdown* pada waterfall; rentang warna (pita) pada gauge; urutan baris/kolom heatmap berdasarkan nilai; pemuatan malas modul visual.
+- **Sub-fase 2D-1, dibatasi atau ditunda**: filter berdasarkan nilai *measure* per baris visual (mis. "Total Penjualan > 1 M"); Top N di tingkat halaman/laporan (mengikuti Power BI, hanya tingkat visual); tanggal relatif "N periode berikutnya" dan minggu yang dimulai hari Minggu; menyeret field dari panel Data ke panel Filter (penambahan lewat daftar pilihan kolom); slicer yang disinkronkan tanpa tampil di halaman lain; "Lainnya" sebagai sumber *cross-filter*/*drill*; *undo* atas impor atau penggantian data, pilihan slicer, dan aset GeoJSON.
+- **Sub-fase 2D-2** (berikutnya): fungsi *measure* yang tertunda (VAR/RETURN, *sort by column*, USERELATIONSHIP, STARTOF…/ENDOF…/NEXT…, CALCULATETABLE, *context transition*), format kondisional pada grafik, peninjauan dependensi, pemuatan malas modul visual dan uji performa 1 juta baris, penutup Fase 2.
 - **Fase 3**: asisten bahasa alami (lapisan penyedia LLM), deteksi anomali dan *insight* otomatis, kolaborasi hanya-lihat lewat tautan, template laporan.
 - Autentikasi sungguhan (dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access).
 
@@ -202,5 +226,7 @@ Laporan contoh juga memuat tabel turunan **Ringkasan Produk** (dari Penjualan: *
 Halaman **Format & Navigasi** memperlihatkan format kondisional (data bar, ikon capaian target, aturan teks, gradasi warna teks, gradasi matriks dengan subtotal), tombol navigasi, dan tiga bookmark. Test memastikan ikon capaian setiap toko sama dengan rasio penjualan/target yang dihitung langsung, dan bookmark "Elektronik 2024" memberi angka yang sama dengan agregasi langsung.
 
 Halaman **Time Intelligence** memakai *measure* YTD, YTD tahun lalu, pertumbuhan YTD dan YoY, rata-rata 3 bulan, porsi dari total visual, dan bulan terpilih. Test mencocokkan setiap angka bulanan, subtotal tahun, dan total halaman ini dengan agregasi langsung dari `penjualan.csv`.
+
+Halaman **Filter & Interaksi** memuat filter halaman "tahun berjalan" (tanggal acuan 31 Desember 2024) dan filter tersembunyi serta terkunci yang membuang kode produk P099, tabel dengan filter Top 5 produk, slicer kategori yang disinkronkan dengan slicer kategori di halaman Ringkasan, pai subkategori dengan "Lainnya", treemap produk dengan ambang "Lainnya" 4%, serta tombol dan bookmark "Top 3 produk" yang menyimpan filter. Kolom kunci Penjualan dan *measure* bantu gauge disembunyikan dari panel field. Test mencocokkan kartu, Top N (termasuk seri), irisan dan nilai "Lainnya", serta efek slicer sinkron dan bookmark dengan agregasi langsung dari CSV.
 
 Halaman **Visual Lanjutan** memuat gauge penjualan terhadap target, funnel jumlah transaksi per metode bayar, peta penjualan per pulau, waterfall selisih penjualan terhadap target per toko dengan subtotal per pulau, treemap kategori → subkategori → produk, dan heatmap bulan × kategori. Test mencocokkan setiap langkah dan total berjalan waterfall, urutan dan persentase funnel, gauge, nilai treemap (datar, bertingkat, dan setelah drill), setiap sel heatmap, dan pencocokan peta dengan agregasi langsung dari CSV. Nama "JAWA" dan "kalimantan" di GeoJSON sengaja berbeda huruf besar/kecilnya dari data; Maluku dan Papua tampil sebagai wilayah tanpa data.

@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { runQuery } from '../../app/services';
 import { useUiStore } from '../../app/uiStore';
-import { useT, type MessageKey, type TFunction } from '../../i18n';
+import { useT, type MessageKey } from '../../i18n';
 import type { FieldTarget, Scalar } from '../../model/filters';
 import { conditionComplete } from '../../model/filters';
 import { newId, useModelStore } from '../../model/store';
@@ -271,7 +271,7 @@ function FilterCardView({ card, level, reading, onChange, onRemove }: { card: Fi
                   ))}
                 </select>
               </div>
-              <SpecEditor spec={card.filter} field={field.resolved} dataType={field.dataType} target={card.field} onChange={setSpec} />
+              <SpecEditor spec={card.filter} field={field.resolved} dataType={field.dataType} onChange={setSpec} />
             </>
           )}
         </div>
@@ -326,10 +326,10 @@ function describeCard(card: FilterCard, field: ResolvedField, env: ChartEnv): st
   }
 }
 
-function SpecEditor({ spec, field, dataType, target, onChange }: { spec: FilterSpec; field: ResolvedField; dataType: DataType; target: FieldTarget; onChange(s: FilterSpec): void }) {
+function SpecEditor({ spec, field, dataType, onChange }: { spec: FilterSpec; field: ResolvedField; dataType: DataType; onChange(s: FilterSpec): void }) {
   switch (spec.kind) {
     case 'basic':
-      return <BasicEditor spec={spec} field={field} target={target} onChange={onChange} />;
+      return <BasicEditor spec={spec} field={field} onChange={onChange} />;
     case 'advanced':
       return <AdvancedEditor spec={spec} dataType={dataType} onChange={onChange} />;
     case 'range':
@@ -342,7 +342,7 @@ function SpecEditor({ spec, field, dataType, target, onChange }: { spec: FilterS
 }
 
 /** Daftar nilai field (maks. 1.000) untuk filter dasar. */
-function useFieldValues(target: FieldTarget, field: ResolvedField): { values: Scalar[]; more: boolean; error: boolean } {
+function useFieldValues(field: ResolvedField): { values: Scalar[]; more: boolean; error: boolean } {
   const builder = useQueryBuilder();
   const dataVersion = useModelStore((s) => s.dataVersion);
   const sql = useMemo(() => {
@@ -363,15 +363,14 @@ function useFieldValues(target: FieldTarget, field: ResolvedField): { values: Sc
       cancelled = true;
     };
   }, [sql, dataVersion]);
-  void target;
   const fresh = state.sql === sql;
   return { values: fresh ? state.values.slice(0, 1000) : [], more: fresh && state.values.length > 1000, error: (fresh && state.error) || !sql };
 }
 
-function BasicEditor({ spec, field, target, onChange }: { spec: Extract<FilterSpec, { kind: 'basic' }>; field: ResolvedField; target: FieldTarget; onChange(s: FilterSpec): void }) {
+function BasicEditor({ spec, field, onChange }: { spec: Extract<FilterSpec, { kind: 'basic' }>; field: ResolvedField; onChange(s: FilterSpec): void }) {
   const t = useT();
   const env = useChartEnv();
-  const { values, more, error } = useFieldValues(target, field);
+  const { values, more, error } = useFieldValues(field);
   const [search, setSearch] = useState('');
   const modeId = useId();
   const selected = new Set(spec.values.map((v) => selectionKey([v])));
@@ -653,8 +652,4 @@ function RelativeEditor({ spec, onChange }: { spec: Extract<FilterSpec, { kind: 
       </p>
     </div>
   );
-}
-
-export function filterKindLabel(kind: FilterSpec['kind'], t: TFunction): string {
-  return t(KIND_LABEL[kind]);
 }
