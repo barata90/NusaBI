@@ -176,6 +176,20 @@ describe('tingkat laporan, halaman, dan visual diiriskan', () => {
     expect(total([], { report })).toBe(50);
   });
 
+  it('slicer dan cross-filter diiriskan dengan kartu filter; daftar nilai slicer ikut terfilter', () => {
+    const slicer: VisualConfig = { id: 's', type: 'slicer', layout: { x: 0, y: 0, w: 4, h: 4 }, fields: { field: [{ kind: 'column', ...T.kota }] }, options: {}, selection: { kind: 'in', values: ['Jakarta'] } };
+    const namaSlicer: VisualConfig = { id: 's2', type: 'slicer', layout: { x: 0, y: 4, w: 4, h: 4 }, fields: { field: [{ kind: 'column', ...T.nama }] }, options: {} };
+    const pg = page([card(T.kategori, { kind: 'basic', mode: 'include', values: ['Elektronik'] })], [card1, slicer, namaSlicer]);
+    const run = (cf: Parameters<typeof filtersForVisual>[2], v: VisualConfig = card1) => db.run(builder.build(v, filtersForVisual(pg, v, cf, undefined, { today: '2024-02-11' }), undefined).plans.main!.sql).rows;
+    // Elektronik ∩ Jakarta: id1 (20) + id2 (5).
+    expect(run(null)[0]![0]).toBe(25);
+    // ∩ cross-filter Laptop dari visual lain: id1 (20).
+    const cf = { sourceVisualId: 'lain', tuples: [['Laptop']], filters: [{ target: T.nama, values: ['Laptop'] }] };
+    expect(run(cf)[0]![0]).toBe(20);
+    // Daftar nilai slicer nama mengikuti kartu filter halaman dan slicer lain (Elektronik di Jakarta).
+    expect(run(null, namaSlicer).map((r) => r[0])).toEqual(['Laptop', 'Ponsel']);
+  });
+
   it('filter visual lain tidak memengaruhi visual ini; kartu yang kolomnya hilang dilewati bila diminta', () => {
     const other: VisualConfig = { ...card1, id: 'c2', filters: [card(T.kategori, { kind: 'basic', mode: 'include', values: ['Pakaian'] })] };
     const pg = page([], [card1, other]);
