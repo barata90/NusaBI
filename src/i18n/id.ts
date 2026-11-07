@@ -299,7 +299,7 @@ export const id = {
   'measureError.aggregateInRowContext':
     '{name} tidak dapat dipakai di dalam ekspresi baris (argumen kedua iterator atau filter CALCULATE).',
   'measureError.measureInRowContext':
-    'Measure [{name}] tidak dapat dipakai di dalam ekspresi baris (iterator, FILTER, atau kolom kalkulasi): context transition belum didukung.',
+    'Measure [{name}] tidak dapat dipakai di dalam ekspresi baris tabel ini (iterator atau FILTER atas tabel, filter CALCULATE, atau kolom kalkulasi). Context transition hanya didukung pada iterasi atas satu kolom: VALUES(Tabel[Kolom]), DISTINCT(…), ALL(Tabel[Kolom]), atau FILTER atas salah satunya.',
   'measureError.columnOutsideRowContext': 'Kolom {column} harus dibungkus agregasi, misalnya SUM({column}).',
   'measureError.columnNotInRowContext':
     'Kolom {column} bukan bagian dari tabel {table} yang sedang diiterasi. Gunakan RELATED() untuk kolom dimensi.',
@@ -340,6 +340,8 @@ export const id = {
     '{name} menghasilkan tabel. Gunakan di dalam COUNTROWS, iterator (SUMX, AVERAGEX, …), atau sebagai filter CALCULATE.',
   'measureError.calculateTableFilterUnsupported':
     'CALCULATETABLE atas {table} belum dapat dipakai sebagai filter CALCULATE. Sebagai filter, gunakan CALCULATETABLE(VALUES(Tabel[Kolom]), …) atau fungsi tabel tanggal; atau tulis filternya langsung di CALCULATE.',
+  'measureError.nestedContextTransition':
+    'Iterasi dengan context transition di dalam iterasi lain belum didukung. Susun ulang rumusnya menjadi satu iterasi.',
   'measureError.multipleValues':
     'VALUES menghasilkan lebih dari satu nilai di tempat yang membutuhkan satu nilai. Gunakan SELECTEDVALUE atau agregasi.',
 

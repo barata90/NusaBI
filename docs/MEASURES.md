@@ -113,6 +113,27 @@ Iterator (`SUMX`, `AVERAGEX`, `MINX`, `MAXX`, `COUNTX`) menerima `T`, `ALL(T)`, 
 
 CALCULATETABLE atas tabel utuh sebagai filter CALCULATE (mis. `CALCULATE([Total], CALCULATETABLE(Penjualan, …))`) belum didukung dan menghasilkan galat `calculateTableFilterUnsupported`; tulis filternya langsung di CALCULATE. Sebagai nilai, CALCULATETABLE menghasilkan galat `tableExpressionAsValue`.
 
+## Context transition: iterasi atas nilai kolom
+
+Iterator (`SUMX`, `AVERAGEX`, `MINX`, `MAXX`, `COUNTX`) dan `COUNTROWS(FILTER(…))` atas **satu kolom** dapat memakai *measure* dan agregasi di dalam ekspresinya. Untuk setiap nilai kolom, kolom itu difilter pada nilai tersebut (*context transition*, filter lain pada kolom itu ditimpa), ekspresi dievaluasi, lalu hasilnya diagregasi.
+
+```
+Rata-rata Bulanan       = AVERAGEX(VALUES(Kalender[bulan]), [Total Penjualan])
+Penjualan Bulan Terbaik = MAXX(VALUES(Kalender[tahun_bulan]), [Total Penjualan])
+Kategori di Atas 100 jt = COUNTROWS(FILTER(VALUES(Produk[kategori]), [Total Penjualan] > 100000000))
+Total Semua Kategori    = SUMX(ALL(Produk[kategori]), [Total Penjualan])
+```
+
+| Sumber iterasi | Domain |
+|---|---|
+| `VALUES(T[c])`, `DISTINCT(T[c])` | Nilai `c` yang terlihat di konteks (slicer, baris visual, CALCULATE luar). |
+| `ALL(T[c])` | Semua nilai `c`, tanpa memandang filter. |
+| `FILTER(sumber, kondisi)` | Nilai sumber yang memenuhi kondisi; kondisi boleh memakai *measure* dan kolom `c`. |
+
+Domain sama persis dengan DAX: semua nilai ikut dihitung walaupun *measure*-nya BLANK (penting untuk rumus seperti `[M] + 0`), dan baris BLANK virtual (dibuat DAX bila tabel fakta memiliki kunci yatim atau BLANK) ikut diiterasi bila lolos filter. Seperti DAX, `AVERAGEX`, `MINX`, `MAXX`, dan `COUNTX` melewati hasil BLANK. Di dalam ekspresi, kolom yang diiterasi dapat dibaca langsung (`SUMX(VALUES(Toko[id_toko]), Toko[id_toko] * [Jumlah Transaksi])`); kolom lain harus dibungkus agregasi. CALCULATE di dalam ekspresi (mis. `CALCULATE([M], ALL(Produk))`) dapat menimpa *context transition*.
+
+Visual yang memakai iterasi ini membentuk baris dari semua kombinasi nilai kunci (bukan hanya dari baris data), lalu membuang baris yang semua *measure*-nya BLANK, sama dengan SUMMARIZECOLUMNS.
+
 ## Relasi nonaktif dan USERELATIONSHIP
 
 Relasi nonaktif (dibuat nonaktif di tampilan Model, atau otomatis karena menimbulkan jalur filter ganda) tidak memfilter apa pun, kecuali diaktifkan oleh `USERELATIONSHIP` di dalam CALCULATE (termasuk argumen filter `TOTALYTD`/`TOTALQTD`/`TOTALMTD`). Contoh tanggal ganda (*role-playing date*):
@@ -259,10 +280,10 @@ Baris visual yang semua measure-nya BLANK disembunyikan, sama dengan Power BI. K
 - Kolom TIMESTAMP dibandingkan per hari (jam diabaikan) oleh fungsi *time intelligence*.
 - Aritmetika tanggal dengan BLANK menghasilkan BLANK (DAX memperlakukan BLANK sebagai 30 Desember 1899).
 - `FILTER(TabelFakta, …)` sebagai filter CALCULATE tidak memfilter agregasi pada tabel dimensi (DAX memfilternya lewat tabel yang diperluas); kombinasi ini ditolak dengan galat "FILTER atas tabel … belum dapat memfilter agregasi pada tabel …".
-- `VALUES`/`COUNTROWS(VALUES(…))` tidak menyertakan baris BLANK virtual yang dibuat DAX untuk baris fakta yatim. Pada baris visual BLANK dari kunci yatim, `SELECTEDVALUE(Dimensi[kolom], alt)` menghasilkan `alt` (DAX menghasilkan BLANK).
+- `VALUES`/`COUNTROWS(VALUES(…))` sebagai filter atau hitungan tidak menyertakan baris BLANK virtual yang dibuat DAX untuk baris fakta yatim (iterasi dengan *context transition* menyertakannya, lihat bagian *Context transition*). Pada baris visual BLANK dari kunci yatim, `SELECTEDVALUE(Dimensi[kolom], alt)` menghasilkan `alt` (DAX menghasilkan BLANK).
 - `ALLSELECTED` memakai filter tingkat laporan (slicer, *cross-filter*, *drill*) sebagai konteks yang dipulihkan; filter dari CALCULATE luar di dalam cakupan ikut dilepas.
 - `KEEPFILTERS` atas fungsi tabel tanggal belum didukung.
-- **Referensi measure di dalam iterator atau kondisi FILTER (*context transition*) belum didukung**, termasuk iterasi atas `VALUES(…)` atau fungsi tabel tanggal (mis. `AVERAGEX(VALUES(Kalender[bulan]), [Total])`). Penggunaan ini menghasilkan galat yang jelas. Alasannya: hasil yang benar membutuhkan domain iterasi yang persis (semua nilai yang terlihat, termasuk yang measure-nya BLANK), dan perluasan *planner* untuk itu ditunda. Rata-rata bergerak di galeri memakai rumus tanpa *context transition*.
+- ***Context transition* hanya didukung pada iterasi atas satu kolom** (`VALUES`, `DISTINCT`, `ALL(T[c])`, atau `FILTER` atasnya). Measure di dalam iterasi atas tabel (mis. `SUMX(Penjualan, [M])`, yang di DAX mentransisikan seluruh kolom baris fakta), di dalam `FILTER(…)` sebagai filter CALCULATE, iterasi atas fungsi tabel tanggal atau `ALLSELECTED`, dan iterasi bertingkat menghasilkan galat yang jelas.
 - Variabel yang nilainya bergantung pada konteks filter (mis. `VAR m = MAX(Produk[harga])`) belum dapat dibaca di dalam ekspresi baris (kondisi FILTER, filter boolean CALCULATE, iterator); DAX mengizinkannya. Penggunaan ini menghasilkan galat `varInRowContext`. Untuk "tanggal sampai batas", gunakan `DATESBETWEEN(Kalender[tanggal], BLANK(), Akhir)`.
 - Variabel tabel hanya dapat dipakai di konteks filter yang sama dengan definisinya; DAX tetap memakai isi tabel dari konteks definisi walaupun dipakai di dalam CALCULATE lain. Penggunaan di konteks berbeda menghasilkan galat `varTableContext`, bukan angka yang berbeda.
 - USERELATIONSHIP yang menimbulkan jalur filter ganda dari tabel agregasi ditolak dengan galat; DAX menyelesaikan sebagian kasus ini dengan aturan prioritas jalur. CROSSFILTER belum didukung.
@@ -301,4 +322,4 @@ Setiap galat memiliki kode, parameter, dan rentang posisi di teks ekspresi. Edit
 - `Referensi melingkar melalui measure [Siklus A].`
 - `Filter CALCULATE hanya boleh merujuk kolom dari satu tabel.`
 - `Jumlah interval pada DATEADD harus berupa bilangan bulat tetap, misalnya -1.`
-- `Measure [Total Penjualan] tidak dapat dipakai di dalam ekspresi baris (iterator, FILTER, atau kolom kalkulasi): context transition belum didukung.`
+- `Measure [Total Penjualan] tidak dapat dipakai di dalam ekspresi baris tabel ini (…). Context transition hanya didukung pada iterasi atas satu kolom: VALUES(Tabel[Kolom]), DISTINCT(…), ALL(Tabel[Kolom]), atau FILTER atas salah satunya.`

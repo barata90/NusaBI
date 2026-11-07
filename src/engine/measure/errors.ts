@@ -61,7 +61,8 @@ export type MeasureErrorCode =
   | 'useRelationshipNotFound'
   | 'useRelationshipAmbiguous'
   | 'tableExpressionAsValue'
-  | 'calculateTableFilterUnsupported';
+  | 'calculateTableFilterUnsupported'
+  | 'nestedContextTransition';
 
 export class MeasureError extends Error {
   readonly code: MeasureErrorCode;

@@ -300,7 +300,7 @@ export const en: Dictionary = {
   'measureError.aggregateInRowContext':
     '{name} cannot be used inside a row expression (the second argument of an iterator or a CALCULATE filter).',
   'measureError.measureInRowContext':
-    'Measure [{name}] cannot be used inside a row expression (iterator, FILTER, or calculated column): context transition is not supported yet.',
+    'Measure [{name}] cannot be used inside a row expression over this table (iterator or FILTER over a table, CALCULATE filter, or calculated column). Context transition is only supported when iterating one column: VALUES(Table[Column]), DISTINCT(…), ALL(Table[Column]), or FILTER over one of them.',
   'measureError.columnOutsideRowContext': 'Column {column} must be wrapped in an aggregation, for example SUM({column}).',
   'measureError.columnNotInRowContext':
     'Column {column} is not part of table {table} being iterated. Use RELATED() for dimension columns.',
@@ -341,6 +341,8 @@ export const en: Dictionary = {
     '{name} returns a table. Use it inside COUNTROWS, an iterator (SUMX, AVERAGEX, …), or as a CALCULATE filter.',
   'measureError.calculateTableFilterUnsupported':
     'CALCULATETABLE over {table} cannot be used as a CALCULATE filter yet. As a filter, use CALCULATETABLE(VALUES(Table[Column]), …) or a date table function, or write the filters directly in CALCULATE.',
+  'measureError.nestedContextTransition':
+    'Context transition inside another context-transition iteration is not supported yet. Rewrite the formula as a single iteration.',
   'measureError.multipleValues':
     'VALUES returned more than one value where a single value is expected. Use SELECTEDVALUE or an aggregation.',
 

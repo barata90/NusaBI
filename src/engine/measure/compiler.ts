@@ -122,6 +122,21 @@ export interface ContextLayer {
   retains?: string[];
   /** USERELATIONSHIP: id relasi yang diaktifkan untuk ekspresi di dalam lapisan ini. */
   useRelationships?: string[];
+  /**
+   * *Context transition* iterasi atas satu kolom: kolom ini difilter pada nilai baris iterasi
+   * (filter lain pada kolom itu ditimpa). *Planner* menyatakannya sebagai kunci tambahan.
+   */
+  transition?: ColRef;
+}
+
+/** Iterasi dengan *context transition* atas nilai satu kolom (VALUES/DISTINCT/ALL). */
+export interface IterSpec {
+  col: ColRef;
+  /** `visible` = nilai yang terlihat di konteks (VALUES/DISTINCT); `all` = semua nilai kolom (ALL). */
+  domain: 'visible' | 'all';
+  /** Ekspresi per nilai: merujuk atom `atoms` (dihitung per nilai kolom) dan kolom iterasi itu sendiri. */
+  frag: Frag;
+  atoms: Atom[];
 }
 
 /**
@@ -163,6 +178,8 @@ export interface Atom {
   layers: ContextLayer[];
   type: ValueType;
   signature: string;
+  /** Atom iterasi dengan context transition: `agg` diterapkan atas `iter.frag` per nilai `iter.col`. */
+  iter?: IterSpec;
 }
 
 export interface CompiledMeasure {
@@ -185,6 +202,7 @@ export function layersSignature(layers: ContextLayer[]): string {
       d: (l.dynamics ?? []).map((d) => d.signature),
       k: l.retains ?? [],
       ...(l.useRelationships?.length ? { u: l.useRelationships } : {}),
+      ...(l.transition ? { t: [l.transition.tableId, l.transition.column] } : {}),
     })),
   );
 }
@@ -230,7 +248,7 @@ interface VarBinding {
 type VarScope = ReadonlyMap<string, VarBinding>;
 
 type Env =
-  | { mode: 'scalar'; layers: ContextLayer[]; stack: string[]; vars?: VarScope }
+  | { mode: 'scalar'; layers: ContextLayer[]; stack: string[]; vars?: VarScope; iterCol?: ColRef }
   | { mode: 'row'; tableId: string; allowRelated: boolean; vars?: VarScope };
 
 /** Nama yang tidak boleh dipakai sebagai nama variabel (kata kunci dan argumen interval). */
@@ -679,6 +697,8 @@ export class MeasureCompiler {
   private columnNode(node: NodeOf<'column'>, env: Env): Frag {
     const { table, column, type } = this.resolveColumn(node);
     if (env.mode === 'scalar') {
+      // Di dalam iterasi dengan context transition, kolom yang diiterasi bernilai nilai baris itu.
+      if (env.iterCol && env.iterCol.tableId === table.id && env.iterCol.column === column) return this.colFrag(table.id, column, type);
       throw new MeasureError('columnOutsideRowContext', node.span, { column: columnRefText(table.name, column) });
     }
     if (table.id !== env.tableId) {
@@ -1035,6 +1055,8 @@ export class MeasureCompiler {
     if (name in ITERATORS) {
       this.requireScalar(node, env);
       this.arity(node, 2, 2);
+      const transition = this.transitionSource(node.args[0]!, env);
+      if (transition) return this.iterateColumn(transition, ITERATORS[name]!, node.args[1]!, env, node);
       const source = this.iterTable(node.args[0]!, node.name, env);
       const agg = ITERATORS[name]!;
       let value = this.node(node.args[1]!, this.rowEnv(source.tableId, true, env));
@@ -1150,6 +1172,11 @@ export class MeasureCompiler {
   /** COUNTROWS atas tabel, FILTER, ALL, VALUES/DISTINCT, atau fungsi tabel tanggal. */
   private countRows(argIn: Node, node: NodeOf<'call'>, envIn: Env): Frag {
     const { node: arg, env } = this.derefTable(argIn, envIn);
+    // COUNTROWS(FILTER(VALUES(T[c]), kondisi)): jumlah nilai yang lolos kondisi (context transition).
+    if (arg.type === 'call' && arg.name === 'FILTER') {
+      const transition = this.transitionSource(arg, env);
+      if (transition) return this.iterateColumn(transition, 'count', null, env, node);
+    }
     if (arg.type === 'call' && arg.name === 'CALCULATETABLE') {
       const { inner } = this.calculateTableLayer(arg, env);
       return this.countRows(arg.args[0]!, node, inner);
@@ -1170,6 +1197,72 @@ export class MeasureCompiler {
     }
     const source = this.iterTable(arg, node.name, env);
     return this.makeAtom(source.tableId, 'countrows', null, env, 'number', { rowFilter: source.rowFilter, layers: source.layers, span: node.span });
+  }
+
+  /**
+   * Sumber iterasi dengan *context transition*: `VALUES(T[c])`, `DISTINCT(T[c])`, atau `ALL(T[c])`,
+   * opsional dibungkus `FILTER(…, kondisi)`. Null bila argumen bukan bentuk ini.
+   */
+  private transitionSource(argIn: Node, envIn: Env): { col: ColRef; domain: 'visible' | 'all'; conds: Array<{ node: Node; env: Env }> } | null {
+    const { node: arg, env } = this.derefTable(argIn, envIn);
+    if (arg.type !== 'call') return null;
+    if (arg.name === 'FILTER' && arg.args.length === 2) {
+      const inner = this.transitionSource(arg.args[0]!, env);
+      return inner ? { ...inner, conds: [...inner.conds, { node: arg.args[1]!, env }] } : null;
+    }
+    const single = arg.args.length === 1 && arg.args[0]!.type === 'column' ? (arg.args[0] as NodeOf<'column'>) : null;
+    if (!single || !(arg.name === 'VALUES' || arg.name === 'DISTINCT' || arg.name === 'ALL')) return null;
+    const { table, column } = this.resolveColumn(single);
+    return { col: { tableId: table.id, column }, domain: arg.name === 'ALL' ? 'all' : 'visible', conds: [] };
+  }
+
+  /**
+   * Iterasi atas nilai satu kolom dengan *context transition*: ekspresi (boleh memakai measure dan
+   * agregasi) dievaluasi untuk setiap nilai kolom dengan kolom itu difilter pada nilai tersebut, lalu
+   * diagregasi. Domainnya persis seperti DAX: semua nilai yang terlihat (termasuk yang ekspresinya
+   * BLANK dan baris BLANK untuk baris fakta yatim), lihat planner.
+   */
+  private iterateColumn(src: { col: ColRef; domain: 'visible' | 'all'; conds: Array<{ node: Node; env: Env }> }, agg: AggKind, valueNode: Node | null, env: Env, node: NodeOf<'call'>): Frag {
+    if (env.mode !== 'scalar') throw new MeasureError('aggregateInRowContext', node.nameSpan, { name: node.name });
+    const transition: ContextLayer = { removals: [], filters: [], transition: src.col };
+    const tEnv: Env = { mode: 'scalar', layers: [...env.layers, transition], stack: env.stack, vars: env.vars, iterCol: src.col };
+    const saved = this.usedAtoms;
+    const used = new Set<string>();
+    this.usedAtoms = used;
+    let frag: Frag;
+    try {
+      const conds = src.conds.map((c) => this.toBoolean(this.node(c.node, { ...tEnv, vars: c.env.vars }), c.node.span));
+      let value = valueNode ? this.node(valueNode, tEnv) : constFrag('1', 'number');
+      if (valueNode && (agg === 'sum' || agg === 'avg')) value = this.toNumber(value, valueNode.span);
+      const v = value;
+      frag = conds.length
+        ? { type: v.type, cols: mergeCols(v, ...conds), render: (r) => `(CASE WHEN ${conds.map((c) => `COALESCE(${c.render(r)}, FALSE)`).join(' AND ')} THEN ${v.render(r)} END)` }
+        : v;
+    } finally {
+      this.usedAtoms = saved;
+    }
+    const atoms = [...used].map((id) => this.atomsById.get(id)!);
+    if (atoms.some((a) => a.iter)) throw new MeasureError('nestedContextTransition', node.span);
+    const type: ValueType = agg === 'min' || agg === 'max' ? frag.type : 'number';
+    const signature = JSON.stringify(['iter', src.col.tableId, src.col.column, src.domain, agg, frag.render(CANONICAL), layersSignature(env.layers)]);
+    let atom = this.atomsBySignature.get(signature);
+    if (!atom) {
+      atom = {
+        id: `a${this.atomsBySignature.size}`,
+        homeTableId: src.col.tableId,
+        agg,
+        value: null,
+        layers: env.layers,
+        type,
+        signature,
+        iter: { col: src.col, domain: src.domain, frag, atoms },
+      };
+      this.atomsBySignature.set(signature, atom);
+      this.atomsById.set(atom.id, atom);
+    }
+    this.usedAtoms?.add(atom.id);
+    const id = atom.id;
+    return { type, cols: [], render: (r) => r.atom(id) };
   }
 
   /**

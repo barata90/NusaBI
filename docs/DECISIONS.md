@@ -142,7 +142,7 @@ Bila sebuah grup atom tidak membawa sebagian kunci visual, domain kunci yang hil
 
 Tabel tanggal yang dibangkitkan memakai `source.format = 'calendar'`, diperlakukan seperti tabel turunan: sumber pipeline-nya adalah deret tanggal (`generate_series`) yang dihitung dari rentang kolom sumber setiap kali tabel dimaterialisasi, tidak memiliki data mentah, tidak disimpan sebagai data tertanam, dan dibangun ulang lewat `deps.ts` saat tabel sumber berubah. Langkah transformasi tetap dapat ditambahkan. Penanda tabel tanggal (`TableMeta.dateTable`) adalah metadata biasa yang dibaca kompilator; pemeriksaan syarat (BLANK, duplikat, tanggal terlewat, jam) dijalankan dengan satu query agregat ditambah query contoh nilai.
 
-## 22. Context transition ditunda
+## 22. Context transition ditunda (sebagian diselesaikan di butir 53)
 
 Measure di dalam iterator atau FILTER membutuhkan evaluasi measure per baris iterasi. Cara yang benar adalah merencanakan ulang measure dengan kunci tambahan, lalu mengagregasi hasilnya atas domain iterasi yang persis (semua nilai yang terlihat, termasuk yang measure-nya BLANK, karena rumus seperti `[M] + 0` atau `COUNTROWS(FILTER(VALUES(…), ISBLANK([M])))` bergantung padanya), dan konteksnya dapat memuat filter dinamis. Karena *planner* saat ini membentuk kunci dari data, domain itu belum dapat dijamin persis, sehingga fitur ini ditunda dan pemakaiannya menghasilkan galat `measureInRowContext` atau `iteratorTableUnsupported`. Rata-rata bergerak di galeri memakai rumus tanpa *context transition*.
 
@@ -271,6 +271,12 @@ Lapisan CALCULATE mencatat id relasi yang diaktifkan (`useRelationships`). Untuk
 ## 52. CALCULATETABLE: lapisan pada tabel, atau lapisan dasar himpunan dinamis
 
 Sebagai argumen tabel, filter CALCULATETABLE menjadi lapisan tambahan pada atom iterator/COUNTROWS, persis seperti CALCULATE yang membungkus agregasinya. Sebagai filter CALCULATE, isi tabel (nilai satu kolom atau himpunan tanggal) dihitung di konteks luar yang sudah diubah filter CALCULATETABLE: filter dinamis mendapat `baseLayers`, dan *planner* menerapkan lapisan itu pada konteks luar sebelum membentuk relasi nilai yang terlihat. Dengan begitu `ALL`, filter boolean yang menimpa, dan fungsi tanggal di dalam CALCULATETABLE berperilaku sama dengan di CALCULATE. Tabel utuh sebagai filter membutuhkan filter tabel diperluas dengan konteks yang berbeda dari konteks luar, yang belum dapat dinyatakan oleh lapisan saat ini, sehingga ditolak dengan galat.
+
+## 53. Context transition sebagai kunci tambahan dan CTE iterasi
+
+Iterasi atas satu kolom dikompilasi menjadi atom iterasi: ekspresi per nilai dikompilasi dengan lapisan *transition* (kolom iterasi) sesudah lapisan luar, sehingga atom di dalamnya punya konteks "konteks luar + kolom = nilai". *Planner* menyatakan lapisan *transition* sebagai kunci tambahan (indeks ≥ 1000) yang menimpa filter kolom itu; atom dalam dihitung di grup CTE biasa dengan kunci tambahan tersebut. CTE iterasi lalu menggabungkan, per baris kunci visual, domain iterasi dengan grup dalam (`LEFT JOIN` pada kunci visual dan nilai domain) dan mengagregasi ekspresinya. Domain dihitung dari tabel kolom itu di konteks luar atom iterasi (relasi yang sama dengan nilai terlihat himpunan dinamis), ditambah baris BLANK virtual bila kondisi keberadaannya (anti-join setiap relasi aktif yang menuju tabel itu, termasuk rantai lewat baris BLANK tabel perantara) terpenuhi dan filter luar meloloskan baris yang seluruh kolomnya BLANK.
+
+Karena hasil iterasi dapat bernilai di luar baris data (mis. `[M] + 0`), baris kunci visual untuk measure dengan iterasi ditambah domain seluruh kunci (beserta baris BLANK virtual), lalu baris yang semua measure-nya BLANK dibuang, sama dengan SUMMARIZECOLUMNS. Visual tanpa iterasi tidak berubah. Iterasi atas tabel fakta (transisi semua kolom baris), FILTER dengan measure sebagai filter CALCULATE, dan iterasi bertingkat tetap ditolak: bentuk itu membutuhkan kunci gabungan atau himpunan yang bergantung pada measure, yang belum dapat diuji kebenarannya dengan cakupan yang sama.
 
 ## Penyimpangan dan tambahan
 
