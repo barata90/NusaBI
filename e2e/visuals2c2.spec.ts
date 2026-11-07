@@ -107,7 +107,7 @@ test('peta choropleth dari GeoJSON contoh: impor, pencocokan, laporan tidak coco
   await page.locator('#palette-select').selectOption('laut');
   await chartReady(map);
 
-  await exportPage(page, 'Halaman 9');
+  await exportPage(page, 'Halaman 10');
 
   // Simpan tanpa GeoJSON: metadata tetap tersimpan, peta meminta berkas diimpor ulang setelah dibuka.
   await page.keyboard.press('Control+s');
@@ -125,7 +125,7 @@ test('peta choropleth dari GeoJSON contoh: impor, pencocokan, laporan tidak coco
   await page.getByTestId('open-report-input').setInputFiles(await download.path());
   await expect(page.getByTestId('busy-overlay')).toHaveCount(0);
   await expect(page.getByText(/Laporan memakai GeoJSON yang tidak tersimpan/)).toBeVisible();
-  await page.getByRole('tab', { name: 'Halaman 9' }).click();
+  await page.getByRole('tab', { name: 'Halaman 10' }).click();
   const reopened = page.getByTestId('visual-map');
   await expect(reopened.getByTestId('map-message')).toContainText('tidak tersimpan di laporan');
   await reopened.locator('input[type="file"]').setInputFiles(join(SAMPLES, 'wilayah-sederhana.geojson'));
