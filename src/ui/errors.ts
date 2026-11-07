@@ -1,4 +1,5 @@
 import { ImportError } from '../engine/import/importer';
+import { TopNError } from '../visuals/topN';
 import { MULTIPLE_VALUES_ERROR } from '../engine/measure/compiler';
 import { MeasureError, type MeasureErrorCode } from '../engine/measure/errors';
 import { TransformError } from '../engine/transform/errors';
@@ -43,6 +44,7 @@ export function describeError(e: unknown, t: TFunction): string {
     return t('plan.unknownTable');
   }
   if (e instanceof PlanError) return t(`plan.${e.code}`, e.params);
+  if (e instanceof TopNError) return t(`filter.error.${e.code}`, e.params);
   if (e instanceof ImportError) {
     switch (e.code) {
       case 'legacyExcel':

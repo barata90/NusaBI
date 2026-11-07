@@ -60,6 +60,7 @@ import { GEO_EMBED_LIMIT, GeoError, geoForFile, geoTooLargeToEmbed, parseGeoJson
 export { geoTooLargeToEmbed };
 import { describeError, describeTransformIssue } from '../ui/errors';
 import { confirmAction, toast, useUiStore } from './uiStore';
+import { clearHistory } from './history';
 import { queryCache } from './services';
 
 const engine: ImportEngine = browserEngine;
@@ -227,6 +228,30 @@ export async function applySteps(tableId: string, steps: TransformStep[]): Promi
   } catch (e) {
     toast('error', tr(e));
     return null;
+  } finally {
+    ui.setBusy(null);
+  }
+}
+
+/**
+ * Membangun ulang tabel yang langkah transformasinya dipulihkan oleh undo/redo, beserta tabel yang
+ * bergantung padanya. Data mentah dipakai apa adanya (tidak ada impor ulang).
+ */
+export async function rematerializeTables(tableIds: string[]): Promise<void> {
+  const ui = useUiStore.getState();
+  ui.setBusy(t('transform.applying'));
+  try {
+    for (const id of tableIds) {
+      const meta = getTables().find((x) => x.id === id);
+      if (!meta) continue;
+      const patch = meta.steps?.length ? await separateRaw(engine, meta, getTables()) : {};
+      if (Object.keys(patch).length) updateTable(id, patch);
+      const outcomes = await materializeWithDependents(engine, id, getTables, updateTable);
+      const own = outcomes[0];
+      if (own?.patch.stepIssues?.length) reportIssues(id, own.patch.stepIssues);
+    }
+  } catch (e) {
+    toast('error', tr(e));
   } finally {
     ui.setBusy(null);
   }
@@ -475,6 +500,7 @@ export async function newReport(): Promise<void> {
   useReportStore.getState().reset(t('report.page', { n: 1 }));
   useUiStore.getState().selectTable(null);
   useUiStore.getState().editMeasure(null);
+  clearHistory();
 }
 
 export function download(blob: Blob, fileName: string): void {
@@ -490,7 +516,7 @@ export function download(blob: Blob, fileName: string): void {
 
 export async function buildReportFile(name: string, embed: boolean, embedGeo = true): Promise<ReportFile> {
   const model = modelSnapshot();
-  const { pages, theme, bookmarks, geo } = useReportStore.getState();
+  const { pages, theme, bookmarks, geo, filters } = useReportStore.getState();
   const file: ReportFile = {
     format: REPORT_FORMAT,
     version: REPORT_VERSION,
@@ -499,7 +525,7 @@ export async function buildReportFile(name: string, embed: boolean, embedGeo = t
     name,
     // Status galat langkah dihitung ulang saat laporan dibuka, jadi tidak disimpan.
     model: structuredClone({ ...model, tables: model.tables.map(({ stepIssues: _issues, ...rest }) => rest) }),
-    report: { ...structuredClone({ pages, theme, bookmarks }), geo: geoForFile(geo, embedGeo) },
+    report: { ...structuredClone({ pages, theme, bookmarks }), geo: geoForFile(geo, embedGeo), ...(filters.length ? { filters: structuredClone(filters) } : {}) },
   };
   if (embed) {
     file.data = {};
@@ -563,6 +589,7 @@ export async function applyReportFile(file: ReportFile): Promise<TableMeta[]> {
   await materializeAll(engine, getTables, updateTable);
   useUiStore.getState().selectTable(getTables()[0]?.id ?? null);
   useUiStore.getState().editMeasure(null);
+  clearHistory();
   return pending;
 }
 
@@ -613,6 +640,7 @@ export async function relinkTables(assignments: Array<{ tableId: string; file: F
       }
     }
     markSaved();
+    clearHistory();
   } finally {
     ui.setBusy(null);
   }
@@ -632,6 +660,7 @@ export async function loadSample(): Promise<void> {
       if (file) await reloadTableFromFile(table, file);
     }
     markSaved();
+    clearHistory();
     ui.setView('report');
     toast('success', t('open.loaded', { name: sampleReport().name }));
   } catch (e) {

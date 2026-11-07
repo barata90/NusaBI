@@ -25,6 +25,11 @@ interface ModelState extends ModelSnapshot {
   upsertMeasure(measure: Measure): void;
   removeMeasure(id: string): void;
 
+  /** Menyembunyikan tabel/kolom/measure dari panel field laporan (data dan query tidak berubah). */
+  setTableHidden(id: string, hidden: boolean): void;
+  setColumnHidden(tableId: string, column: string, hidden: boolean): void;
+  setMeasureHidden(id: string, hidden: boolean): void;
+
   bumpData(): void;
   replaceAll(snapshot: ModelSnapshot): void;
   reset(): void;
@@ -98,6 +103,44 @@ export const useModelStore = create<ModelState>((set) => ({
     }),
 
   removeMeasure: (id) => set((s) => ({ measures: s.measures.filter((m) => m.id !== id), revision: s.revision + 1 })),
+
+  setTableHidden: (id, hidden) =>
+    set((s) => ({
+      tables: s.tables.map((t) => {
+        if (t.id !== id) return t;
+        const next = { ...t };
+        if (hidden) next.hidden = true;
+        else delete next.hidden;
+        return next;
+      }),
+      revision: s.revision + 1,
+    })),
+
+  setColumnHidden: (tableId, column, hidden) =>
+    set((s) => ({
+      tables: s.tables.map((t) => {
+        if (t.id !== tableId) return t;
+        const list = (t.hiddenColumns ?? []).filter((c) => c !== column);
+        if (hidden) list.push(column);
+        const next = { ...t };
+        if (list.length) next.hiddenColumns = list;
+        else delete next.hiddenColumns;
+        return next;
+      }),
+      revision: s.revision + 1,
+    })),
+
+  setMeasureHidden: (id, hidden) =>
+    set((s) => ({
+      measures: s.measures.map((m) => {
+        if (m.id !== id) return m;
+        const next = { ...m };
+        if (hidden) next.hidden = true;
+        else delete next.hidden;
+        return next;
+      }),
+      revision: s.revision + 1,
+    })),
 
   bumpData: () => set((s) => ({ dataVersion: s.dataVersion + 1 })),
 

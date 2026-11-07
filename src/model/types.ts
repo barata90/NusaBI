@@ -99,6 +99,10 @@ export interface TableMeta {
    * tanpa BLANK, dan kontinu. Filter pada kolom ini menghapus filter lain pada tabel tanggal.
    */
   dateTable?: { column: string };
+  /** Disembunyikan dari panel field laporan (tetap dapat dipakai di model dan measure). */
+  hidden?: boolean;
+  /** Nama kolom yang disembunyikan dari panel field laporan. */
+  hiddenColumns?: string[];
 }
 
 /**
@@ -122,6 +126,8 @@ export interface Measure {
   expression: string;
   format: FormatSpec;
   description?: string;
+  /** Disembunyikan dari panel field laporan (tetap dapat dirujuk measure lain). */
+  hidden?: boolean;
 }
 
 export interface ModelSnapshot {

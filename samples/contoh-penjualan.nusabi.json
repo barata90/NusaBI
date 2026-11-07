@@ -1,8 +1,8 @@
 {
   "format": "nusabi-report",
-  "version": 5,
+  "version": 6,
   "app": "NusaBI 0.1.0",
-  "savedAt": "2026-11-05T00:00:00.000Z",
+  "savedAt": "2026-11-07T00:00:00.000Z",
   "name": "Contoh Penjualan NusaMart",
   "model": {
     "tables": [
@@ -66,6 +66,11 @@
             "sqlType": "VARCHAR",
             "dataType": "text"
           }
+        ],
+        "hiddenColumns": [
+          "id_transaksi",
+          "id_produk",
+          "id_toko"
         ]
       },
       {
@@ -906,7 +911,8 @@
           "currency": "IDR",
           "compact": true
         },
-        "description": "Maksimum gauge: 125% target."
+        "description": "Maksimum gauge: 125% target.",
+        "hidden": true
       }
     ]
   },
@@ -1170,7 +1176,8 @@
               ]
             },
             "options": {
-              "slicerMode": "list"
+              "slicerMode": "list",
+              "syncGroup": "Kategori"
             }
           },
           {
@@ -2656,6 +2663,258 @@
             }
           }
         ]
+      },
+      {
+        "id": "pg_filter",
+        "name": "Filter & Interaksi",
+        "filters": [
+          {
+            "id": "pf_tahun",
+            "field": {
+              "tableId": "kalender",
+              "column": "tanggal"
+            },
+            "filter": {
+              "kind": "relativeDate",
+              "period": "this",
+              "n": 1,
+              "unit": "year",
+              "anchor": "2024-12-31"
+            }
+          },
+          {
+            "id": "pf_p099",
+            "field": {
+              "tableId": "penjualan",
+              "column": "id_produk"
+            },
+            "filter": {
+              "kind": "advanced",
+              "join": "and",
+              "conditions": [
+                {
+                  "op": "neq",
+                  "value": "P099"
+                }
+              ]
+            },
+            "locked": true,
+            "hidden": true
+          }
+        ],
+        "visuals": [
+          {
+            "id": "b_flt_top3",
+            "type": "button",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 3
+            },
+            "fields": {},
+            "options": {
+              "button": {
+                "label": "Top 3 produk",
+                "icon": "bookmark",
+                "style": "outline",
+                "action": {
+                  "kind": "bookmark",
+                  "bookmarkId": "bm_flt_top3"
+                }
+              }
+            }
+          },
+          {
+            "id": "s_flt_kat",
+            "type": "slicer",
+            "layout": {
+              "x": 0,
+              "y": 3,
+              "w": 4,
+              "h": 10
+            },
+            "fields": {
+              "field": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                }
+              ]
+            },
+            "options": {
+              "slicerMode": "list",
+              "syncGroup": "Kategori"
+            }
+          },
+          {
+            "id": "c_flt_total",
+            "type": "card",
+            "layout": {
+              "x": 4,
+              "y": 0,
+              "w": 5,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "c_flt_trx",
+            "type": "card",
+            "layout": {
+              "x": 9,
+              "y": 0,
+              "w": 5,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "pie_flt_sub",
+            "type": "pie",
+            "layout": {
+              "x": 4,
+              "y": 4,
+              "w": 10,
+              "h": 9
+            },
+            "fields": {
+              "category": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "subkategori"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {
+              "donut": true,
+              "showLegend": true,
+              "sort": "valueDesc",
+              "others": {
+                "mode": "topN",
+                "n": 5
+              }
+            }
+          },
+          {
+            "id": "tb_flt_top",
+            "type": "table",
+            "layout": {
+              "x": 14,
+              "y": 0,
+              "w": 10,
+              "h": 13
+            },
+            "fields": {
+              "columns": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "nama_produk"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {
+              "totals": true
+            },
+            "title": "Produk teratas",
+            "filters": [
+              {
+                "id": "tf_top",
+                "field": {
+                  "tableId": "produk",
+                  "column": "nama_produk"
+                },
+                "filter": {
+                  "kind": "topN",
+                  "direction": "top",
+                  "n": 5,
+                  "by": {
+                    "kind": "measure",
+                    "measureId": "m_total"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "tm_flt_produk",
+            "type": "treemap",
+            "layout": {
+              "x": 0,
+              "y": 13,
+              "w": 24,
+              "h": 10
+            },
+            "fields": {
+              "category": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "nama_produk"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {
+              "maxCategories": 100,
+              "dataLabels": true,
+              "others": {
+                "mode": "percent",
+                "percent": 4
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "filters": [
+      {
+        "id": "rf_pulau",
+        "field": {
+          "tableId": "toko",
+          "column": "pulau"
+        },
+        "filter": {
+          "kind": "basic",
+          "mode": "include",
+          "values": []
+        }
       }
     ],
     "geo": [
@@ -3517,6 +3776,19 @@
             },
             "label": "pulau",
             "selection": null
+          },
+          "s_flt_kat": {
+            "field": {
+              "tableId": "produk",
+              "column": "kategori"
+            },
+            "label": "kategori",
+            "selection": {
+              "kind": "in",
+              "values": [
+                "Elektronik"
+              ]
+            }
           }
         },
         "crossFilters": {},
@@ -3573,6 +3845,14 @@
               "column": "pulau"
             },
             "label": "pulau",
+            "selection": null
+          },
+          "s_flt_kat": {
+            "field": {
+              "tableId": "produk",
+              "column": "kategori"
+            },
+            "label": "kategori",
             "selection": null
           }
         },
@@ -3640,10 +3920,156 @@
             },
             "label": "pulau",
             "selection": null
+          },
+          "s_flt_kat": {
+            "field": {
+              "tableId": "produk",
+              "column": "kategori"
+            },
+            "label": "kategori",
+            "selection": null
           }
         },
         "crossFilters": {},
         "drill": {}
+      },
+      {
+        "id": "bm_flt_top3",
+        "name": "Top 3 produk",
+        "pageId": "pg_filter",
+        "slicers": {
+          "s_tahun": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tahun"
+            },
+            "label": "tahun",
+            "selection": null
+          },
+          "s_kat": {
+            "field": {
+              "tableId": "produk",
+              "column": "kategori"
+            },
+            "label": "kategori",
+            "selection": null
+          },
+          "s_tanggal": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tanggal"
+            },
+            "label": "tanggal",
+            "selection": null
+          },
+          "s_jumlah": {
+            "field": {
+              "tableId": "penjualan",
+              "column": "jumlah"
+            },
+            "label": "jumlah",
+            "selection": null
+          },
+          "s_ti_tahun": {
+            "field": {
+              "tableId": "kalender",
+              "column": "tahun"
+            },
+            "label": "tahun",
+            "selection": null
+          },
+          "s_fmt_pulau": {
+            "field": {
+              "tableId": "toko",
+              "column": "pulau"
+            },
+            "label": "pulau",
+            "selection": null
+          },
+          "s_flt_kat": {
+            "field": {
+              "tableId": "produk",
+              "column": "kategori"
+            },
+            "label": "kategori",
+            "selection": null
+          }
+        },
+        "crossFilters": {},
+        "drill": {},
+        "filters": {
+          "report": [
+            {
+              "id": "rf_pulau",
+              "field": {
+                "tableId": "toko",
+                "column": "pulau"
+              },
+              "filter": {
+                "kind": "basic",
+                "mode": "include",
+                "values": []
+              }
+            }
+          ],
+          "pages": {
+            "pg_filter": [
+              {
+                "id": "pf_tahun",
+                "field": {
+                  "tableId": "kalender",
+                  "column": "tanggal"
+                },
+                "filter": {
+                  "kind": "relativeDate",
+                  "period": "this",
+                  "n": 1,
+                  "unit": "year",
+                  "anchor": "2024-12-31"
+                }
+              },
+              {
+                "id": "pf_p099",
+                "field": {
+                  "tableId": "penjualan",
+                  "column": "id_produk"
+                },
+                "filter": {
+                  "kind": "advanced",
+                  "join": "and",
+                  "conditions": [
+                    {
+                      "op": "neq",
+                      "value": "P099"
+                    }
+                  ]
+                },
+                "locked": true,
+                "hidden": true
+              }
+            ]
+          },
+          "visuals": {
+            "tb_flt_top": [
+              {
+                "id": "tf_top",
+                "field": {
+                  "tableId": "produk",
+                  "column": "nama_produk"
+                },
+                "filter": {
+                  "kind": "topN",
+                  "direction": "top",
+                  "n": 3,
+                  "by": {
+                    "kind": "measure",
+                    "measureId": "m_total"
+                  }
+                }
+              }
+            ]
+          }
+        }
       }
     ]
   }

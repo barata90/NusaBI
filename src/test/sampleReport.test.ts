@@ -273,7 +273,7 @@ describe('laporan contoh', () => {
   it('bookmark dan tombol contoh merujuk elemen yang ada', () => {
     const state = { pages: report.report.pages, activePageId: 'pg_format', crossFilters: {}, drill: {} };
     const bookmarks = report.report.bookmarks ?? [];
-    expect(bookmarks.map((b) => b.name)).toEqual(['Elektronik 2024', 'Tren kuartal 2024', 'Format tanpa filter']);
+    expect(bookmarks.map((b) => b.name)).toEqual(['Elektronik 2024', 'Tren kuartal 2024', 'Format tanpa filter', 'Top 3 produk']);
     for (const b of bookmarks) expect(checkBookmark(b, state, tables), b.name).toEqual([]);
     const pageIds = new Set(report.report.pages.map((p) => p.id));
     const bookmarkIds = new Set(bookmarks.map((b) => b.id));

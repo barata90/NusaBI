@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { applyBookmarkState } from './bookmarks';
 import { filtersForVisual } from './filterContext';
 import { LATEST_REPORT_VERSION, migrateReport } from './migrate';
 import { parseReportText, REPORT_FORMAT, type ReportFile } from './serialize';
@@ -16,6 +17,8 @@ const FASE2A = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-f
 const FASE2B = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2b.nusabi.json'), 'utf8');
 /** Laporan contoh Sub-fase 2C-1 (format v4), disimpan apa adanya sebelum format v5. */
 const FASE2C1 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2c1.nusabi.json'), 'utf8');
+/** Laporan contoh Sub-fase 2C-2 (format v5), disimpan apa adanya sebelum format v6. */
+const FASE2C2 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2c2.nusabi.json'), 'utf8');
 
 let db: TestDb;
 beforeAll(async () => {
@@ -222,12 +225,11 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(reason((r) => (r.report.bookmarks![0]!.name = 5 as never))).toMatch(/bookmarks\[0\]\.name/);
   });
 
-  it('laporan Sub-fase 2C-1 (v4) terbuka sebagai v5: isi identik, SQL dan angka setiap visual sama', async () => {
+  it('laporan Sub-fase 2C-1 (v4) terbuka sebagai format terbaru: isi identik, SQL dan angka setiap visual sama', async () => {
     const v4 = JSON.parse(FASE2C1) as ReportFile;
     expect(v4.version).toBe(4);
     const report = parseReportText(FASE2C1);
-    expect(report.version).toBe(5);
-    expect(LATEST_REPORT_VERSION).toBe(5);
+    expect(report.version).toBe(LATEST_REPORT_VERSION);
     expect(report.model).toEqual(v4.model);
     expect(report.report).toEqual({ ...v4.report, geo: [] });
     const tables = await loadReportIntoDb(db, report);
@@ -297,6 +299,85 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(reason((r) => (r.report.geo![0]!.data = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [0, 0] } }] } as never))).toMatch(/geo\[0\]\.data/);
     expect(reason((r) => (r.report.geo![1]!.id = 'geo1'))).toMatch(/geo\[1\]\.id/);
     expect(reason((r) => (r.report.geo![1]!.bytes = 'besar' as never))).toMatch(/geo\[1\]\.bytes/);
+  });
+
+  it('laporan Sub-fase 2C-2 (v5) terbuka sebagai v6: isi identik, SQL dan angka setiap visual sama', async () => {
+    const v5 = JSON.parse(FASE2C2) as ReportFile;
+    expect(v5.version).toBe(5);
+    const report = parseReportText(FASE2C2);
+    expect(report.version).toBe(6);
+    expect(LATEST_REPORT_VERSION).toBe(6);
+    // Tidak ada bagian v6 yang ditambahkan: tanpa kartu filter, grup sinkronisasi, atau field tersembunyi.
+    expect(report.model).toEqual(v5.model);
+    expect(report.report).toEqual(v5.report);
+    const tables = await loadReportIntoDb(db, report);
+    expect(tables.flatMap((t) => t.stepIssues ?? [])).toEqual([]);
+    const builderNew = new VisualQueryBuilder({ ...report.model, tables });
+    const builderOld = new VisualQueryBuilder({ ...v5.model, tables });
+    let compared = 0;
+    report.report.pages.forEach((page, pi) => {
+      page.visuals.forEach((visual, vi) => {
+        if (visual.type === 'button') return;
+        const oldPage = v5.report.pages[pi]!;
+        // Konteks filter v6 (dengan kartu laporan kosong) sama dengan konteks v5.
+        const a = builderNew.build(visual, filtersForVisual(page, visual, null, undefined, { reportFilters: report.report.filters }), undefined);
+        const b = builderOld.build(oldPage.visuals[vi]!, filtersForVisual(oldPage, oldPage.visuals[vi]!, null, undefined), undefined);
+        expect(Object.keys(a.plans), visual.id).toEqual(Object.keys(b.plans));
+        for (const [name, plan] of Object.entries(a.plans)) {
+          expect(plan.sql, `${visual.id}.${name}`).toBe(b.plans[name]!.sql);
+          expect(db.run(plan.sql).rows).toEqual(db.run(b.plans[name]!.sql).rows);
+          compared++;
+        }
+      });
+    });
+    expect(compared).toBeGreaterThanOrEqual(70);
+    // Bookmark lama (tanpa filter) tetap diterapkan tanpa masalah dan tanpa mengubah filter.
+    for (const b of report.report.bookmarks ?? []) {
+      expect(b.filters).toBeUndefined();
+      const applied = applyBookmarkState(b, { pages: report.report.pages, activePageId: report.report.pages[0]!.id, crossFilters: {}, drill: {}, filters: [] }, tables);
+      expect(applied.issues).toEqual([]);
+      expect(applied.filters).toEqual([]);
+    }
+  });
+
+  it('bagian baru v6 divalidasi: kartu filter, filter bookmark, sinkronisasi, Lainnya, field tersembunyi', () => {
+    const v6 = parseReportText(FASE2C2);
+    const page = v6.report.pages[0]!;
+    const card = (id: string, filter: object) => ({ id, field: { tableId: 'produk', column: 'kategori' }, filter }) as never;
+    v6.report.filters = [card('r1', { kind: 'basic', mode: 'exclude', values: ['Fashion', null] })];
+    page.filters = [
+      card('p1', { kind: 'advanced', join: 'or', conditions: [{ op: 'contains', value: 'elek' }, { op: 'blank' }] }),
+      { id: 'p2', field: { tableId: 'kalender', column: 'tanggal' }, filter: { kind: 'relativeDate', period: 'last', n: 6, unit: 'month', includeToday: true, anchor: '2024-12-31' }, locked: true, hidden: true },
+      { id: 'p3', field: { tableId: 'penjualan', column: 'jumlah' }, filter: { kind: 'range', min: 2, max: 5, minExclusive: true } },
+    ];
+    page.visuals[0]!.filters = [card('v1', { kind: 'topN', direction: 'top', n: 3, by: { kind: 'measure', measureId: 'm_total' } })];
+    page.visuals[0]!.options.syncGroup = 'Tahun';
+    page.visuals.find((v) => v.type === 'pie')!.options.others = { mode: 'percent', percent: 5 };
+    v6.model.tables[0]!.hidden = true;
+    v6.model.tables[0]!.hiddenColumns = ['id_produk'];
+    v6.model.measures[0]!.hidden = true;
+    v6.report.bookmarks![0]!.filters = JSON.parse(JSON.stringify({ report: v6.report.filters, pages: { [page.id]: page.filters }, visuals: {} }));
+    expect(() => parseReportText(JSON.stringify(v6))).not.toThrow();
+    const reason = (mutate: (r: ReportFile) => void) => {
+      const copy = structuredClone(v6);
+      mutate(copy);
+      try {
+        parseReportText(JSON.stringify(copy));
+      } catch (e) {
+        return String((e as Error).message);
+      }
+      return '';
+    };
+    // Top N hanya di tingkat visual.
+    expect(reason((r) => (r.report.pages[0]!.filters![0]!.filter = { kind: 'topN', direction: 'top', n: 3, by: null }))).toMatch(/pages\[0\]\.filters\[0\]\.filter\.kind/);
+    expect(reason((r) => (r.report.filters![0]!.filter = { kind: 'basic', mode: 'semua', values: [] } as never))).toMatch(/report\.filters\[0\]\.filter\.mode/);
+    expect(reason((r) => ((r.report.pages[0]!.filters![1]!.filter as { anchor: string }).anchor = '31/12/2024'))).toMatch(/filters\[1\]\.filter\.anchor/);
+    expect(reason((r) => (r.report.pages[0]!.filters![0]!.filter = { kind: 'advanced', join: 'xor', conditions: [] } as never))).toMatch(/filter\.join/);
+    expect(reason((r) => (r.report.pages[0]!.filters![2]!.id = 'p1'))).toMatch(/filters\[2\]\.id/);
+    expect(reason((r) => (r.report.pages[0]!.visuals[0]!.options.others = { mode: 'semua' } as never))).toMatch(/options\.others\.mode/);
+    expect(reason((r) => (r.model.tables[0]!.hiddenColumns = [1] as never))).toMatch(/hiddenColumns\[0\]/);
+    expect(reason((r) => (r.model.measures[0]!.hidden = 'ya' as never))).toMatch(/measures\[0\]\.hidden/);
+    expect(reason((r) => (r.report.bookmarks![0]!.filters!.pages = [] as never))).toMatch(/bookmarks\[0\]\.filters\.pages/);
   });
 
   it('berkas tanpa versi atau bukan laporan tetap ditolak oleh validasi', () => {

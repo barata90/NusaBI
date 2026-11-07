@@ -6,6 +6,7 @@ import { buildFunnel, type FunnelModel } from './funnelData';
 import { buildGauge, type GaugeModel } from './gaugeData';
 import { matchGeo, suggestProperty, type GeoMatch } from './geo';
 import { buildHeatmap, type HeatmapModel } from './heatmapData';
+import { othersSelectionFor, othersSlice, type OthersSlice } from './othersData';
 import type { ResolvedField, VisualQueries } from './query';
 import { buildTreemap, type TreemapModel } from './treemapData';
 import { buildWaterfall, type WaterfallModel } from './waterfallData';
@@ -105,6 +106,43 @@ export function gaugeView(visual: VisualConfig, queries: VisualQueries, results:
   };
 }
 
+export interface PieView {
+  /** Baris irisan yang tampil (kunci, nilai, tooltip), sesuai urutan tampilan. */
+  rows: Scalar[][];
+  /** Irisan "Lainnya" (nilai dari engine) bila ada kategori yang digabung. */
+  others: OthersSlice | null;
+  truncated: boolean;
+  limit: number;
+}
+
+/**
+ * Pai/donat: tanpa "Lainnya", N kategori pertama menurut urutan pengaturan dan catatan bila terpotong.
+ * Dengan "Lainnya", kategori yang tampil dipilih dari peringkat nilai lalu diurutkan sesuai
+ * pengaturan; sisanya menjadi satu irisan yang nilainya dihitung engine.
+ */
+export function pieView(visual: VisualConfig, queries: VisualQueries, results: Results): PieView {
+  const limit = queries.limit ?? 8;
+  const all = results.main?.rows ?? [];
+  if (!queries.others) return { rows: all.slice(0, limit), others: null, truncated: all.length > limit, limit };
+  const sel = othersSelectionFor(queries.others, results);
+  const shown = new Set(sel.shown.map((k) => selectionKey([k])));
+  const rows = all.slice(0, queries.others.fetch).filter((r) => shown.has(selectionKey([r[0] ?? null])));
+  switch (visual.options.sort) {
+    case 'valueAsc':
+      rows.reverse();
+      break;
+    case 'axisAsc':
+      rows.sort((a, b) => cmp(a[0] ?? null, b[0] ?? null));
+      break;
+    case 'axisDesc':
+      rows.sort((a, b) => cmp(b[0] ?? null, a[0] ?? null));
+      break;
+    default:
+      break;
+  }
+  return { rows, others: othersSlice(sel, results.others?.rows, results.othersCount?.rows), truncated: false, limit };
+}
+
 export interface TreemapView {
   model: TreemapModel;
   levels: ResolvedField[];
@@ -113,13 +151,29 @@ export interface TreemapView {
   rows: Scalar[][];
   truncated: boolean;
   limit: number;
+  /** Persegi "Lainnya" di level teratas (nilai dari engine) bila ada kategori yang digabung. */
+  others: OthersSlice | null;
+  /** Baris yang tidak digambar sendiri karena kategorinya digabung ke "Lainnya". */
+  groupedRows: number;
 }
 
 export function treemapView(queries: VisualQueries, results: Results): TreemapView {
   const depth = queries.mainKeys.length;
   const limit = queries.limit ?? 100;
   const all = results.main?.rows ?? [];
-  const rows = all.slice(0, limit);
+  let rows = all.slice(0, limit);
+  let others: OthersSlice | null = null;
+  let groupedRows = 0;
+  if (queries.others) {
+    const sel = othersSelectionFor(queries.others, results);
+    if (sel.grouped) {
+      const shown = new Set(sel.shown.map((k) => selectionKey([k])));
+      const kept = rows.filter((r) => shown.has(selectionKey([r[0] ?? null])));
+      groupedRows = rows.length - kept.length;
+      rows = kept;
+      others = othersSlice(sel, results.others?.rows, results.othersCount?.rows);
+    }
+  }
   const parentTotals: Array<Map<string, number | null> | undefined> = [];
   for (let p = 1; p < depth; p++) {
     parentTotals[p] = new Map((results[`parent${p}`]?.rows ?? []).map((r) => [selectionKey(r.slice(0, p)), typeof r[p] === 'number' ? (r[p] as number) : null]));
@@ -136,6 +190,8 @@ export function treemapView(queries: VisualQueries, results: Results): TreemapVi
     rows,
     truncated: all.length > limit,
     limit,
+    others,
+    groupedRows,
   };
 }
 

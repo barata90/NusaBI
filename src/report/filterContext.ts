@@ -1,5 +1,6 @@
 import type { ColumnFilter, FieldTarget } from '../model/filters';
-import type { CrossFilter, DrillState, FieldRef, Page, VisualConfig } from './types';
+import { localToday, paneFilters } from './filterPane';
+import type { CrossFilter, DrillState, FieldRef, FilterCard, Page, VisualConfig } from './types';
 
 export function columnTarget(ref: FieldRef | undefined): FieldTarget | null {
   if (!ref || ref.kind !== 'column') return null;
@@ -23,9 +24,19 @@ export function effectiveDrill(visual: VisualConfig, drill: DrillState | undefin
   return { level, path: drill.path.slice(0, level) };
 }
 
+export interface FilterContextOptions {
+  /** Kartu filter tingkat laporan. */
+  reportFilters?: FilterCard[];
+  /** Tanggal acuan filter tanggal relatif (YYYY-MM-DD); bawaan hari ini menurut perangkat. */
+  today?: string;
+  /** Kartu filter yang kolomnya tidak ada lagi dilewati (dilaporkan di panel Filter). */
+  columnExists?: (target: FieldTarget) => boolean;
+}
+
 /**
- * Konteks filter untuk sebuah visual pada halamannya:
- * - pilihan slicer lain di halaman yang sama,
+ * Konteks filter untuk sebuah visual pada halamannya (semuanya diiriskan):
+ * - kartu panel Filter tingkat laporan, halaman, dan visual itu (Top N dihitung terpisah),
+ * - pilihan slicer lain di halaman yang sama (slicer yang disinkronkan sudah berbagi pilihan),
  * - cross-filter dari visual lain (bukan dari visual itu sendiri),
  * - jalur drill visual itu sendiri.
  */
@@ -34,8 +45,10 @@ export function filtersForVisual(
   visual: VisualConfig,
   crossFilter: CrossFilter | null | undefined,
   drill: DrillState | undefined,
+  opts: FilterContextOptions = {},
 ): ColumnFilter[] {
-  const filters: ColumnFilter[] = [];
+  const pane = paneFilters(opts.reportFilters, page, visual, opts.today ?? localToday());
+  const filters: ColumnFilter[] = opts.columnExists ? pane.filter((f) => opts.columnExists!(f.target)) : pane;
   for (const other of page.visuals) {
     if (other.id === visual.id || other.type !== 'slicer' || !other.selection) continue;
     const target = columnTarget(other.fields.field?.[0]);

@@ -5,6 +5,7 @@ import { effectiveDrill, hierarchyFields } from '../../report/filterContext';
 import { canDrillDown, drillDownPath, drillUp, levelAssignments, nextLevel, toggleCrossFilter } from '../../report/interactions';
 import { GRID_COLS, useReportStore } from '../../report/store';
 import { runButtonAction } from '../../app/navigation';
+import { useUiStore } from '../../app/uiStore';
 import type { ButtonOptions, ButtonStyle, VisualConfig } from '../../report/types';
 import { CardVisual, KpiVisual } from '../../visuals/CardVisual';
 import { CartesianVisual } from '../../visuals/CartesianVisual';
@@ -39,8 +40,10 @@ function useFrameKeys(visual: VisualConfig, pageId: string, selected: boolean) {
   const select = useReportStore((s) => s.select);
   const removeVisual = useReportStore((s) => s.removeVisual);
   const setLayouts = useReportStore((s) => s.setLayouts);
+  const reading = useUiStore((s) => s.reportMode === 'read');
   return (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) return;
+    // Mode baca: visual tidak dapat dipilih, dipindah, atau dihapus.
+    if (e.target !== e.currentTarget || reading) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       select(visual.id);
@@ -89,6 +92,7 @@ const DEFAULT_BUTTON: ButtonOptions = { label: '', icon: 'none', style: 'primary
 /** Elemen kanvas "Tombol": aksi pindah halaman, terapkan bookmark, kembali, atau hapus filter. */
 function ButtonFrame({ visual, pageId, selected }: Props) {
   const t = useT();
+  const reading = useUiStore((s) => s.reportMode === 'read');
   const select = useReportStore((s) => s.select);
   const removeVisual = useReportStore((s) => s.removeVisual);
   const duplicateVisual = useReportStore((s) => s.duplicateVisual);
@@ -107,22 +111,30 @@ function ButtonFrame({ visual, pageId, selected }: Props) {
       : t(`btn.tip.${action.kind}`);
   const tooltip = opts.tooltip?.trim() || auto;
   const label = opts.label.trim() || (opts.icon === 'none' ? t('btn.defaultLabel') : '');
+  // Mode edit: klik memilih tombol agar dapat diatur; Ctrl/Cmd+klik (atau Ctrl/Cmd+Enter) menjalankan aksinya.
+  const title = reading ? tooltip : `${tooltip} · ${t('btn.editHint')}`;
+  const activate = (modifier: boolean) => {
+    if (reading || modifier) runButtonAction(action);
+    else select(visual.id);
+  };
+  const describe = [label && tooltip !== label ? tooltip : '', reading ? '' : t('btn.editHint')].filter(Boolean).join('. ');
   return (
     <div
       className={`group flex h-full flex-col overflow-hidden rounded-[10px] border outline-none ${
-        selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-transparent hover:border-dashed hover:border-[var(--border-strong)]'
+        selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : reading ? 'border-transparent' : 'border-transparent hover:border-dashed hover:border-[var(--border-strong)]'
       }`}
-      tabIndex={0}
+      tabIndex={reading ? -1 : 0}
       role="group"
       aria-label={`${t('vt.button')}: ${label || tooltip}`}
       aria-describedby={selected ? 'canvas-keyboard-hint' : undefined}
-      onMouseDown={() => !selected && select(visual.id)}
+      onMouseDown={() => !reading && !selected && select(visual.id)}
       onKeyDown={(e) => onKeyDown(e)}
       data-testid="visual-button"
       data-visual-id={visual.id}
+      data-mode={reading ? 'read' : 'edit'}
     >
       <div
-        className={`visual-drag-handle flex h-6 shrink-0 cursor-move items-center justify-end gap-0.5 px-1 ${selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
+        className={`visual-drag-handle flex h-6 shrink-0 cursor-move items-center justify-end gap-0.5 px-1 ${reading ? 'invisible' : selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
         data-export-ignore="true"
       >
         <Icon name="grip" size={14} className="mr-auto text-[var(--text-muted)]" />
@@ -143,10 +155,18 @@ function ButtonFrame({ visual, pageId, selected }: Props) {
         <button
           type="button"
           className={`inline-flex h-full w-full items-center justify-center gap-1.5 rounded-md border px-2 text-sm font-medium transition-colors ${BUTTON_STYLE[opts.style]} ${missing ? 'opacity-70' : ''}`}
-          title={tooltip}
+          title={title}
           aria-label={label ? undefined : tooltip}
-          aria-describedby={label && tooltip !== label ? `${visual.id}-tip` : undefined}
-          onClick={() => runButtonAction(action)}
+          aria-describedby={describe ? `${visual.id}-tip` : undefined}
+          onClick={(e) => activate(e.ctrlKey || e.metaKey)}
+          onKeyDown={(e) => {
+            // Enter/Spasi memicu klik bawaan; Ctrl/Cmd+Enter menjalankan aksi di mode edit.
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+              e.preventDefault();
+              e.stopPropagation();
+              activate(true);
+            }
+          }}
           data-testid="nav-button"
           data-action={action.kind}
         >
@@ -154,9 +174,9 @@ function ButtonFrame({ visual, pageId, selected }: Props) {
           {opts.icon !== 'none' && <Icon name={opts.icon} size={16} />}
           {label && <span className="truncate">{label}</span>}
         </button>
-        {label && tooltip !== label && (
+        {describe && (
           <span id={`${visual.id}-tip`} className="sr-only">
-            {tooltip}
+            {describe}
           </span>
         )}
       </div>
@@ -167,6 +187,7 @@ function ButtonFrame({ visual, pageId, selected }: Props) {
 function DataVisualFrame({ visual, pageId, selected }: Props) {
   const t = useT();
   const env = useChartEnv();
+  const reading = useUiStore((s) => s.reportMode === 'read');
   const [tableSort, setTableSort] = useState<SortSpec | null>(null);
   const [showData, setShowData] = useState(false);
   const runtime = useMemo(() => ({ tableSort }), [tableSort]);
@@ -223,13 +244,13 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
       role="group"
       aria-label={title}
       aria-describedby={selected ? 'canvas-keyboard-hint' : undefined}
-      onMouseDown={() => !selected && select(visual.id)}
+      onMouseDown={() => !reading && !selected && select(visual.id)}
       onKeyDown={onKeyDown}
       data-testid={`visual-${visual.type}`}
       data-visual-id={visual.id}
       data-status={data.status}
     >
-      <div className="visual-drag-handle flex h-8 shrink-0 cursor-move items-center gap-1 pr-1 pl-3">
+      <div className={`visual-drag-handle flex h-8 shrink-0 items-center gap-1 pr-1 pl-3 ${reading ? '' : 'cursor-move'}`}>
         <h3 className={`min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)] ${showTitle ? '' : 'sr-only'}`} title={title}>
           {title}
         </h3>
@@ -291,16 +312,18 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
               <Icon name={showData ? 'report' : 'vTable'} size={15} />
             </button>
           )}
-          <Menu
-            label={t('visual.menu', { name: title })}
-            align="right"
-            triggerClassName="icon-btn"
-            trigger={<Icon name="more" size={16} />}
-            items={[
-              { label: t('visual.duplicate'), onSelect: () => duplicateVisual(visual.id), icon: <Icon name="copy" size={15} /> },
-              { label: t('visual.delete'), onSelect: () => removeVisual(visual.id), danger: true, icon: <Icon name="trash" size={15} /> },
-            ]}
-          />
+          {!reading && (
+            <Menu
+              label={t('visual.menu', { name: title })}
+              align="right"
+              triggerClassName="icon-btn"
+              trigger={<Icon name="more" size={16} />}
+              items={[
+                { label: t('visual.duplicate'), onSelect: () => duplicateVisual(visual.id), icon: <Icon name="copy" size={15} /> },
+                { label: t('visual.delete'), onSelect: () => removeVisual(visual.id), danger: true, icon: <Icon name="trash" size={15} /> },
+              ]}
+            />
+          )}
         </div>
       </div>
       {levels > 1 && drill.level > 0 && queries && (

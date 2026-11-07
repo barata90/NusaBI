@@ -36,10 +36,12 @@ src/
     transform/       langkah transformasi: tipe, kompilator ke SQL, pipeline CTE, dependensi, materialisasi, tabel tanggal
   model/             tipe model, graf relasi, filter, query planner (+ himpunan tanggal dinamis), galeri measure, validasi relasi, store
   visuals/           registry visual, pembangun query visual, renderer ECharts/tabel/matriks/slicer, format kondisional,
-                     waterfall/funnel/gauge/treemap/heatmap/peta (data murni *Data.ts, models2c2.ts), GeoJSON (geo.ts)
-  report/            tipe laporan, store halaman/visual, konteks filter, interaksi, bookmark, serialisasi dan migrasi .nusabi.json
+                     waterfall/funnel/gauge/treemap/heatmap/peta (data murni *Data.ts, models2c2.ts), GeoJSON (geo.ts),
+                     Top N panel Filter (topN.ts), kategori "Lainnya" (othersData.ts)
+  report/            tipe laporan, store halaman/visual, konteks filter, kartu panel Filter (filterPane.ts), slicer sinkron
+                     (sync.ts), interaksi, bookmark, serialisasi dan migrasi .nusabi.json
   ui/                komponen antarmuka (common, data, model, report, transform)
-  app/               aksi aplikasi (impor, simpan, buka, ekspor), store UI, laporan contoh
+  app/               aksi aplikasi (impor, simpan, buka, ekspor), riwayat undo/redo (history.ts), store UI (mode edit/baca), laporan contoh
   i18n/              kamus id (sumber kunci) dan en
   test/              harness DuckDB untuk Node, pemuat laporan (loadReport.ts), dan fixture
 e2e/                 test Playwright
@@ -72,7 +74,11 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 - Format kondisional: logika murni di `src/visuals/conditionalFormat.ts` (aturan, gradasi, data bar, ikon) dan `cfData.ts` (vektor nilai per sel dan kelompok rentang). Aturan atau jenis baru diuji dengan angka manual termasuk batas inklusif/eksklusif, BLANK, dan sel total/subtotal.
 - Visual yang menghasilkan angka: pembentukan data di modul murni (`*Data.ts`) yang diuji dengan angka manual, dihubungkan ke hasil query lewat `models2c2.ts` yang juga dipakai tampilan tabel alternatif dan test integrasi laporan contoh. Data yang tidak dapat digambar (nilai negatif pada treemap, BLANK, lokasi peta tidak cocok) wajib dilaporkan lewat `Notes` dan status di tampilan tabel, tidak dibuang diam-diam.
 - Peta: pencocokan lokasi hanya lewat `geo.ts` (`matchGeo`), bukan pencarian nama ECharts. GeoJSON baru dalam laporan selalu disimpan metadatanya; isinya mengikuti batas `GEO_EMBED_LIMIT`.
+- Undo/redo (`src/app/history.ts`) bekerja dari cuplikan store. Bagian laporan atau model baru yang merupakan konfigurasi wajib ikut `UndoState` dan `describeChange` (beserta test di `history.test.ts`); keadaan interaksi (pilihan slicer, *cross-filter*, *drill*, halaman aktif) sengaja tidak dicatat. Perubahan otomatis yang bukan tindakan pengguna dijalankan lewat `withoutHistory`.
+- Filter baru di panel Filter diterjemahkan menjadi `ColumnFilter` (`src/report/filterPane.ts`) agar *planner*, CALCULATE, ALLSELECTED, dan total memperlakukannya sama dengan slicer. Predikat yang tersimpan harus berupa data (bukan SQL); filter yang bergantung pada hasil query (Top N) dihitung dua tahap (`src/visuals/topN.ts`). Uji dengan angka manual termasuk BLANK, batas inklusif/eksklusif, dan nilai seri.
+- Query yang bergantung pada hasil query lain (mis. nilai "Lainnya") memakai `followUp` di `VisualQueries`; renderer, tampilan tabel, dan test memakai penghubung murni yang sama (`pieView`, `treemapView`).
 - Elemen kanvas yang dapat dirujuk (halaman, slicer, visual) boleh dihapus kapan saja: rujukan dari bookmark dan tombol divalidasi saat ditampilkan/diterapkan dan dilaporkan, bukan dibersihkan diam-diam.
+- Tombol navigasi: di mode edit klik hanya memilih (Ctrl/Cmd+klik menjalankan aksi); test e2e yang mengklik tombol untuk menjalankan aksinya beralih ke mode baca (`mode-read`) atau memakai Ctrl.
 - Test e2e yang mengklik posisi pada grafik menunggu `data-status="ready"` pada bingkai visual dan `data-chart-ready="true"` pada grafik, bukan waktu tunggu tetap.
 - Aksesibilitas: setiap kontrol punya label, dapat dioperasikan dengan keyboard, fokus terlihat.
 - Komentar kode dan dokumentasi berbahasa Indonesia; istilah teknis tetap dalam bahasa asli.

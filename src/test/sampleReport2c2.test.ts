@@ -1,3 +1,4 @@
+import { LATEST_REPORT_VERSION } from '../report/migrate';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -61,7 +62,7 @@ beforeAll(async () => {
 describe('laporan contoh: halaman Visual Lanjutan', () => {
   it('memuat keenam visual baru dan GeoJSON contoh tertanam', () => {
     expect(page.visuals.map((v) => v.type).sort()).toEqual(['funnel', 'gauge', 'heatmap', 'map', 'treemap', 'waterfall']);
-    expect(report.version).toBe(5);
+    expect(report.version).toBe(LATEST_REPORT_VERSION);
     const geo = report.report.geo!;
     expect(geo).toHaveLength(1);
     // Berkas contoh di /samples identik dengan isi yang tertanam di laporan.

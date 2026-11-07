@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { confirmAction } from '../../app/uiStore';
+import { confirmAction, useUiStore } from '../../app/uiStore';
 import { useT } from '../../i18n';
 import { useReportStore } from '../../report/store';
 import { Icon } from '../common/Icon';
@@ -17,6 +17,7 @@ export function PageTabs() {
   const canGoBack = useReportStore((s) => s.pageHistory.some((id) => id !== s.activePageId && s.pages.some((p) => p.id === id)));
   const goBack = useReportStore((s) => s.goBack);
   const [editing, setEditing] = useState<string | null>(null);
+  const reading = useUiStore((s) => s.reportMode === 'read');
 
   return (
     <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto px-2">
@@ -50,12 +51,12 @@ export function PageTabs() {
                   aria-selected={active}
                   className={`h-7 px-3 text-sm font-medium whitespace-nowrap ${active ? 'text-[var(--accent-text)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}
                   onClick={() => setActive(p.id)}
-                  onDoubleClick={() => setEditing(p.id)}
+                  onDoubleClick={() => !reading && setEditing(p.id)}
                 >
                   {p.name}
                 </button>
               )}
-              {active && editing !== p.id && (
+              {active && editing !== p.id && !reading && (
                 <Menu
                   label={`${p.name}: ${t('common.more')}`}
                   triggerClassName="icon-btn h-6 w-6"
@@ -78,9 +79,11 @@ export function PageTabs() {
           );
         })}
       </div>
-      <button type="button" className="icon-btn ml-1" onClick={() => addPage(t('report.page', { n: pages.length + 1 }))} aria-label={t('report.addPage')} title={t('report.addPage')}>
-        <Icon name="plus" size={16} />
-      </button>
+      {!reading && (
+        <button type="button" className="icon-btn ml-1" onClick={() => addPage(t('report.page', { n: pages.length + 1 }))} aria-label={t('report.addPage')} title={t('report.addPage')}>
+          <Icon name="plus" size={16} />
+        </button>
+      )}
     </div>
   );
 }

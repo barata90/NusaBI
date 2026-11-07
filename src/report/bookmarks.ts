@@ -2,7 +2,9 @@ import type { FieldTarget } from '../model/filters';
 import { sameTarget } from '../model/filters';
 import type { TableMeta } from '../model/types';
 import { columnTarget, hierarchyFields } from './filterContext';
-import type { Bookmark, BookmarkSlicer, CrossFilter, DrillState, Page, VisualConfig } from './types';
+import { cardActive } from './filterPane';
+import { normalizeSyncGroups } from './sync';
+import type { Bookmark, BookmarkFilters, BookmarkSlicer, CrossFilter, DrillState, FilterCard, Page, VisualConfig } from './types';
 
 /**
  * Bookmark menyimpan keadaan laporan: halaman aktif, pilihan slicer (semua halaman),
@@ -18,7 +20,9 @@ export type BookmarkIssueCode =
   | 'crossFilterSource'
   | 'crossFilterField'
   | 'drillMissing'
-  | 'drillLevels';
+  | 'drillLevels'
+  | 'filterPageMissing'
+  | 'filterVisualMissing';
 
 export interface BookmarkIssue {
   code: BookmarkIssueCode;
@@ -31,6 +35,8 @@ export interface InteractionState {
   activePageId: string;
   crossFilters: Record<string, CrossFilter | null>;
   drill: Record<string, DrillState>;
+  /** Kartu filter tingkat laporan (Sub-fase 2D-1). */
+  filters?: FilterCard[];
 }
 
 function findVisual(pages: Page[], id: string): { page: Page; visual: VisualConfig } | null {
@@ -66,7 +72,18 @@ export function captureBookmark(id: string, name: string, state: InteractionStat
   for (const [visualId, d] of Object.entries(state.drill)) {
     if (findVisual(state.pages, visualId)) drill[visualId] = structuredClone(d);
   }
-  return { id, name, pageId: state.activePageId, slicers, crossFilters, drill };
+  return { id, name, pageId: state.activePageId, slicers, crossFilters, drill, filters: captureFilters(state) };
+}
+
+/** Filter panel Filter di semua tingkat: laporan, setiap halaman, dan setiap visual data. */
+function captureFilters(state: InteractionState): BookmarkFilters {
+  const pages: Record<string, FilterCard[]> = {};
+  const visuals: Record<string, FilterCard[]> = {};
+  for (const page of state.pages) {
+    pages[page.id] = structuredClone(page.filters ?? []);
+    for (const v of page.visuals) if (v.type !== 'button') visuals[v.id] = structuredClone(v.filters ?? []);
+  }
+  return { report: structuredClone(state.filters ?? []), pages, visuals };
 }
 
 function targetExists(target: FieldTarget, tables: TableMeta[]): boolean {
@@ -76,6 +93,8 @@ function targetExists(target: FieldTarget, tables: TableMeta[]): boolean {
 
 export interface AppliedBookmark {
   pages: Page[];
+  /** Kartu filter tingkat laporan sesudah diterapkan (sama dengan sebelumnya untuk bookmark lama). */
+  filters: FilterCard[];
   activePageId: string;
   crossFilters: Record<string, CrossFilter | null>;
   drill: Record<string, DrillState>;
@@ -105,11 +124,41 @@ export function applyBookmarkState(b: Bookmark, state: InteractionState, tables:
     }
     selections.set(visualId, structuredClone(s.selection));
   }
-  const pages = state.pages.map((p) =>
+  let pages = state.pages.map((p) =>
     p.visuals.some((v) => selections.has(v.id))
       ? { ...p, visuals: p.visuals.map((v) => (selections.has(v.id) ? { ...v, selection: selections.get(v.id) ?? null } : v)) }
       : p,
   );
+  // Slicer yang disinkronkan: bila isi bookmark berbeda antaranggota (mis. grup dibuat sesudah
+  // bookmark), pilihan anggota di halaman tujuan bookmark yang dicatat bookmark dipakai.
+  pages = normalizeSyncGroups(pages, (v, page) => (selections.has(v.id) ? 2 : 0) + (page.id === b.pageId ? 1 : 0));
+
+  // Filter panel Filter: bookmark lama (tanpa `filters`) tidak mengubah filter.
+  let filters = state.filters ?? [];
+  if (b.filters) {
+    filters = structuredClone(b.filters.report);
+    const pageFilters = new Map(Object.entries(b.filters.pages));
+    const visualFilters = new Map(Object.entries(b.filters.visuals));
+    for (const [pageId, cards] of pageFilters) {
+      if (!pages.some((p) => p.id === pageId) && cards.length) issues.push({ code: 'filterPageMissing', name: pageId });
+    }
+    const existing = new Set(pages.flatMap((p) => p.visuals.map((v) => v.id)));
+    for (const [visualId, cards] of visualFilters) {
+      if (!existing.has(visualId) && cards.length) issues.push({ code: 'filterVisualMissing', name: visualId });
+    }
+    pages = pages.map((p) => {
+      const ownChanged = pageFilters.has(p.id);
+      const touched = p.visuals.some((v) => visualFilters.has(v.id));
+      if (!ownChanged && !touched) return p;
+      const next: Page = { ...p, visuals: p.visuals.map((v) => (visualFilters.has(v.id) ? withFilters(v, visualFilters.get(v.id)!) : v)) };
+      if (ownChanged) {
+        const cards = pageFilters.get(p.id)!;
+        if (cards.length) next.filters = structuredClone(cards);
+        else delete next.filters;
+      }
+      return next;
+    });
+  }
 
   const crossFilters: Record<string, CrossFilter | null> = {};
   for (const [pageId, cf] of Object.entries(b.crossFilters)) {
@@ -149,7 +198,14 @@ export function applyBookmarkState(b: Bookmark, state: InteractionState, tables:
     drill[visualId] = structuredClone(d);
   }
 
-  return { pages, activePageId: pageExists ? b.pageId : state.activePageId, crossFilters, drill, issues };
+  return { pages, filters, activePageId: pageExists ? b.pageId : state.activePageId, crossFilters, drill, issues };
+}
+
+function withFilters(v: VisualConfig, cards: FilterCard[]): VisualConfig {
+  const next = { ...v };
+  if (cards.length) next.filters = structuredClone(cards);
+  else delete next.filters;
+  return next;
 }
 
 /** Masalah bookmark terhadap laporan saat ini (tanpa mengubah apa pun). */
@@ -157,8 +213,11 @@ export function checkBookmark(b: Bookmark, state: InteractionState, tables: Tabl
   return applyBookmarkState(b, state, tables).issues;
 }
 
-/** Jumlah filter yang tersimpan (pilihan slicer aktif, cross-filter, dan jalur drill). */
+/** Jumlah filter yang tersimpan (pilihan slicer aktif, cross-filter, jalur drill, dan kartu panel Filter yang aktif). */
 export function bookmarkFilterCount(b: Bookmark): number {
   const slicers = Object.values(b.slicers).filter((s) => s.selection !== null).length;
-  return slicers + Object.keys(b.crossFilters).length + Object.values(b.drill).filter((d) => d.level > 0).length;
+  const cards = b.filters
+    ? [b.filters.report, ...Object.values(b.filters.pages), ...Object.values(b.filters.visuals)].reduce((n, list) => n + list.filter(cardActive).length, 0)
+    : 0;
+  return slicers + Object.keys(b.crossFilters).length + Object.values(b.drill).filter((d) => d.level > 0).length + cards;
 }
