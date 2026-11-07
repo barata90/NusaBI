@@ -2,7 +2,7 @@ import { STEP_KINDS } from '../engine/transform/types';
 import type { ModelSnapshot } from '../model/types';
 import { VISUALS } from '../visuals/registry';
 import { LATEST_REPORT_VERSION, migrateReport } from './migrate';
-import type { Page, ThemeSettings, VisualType } from './types';
+import type { Bookmark, Page, ThemeSettings, VisualType } from './types';
 
 /**
  * Format file laporan `.nusabi.json`. Berisi model (tabel + sumber + tipe kolom), relasi,
@@ -25,7 +25,7 @@ export interface ReportFile {
   savedAt: string;
   name: string;
   model: ModelSnapshot;
-  report: { pages: Page[]; theme: ThemeSettings };
+  report: { pages: Page[]; theme: ThemeSettings; bookmarks?: Bookmark[] };
   data?: Record<string, EmbeddedTable>;
 }
 
@@ -55,6 +55,131 @@ const arr = (v: Json, path: string) => expect(Array.isArray(v), path, 'expected 
 const obj = (v: Json, path: string) => expect(isObj(v), path, 'expected object');
 
 const SQL_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/;
+const CF_KINDS = ['rules', 'gradient', 'dataBar', 'icons'];
+const CF_COLORS = ['blue', 'teal', 'green', 'yellow', 'orange', 'red', 'purple', 'gray'];
+const CF_ICONS = ['up', 'right', 'down', 'circle', 'diamond', 'square', 'triangle', 'check', 'warning', 'cross', 'star', 'flag'];
+const CF_OPS = ['gt', 'gte', 'lt', 'lte', 'eq', 'neq', 'between', 'contains', 'notContains', 'blank', 'notBlank'];
+const BUTTON_ICONS = ['none', 'arrowLeft', 'arrowRight', 'home', 'bookmark', 'filterOff', 'info'];
+const BUTTON_STYLES = ['primary', 'secondary', 'outline', 'ghost'];
+const BUTTON_ACTIONS = ['none', 'page', 'bookmark', 'back', 'clearFilters'];
+
+const oneOf = (v: Json, list: string[], path: string) => expect(typeof v === 'string' && list.includes(v), path, `expected one of ${list.join('|')}`);
+
+function fieldRef(v: Json, path: string): void {
+  obj(v, path);
+  const r = v as Record<string, Json>;
+  oneOf(r.kind, ['column', 'measure', 'aggregate'], `${path}.kind`);
+  if (r.kind === 'measure') str(r.measureId, `${path}.measureId`);
+  else {
+    str(r.tableId, `${path}.tableId`);
+    str(r.column, `${path}.column`);
+  }
+}
+
+function bound(v: Json, path: string): void {
+  obj(v, path);
+  const b = v as Record<string, Json>;
+  oneOf(b.kind, ['auto', 'number'], `${path}.kind`);
+  if (b.kind === 'number') num(b.value, `${path}.value`);
+}
+
+/** Format kondisional (v4). Kecocokan target/dasar dengan visual diperiksa saat dirender. */
+function conditionalFormats(v: Json, path: string): void {
+  arr(v, path);
+  (v as Json[]).forEach((f, i) => {
+    const p = `${path}[${i}]`;
+    obj(f, p);
+    const ff = f as Record<string, Json>;
+    str(ff.id, `${p}.id`);
+    fieldRef(ff.target, `${p}.target`);
+    if (ff.basis !== undefined) fieldRef(ff.basis, `${p}.basis`);
+    oneOf(ff.kind, CF_KINDS, `${p}.kind`);
+    if (ff.apply !== undefined) oneOf(ff.apply, ['background', 'font'], `${p}.apply`);
+    if (ff.thresholds !== undefined) oneOf(ff.thresholds, ['number', 'percent'], `${p}.thresholds`);
+    if (ff.kind === 'rules' || ff.kind === 'icons') {
+      arr(ff.rules, `${p}.rules`);
+      (ff.rules as Json[]).forEach((r, j) => {
+        const rp = `${p}.rules[${j}]`;
+        obj(r, rp);
+        const rr = r as Record<string, Json>;
+        oneOf(rr.op, CF_OPS, `${rp}.op`);
+        oneOf(rr.color, CF_COLORS, `${rp}.color`);
+        oneOf(rr.icon, CF_ICONS, `${rp}.icon`);
+        if (rr.value !== undefined && rr.value !== null) expect(typeof rr.value === 'number' || typeof rr.value === 'string', `${rp}.value`, 'expected number or string');
+        if (rr.value2 !== undefined && rr.value2 !== null) num(rr.value2, `${rp}.value2`);
+      });
+    }
+    if (ff.kind === 'gradient') {
+      obj(ff.gradient, `${p}.gradient`);
+      const g = ff.gradient as Record<string, Json>;
+      bound(g.min, `${p}.gradient.min`);
+      bound(g.max, `${p}.gradient.max`);
+      if (g.mid !== undefined) bound(g.mid, `${p}.gradient.mid`);
+      arr(g.colors, `${p}.gradient.colors`);
+      expect((g.colors as Json[]).length === 2 || (g.colors as Json[]).length === 3, `${p}.gradient.colors`, 'expected 2 or 3 colors');
+      (g.colors as Json[]).forEach((c, j) => oneOf(c, ['neutral', ...CF_COLORS], `${p}.gradient.colors[${j}]`));
+      oneOf(g.blank, ['none', 'zero'], `${p}.gradient.blank`);
+    }
+    if (ff.kind === 'dataBar') {
+      obj(ff.bar, `${p}.bar`);
+      const b = ff.bar as Record<string, Json>;
+      bound(b.min, `${p}.bar.min`);
+      bound(b.max, `${p}.bar.max`);
+      oneOf(b.positive, CF_COLORS, `${p}.bar.positive`);
+      oneOf(b.negative, CF_COLORS, `${p}.bar.negative`);
+    }
+    if (ff.scope !== undefined) {
+      obj(ff.scope, `${p}.scope`);
+      for (const k of ['values', 'subtotals', 'totals']) expect(typeof (ff.scope as Record<string, Json>)[k] === 'boolean', `${p}.scope.${k}`, 'expected boolean');
+    }
+  });
+}
+
+function buttonOptions(v: Json, path: string): void {
+  obj(v, path);
+  const b = v as Record<string, Json>;
+  str(b.label, `${path}.label`);
+  oneOf(b.icon, BUTTON_ICONS, `${path}.icon`);
+  oneOf(b.style, BUTTON_STYLES, `${path}.style`);
+  obj(b.action, `${path}.action`);
+  const a = b.action as Record<string, Json>;
+  oneOf(a.kind, BUTTON_ACTIONS, `${path}.action.kind`);
+  if (a.kind === 'page') str(a.pageId, `${path}.action.pageId`);
+  if (a.kind === 'bookmark') str(a.bookmarkId, `${path}.action.bookmarkId`);
+  if (b.tooltip !== undefined) str(b.tooltip, `${path}.tooltip`);
+}
+
+/** Bookmark (v4). Rujukan ke halaman/visual yang hilang dilaporkan saat diterapkan, bukan ditolak. */
+function bookmarks(v: Json, path: string): void {
+  arr(v, path);
+  (v as Json[]).forEach((b, i) => {
+    const p = `${path}[${i}]`;
+    obj(b, p);
+    const bb = b as Record<string, Json>;
+    for (const k of ['id', 'name', 'pageId']) str(bb[k], `${p}.${k}`);
+    obj(bb.slicers, `${p}.slicers`);
+    for (const [id, s] of Object.entries(bb.slicers as Record<string, Json>)) {
+      obj(s, `${p}.slicers.${id}`);
+      const ss = s as Record<string, Json>;
+      if (ss.selection !== null) obj(ss.selection, `${p}.slicers.${id}.selection`);
+      if (ss.field !== null) obj(ss.field, `${p}.slicers.${id}.field`);
+    }
+    obj(bb.crossFilters, `${p}.crossFilters`);
+    for (const [id, cf] of Object.entries(bb.crossFilters as Record<string, Json>)) {
+      obj(cf, `${p}.crossFilters.${id}`);
+      const c = cf as Record<string, Json>;
+      str(c.sourceVisualId, `${p}.crossFilters.${id}.sourceVisualId`);
+      arr(c.tuples, `${p}.crossFilters.${id}.tuples`);
+      arr(c.filters, `${p}.crossFilters.${id}.filters`);
+    }
+    obj(bb.drill, `${p}.drill`);
+    for (const [id, d] of Object.entries(bb.drill as Record<string, Json>)) {
+      obj(d, `${p}.drill.${id}`);
+      num((d as Record<string, Json>).level, `${p}.drill.${id}.level`);
+      arr((d as Record<string, Json>).path, `${p}.drill.${id}.path`);
+    }
+  });
+}
 const DATA_TYPES = ['integer', 'decimal', 'text', 'boolean', 'date', 'datetime', 'time', 'other'];
 
 /** Validasi struktural; pesan galat menunjuk jalur properti yang bermasalah. */
@@ -166,10 +291,14 @@ export function validateReport(raw: Json): ReportFile {
       obj(vv.fields, `${vp}.fields`);
       if (vv.options === undefined) vv.options = {};
       obj(vv.options, `${vp}.options`);
+      const options = vv.options as Record<string, Json>;
+      if (options.button !== undefined) buttonOptions(options.button, `${vp}.options.button`);
+      if (vv.conditionalFormats !== undefined) conditionalFormats(vv.conditionalFormats, `${vp}.conditionalFormats`);
       (vv as { type: VisualType }).type = vv.type as VisualType;
     });
   });
   obj(report.theme, '$.report.theme');
+  if (report.bookmarks !== undefined) bookmarks(report.bookmarks, '$.report.bookmarks');
   if (r.data !== undefined) {
     obj(r.data, '$.data');
     for (const [id, d] of Object.entries(r.data as Record<string, Json>)) {

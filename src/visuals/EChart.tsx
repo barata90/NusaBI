@@ -18,6 +18,10 @@ interface Props {
 /**
  * Pembungkus ECharts: satu instans per komponen, ukuran mengikuti kontainer
  * (ResizeObserver), dan opsi diganti penuh agar seri lama tidak tertinggal.
+ *
+ * Atribut `data-chart-ready` bernilai "true" setelah ECharts selesai menggambar opsi terakhir
+ * (peristiwa `finished`) dan kembali "false" saat opsi atau ukuran berubah. Test e2e menunggu
+ * sinyal ini sebelum mengklik posisi pada kanvas, sehingga tidak bergantung pada waktu tunggu.
  */
 export function EChart({ option, onClick, ariaLabel }: Props) {
   const ref = useRef<HTMLDivElement>(null);
@@ -30,7 +34,13 @@ export function EChart({ option, onClick, ariaLabel }: Props) {
     const instance = echarts.init(el, undefined, { renderer: 'canvas' });
     chart.current = instance;
     instance.on('click', (e) => clickRef.current?.(e as ECElementEvent, (e as ECElementEvent).event?.event as MouseEvent | undefined));
-    const ro = new ResizeObserver(() => instance.resize());
+    instance.on('finished', () => {
+      el.dataset.chartReady = 'true';
+    });
+    const ro = new ResizeObserver(() => {
+      el.dataset.chartReady = 'false';
+      instance.resize();
+    });
     ro.observe(el);
     return () => {
       ro.disconnect();
@@ -40,8 +50,9 @@ export function EChart({ option, onClick, ariaLabel }: Props) {
   }, []);
 
   useEffect(() => {
+    if (ref.current) ref.current.dataset.chartReady = 'false';
     chart.current?.setOption(option, { notMerge: true, lazyUpdate: true });
   }, [option]);
 
-  return <div ref={ref} className="h-full w-full" role="img" aria-label={ariaLabel} />;
+  return <div ref={ref} className="h-full w-full" role="img" aria-label={ariaLabel} data-chart-ready="false" />;
 }

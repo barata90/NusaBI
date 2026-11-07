@@ -215,6 +215,7 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
       onKeyDown={onKeyDown}
       data-testid={`visual-${visual.type}`}
       data-visual-id={visual.id}
+      data-status={data.status}
     >
       <div className="visual-drag-handle flex h-8 shrink-0 cursor-move items-center gap-1 pr-1 pl-3">
         <h3 className={`min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)] ${showTitle ? '' : 'sr-only'}`} title={title}>

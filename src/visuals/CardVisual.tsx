@@ -127,11 +127,12 @@ export function KpiVisual(props: VisualBodyProps) {
         {fmt && fmt.labels.length > 0 && <div className="truncate text-xs font-medium">{fmt.labels.join(' · ')}</div>}
         {targetField && (
           <div className="mt-0.5 flex flex-col text-xs leading-5">
-            <span className="truncate text-[var(--text-secondary)]">{env.t('kpi.target', { value: env.valueText(targetField, target) })}</span>
+            <span className={`truncate ${background ? '' : 'text-[var(--text-secondary)]'}`}>{env.t('kpi.target', { value: env.valueText(targetField, target) })}</span>
             {ratio !== null && (
               <span
                 className="inline-flex items-center gap-1 truncate font-medium"
-                style={{ color: good ? env.tokens.good : env.tokens.critical }}
+                // Di atas latar format kondisional, warna teks mengikuti latar agar kontras tetap terjaga (▲/▼ tetap ada).
+                style={{ color: background ? undefined : good ? env.tokens.good : env.tokens.critical }}
                 title={good ? env.t('kpi.onTarget') : env.t('kpi.belowTarget')}
               >
                 <span aria-hidden="true">{good ? '▲' : '▼'}</span>
