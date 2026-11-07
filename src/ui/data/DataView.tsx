@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react';
-import { deleteTable, describeIssue, loadSample, renameTable, replaceTableSource } from '../../app/actions';
+import { deleteTable, describeIssue, inspectDateTable, loadSample, renameTable, replaceTableSource } from '../../app/actions';
 import { runQuery } from '../../app/services';
 import { useUiStore } from '../../app/uiStore';
 import { quoteIdent } from '../../engine/sql';
 import { useLocale, useT } from '../../i18n';
 import type { Scalar } from '../../model/filters';
 import { useModelStore } from '../../model/store';
-import type { ColumnMeta, TableMeta } from '../../model/types';
+import { isGeneratedTable, type ColumnMeta, type TableMeta } from '../../model/types';
 import { Icon } from '../common/Icon';
 import { DerivedTableDialog } from '../transform/DerivedTableDialog';
 import { TransformEditor } from '../transform/TransformEditor';
+import { CalendarDialog } from './CalendarDialog';
 import { DataGrid, TYPE_ICON } from './DataGrid';
+import { DateTableDialog, describeDateTableProblem } from './DateTableDialog';
 import { TypeChangeDialog } from './TypeChangeDialog';
 
 export function DataView() {
@@ -22,6 +24,7 @@ export function DataView() {
   const [typeColumn, setTypeColumn] = useState<ColumnMeta | null>(null);
   const [showProfile, setShowProfile] = useState(false);
   const [derivedOpen, setDerivedOpen] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const transformTableId = useUiStore((s) => s.transformTableId);
   const openTransform = useUiStore((s) => s.openTransform);
   const table = tables.find((x) => x.id === selectedId) ?? tables[0];
@@ -41,9 +44,12 @@ export function DataView() {
           </button>
         </div>
         {tables.length > 0 && (
-          <div className="px-3 pb-2">
-            <button type="button" className="btn h-7 w-full px-2 text-xs" onClick={() => setDerivedOpen(true)} data-testid="new-derived">
+          <div className="flex gap-2 px-3 pb-2">
+            <button type="button" className="btn h-7 flex-1 px-2 text-xs" onClick={() => setDerivedOpen(true)} data-testid="new-derived">
               <Icon name="copy" size={14} /> {t('transform.derived')}
+            </button>
+            <button type="button" className="btn h-7 flex-1 px-2 text-xs" onClick={() => setCalendarOpen(true)} data-testid="new-calendar">
+              <Icon name="calendar" size={14} /> {t('calendar.create')}
             </button>
           </div>
         )}
@@ -59,7 +65,12 @@ export function DataView() {
                 }`}
               >
                 <span className="flex items-center gap-1.5 text-sm font-medium">
-                  <Icon name={tb.source.format === 'derived' ? 'copy' : 'table'} size={15} className="text-[var(--text-muted)]" />
+                  <Icon
+                    name={tb.dateTable || tb.source.format === 'calendar' ? 'calendar' : tb.source.format === 'derived' ? 'copy' : 'table'}
+                    size={15}
+                    className="text-[var(--text-muted)]"
+                    aria-label={tb.dateTable ? t('dateTable.badge', { column: tb.dateTable.column }) : undefined}
+                  />
                   {tb.name}
                   {(tb.steps?.length ?? 0) > 0 && <Icon name="wand" size={13} className="text-[var(--text-muted)]" aria-label={t('transform.open')} />}
                   {(tb.stepIssues?.length ?? 0) > 0 && (
@@ -96,6 +107,7 @@ export function DataView() {
       </section>
       {typeColumn && table && <TypeChangeDialog table={table} column={typeColumn} onClose={() => setTypeColumn(null)} />}
       {derivedOpen && <DerivedTableDialog onClose={() => setDerivedOpen(false)} />}
+      {calendarOpen && <CalendarDialog onClose={() => setCalendarOpen(false)} />}
     </div>
   );
 }
@@ -114,7 +126,18 @@ function TableToolbar({
   const t = useT();
   const locale = useLocale();
   const [name, setName] = useState(table.name);
+  const [markOpen, setMarkOpen] = useState(false);
   useEffect(() => setName(table.name), [table.name]);
+  const tables = useModelStore((s) => s.tables);
+  const sourceLabel =
+    table.source.format === 'derived'
+      ? t('transform.sourceDerived', { name: tables.find((x) => x.id === table.source.baseTableId)?.name ?? '?' })
+      : table.source.format === 'calendar'
+        ? t('calendar.sourceLabel', {
+            table: tables.find((x) => x.id === table.source.calendar?.tableId)?.name ?? '?',
+            column: table.source.calendar?.column ?? '?',
+          })
+        : t('data.source', { file: table.source.fileName });
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2">
       <label className="sr-only" htmlFor="table-name">
@@ -132,15 +155,18 @@ function TableToolbar({
       />
       <span className="text-xs text-[var(--text-muted)]">
         {t('data.rows', { n: table.rowCount.toLocaleString(locale) })} · {t('data.columns', { n: table.columns.length })} ·{' '}
-        {table.source.format === 'derived'
-          ? t('transform.sourceDerived', { name: useModelStore.getState().tables.find((x) => x.id === table.source.baseTableId)?.name ?? '?' })
-          : t('data.source', { file: table.source.fileName })}
+        {sourceLabel}
       </span>
+      {table.dateTable && <DateTableBadge table={table} />}
       <div className="flex-1" />
+      <button type="button" className="btn" onClick={() => setMarkOpen(true)} data-testid="mark-date-table">
+        <Icon name="calendar" size={15} /> {t('dateTable.mark')}
+      </button>
+      {markOpen && <DateTableDialog table={table} onClose={() => setMarkOpen(false)} />}
       <button type="button" className="btn" onClick={onTransform} data-testid="open-transform">
         <Icon name="wand" size={15} /> {t('transform.open')}
       </button>
-      {table.source.format !== 'derived' && (
+      {!isGeneratedTable(table) && (
         <label className="btn cursor-pointer">
           <Icon name="upload" size={15} /> {t('transform.replaceSource')}
           <input
@@ -163,6 +189,37 @@ function TableToolbar({
         <Icon name="trash" size={15} /> {t('data.delete')}
       </button>
     </div>
+  );
+}
+
+/** Status penanda tabel tanggal; diperiksa ulang setiap kali isi tabel berubah. */
+function DateTableBadge({ table }: { table: TableMeta }) {
+  const t = useT();
+  const locale = useLocale();
+  const [problem, setProblem] = useState<string | null>(null);
+  const column = table.dateTable!.column;
+  useEffect(() => {
+    let cancelled = false;
+    inspectDateTable(table.id, column)
+      .then((check) => {
+        if (cancelled) return;
+        setProblem(check.ok ? null : check.problems.map((p) => describeDateTableProblem(p, t, locale)).join(' '));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [table.id, table.rowCount, table.columns, column, t, locale]);
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${problem ? 'bg-[var(--danger-soft)] text-[var(--danger)]' : 'bg-[var(--accent-soft)] text-[var(--accent-text)]'}`}
+      title={problem ?? undefined}
+      data-testid="date-table-badge"
+    >
+      <Icon name={problem ? 'alert' : 'calendar'} size={13} />
+      {t('dateTable.badge', { column })}
+      {problem && <span className="sr-only">{`${t('dateTable.badgeInvalid')}: ${problem}`}</span>}
+    </span>
   );
 }
 

@@ -188,7 +188,12 @@ export function TransformEditor({ tableId, onClose }: { tableId: string; onClose
                 <span className="truncate">
                   {table.source.format === 'derived'
                     ? t('transform.sourceDerived', { name: tables.find((x) => x.id === table.source.baseTableId)?.name ?? '?' })
-                    : t('transform.source', { file: table.source.fileName })}
+                    : table.source.format === 'calendar'
+                      ? t('calendar.sourceLabel', {
+                          table: tables.find((x) => x.id === table.source.calendar?.tableId)?.name ?? '?',
+                          column: table.source.calendar?.column ?? '?',
+                        })
+                      : t('transform.source', { file: table.source.fileName })}
                 </span>
               </button>
             </li>
