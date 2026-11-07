@@ -305,6 +305,14 @@ export const id = {
     '{name} atas {table}(…) membutuhkan context transition yang belum didukung. Gunakan nama tabel, ALL(Tabel), atau FILTER(Tabel, kondisi).',
   'measureError.tableFilterOnDimension':
     'FILTER atas tabel {table} belum dapat memfilter agregasi pada tabel {home}. Gunakan filter kolom, mis. CALCULATE(…, {home}[kolom] = nilai).',
+  'measureError.varNameExpected': 'Setelah VAR harus ada nama variabel tanpa spasi, ditemukan "{found}".',
+  'measureError.varNameConflict':
+    'Nama variabel "{name}" tidak dapat dipakai: sudah didefinisikan di blok yang sama, sama dengan nama tabel, atau kata kunci.',
+  'measureError.varInRowContext':
+    'Variabel {name} bergantung pada konteks filter dan belum dapat dipakai di dalam ekspresi baris (iterator, FILTER, atau filter CALCULATE). Variabel berisi konstanta atau kolom baris dapat dipakai.',
+  'measureError.varTableContext':
+    'Variabel tabel {name} dipakai di konteks filter yang berbeda dari tempat definisinya (mis. di dalam CALCULATE lain). Definisikan variabel di dalam CALCULATE itu.',
+  'measureError.varNotTable': 'Variabel {name} berisi nilai, bukan tabel.',
   'measureError.multipleValues':
     'VALUES menghasilkan lebih dari satu nilai di tempat yang membutuhkan satu nilai. Gunakan SELECTEDVALUE atau agregasi.',
 

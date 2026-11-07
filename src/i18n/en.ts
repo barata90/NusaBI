@@ -306,6 +306,14 @@ export const en: Dictionary = {
     '{name} over {table}(…) needs context transition, which is not supported yet. Use a table name, ALL(Table), or FILTER(Table, condition).',
   'measureError.tableFilterOnDimension':
     'FILTER over table {table} cannot filter an aggregation on table {home} yet. Use a column filter, e.g. CALCULATE(…, {home}[column] = value).',
+  'measureError.varNameExpected': 'VAR must be followed by a variable name without spaces, found "{found}".',
+  'measureError.varNameConflict':
+    'The variable name "{name}" cannot be used: it is already defined in the same block, matches a table name, or is a keyword.',
+  'measureError.varInRowContext':
+    'Variable {name} depends on the filter context and cannot be used inside a row expression (iterator, FILTER, or CALCULATE filter) yet. Variables holding constants or row columns can be used.',
+  'measureError.varTableContext':
+    'Table variable {name} is used in a different filter context than where it is defined (e.g. inside another CALCULATE). Define the variable inside that CALCULATE.',
+  'measureError.varNotTable': 'Variable {name} holds a value, not a table.',
   'measureError.multipleValues':
     'VALUES returned more than one value where a single value is expected. Use SELECTEDVALUE or an aggregation.',
 

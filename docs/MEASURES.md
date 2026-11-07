@@ -19,6 +19,35 @@ Nama tabel, kolom, measure, dan fungsi tidak peka huruf besar/kecil. Pemisah arg
 
 Presedensi operator (tinggi ke rendah): `^`, tanda `+`/`-`, `*` `/`, `+` `-`, `&` (gabung teks), perbandingan (`=`, `==`, `<>`, `!=`, `<`, `<=`, `>`, `>=`, `IN`), `NOT`, `&&`, `||`.
 
+## Variabel (`VAR … RETURN`)
+
+```
+Porsi Kategori =
+VAR Penjualan_Kini = [Total Penjualan]
+VAR Semua_Produk = CALCULATE([Total Penjualan], ALL(Produk))
+RETURN DIVIDE(Penjualan_Kini, Semua_Produk)
+```
+
+Blok `VAR nama = ekspresi … RETURN ekspresi` boleh muncul di posisi ekspresi mana pun, termasuk di dalam argumen fungsi dan ekspresi baris iterator. Setiap variabel dapat merujuk variabel sebelumnya di blok yang sama dan variabel blok luar. Nama variabel tidak peka huruf besar/kecil, tidak boleh sama dengan nama tabel, kata kunci (`VAR`, `RETURN`, `TRUE`, `FALSE`, `IN`, `NOT`, `BLANK`), atau interval (`DAY`, `MONTH`, `QUARTER`, `YEAR`), dan tidak boleh didefinisikan dua kali di blok yang sama.
+
+Semantik mengikuti DAX: variabel dievaluasi **sekali di konteks tempat ia didefinisikan**, sehingga `VAR s = [Total Penjualan] RETURN CALCULATE(s, ALL(Produk))` tetap menghasilkan penjualan kategori di baris itu, bukan total semua produk. Variabel yang tidak dipakai tidak dihitung (tidak menambah baris atau query). Measure yang dirujuk tidak melihat variabel pemanggilnya.
+
+| Jenis variabel | Dapat dipakai |
+|---|---|
+| Konstanta (`VAR batas = 2`, `VAR k = "Elektronik"`) | Di mana pun, termasuk kondisi `FILTER`, filter boolean CALCULATE, ekspresi baris iterator, jumlah interval `DATEADD`/`PARALLELPERIOD`/`DATESINPERIOD`, dan akhir tahun fiskal. |
+| Nilai yang bergantung konteks filter (`VAR s = [Total Penjualan]`, `VAR akhir = MAX(Kalender[tanggal])`) | Di ekspresi measure, argumen CALCULATE, dan batas `DATESBETWEEN`/`DATESINPERIOD` (bila berupa MIN/MAX kolom tanggal yang sama). Di dalam ekspresi baris (iterator, `FILTER`, filter boolean CALCULATE) menghasilkan galat `varInRowContext`. |
+| Kolom baris (`SUMX(T, VAR q = T[qty] RETURN q * 2)`) | Di ekspresi baris tempat ia didefinisikan. |
+| Tabel (`VAR t = FILTER(Penjualan, …)`, `VALUES(…)`, fungsi tabel tanggal) | Sebagai argumen tabel (COUNTROWS, iterator, filter CALCULATE, argumen `dates`) di konteks filter yang sama dengan definisinya. Di dalam CALCULATE lain (konteks berbeda) menghasilkan galat `varTableContext`. |
+| `FIRSTDATE`/`LASTDATE` | Sebagai nilai tanggal maupun sebagai filter. |
+
+Contoh total berjalan:
+
+```
+Penjualan Kumulatif =
+VAR Akhir = MAX(Kalender[tanggal])
+RETURN CALCULATE([Total Penjualan], DATESBETWEEN(Kalender[tanggal], BLANK(), Akhir))
+```
+
 ## Fungsi
 
 ### Agregasi (membentuk konteks filter)
@@ -203,7 +232,9 @@ Baris visual yang semua measure-nya BLANK disembunyikan, sama dengan Power BI. K
 - `ALLSELECTED` memakai filter tingkat laporan (slicer, *cross-filter*, *drill*) sebagai konteks yang dipulihkan; filter dari CALCULATE luar di dalam cakupan ikut dilepas.
 - `KEEPFILTERS` atas fungsi tabel tanggal belum didukung.
 - **Referensi measure di dalam iterator atau kondisi FILTER (*context transition*) belum didukung**, termasuk iterasi atas `VALUES(…)` atau fungsi tabel tanggal (mis. `AVERAGEX(VALUES(Kalender[bulan]), [Total])`). Penggunaan ini menghasilkan galat yang jelas. Alasannya: hasil yang benar membutuhkan domain iterasi yang persis (semua nilai yang terlihat, termasuk yang measure-nya BLANK), dan perluasan *planner* untuk itu ditunda. Rata-rata bergerak di galeri memakai rumus tanpa *context transition*.
-- Belum didukung: USERELATIONSHIP, CALCULATETABLE, STARTOFMONTH/ENDOFMONTH dan keluarga NEXT…, variabel `VAR/RETURN`, dan CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
+- Variabel yang nilainya bergantung pada konteks filter (mis. `VAR m = MAX(Produk[harga])`) belum dapat dibaca di dalam ekspresi baris (kondisi FILTER, filter boolean CALCULATE, iterator); DAX mengizinkannya. Penggunaan ini menghasilkan galat `varInRowContext`. Untuk "tanggal sampai batas", gunakan `DATESBETWEEN(Kalender[tanggal], BLANK(), Akhir)`.
+- Variabel tabel hanya dapat dipakai di konteks filter yang sama dengan definisinya; DAX tetap memakai isi tabel dari konteks definisi walaupun dipakai di dalam CALCULATE lain. Penggunaan di konteks berbeda menghasilkan galat `varTableContext`, bukan angka yang berbeda.
+- Belum didukung: USERELATIONSHIP, CALCULATETABLE, STARTOFMONTH/ENDOFMONTH dan keluarga NEXT…, dan CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
 
 ## Contoh
 

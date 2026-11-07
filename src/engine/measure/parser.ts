@@ -1,4 +1,4 @@
-import type { BinaryOp, Node } from './ast';
+import type { BinaryOp, Node, VarDef } from './ast';
 import { MeasureError, type Span } from './errors';
 import { tokenize, type Token, type TokenType } from './lexer';
 
@@ -226,6 +226,8 @@ class Parser {
         return { type: 'table', table: t.value, span: t.span };
       }
       case 'ident': {
+        // VAR nama = ekspresi … RETURN ekspresi (blok variabel DAX, boleh di posisi ekspresi mana pun).
+        if (t.value.toUpperCase() === 'VAR' && this.peek(1).type === 'ident') return this.parseVar();
         this.next();
         const after = this.peek();
         if (after.type === 'lparen') {
@@ -260,5 +262,24 @@ class Parser {
       default:
         return this.fail(t);
     }
+  }
+
+  private parseVar(): Node {
+    const start = this.peek().span;
+    const vars: VarDef[] = [];
+    while (this.isKeyword('VAR')) {
+      this.next();
+      const nameTok = this.peek();
+      if (nameTok.type !== 'ident') throw new MeasureError('varNameExpected', nameTok.span, { found: describe(nameTok) });
+      this.next();
+      const eq = this.peek();
+      if (!(eq.type === 'op' && (eq.value === '=' || eq.value === '=='))) this.fail(eq, '=');
+      this.next();
+      vars.push({ name: nameTok.value, nameSpan: nameTok.span, value: this.parseExpression() });
+    }
+    if (!this.isKeyword('RETURN')) this.fail(this.peek(), 'RETURN');
+    this.next();
+    const body = this.parseExpression();
+    return { type: 'var', vars, body, span: join(start, body.span) };
   }
 }

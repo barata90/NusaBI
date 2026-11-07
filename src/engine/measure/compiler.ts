@@ -169,9 +169,35 @@ export function setSignature(set: SetExpr): string {
   return JSON.stringify(walk(set));
 }
 
+/**
+ * Variabel VAR. Variabel skalar dikompilasi sekali di konteks definisinya (semantik DAX: nilainya
+ * tidak dievaluasi ulang di dalam CALCULATE); atomnya baru dihitung bila variabel dipakai.
+ * Variabel tabel disimpan sebagai ekspresi dan disubstitusi di tempat pakai, hanya bila konteks
+ * filter di tempat itu sama dengan konteks definisinya.
+ */
+interface VarBinding {
+  name: string;
+  node: Node;
+  /** Lingkungan definisi (memuat variabel sebelumnya). */
+  env: Env;
+  isTable: boolean;
+  /** Bernilai tabel sekaligus dapat dipakai sebagai nilai (FIRSTDATE/LASTDATE). */
+  dual: boolean;
+  frag?: Frag;
+  atoms: Set<string>;
+}
+
+type VarScope = ReadonlyMap<string, VarBinding>;
+
 type Env =
-  | { mode: 'scalar'; layers: ContextLayer[]; stack: string[] }
-  | { mode: 'row'; tableId: string; allowRelated: boolean };
+  | { mode: 'scalar'; layers: ContextLayer[]; stack: string[]; vars?: VarScope }
+  | { mode: 'row'; tableId: string; allowRelated: boolean; vars?: VarScope };
+
+/** Nama yang tidak boleh dipakai sebagai nama variabel (kata kunci dan argumen interval). */
+const RESERVED_VAR_NAMES = new Set(['VAR', 'RETURN', 'TRUE', 'FALSE', 'IN', 'NOT', 'DAY', 'MONTH', 'QUARTER', 'YEAR', 'BLANK']);
+
+/** Fungsi yang menghasilkan tabel (untuk menentukan jenis variabel). */
+const TABLE_VALUED_FUNCTIONS = new Set(['ALL', 'ALLEXCEPT', 'ALLSELECTED', 'FILTER', 'VALUES', 'DISTINCT', 'CALCULATETABLE', 'KEEPFILTERS', 'REMOVEFILTERS', 'USERELATIONSHIP']);
 
 const NULL_FRAG: Frag = { render: () => 'NULL', type: 'blank', cols: [] };
 
@@ -226,6 +252,7 @@ export function measureRefText(name: string): string {
 
 /** Ringkasan fungsi yang didukung (untuk bantuan dan pelengkapan otomatis di editor). */
 export const FUNCTION_SIGNATURES: Record<string, string> = {
+  VAR: 'VAR nama = ekspresi … RETURN ekspresi',
   SUM: 'SUM(Tabel[Kolom])',
   AVERAGE: 'AVERAGE(Tabel[Kolom])',
   MIN: 'MIN(Tabel[Kolom]) | MIN(a, b)',
@@ -455,6 +482,101 @@ export class MeasureCompiler {
   }
 
   // ---------------------------------------------------------------------------
+  // Variabel (VAR … RETURN)
+
+  /** Mengikat variabel satu blok VAR secara berurutan; setiap variabel melihat variabel sebelumnya. */
+  private bindVars(node: NodeOf<'var'>, env: Env): VarScope {
+    let scope: Map<string, VarBinding> = new Map(env.vars ?? []);
+    const declared = new Set<string>();
+    for (const v of node.vars) {
+      const key = v.name.toLowerCase();
+      if (declared.has(key) || RESERVED_VAR_NAMES.has(v.name.toUpperCase()) || this.findTable(v.name)) {
+        throw new MeasureError('varNameConflict', v.nameSpan, { name: v.name });
+      }
+      declared.add(key);
+      const defEnv: Env = { ...env, vars: scope };
+      const isTable = this.isTableExpr(v.value, defEnv);
+      const dual = isTable && v.value.type === 'call' && (v.value.name === 'FIRSTDATE' || v.value.name === 'LASTDATE');
+      const binding: VarBinding = { name: v.name, node: v.value, env: defEnv, isTable, dual, atoms: new Set() };
+      if (!isTable || dual) {
+        // Dikompilasi sekarang (galat semantik langsung terlihat), atom dicatat terpisah agar
+        // variabel yang tidak dipakai tidak ikut dihitung.
+        const saved = this.usedAtoms;
+        this.usedAtoms = binding.atoms;
+        try {
+          binding.frag = this.node(v.value, defEnv);
+        } finally {
+          this.usedAtoms = saved;
+        }
+      }
+      scope = new Map(scope);
+      scope.set(key, binding);
+    }
+    return scope;
+  }
+
+  private useScalarVar(binding: VarBinding, span: Span, env: Env): Frag {
+    if (!binding.frag) throw new MeasureError('tableAsValue', span, { table: binding.name });
+    // Nilai yang bergantung pada konteks filter (atom) belum dapat dibaca di ekspresi baris,
+    // karena ekspresi baris dihitung di dalam agregasi tabel rumah.
+    if (env.mode === 'row' && binding.atoms.size > 0) throw new MeasureError('varInRowContext', span, { name: binding.name });
+    for (const id of binding.atoms) this.usedAtoms?.add(id);
+    return binding.frag;
+  }
+
+  /** Apakah ekspresi bernilai tabel (menentukan jenis variabel). */
+  private isTableExpr(node: Node, env: Env): boolean {
+    switch (node.type) {
+      case 'table': {
+        const binding = env.vars?.get(node.table.toLowerCase());
+        return binding ? binding.isTable : true;
+      }
+      case 'call':
+        return TABLE_VALUED_FUNCTIONS.has(node.name) || TIME_TABLE_FUNCTIONS.has(node.name);
+      case 'var':
+        return this.isTableExpr(node.body, { ...env, vars: this.bindVarsShallow(node, env) });
+      default:
+        return false;
+    }
+  }
+
+  /** Lingkup jenis variabel saja (tanpa kompilasi) untuk menentukan jenis blok VAR bertingkat. */
+  private bindVarsShallow(node: NodeOf<'var'>, env: Env): VarScope {
+    const scope = new Map(env.vars ?? []);
+    for (const v of node.vars) {
+      const isTable = this.isTableExpr(v.value, { ...env, vars: scope });
+      scope.set(v.name.toLowerCase(), { name: v.name, node: v.value, env, isTable, dual: false, atoms: new Set() });
+    }
+    return scope;
+  }
+
+  /**
+   * Argumen tabel yang berupa variabel diganti dengan ekspresi definisinya. Variabel tabel
+   * dievaluasi di konteks definisi, sehingga substitusi hanya sah bila konteks filter di tempat
+   * pakai sama persis dengan konteks definisi; selain itu galat yang jelas.
+   */
+  private derefTable(node: Node, env: Env): { node: Node; env: Env } {
+    if (node.type === 'var') return this.derefTable(node.body, { ...env, vars: this.bindVars(node, env) });
+    if (node.type !== 'table') return { node, env };
+    const binding = env.vars?.get(node.table.toLowerCase());
+    if (!binding) return { node, env };
+    if (!binding.isTable) throw new MeasureError('varNotTable', node.span, { name: binding.name });
+    if (
+      env.mode !== 'scalar' ||
+      binding.env.mode !== 'scalar' ||
+      layersSignature(env.layers) !== layersSignature(binding.env.layers)
+    ) {
+      throw new MeasureError('varTableContext', node.span, { name: binding.name });
+    }
+    return this.derefTable(binding.node, { ...binding.env, stack: env.stack });
+  }
+
+  /** Lingkungan baris yang mewarisi variabel dari lingkungan luar. */
+  private rowEnv(tableId: string, allowRelated: boolean, outer: Env): Env {
+    return { mode: 'row', tableId, allowRelated, vars: outer.vars };
+  }
+
+  // ---------------------------------------------------------------------------
   // Kompilasi node
 
   private node(node: Node, env: Env): Frag {
@@ -469,8 +591,13 @@ export class MeasureCompiler {
         return this.columnNode(node, env);
       case 'bracketRef':
         return this.bracketRef(node, env);
-      case 'table':
+      case 'table': {
+        const binding = env.vars?.get(node.table.toLowerCase());
+        if (binding) return this.useScalarVar(binding, node.span, env);
         throw new MeasureError('tableAsValue', node.span, { table: node.table });
+      }
+      case 'var':
+        return this.node(node.body, { ...env, vars: this.bindVars(node, env) });
       case 'list':
         throw new MeasureError('listOutsideIn', node.span);
       case 'unary':
@@ -519,7 +646,8 @@ export class MeasureCompiler {
         ast = parseMeasure(measure.expression);
         this.astCache.set(measure.id, ast);
       }
-      return this.node(ast, { ...env, stack: [...env.stack, measure.id] });
+      // Measure yang dirujuk tidak melihat variabel pemanggilnya (lingkup leksikal).
+      return this.node(ast, { ...env, stack: [...env.stack, measure.id], vars: undefined });
     } catch (e) {
       if (isMeasureError(e) && e.code === 'circularReference') {
         throw new MeasureError('circularReference', node.span, e.params);
@@ -831,7 +959,7 @@ export class MeasureCompiler {
       this.arity(node, 2, 2);
       const source = this.iterTable(node.args[0]!, node.name, env);
       const agg = ITERATORS[name]!;
-      let value = this.node(node.args[1]!, { mode: 'row', tableId: source.tableId, allowRelated: true });
+      let value = this.node(node.args[1]!, this.rowEnv(source.tableId, true, env));
       if (agg === 'sum' || agg === 'avg') value = this.toNumber(value, node.args[1]!.span);
       const resultType: ValueType = agg === 'min' || agg === 'max' ? value.type : 'number';
       return this.makeAtom(source.tableId, agg, value, env, resultType, { rowFilter: source.rowFilter, layers: source.layers, span: node.span });
@@ -872,7 +1000,7 @@ export class MeasureCompiler {
         filterArg = undefined;
       }
       const dates = this.datesArgument(node.args[1]!, name, env);
-      const yearEnd = yearEndArg ? this.yearEndArg(yearEndArg) : undefined;
+      const yearEnd = yearEndArg ? this.yearEndArg(yearEndArg, env) : undefined;
       const layer = this.newLayer();
       this.addDynamic(layer, dates, { kind: 'toDate', period, input: dates.set, ...(yearEnd ? { yearEnd } : {}) });
       if (filterArg) this.filterArgument(filterArg, layer, env);
@@ -936,7 +1064,8 @@ export class MeasureCompiler {
   }
 
   /** COUNTROWS atas tabel, FILTER, ALL, VALUES/DISTINCT, atau fungsi tabel tanggal. */
-  private countRows(arg: Node, node: NodeOf<'call'>, env: Env): Frag {
+  private countRows(argIn: Node, node: NodeOf<'call'>, envIn: Env): Frag {
+    const { node: arg, env } = this.derefTable(argIn, envIn);
     if (arg.type === 'call' && (arg.name === 'VALUES' || arg.name === 'DISTINCT')) {
       this.arity(arg, 1, 1);
       const { table, column, type } = this.columnArg(arg, 0);
@@ -959,7 +1088,8 @@ export class MeasureCompiler {
    * Argumen tabel iterator/COUNTROWS: `T`, `ALL(T)`, `FILTER(T | ALL(T), kondisi)`.
    * Iterasi atas VALUES atau himpunan tanggal membutuhkan *context transition* dan ditolak.
    */
-  private iterTable(arg: Node, fnName: string, env: Env): { tableId: string; rowFilter?: Frag; layers?: ContextLayer[] } {
+  private iterTable(argIn: Node, fnName: string, envIn: Env): { tableId: string; rowFilter?: Frag; layers?: ContextLayer[] } {
+    const { node: arg, env } = this.derefTable(argIn, envIn);
     if (env.mode !== 'scalar') throw new Error('iterator di luar konteks skalar');
     if (arg.type === 'table') return { tableId: this.resolveTable(arg.table, arg.span).id };
     if (arg.type === 'call' && (arg.name === 'ALL' || arg.name === 'REMOVEFILTERS') && arg.args.length === 1 && arg.args[0]!.type === 'table') {
@@ -971,7 +1101,7 @@ export class MeasureCompiler {
     if (arg.type === 'call' && arg.name === 'FILTER') {
       this.arity(arg, 2, 2);
       const inner = this.iterTable(arg.args[0]!, fnName, env);
-      const cond = this.toBoolean(this.node(arg.args[1]!, { mode: 'row', tableId: inner.tableId, allowRelated: true }), arg.args[1]!.span);
+      const cond = this.toBoolean(this.node(arg.args[1]!, this.rowEnv(inner.tableId, true, env)), arg.args[1]!.span);
       const rowFilter: Frag = inner.rowFilter
         ? { type: 'boolean', cols: mergeCols(inner.rowFilter, cond), render: (r) => `(${inner.rowFilter!.render(r)} AND COALESCE(${cond.render(r)}, FALSE))` }
         : { type: 'boolean', cols: cond.cols, render: (r) => `COALESCE(${cond.render(r)}, FALSE)` };
@@ -995,13 +1125,17 @@ export class MeasureCompiler {
   }
 
   /** Argumen `dates`: kolom tanggal (nilai terlihat di konteks) atau fungsi tabel tanggal bertingkat. */
-  private datesArgument(node: Node, fnName: string, env: Env): { col: ColRef; set: SetExpr } {
+  private datesArgument(nodeIn: Node, fnName: string, envIn: Env): { col: ColRef; set: SetExpr } {
+    const { node, env } = this.derefTable(nodeIn, envIn);
     if (node.type === 'call' && TIME_TABLE_FUNCTIONS.has(node.name)) return this.timeTable(node, env);
     const { col } = this.dateColumn(node, fnName);
     return { col, set: { kind: 'visible' } };
   }
 
-  private constInt(node: Node, fnName: string): number {
+  private constInt(node: Node, fnName: string, env?: Env): number {
+    // Variabel yang berisi konstanta (VAR n = -1) diperlakukan sama dengan literalnya.
+    const binding = node.type === 'table' ? env?.vars?.get(node.table.toLowerCase()) : undefined;
+    if (binding && !binding.isTable) return this.constInt(binding.node, fnName, binding.env);
     let n: number | null = null;
     if (node.type === 'number') n = node.value;
     else if (node.type === 'unary' && node.op !== 'NOT' && node.operand.type === 'number') {
@@ -1020,7 +1154,9 @@ export class MeasureCompiler {
     return interval;
   }
 
-  private yearEndArg(node: Node): { month: number; day: number } {
+  private yearEndArg(node: Node, env?: Env): { month: number; day: number } {
+    const binding = node.type === 'table' ? env?.vars?.get(node.table.toLowerCase()) : undefined;
+    if (binding && !binding.isTable) return this.yearEndArg(binding.node, binding.env);
     const parsed = node.type === 'string' ? parseYearEnd(node.value) : null;
     if (!parsed) throw new MeasureError('tiInvalidYearEnd', node.span);
     return parsed;
@@ -1076,7 +1212,7 @@ export class MeasureCompiler {
         this.arity(node, 1, name === 'DATESYTD' ? 2 : 1);
         const d = this.datesArgument(a[0]!, name, env);
         const period = name === 'DATESYTD' ? 'year' : name === 'DATESQTD' ? 'quarter' : 'month';
-        const yearEnd = a[1] ? this.yearEndArg(a[1]) : undefined;
+        const yearEnd = a[1] ? this.yearEndArg(a[1], env) : undefined;
         return { col: d.col, set: { kind: 'toDate', period, input: d.set, ...(yearEnd ? { yearEnd } : {}) } };
       }
       case 'SAMEPERIODLASTYEAR': {
@@ -1087,13 +1223,13 @@ export class MeasureCompiler {
       case 'DATEADD': {
         this.arity(node, 3, 3);
         const d = this.datesArgument(a[0]!, name, env);
-        return { col: d.col, set: { kind: 'shift', input: d.set, n: this.constInt(a[1]!, name), interval: this.intervalArg(a[2]!, name) } };
+        return { col: d.col, set: { kind: 'shift', input: d.set, n: this.constInt(a[1]!, name, env), interval: this.intervalArg(a[2]!, name) } };
       }
       case 'PARALLELPERIOD': {
         this.arity(node, 3, 3);
         const d = this.datesArgument(a[0]!, name, env);
         const interval = this.intervalArg(a[2]!, name, false) as Exclude<Interval, 'day'>;
-        return { col: d.col, set: { kind: 'parallel', input: d.set, n: this.constInt(a[1]!, name), interval } };
+        return { col: d.col, set: { kind: 'parallel', input: d.set, n: this.constInt(a[1]!, name, env), interval } };
       }
       case 'PREVIOUSDAY':
       case 'PREVIOUSMONTH':
@@ -1102,7 +1238,7 @@ export class MeasureCompiler {
         this.arity(node, 1, name === 'PREVIOUSYEAR' ? 2 : 1);
         const d = this.datesArgument(a[0]!, name, env);
         const interval = INTERVALS[name.slice('PREVIOUS'.length)]!;
-        const yearEnd = a[1] ? this.yearEndArg(a[1]) : undefined;
+        const yearEnd = a[1] ? this.yearEndArg(a[1], env) : undefined;
         return { col: d.col, set: { kind: 'previous', input: d.set, interval, ...(yearEnd ? { yearEnd } : {}) } };
       }
       case 'DATESBETWEEN': {
@@ -1115,7 +1251,7 @@ export class MeasureCompiler {
         const { col } = this.dateColumn(a[0]!, name);
         return {
           col,
-          set: { kind: 'inPeriod', start: this.anchorArg(a[1]!, env, col, name), n: this.constInt(a[2]!, name), interval: this.intervalArg(a[3]!, name) },
+          set: { kind: 'inPeriod', start: this.anchorArg(a[1]!, env, col, name), n: this.constInt(a[2]!, name, env), interval: this.intervalArg(a[3]!, name) },
         };
       }
       case 'FIRSTDATE':
@@ -1153,7 +1289,8 @@ export class MeasureCompiler {
   }
 
   /** Menerjemahkan argumen filter CALCULATE ke lapisan konteks. */
-  private filterArgument(arg: Node, layer: ContextLayer, env: Env): void {
+  private filterArgument(argIn: Node, layer: ContextLayer, envIn: Env): void {
+    const { node: arg, env } = this.derefTable(argIn, envIn);
     if (arg.type === 'call' && (arg.name === 'ALL' || arg.name === 'REMOVEFILTERS')) {
       if (arg.args.length === 0) {
         layer.removals.push({ kind: 'all' });
@@ -1212,13 +1349,13 @@ export class MeasureCompiler {
       if (inner.type === 'call' && (TIME_TABLE_FUNCTIONS.has(inner.name) || TABLE_ONLY_FUNCTIONS.has(inner.name) || inner.name === 'VALUES')) {
         throw new MeasureError('invalidFilterArgument', inner.span, { name: `KEEPFILTERS(${inner.name})` });
       }
-      layer.filters.push(this.booleanFilter(inner, true));
+      layer.filters.push(this.booleanFilter(inner, true, env));
       return;
     }
     if (arg.type === 'call' && arg.name === 'FILTER') {
       this.arity(arg, 2, 2);
       const scope = this.filterSource(arg.args[0]!, layer, env);
-      const cond = this.toBoolean(this.node(arg.args[1]!, { mode: 'row', tableId: scope.tableId, allowRelated: true }), arg.args[1]!.span);
+      const cond = this.toBoolean(this.node(arg.args[1]!, this.rowEnv(scope.tableId, true, env)), arg.args[1]!.span);
       if (scope.columns) {
         const outside = cond.cols.find((c) => c.tableId !== scope.tableId || !scope.columns!.includes(c.column));
         if (outside) {
@@ -1255,7 +1392,7 @@ export class MeasureCompiler {
       (layer.retains ??= []).push(table.id);
       return;
     }
-    const spec = this.booleanFilter(arg, false);
+    const spec = this.booleanFilter(arg, false, env);
     // Filter pada kolom tanggal tabel tanggal menghapus filter lain pada tabel tanggal (DAX).
     if (spec.columns.some((c) => this.isDateTableColumn({ tableId: spec.tableId, column: c }))) {
       layer.removals.push({ kind: 'table', tableId: spec.tableId });
@@ -1281,7 +1418,8 @@ export class MeasureCompiler {
    * Sumber FILTER sebagai argumen CALCULATE. Mengembalikan tabel konteks baris kondisi dan,
    * untuk sumber berupa kolom, kolom yang boleh dirujuk kondisi.
    */
-  private filterSource(src: Node, layer: ContextLayer, env: Env): { tableId: string; columns?: string[]; table?: boolean } {
+  private filterSource(srcIn: Node, layer: ContextLayer, envIn: Env): { tableId: string; columns?: string[]; table?: boolean } {
+    const { node: src, env } = this.derefTable(srcIn, envIn);
     if (src.type === 'table') {
       const table = this.resolveTable(src.table, src.span);
       (layer.retains ??= []).push(table.id);
@@ -1314,26 +1452,27 @@ export class MeasureCompiler {
       this.arity(src, 2, 2);
       // FILTER bertingkat: kondisi dalam ditambahkan sebagai filter tersendiri (irisan).
       this.filterArgument(src, layer, env);
-      const inner = src.args[0]!;
-      if (inner.type === 'table') return { tableId: this.resolveTable(inner.table, inner.span).id, table: true };
-      return this.filterSourceShape(inner);
+      const inner = this.derefTable(src.args[0]!, env);
+      if (inner.node.type === 'table') return { tableId: this.resolveTable(inner.node.table, inner.node.span).id, table: true };
+      return this.filterSourceShape(inner.node, inner.env);
     }
     throw new MeasureError('invalidFilterArgument', src.span, { name: 'FILTER' });
   }
 
   /** Bentuk sumber FILTER tanpa menambah efek ke lapisan (untuk FILTER bertingkat). */
-  private filterSourceShape(src: Node): { tableId: string; columns?: string[]; table?: boolean } {
+  private filterSourceShape(srcIn: Node, envIn: Env): { tableId: string; columns?: string[]; table?: boolean } {
+    const { node: src, env } = this.derefTable(srcIn, envIn);
     if (src.type === 'table') return { tableId: this.resolveTable(src.table, src.span).id, table: true };
     if (src.type === 'call' && src.args[0]?.type === 'table') return { tableId: this.resolveTable(src.args[0].table, src.args[0].span).id, table: true };
     if (src.type === 'call' && src.args[0]?.type === 'column') {
       const { table, column } = this.resolveColumn(src.args[0]);
       return { tableId: table.id, columns: [column] };
     }
-    if (src.type === 'call' && src.name === 'FILTER' && src.args[0]) return this.filterSourceShape(src.args[0]);
+    if (src.type === 'call' && src.name === 'FILTER' && src.args[0]) return this.filterSourceShape(src.args[0], env);
     throw new MeasureError('invalidFilterArgument', src.span, { name: 'FILTER' });
   }
 
-  private booleanFilter(arg: Node, keep: boolean): FilterSpec {
+  private booleanFilter(arg: Node, keep: boolean, env: Env): FilterSpec {
     const columnNodes: NodeOf<'column'>[] = [];
     const walk = (n: Node): void => {
       switch (n.type) {
@@ -1366,7 +1505,7 @@ export class MeasureCompiler {
     const tables = new Set(columnNodes.map((c) => this.resolveColumn(c).table.id));
     if (tables.size > 1) throw new MeasureError('filterMultipleTables', arg.span);
     const tableId = [...tables][0]!;
-    const predicate = this.toBoolean(this.node(arg, { mode: 'row', tableId, allowRelated: false }), arg.span);
+    const predicate = this.toBoolean(this.node(arg, this.rowEnv(tableId, false, env)), arg.span);
     const columns = [...new Set(predicate.cols.map((c) => c.column))];
     return {
       tableId,

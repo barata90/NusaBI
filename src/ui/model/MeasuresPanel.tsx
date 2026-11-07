@@ -315,7 +315,7 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
         <ul className="mt-2 grid grid-cols-1 gap-1">
           {Object.entries(FUNCTION_SIGNATURES).map(([fn, sig]) => (
             <li key={fn}>
-              <button type="button" className="w-full rounded px-1 text-left font-mono text-xs hover:bg-[var(--hover)]" onClick={() => insert(`${fn}(`)}>
+              <button type="button" className="w-full rounded px-1 text-left font-mono text-xs hover:bg-[var(--hover)]" onClick={() => insert(fn === 'VAR' ? 'VAR ' : `${fn}(`)}>
                 {sig}
               </button>
             </li>

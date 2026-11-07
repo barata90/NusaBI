@@ -31,6 +31,14 @@ export type Node =
   | { type: 'binary'; op: BinaryOp; left: Node; right: Node; span: Span }
   | { type: 'unary'; op: '-' | '+' | 'NOT'; operand: Node; span: Span }
   | { type: 'in'; operand: Node; list: Node[]; span: Span }
-  | { type: 'list'; items: Node[]; span: Span };
+  | { type: 'list'; items: Node[]; span: Span }
+  /** VAR nama = ekspresi … RETURN ekspresi */
+  | { type: 'var'; vars: VarDef[]; body: Node; span: Span };
+
+export interface VarDef {
+  name: string;
+  nameSpan: Span;
+  value: Node;
+}
 
 export type NodeOf<T extends Node['type']> = Extract<Node, { type: T }>;
