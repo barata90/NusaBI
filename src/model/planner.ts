@@ -481,9 +481,22 @@ export class QueryPlanner {
     const innerGroups = new Map<string, AtomGroup>();
     const atomLocation = new Map<string, { name: string; column: string }>();
     const allAtoms = new Map<string, Atom>();
-    for (const m of req.measures) for (const a of m.atoms) allAtoms.set(a.id, a);
+    // Atom iterasi dapat merujuk atom konteks luar (variabel); semua dihitung sebagai atom tingkat atas.
+    const collect = (a: Atom): void => {
+      if (allAtoms.has(a.id)) return;
+      allAtoms.set(a.id, a);
+      a.iter?.outer.forEach(collect);
+    };
+    for (const m of req.measures) m.atoms.forEach(collect);
     const initial: CtxState = { keys: visualKeys, filters: outer, dyns: [] };
-    const iters = [...allAtoms.values()].filter((a) => a.iter);
+    // Urutan CTE iterasi: atom luar yang dirujuk iterasi lain dihitung lebih dulu.
+    const iters: Atom[] = [];
+    const orderIter = (a: Atom): void => {
+      if (!a.iter || iters.includes(a)) return;
+      a.iter.outer.forEach(orderIter);
+      iters.push(a);
+    };
+    allAtoms.forEach(orderIter);
 
     const place = (atom: Atom, target: Map<string, AtomGroup>, prefix: string): void => {
       const planner = this.plannerFor(atom);
@@ -530,13 +543,24 @@ export class QueryPlanner {
         });
         return `LEFT JOIN ${g.name} ON ${on.length ? on.join(' AND ') : 'TRUE'}`;
       });
+      // Atom konteks luar: CTE grup tingkat atas (kunci visual) atau CTE iterasi lain (semua kunci).
+      const outerNames = new Set<string>();
+      for (const a of spec.outer) {
+        const loc = atomLocation.get(`g:${a.id}`)!;
+        if (outerNames.has(loc.name)) continue;
+        outerNames.add(loc.name);
+        const group = groups.get([...groups.keys()].find((k) => groups.get(k)!.name === loc.name) ?? '');
+        const outKeys = group ? group.outKeys : visualKeys.map((k) => k.index);
+        const on = outKeys.map((k) => `${loc.name}.${quoteIdent(`k${k}`)} IS NOT DISTINCT FROM keys.${quoteIdent(keyColumns[k]!)}`);
+        joins.push(`LEFT JOIN ${loc.name} ON ${on.length ? on.join(' AND ') : 'TRUE'}`);
+      }
       const resolver: Resolver = {
         col: (c) => {
           if (c.tableId === spec.col.tableId && c.column === spec.col.column) return `${x}.v`;
           throw new Error('kolom tidak valid pada iterasi');
         },
         atom: (id) => {
-          const loc = atomLocation.get(`gi:${id}`)!;
+          const loc = atomLocation.get(`gi:${id}`) ?? atomLocation.get(`g:${id}`)!;
           return `${loc.name}.${quoteIdent(loc.column)}`;
         },
       };

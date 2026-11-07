@@ -137,6 +137,11 @@ export interface IterSpec {
   /** Ekspresi per nilai: merujuk atom `atoms` (dihitung per nilai kolom) dan kolom iterasi itu sendiri. */
   frag: Frag;
   atoms: Atom[];
+  /**
+   * Atom yang dievaluasi di konteks luar iterasi (mis. variabel yang didefinisikan di luar), konstan
+   * untuk setiap nilai kolom; dihitung seperti atom biasa lalu digabung per baris kunci visual.
+   */
+  outer: Atom[];
 }
 
 /**
@@ -1241,7 +1246,13 @@ export class MeasureCompiler {
     } finally {
       this.usedAtoms = saved;
     }
-    const atoms = [...used].map((id) => this.atomsById.get(id)!);
+    const all = [...used].map((id) => this.atomsById.get(id)!);
+    // Atom yang lapisannya tidak diawali lapisan iterasi ini berasal dari konteks luar (variabel).
+    // Dibandingkan lewat tanda tangan karena atom dengan konteks sama dipakai ulang dari cache.
+    const prefix = layersSignature(tEnv.layers);
+    const inside = (a: Atom) => a.layers.length >= tEnv.layers.length && layersSignature(a.layers.slice(0, tEnv.layers.length)) === prefix;
+    const atoms = all.filter(inside);
+    const outer = all.filter((a) => !inside(a));
     if (atoms.some((a) => a.iter)) throw new MeasureError('nestedContextTransition', node.span);
     const type: ValueType = agg === 'min' || agg === 'max' ? frag.type : 'number';
     const signature = JSON.stringify(['iter', src.col.tableId, src.col.column, src.domain, agg, frag.render(CANONICAL), layersSignature(env.layers)]);
@@ -1255,7 +1266,7 @@ export class MeasureCompiler {
         layers: env.layers,
         type,
         signature,
-        iter: { col: src.col, domain: src.domain, frag, atoms },
+        iter: { col: src.col, domain: src.domain, frag, atoms, outer },
       };
       this.atomsBySignature.set(signature, atom);
       this.atomsById.set(atom.id, atom);

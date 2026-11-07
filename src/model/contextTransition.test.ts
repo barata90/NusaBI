@@ -127,6 +127,28 @@ describe('FILTER dengan measure atas VALUES', () => {
   });
 });
 
+describe('variabel dari konteks luar di dalam iterasi', () => {
+  it('nilai variabel konstan selama iterasi, per baris visual', () => {
+    const expr = 'VAR batas = [Total Penjualan] / 4 RETURN COUNTROWS(FILTER(VALUES(Produk[nama]), [Total Penjualan] > batas))';
+    // Total: 67 / 4 = 16,75 → Laptop 30 dan Ponsel 20.
+    expect(total(expr)).toBe(2);
+    // Elektronik: 12,5 → Laptop, Ponsel; Pakaian: 2,5 → Kemeja; BLANK: 1,75 → baris BLANK (7).
+    expect(run([K.kategori], [expr])).toEqual([
+      ['Elektronik', 2],
+      ['Pakaian', 1],
+      [null, 1],
+    ]);
+  });
+
+  it('variabel berisi iterasi lain (rata-rata) dipakai di kondisi FILTER', () => {
+    const expr = 'VAR rata = AVERAGEX(VALUES(Produk[nama]), [Total Penjualan]) RETURN COUNTROWS(FILTER(VALUES(Produk[nama]), [Total Penjualan] > rata))';
+    // Rata-rata (30 + 20 + 10 + 7) / 4 = 16,75 → 2 produk.
+    expect(total(expr)).toBe(2);
+    // Elektronik: rata-rata 25 → Laptop; Pakaian: rata-rata 10 → tidak ada; BLANK: 7 → tidak ada.
+    expect(run([K.kategori], [expr])).toEqual([['Elektronik', 1]]);
+  });
+});
+
 describe('time intelligence', () => {
   it('rata-rata bulanan dengan AVERAGEX(VALUES(Kalender[bulan]), …)', () => {
     const tahun: FieldTarget = { tableId: 'kal', column: 'tahun' };
