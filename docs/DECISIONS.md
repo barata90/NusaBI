@@ -278,6 +278,18 @@ Iterasi atas satu kolom dikompilasi menjadi atom iterasi: ekspresi per nilai dik
 
 Karena hasil iterasi dapat bernilai di luar baris data (mis. `[M] + 0`), baris kunci visual untuk measure dengan iterasi ditambah domain seluruh kunci (beserta baris BLANK virtual), lalu baris yang semua measure-nya BLANK dibuang, sama dengan SUMMARIZECOLUMNS. Visual tanpa iterasi tidak berubah. Iterasi atas tabel fakta (transisi semua kolom baris), FILTER dengan measure sebagai filter CALCULATE, dan iterasi bertingkat tetap ditolak: bentuk itu membutuhkan kunci gabungan atau himpunan yang bergantung pada measure, yang belum dapat diuji kebenarannya dengan cakupan yang sama.
 
+## 54. Peninjauan dependensi (npm audit, November 2026)
+
+`npm audit` melaporkan 10 temuan bertingkat *moderate* yang semuanya berasal dari satu kerentanan: `minimatch` 7.0.0–11.0.0 (GHSA-g3hv-75wg-m249, *denial of service* lewat pola glob tertentu). Paket yang terdampak hanya alat pengembangan: `eslint` 10, `@eslint/js`, `@eslint/config-array`, dan rantai `typescript-eslint` 8.72 (`@typescript-eslint/*`). Tidak ada yang masuk ke berkas build produksi, dan pola glob yang diproses berasal dari konfigurasi repo sendiri, bukan dari masukan pengguna, sehingga risikonya rendah.
+
+| Paket | Tingkat | Dipakai di produksi | Status |
+|---|---|---|---|
+| `minimatch` 10.2.6 (transitif) | moderate | tidak (lint) | Ditunda. Semua rilis 10.x terdampak; versi yang diperbaiki (11.0.1+) adalah major dan berada di luar rentang yang diminta `eslint`/`typescript-eslint`. |
+| `eslint` 10.14, `@eslint/js` 10.0, `@eslint/config-array` 0.23 | moderate (lewat `minimatch`) | tidak | Ditunda. `npm audit fix --force` menurunkan `eslint` ke 9.39 (major, mundur) dan tidak dipakai. Diperbarui begitu `eslint` merilis versi yang memakai `minimatch` 11. |
+| `typescript-eslint` 8.72 dan `@typescript-eslint/*` | moderate (lewat `minimatch`) | tidak | Ditunda dengan alasan yang sama; perbaikan yang ditawarkan audit (8.36) adalah turun versi. |
+
+Pembaruan yang aman dan diterapkan (seluruh test, lint, typecheck, build, dan e2e hijau): `tailwindcss` dan `@tailwindcss/vite` 4.3.4 → 4.3.5 (patch), `zustand` 5.0.16 → 5.1.0 (minor). Yang sengaja tidak dinaikkan: `@playwright/test` (dipin sama dengan Chromium yang terpasang, butir 1), `typescript` 7 (`typescript-eslint` belum mendukung), `@types/node` 26 (mengikuti Node 22 di CI), dan `apache-arrow` 21 (major; harness test DuckDB memakai salinan Arrow sendiri dan format IPC data tertanam perlu diuji ulang).
+
 ## Penyimpangan dan tambahan
 
 - **SheetJS (`xlsx`) tidak dipakai.** Versi di npm (0.18.5) tidak lagi diperbarui dan memiliki kerentanan yang diketahui; distribusi resminya ada di CDN SheetJS yang tidak dapat dijangkau dari lingkungan build ini. `read-excel-file` dipakai sebagai gantinya.
