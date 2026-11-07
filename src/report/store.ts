@@ -1,9 +1,12 @@
 import { create } from 'zustand';
 import type { FilterPredicate } from '../model/filters';
 import { newId } from '../model/store';
+import type { TableMeta } from '../model/types';
+import { applyBookmarkState, captureBookmark, type BookmarkIssue } from './bookmarks';
 import { VISUALS } from '../visuals/registry';
 import { fieldRefKey } from '../visuals/conditionalFormat';
 import type {
+  Bookmark,
   ConditionalFormat,
   CrossFilter,
   DrillState,
@@ -22,10 +25,16 @@ export const GRID_COLS = 24;
 export interface ReportSnapshot {
   pages: Page[];
   theme: ThemeSettings;
+  bookmarks?: Bookmark[];
 }
 
+const HISTORY_LIMIT = 50;
+
 interface ReportState extends ReportSnapshot {
+  bookmarks: Bookmark[];
   activePageId: string;
+  /** Riwayat halaman untuk aksi "Kembali" (tidak disimpan). */
+  pageHistory: string[];
   selectedVisualId: string | null;
   /** Status interaksi (tidak disimpan): cross-filter per halaman dan drill per visual. */
   crossFilters: Record<string, CrossFilter | null>;
@@ -59,6 +68,18 @@ interface ReportState extends ReportSnapshot {
   setCrossFilter(pageId: string, cf: CrossFilter | null): void;
   setDrill(visualId: string, state: DrillState | null): void;
   toggleDrillMode(visualId: string): void;
+
+  addBookmark(name: string): Bookmark;
+  updateBookmark(id: string): void;
+  renameBookmark(id: string, name: string): void;
+  moveBookmark(id: string, delta: -1 | 1): void;
+  removeBookmark(id: string): void;
+  /** Menerapkan bookmark; mengembalikan masalah (elemen yang hilang), atau null bila bookmark tidak ada. */
+  applyBookmark(id: string, tables: TableMeta[]): BookmarkIssue[] | null;
+  /** Kembali ke halaman sebelumnya; false bila tidak ada riwayat. */
+  goBack(): boolean;
+  /** Menghapus pilihan slicer dan cross-filter di satu halaman. */
+  clearPageFilters(pageId: string): void;
 
   setTheme(patch: Partial<ThemeSettings>): void;
   replaceAll(snapshot: ReportSnapshot): void;
@@ -122,7 +143,9 @@ export const useReportStore = create<ReportState>((set, get) => {
   return {
     pages: [initialPage],
     theme: { mode: prefersDark() ? 'dark' : 'light', paletteId: 'standar' },
+    bookmarks: [],
     activePageId: initialPage.id,
+    pageHistory: [],
     selectedVisualId: null,
     crossFilters: {},
     drill: {},
@@ -154,9 +177,13 @@ export const useReportStore = create<ReportState>((set, get) => {
         const idx = s.pages.findIndex((p) => p.id === id);
         const pages = s.pages.filter((p) => p.id !== id);
         const activePageId = s.activePageId === id ? pages[Math.max(0, idx - 1)]!.id : s.activePageId;
-        return { pages, activePageId, selectedVisualId: null, ...touch(s) };
+        return { pages, activePageId, selectedVisualId: null, pageHistory: s.pageHistory.filter((p) => p !== id), ...touch(s) };
       }),
-    setActivePage: (id) => set({ activePageId: id, selectedVisualId: null }),
+    setActivePage: (id) =>
+      set((s) => {
+        if (id === s.activePageId || !s.pages.some((p) => p.id === id)) return { selectedVisualId: null };
+        return { activePageId: id, selectedVisualId: null, pageHistory: [...s.pageHistory, s.activePageId].slice(-HISTORY_LIMIT) };
+      }),
 
     addVisual: (type, layout) => {
       const def = VISUALS[type];
@@ -339,11 +366,76 @@ export const useReportStore = create<ReportState>((set, get) => {
       }),
     toggleDrillMode: (visualId) => set((s) => ({ drillMode: { ...s.drillMode, [visualId]: !s.drillMode[visualId] } })),
 
+    addBookmark: (name) => {
+      const s = get();
+      const b = captureBookmark(newId('bm'), name, s);
+      set((st) => ({ bookmarks: [...st.bookmarks, b], ...touch(st) }));
+      return b;
+    },
+    updateBookmark: (id) =>
+      set((s) => ({
+        bookmarks: s.bookmarks.map((b) => (b.id === id ? captureBookmark(b.id, b.name, s) : b)),
+        ...touch(s),
+      })),
+    renameBookmark: (id, name) => set((s) => ({ bookmarks: s.bookmarks.map((b) => (b.id === id ? { ...b, name } : b)), ...touch(s) })),
+    moveBookmark: (id, delta) =>
+      set((s) => {
+        const i = s.bookmarks.findIndex((b) => b.id === id);
+        const j = i + delta;
+        if (i < 0 || j < 0 || j >= s.bookmarks.length) return s;
+        const bookmarks = [...s.bookmarks];
+        [bookmarks[i], bookmarks[j]] = [bookmarks[j]!, bookmarks[i]!];
+        return { bookmarks, ...touch(s) };
+      }),
+    removeBookmark: (id) => set((s) => ({ bookmarks: s.bookmarks.filter((b) => b.id !== id), ...touch(s) })),
+    applyBookmark: (id, tables) => {
+      const s = get();
+      const b = s.bookmarks.find((x) => x.id === id);
+      if (!b) return null;
+      const applied = applyBookmarkState(b, s, tables);
+      const selectionChanged = applied.pages !== s.pages && JSON.stringify(applied.pages) !== JSON.stringify(s.pages);
+      set((st) => ({
+        pages: applied.pages,
+        crossFilters: applied.crossFilters,
+        drill: applied.drill,
+        activePageId: applied.activePageId,
+        selectedVisualId: null,
+        pageHistory: applied.activePageId !== st.activePageId ? [...st.pageHistory, st.activePageId].slice(-HISTORY_LIMIT) : st.pageHistory,
+        ...(selectionChanged ? touch(st) : {}),
+      }));
+      return applied.issues;
+    },
+    goBack: () => {
+      const s = get();
+      const history = [...s.pageHistory];
+      while (history.length) {
+        const prev = history.pop()!;
+        if (prev !== s.activePageId && s.pages.some((p) => p.id === prev)) {
+          set({ activePageId: prev, pageHistory: history, selectedVisualId: null });
+          return true;
+        }
+      }
+      set({ pageHistory: [] });
+      return false;
+    },
+    clearPageFilters: (pageId) =>
+      set((s) => {
+        const page = s.pages.find((p) => p.id === pageId);
+        const hasSelection = !!page?.visuals.some((v) => v.type === 'slicer' && v.selection);
+        return {
+          pages: hasSelection ? s.pages.map((p) => (p.id === pageId ? { ...p, visuals: p.visuals.map((v) => (v.type === 'slicer' ? { ...v, selection: null } : v)) } : p)) : s.pages,
+          crossFilters: { ...s.crossFilters, [pageId]: null },
+          ...(hasSelection ? touch(s) : {}),
+        };
+      }),
+
     setTheme: (patch) => set((s) => ({ theme: { ...s.theme, ...patch } })),
     replaceAll: (snapshot) =>
       set({
         pages: snapshot.pages.length ? snapshot.pages : [makePage('Halaman 1')],
         theme: snapshot.theme,
+        bookmarks: snapshot.bookmarks ?? [],
+        pageHistory: [],
         activePageId: snapshot.pages[0]?.id ?? '',
         selectedVisualId: null,
         crossFilters: {},
@@ -356,6 +448,8 @@ export const useReportStore = create<ReportState>((set, get) => {
       set((s) => ({
         pages: [page],
         theme: s.theme,
+        bookmarks: [],
+        pageHistory: [],
         activePageId: page.id,
         selectedVisualId: null,
         crossFilters: {},

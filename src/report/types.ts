@@ -212,6 +212,8 @@ export interface BookmarkSlicer {
   /** Field slicer saat bookmark dibuat, untuk mendeteksi slicer yang fieldnya diganti. */
   field: FieldTarget | null;
   selection: FilterPredicate | null;
+  /** Nama slicer saat bookmark dibuat (untuk pesan bila slicer sudah dihapus). */
+  label?: string;
 }
 
 /** Keadaan laporan yang disimpan: halaman aktif, pilihan slicer, cross-filter, dan drill. */

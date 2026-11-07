@@ -1,7 +1,7 @@
 import { useDroppable } from '@dnd-kit/core';
 import { useT, type MessageKey } from '../../i18n';
 import { findVisual, useReportStore } from '../../report/store';
-import type { FieldRef, ImplicitAgg, SlicerMode, SortMode, Stacking, VisualConfig, VisualType } from '../../report/types';
+import type { ButtonAction, ButtonIcon, ButtonOptions, ButtonStyle, FieldRef, ImplicitAgg, SlicerMode, SortMode, Stacking, VisualConfig, VisualType } from '../../report/types';
 import { fieldLabel } from '../../visuals/chartEnv';
 import { useQueryBuilder } from '../../visuals/useVisualData';
 import { CF_VISUALS, VISUAL_ORDER, VISUALS, type WellDef } from '../../visuals/registry';
@@ -61,6 +61,14 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
   const t = useT();
   const def = VISUALS[visual.type];
   const updateVisual = useReportStore((s) => s.updateVisual);
+  if (visual.type === 'button') {
+    return (
+      <section>
+        <h3 className="panel-title mb-2">{t('pane.format')}</h3>
+        <ButtonSettings visual={visual} />
+      </section>
+    );
+  }
   return (
     <div className="space-y-4">
       <section>
@@ -79,7 +87,7 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
               {t('pane.visuals')}
             </label>
             <select id="vis-type" className="input h-8" value={visual.type} onChange={(e) => updateVisual(visual.id, { type: e.target.value as VisualType })}>
-              {VISUAL_ORDER.map((type) => (
+              {VISUAL_ORDER.filter((type) => type !== 'button').map((type) => (
                 <option key={type} value={type}>
                   {t(VISUALS[type].label)}
                 </option>
@@ -183,6 +191,118 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
         </>
       )}
     </>
+  );
+}
+
+const BUTTON_ICONS: ButtonIcon[] = ['none', 'arrowLeft', 'arrowRight', 'home', 'bookmark', 'filterOff', 'info'];
+const BUTTON_STYLES: ButtonStyle[] = ['primary', 'secondary', 'outline', 'ghost'];
+const BUTTON_ACTIONS: Array<ButtonAction['kind']> = ['none', 'page', 'bookmark', 'back', 'clearFilters'];
+
+/** Pengaturan tombol: teks, ikon, gaya, aksi beserta tujuannya, dan tooltip. */
+function ButtonSettings({ visual }: { visual: VisualConfig }) {
+  const t = useT();
+  const update = useReportStore((s) => s.updateOptions);
+  const pages = useReportStore((s) => s.pages);
+  const bookmarks = useReportStore((s) => s.bookmarks);
+  const o: ButtonOptions = { label: '', icon: 'none', style: 'primary', action: { kind: 'none' }, ...visual.options.button };
+  const set = (patch: Partial<ButtonOptions>) => update(visual.id, { button: { ...o, ...patch } });
+  const action = o.action;
+  const setAction = (kind: ButtonAction['kind']) => {
+    if (kind === 'page') set({ action: { kind, pageId: pages.find((p) => !p.visuals.some((v) => v.id === visual.id))?.id ?? pages[0]!.id } });
+    else if (kind === 'bookmark') set({ action: { kind, bookmarkId: bookmarks[0]?.id ?? '' } });
+    else set({ action: { kind } });
+  };
+  const missingPage = action.kind === 'page' && !pages.some((p) => p.id === action.pageId);
+  const missingBookmark = action.kind === 'bookmark' && !bookmarks.some((b) => b.id === action.bookmarkId);
+  return (
+    <div className="space-y-2">
+      <div>
+        <label className="label" htmlFor="btn-label">
+          {t('btn.label')}
+        </label>
+        <input id="btn-label" className="input h-8" value={o.label} placeholder={t('btn.defaultLabel')} onChange={(e) => set({ label: e.target.value })} />
+      </div>
+      <div>
+        <label className="label" htmlFor="btn-icon">
+          {t('btn.icon')}
+        </label>
+        <select id="btn-icon" className="input h-8" value={o.icon} onChange={(e) => set({ icon: e.target.value as ButtonIcon })}>
+          {BUTTON_ICONS.map((i) => (
+            <option key={i} value={i}>
+              {t(`btn.icon.${i}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="btn-style">
+          {t('btn.style')}
+        </label>
+        <select id="btn-style" className="input h-8" value={o.style} onChange={(e) => set({ style: e.target.value as ButtonStyle })}>
+          {BUTTON_STYLES.map((st) => (
+            <option key={st} value={st}>
+              {t(`btn.style.${st}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label className="label" htmlFor="btn-action">
+          {t('btn.action')}
+        </label>
+        <select id="btn-action" className="input h-8" value={action.kind} onChange={(e) => setAction(e.target.value as ButtonAction['kind'])} data-testid="btn-action">
+          {BUTTON_ACTIONS.map((k) => (
+            <option key={k} value={k}>
+              {t(`btn.action.${k}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+      {action.kind === 'page' && (
+        <div>
+          <label className="label" htmlFor="btn-page">
+            {t('btn.targetPage')}
+          </label>
+          <select id="btn-page" className="input h-8" value={action.pageId} onChange={(e) => set({ action: { kind: 'page', pageId: e.target.value } })} data-testid="btn-page">
+            {missingPage && <option value={action.pageId}>⚠ {t('btn.choose')}</option>}
+            {pages.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          {missingPage && <p className="mt-1 text-xs text-[var(--danger)]">{t('btn.missing.page')}</p>}
+        </div>
+      )}
+      {action.kind === 'bookmark' && (
+        <div>
+          <label className="label" htmlFor="btn-bookmark">
+            {t('btn.targetBookmark')}
+          </label>
+          <select
+            id="btn-bookmark"
+            className="input h-8"
+            value={action.bookmarkId}
+            onChange={(e) => set({ action: { kind: 'bookmark', bookmarkId: e.target.value } })}
+            data-testid="btn-bookmark"
+          >
+            {missingBookmark && <option value={action.bookmarkId}>⚠ {t('btn.choose')}</option>}
+            {bookmarks.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+          {missingBookmark && <p className="mt-1 text-xs text-[var(--danger)]">{bookmarks.length ? t('btn.missing.bookmark') : t('bm.empty')}</p>}
+        </div>
+      )}
+      <div>
+        <label className="label" htmlFor="btn-tooltip">
+          {t('btn.tooltip')}
+        </label>
+        <input id="btn-tooltip" className="input h-8" value={o.tooltip ?? ''} placeholder={t('btn.tooltipPlaceholder')} onChange={(e) => set({ tooltip: e.target.value || undefined })} />
+      </div>
+    </div>
   );
 }
 
