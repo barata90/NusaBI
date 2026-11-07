@@ -77,3 +77,36 @@ test('editor measure: VAR dan context transition, galat yang jelas, dan petunjuk
   await page.getByTestId('save-measure').click();
   await expect(page.getByText('Measure Bulan Rekor disimpan')).toBeVisible();
 });
+
+test('format kondisional grafik: keterangan aturan di grafik contoh dan gradasi lewat panel', async ({ page }) => {
+  await openSample(page);
+  await page.getByRole('tab', { name: 'Fungsi Lanjutan' }).click();
+  const chart = visual(page, 'col_fl_bulan');
+  await expect(chart).toHaveAttribute('data-status', 'ready');
+  await expect(chart.locator('[data-chart-ready="true"]')).toHaveCount(1);
+  // Setiap aturan tampil dengan penanda bentuk dan teksnya (bukan hanya warna).
+  const legend = chart.getByTestId('chart-cf-legend');
+  await expect(legend).toContainText('Bulan kuat (≥ 50% rentang)');
+  await expect(legend).toContainText('Bulan lemah');
+  await expect(legend.locator('[data-cf-rule="circle"]')).toHaveCount(1);
+  await expect(legend.locator('[data-cf-rule="triangle"]')).toHaveCount(1);
+
+  // Grafik lain di halaman Ringkasan: tambah format gradasi dengan dasar measure lain lewat panel.
+  await page.getByRole('tab', { name: 'Ringkasan' }).click();
+  await page.locator('[data-visual-id="col_tren"] h3').click();
+  await page.getByTestId('cf-add').click();
+  const editor = page.getByTestId('cf-editor');
+  await expect(editor.getByTestId('cf-kind')).toHaveValue('background');
+  await expect(editor.getByTestId('cf-kind').locator('option')).toHaveCount(1);
+  await editor.getByLabel('Skala gradasi').check();
+  await editor.getByTestId('cf-basis').selectOption({ label: 'Jumlah Transaksi' });
+  const tren = visual(page, 'col_tren');
+  await expect(tren.getByTestId('chart-cf-legend').locator('[data-cf-gradient]')).toContainText('Jumlah Transaksi');
+  await expect(tren.locator('[data-chart-ready="true"]')).toHaveCount(1);
+  // Urungkan: penambahan dan pengaturan format yang beruntun adalah satu langkah riwayat.
+  await page.getByRole('button', { name: 'Selesai' }).click();
+  await page.getByTestId('undo').click();
+  await expect(tren.getByTestId('chart-cf-legend')).toHaveCount(0);
+  await expect(page.getByTestId('cf-item')).toHaveCount(0);
+});
+

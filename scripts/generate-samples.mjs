@@ -796,7 +796,23 @@ const report = {
             10,
             { axis: [col('kalender', 'nama_bulan')], values: [mea('m_total'), mea('m_lunas')] },
             { stacking: 'clustered', showLegend: true, sort: 'axisAsc', maxCategories: 50 },
-            { title: 'Penjualan per bulan: tanggal transaksi dan tanggal lunas' },
+            {
+              title: 'Penjualan per bulan: tanggal transaksi dan tanggal lunas',
+              // Format kondisional grafik: batang tanggal transaksi diwarnai menurut posisinya dalam rentang.
+              conditionalFormats: [
+                {
+                  id: 'cf_fl_bulan',
+                  target: mea('m_total'),
+                  kind: 'rules',
+                  apply: 'background',
+                  thresholds: 'percent',
+                  rules: [
+                    { op: 'gte', value: 50, color: 'blue', icon: 'circle', label: 'Bulan kuat (≥ 50% rentang)' },
+                    { op: 'notBlank', color: 'orange', icon: 'triangle', label: 'Bulan lemah' },
+                  ],
+                },
+              ],
+            },
           ),
           v(
             'tb_fl_bulan',

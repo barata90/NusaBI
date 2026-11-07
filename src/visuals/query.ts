@@ -227,6 +227,8 @@ export class VisualQueryBuilder {
     };
     /** Kunci setiap query yang mendukung format kondisional. */
     const cfKeys: Record<string, ResolvedField[]> = {};
+    /** Batas baris query dasar format kondisional bila berbeda dari batas visual. */
+    const cfLimits: Record<string, number> = {};
 
     switch (visual.type) {
       case 'card': {
@@ -265,9 +267,12 @@ export class VisualQueryBuilder {
           plans.main = this.plan(mainKeys, compiled, filters, { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: 50_000 });
           // Total per kategori dihitung engine agar pengurutan tetap benar untuk measure non-aditif.
           plans.axisTotals = this.plan([axis], [compiled[0]!], filters, { sort: sortSpec(0), limit: limit + 1 });
+          cfLimits.main = 50_000;
         } else {
           plans.main = this.plan(mainKeys, compiled, filters, { sort: sortSpec(0), limit: limit + 1 });
         }
+        // Format kondisional grafik: nilai dasar per titik (kunci sama dengan query utama).
+        cfKeys.main = mainKeys;
         break;
       }
       case 'pie': {
@@ -301,6 +306,7 @@ export class VisualQueryBuilder {
         mainMeasures = [list('x')[0]!, list('y')[0]!, ...list('size').slice(0, 1), ...list('tooltips')];
         limit = opts.maxCategories ?? 2000;
         plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        cfKeys.main = mainKeys;
         break;
       }
       case 'table': {
@@ -454,7 +460,7 @@ export class VisualQueryBuilder {
     if (basis.length) {
       const compiled = basis.map((b) => b.compiled);
       for (const [name, keys] of Object.entries(cfKeys)) {
-        plans[`${CF_PLAN_PREFIX}${name}`] = this.plan(keys, compiled, filters, keys.length ? { limit: (limit ?? 0) + 1 } : {});
+        plans[`${CF_PLAN_PREFIX}${name}`] = this.plan(keys, compiled, filters, keys.length ? { limit: cfLimits[name] ?? (limit ?? 0) + 1 } : {});
       }
     }
     return { plans, fields, mainKeys, mainMeasures, drill, hierarchy, limit, cfBasis: basis.map((b) => b.field), ...(others ? { others, followUp } : {}) };

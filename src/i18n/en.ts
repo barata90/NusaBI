@@ -751,6 +751,8 @@ export const en: Dictionary = {
   'vt.button': 'Button',
   'pane.bookmarks': 'Bookmarks',
   'report.back': 'Back to the previous page',
+  'cf.chartLegend': 'Conditional formatting legend',
+  'cf.kind.fill': 'Fill color',
   'cf.section': 'Conditional formatting',
   'cf.add': 'Add conditional format',
   'cf.none': 'No conditional formats yet.',

@@ -1,11 +1,12 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { CfIcon } from '../report/types';
 import type { CfCell } from './cfData';
+import type { ChartCf, ChartPointStyle } from './chartCf';
 import type { ChartEnv } from './chartEnv';
-import { describeRule, type CfMark } from './conditionalFormat';
+import { describeRule, gradientStops, type CfMark } from './conditionalFormat';
 import { formatNumber } from './format';
 import type { ResolvedField } from './query';
-import { readableInk } from './theme';
+import { CF_COLORS, readableInk } from './theme';
 
 /** Bentuk ikon 16×16. Setiap bentuk berbeda agar makna tidak bergantung pada warna. */
 const GLYPHS: Record<CfIcon, { d: string; stroke?: boolean }> = {
@@ -110,4 +111,61 @@ export function renderCf(cell: CfCell | null, fields: ResolvedField[], env: Char
       </>
     ),
   };
+}
+
+/**
+ * Keterangan format kondisional grafik di bawah visual: setiap aturan dengan penanda bentuk dan
+ * kondisinya, atau skala gradasi dengan nilai minimum dan maksimum. Teks dapat dibaca pembaca layar.
+ */
+export function ChartCfLegend({ cf, measures, env }: { cf: ChartCf; measures: ResolvedField[]; env: ChartEnv }) {
+  const items: ReactNode[] = [];
+  measures.forEach((field, m) => {
+    for (const b of cf.formats(m)) {
+      const f = b.format;
+      const basis = cf.runtime.fields[b.basis] ?? field;
+      const num = (n: number) => (f.thresholds === 'percent' ? formatNumber(n, env.locale) : env.valueText(basis, n));
+      const prefix = measures.length > 1 || b.basis !== b.target ? `${env.fieldLabel(basis)}: ` : '';
+      if (f.kind === 'rules' && f.rules) {
+        f.rules.forEach((rule, i) => {
+          items.push(
+            <span key={`${f.id}-${i}`} className="flex items-center gap-1" data-cf-rule={rule.icon}>
+              <CfGlyph icon={rule.icon} color={CF_COLORS[env.mode][rule.color].scale} />
+              {prefix}
+              {describeRule(rule, f.thresholds, env.t, num)}
+            </span>,
+          );
+        });
+      } else if (f.kind === 'gradient' && f.gradient) {
+        const d = cf.domain(b);
+        const stops = gradientStops(f.gradient, env.mode);
+        items.push(
+          <span key={f.id} className="flex items-center gap-1.5" data-cf-gradient="true">
+            {prefix || `${env.fieldLabel(basis)}: `}
+            <span className="tabular-nums">{d ? env.valueText(basis, d.min) : '–'}</span>
+            <span aria-hidden="true" className="inline-block h-2.5 w-20 rounded-sm ring-1 ring-[var(--border)]" style={{ backgroundImage: `linear-gradient(to right, ${stops.join(', ')})` }} />
+            <span className="tabular-nums">{d ? env.valueText(basis, d.max) : '–'}</span>
+          </span>,
+        );
+      }
+    }
+  });
+  if (!items.length) return null;
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1 text-xs text-[var(--text-secondary)]" aria-label={env.t('cf.chartLegend')} data-testid="chart-cf-legend">
+      {items}
+    </div>
+  );
+}
+
+/** Teks tooltip format kondisional satu titik grafik (aturan yang cocok dan nilai dasar measure lain). */
+export function chartCfTooltip(style: ChartPointStyle | null, env: ChartEnv): string[] {
+  if (!style) return [];
+  const out: string[] = [];
+  if (style.mark) {
+    const basis = style.basis?.field;
+    const num = (n: number) => (style.mark!.thresholds === 'percent' || !basis ? formatNumber(n, env.locale) : env.valueText(basis, n));
+    out.push(describeRule(style.mark.rule, style.mark.thresholds, env.t, num));
+  }
+  if (style.basis) out.push(env.t('cf.basisNote', { field: env.fieldLabel(style.basis.field), value: env.valueText(style.basis.field, style.basis.value) }));
+  return out;
 }

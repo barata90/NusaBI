@@ -79,6 +79,23 @@ describe('laporan contoh: halaman Fungsi Lanjutan', () => {
     expect(rows[0]![1]).not.toBe(rows[0]![2]);
   });
 
+  it('format kondisional grafik: bulan kuat/lemah menurut posisi dalam rentang penjualan bulanan', async () => {
+    const { chartCf } = await import('../visuals/chartCf');
+    const p = page();
+    const visual = p.visuals.find((v) => v.id === 'col_fl_bulan')!;
+    const queries = builder.build(visual, filtersForVisual(p, visual, null, undefined, { reportFilters: report.report.filters }), undefined);
+    const results = Object.fromEntries(Object.entries(queries.plans).map(([k, plan]) => [k, db.run(plan.sql)]));
+    const cf = chartCf(visual, queries, results, 'light')!;
+    const values = results.main!.rows.map((r) => r[1] as number);
+    const mid = Math.min(...values) + 0.5 * (Math.max(...values) - Math.min(...values));
+    for (const r of results.main!.rows) {
+      expect(cf.style(r, 0)!.mark!.icon, String(r[0])).toBe((r[1] as number) >= mid ? 'circle' : 'triangle');
+      // Seri tanggal lunas tidak diformat.
+      expect(cf.style(r, 1)).toBeNull();
+    }
+    expect(results.main!.rows.filter((r) => cf.style(r, 0)!.mark!.icon === 'circle').length).toBeGreaterThan(0);
+  });
+
   it('tabel: porsi dalam tahun (VAR), hari terakhir bulan (ENDOFMONTH), bulan berikutnya (NEXTMONTH), total', () => {
     const res = run('tb_fl_bulan');
     const rows = res.main!.rows;

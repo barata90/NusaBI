@@ -750,6 +750,8 @@ export const id = {
   'vt.button': 'Tombol',
   'pane.bookmarks': 'Bookmark',
   'report.back': 'Kembali ke halaman sebelumnya',
+  'cf.chartLegend': 'Keterangan format kondisional',
+  'cf.kind.fill': 'Warna isi',
   'cf.section': 'Format kondisional',
   'cf.add': 'Tambah format kondisional',
   'cf.none': 'Belum ada format kondisional.',
