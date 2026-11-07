@@ -2,9 +2,12 @@ import { useMemo } from 'react';
 import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import type { Scalar } from '../model/filters';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
-import { EChart } from './EChart';
+import { EChart, registerCharts } from './EChart';
 import { pieView } from './models2c2';
 import { inkOn, seriesColor } from './theme';
+import { PieChart } from 'echarts/charts';
+
+registerCharts(PieChart);
 
 export function PieVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
   const { mainKeys, mainMeasures } = queries;

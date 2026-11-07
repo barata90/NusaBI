@@ -1,11 +1,14 @@
 import { useMemo } from 'react';
 import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
-import { EChart } from './EChart';
+import { EChart, registerCharts } from './EChart';
 import { funnelView } from './models2c2';
 import { inkOn, seriesColor } from './theme';
 import { pctText } from './labels2c2';
 import { nameList, Notes } from './VisualNotes';
+import { CustomChart } from 'echarts/charts';
+
+registerCharts(CustomChart);
 
 
 /**

@@ -1,27 +1,17 @@
 import { useEffect, useRef } from 'react';
-import { BarChart, CustomChart, FunnelChart, GaugeChart, HeatmapChart, LineChart, MapChart, PieChart, ScatterChart, TreemapChart } from 'echarts/charts';
 import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
 import * as echarts from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { EChartsCoreOption, ECElementEvent, EChartsType } from 'echarts/core';
 
-echarts.use([
-  BarChart,
-  LineChart,
-  PieChart,
-  ScatterChart,
-  CustomChart,
-  FunnelChart,
-  GaugeChart,
-  HeatmapChart,
-  MapChart,
-  TreemapChart,
-  GridComponent,
-  TooltipComponent,
-  LegendComponent,
-  AriaComponent,
-  CanvasRenderer,
-]);
+// Komponen bersama. Jenis grafik didaftarkan oleh modul visual masing-masing (`registerCharts`),
+// sehingga kode grafik yang jarang dipakai (peta, treemap, gauge, …) ikut dimuat malas bersama visualnya.
+echarts.use([GridComponent, TooltipComponent, LegendComponent, AriaComponent, CanvasRenderer]);
+
+/** Mendaftarkan jenis grafik ECharts yang dipakai sebuah modul visual (dipanggil saat modul dimuat). */
+export function registerCharts(...extensions: Parameters<typeof echarts.use>[0][]): void {
+  echarts.use(extensions.flat());
+}
 
 /** Mendaftarkan GeoJSON ke registry peta ECharts (nama unik per isi; lihat MapVisual). */
 export function registerGeoMap(name: string, geoJson: object): void {

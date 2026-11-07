@@ -5,12 +5,15 @@ import { useReportStore } from '../report/store';
 import type { ColorScaleId, GeoFeatureCollection } from '../report/types';
 import { scaleColor, scaleDomain } from './colorScale';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
-import { EChart, registerGeoMap } from './EChart';
+import { EChart, registerCharts, registerGeoMap } from './EChart';
 import { formatCompact } from './format';
 import { featureName, geoAspectScale } from './geo';
 import { mapNotes } from './labels2c2';
 import { mapView } from './models2c2';
 import { Notes, ScaleLegend, stripeFill } from './VisualNotes';
+import { MapChart } from 'echarts/charts';
+
+registerCharts(MapChart);
 
 /** Nama peta ECharts per isi GeoJSON. Fitur didaftarkan dengan kunci `f{indeks}` agar pencocokan sepenuhnya di tangan NusaBI. */
 const registered = new WeakMap<GeoFeatureCollection, string>();

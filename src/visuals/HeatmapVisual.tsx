@@ -3,11 +3,14 @@ import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import type { ColorScaleId } from '../report/types';
 import { scaleColor } from './colorScale';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
-import { EChart } from './EChart';
+import { EChart, registerCharts } from './EChart';
 import { formatCompact } from './format';
 import { HEATMAP_MAX_COLS, HEATMAP_MAX_ROWS } from './heatmapData';
 import { heatmapView } from './models2c2';
 import { Notes, ScaleLegend, stripeFill } from './VisualNotes';
+import { HeatmapChart } from 'echarts/charts';
+
+registerCharts(HeatmapChart);
 
 /** Label angka ditampilkan bila sel tidak terlalu banyak agar tetap terbaca. */
 const MAX_LABELLED_CELLS = 400;

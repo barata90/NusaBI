@@ -115,7 +115,7 @@ test('peta choropleth dari GeoJSON contoh: impor, pencocokan, laporan tidak coco
   await page.getByTestId('save-embed-geo').uncheck();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save-confirm').click()]);
   const saved = JSON.parse(readFileSync(await download.path(), 'utf8')) as { version: number; report: { geo: Array<{ fileName: string; data?: unknown }> } };
-  expect(saved.version).toBe(6);
+  expect(saved.version).toBe(7);
   expect(saved.report.geo.map((g) => [g.fileName, 'data' in g])).toEqual([
     ['wilayah-sederhana.geojson', false],
     ['wilayah-sederhana.geojson', false],

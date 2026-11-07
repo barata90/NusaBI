@@ -2,10 +2,13 @@ import { useMemo } from 'react';
 import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import type { Scalar } from '../model/filters';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
-import { EChart } from './EChart';
+import { EChart, registerCharts } from './EChart';
 import { formatCompact } from './format';
 import { seriesColor } from './theme';
 import { keyComparator } from './query';
+import { ScatterChart } from 'echarts/charts';
+
+registerCharts(ScatterChart);
 
 export function ScatterVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
   const { mainKeys, mainMeasures, limit = 2000 } = queries;

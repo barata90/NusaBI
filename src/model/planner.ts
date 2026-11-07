@@ -368,7 +368,7 @@ export class QueryPlanner {
    * Membangun klausa FROM dengan LEFT JOIN dari tabel rumah ke setiap tabel yang dibutuhkan
    * mengikuti jalur relasi many → one. Mengembalikan resolver kolom → alias.
    */
-  private fromClause(homeTableId: string, needed: Iterable<string>): { from: string; resolver: Resolver } {
+  private fromClause(homeTableId: string, needed: Iterable<string>, homeSource?: string): { from: string; resolver: Resolver } {
     const home = this.table(homeTableId);
     const alias = new Map<string, string>([[homeTableId, 't0']]);
     const joins: string[] = [];
@@ -396,7 +396,7 @@ export class QueryPlanner {
         throw new Error('atom tidak valid di tingkat baris');
       },
     };
-    return { from: [`${quoteIdent(home.sqlName)} AS t0`, ...joins].join('\n  '), resolver };
+    return { from: [`${homeSource ?? quoteIdent(home.sqlName)} AS t0`, ...joins].join('\n  '), resolver };
   }
 
   /**
@@ -404,13 +404,13 @@ export class QueryPlanner {
    * terjangkau). Setiap filter dinamis di-JOIN sebagai relasi (k…, v): kolomnya harus bernilai v,
    * dan kunci yang ikut menentukan himpunan dicocokkan atau dibawa sebagai kunci keluaran.
    */
-  private relation(homeTableId: string, state: CtxState, pc: PlanCtx, extraCols: ColRef[] = []): Relation {
+  private relation(homeTableId: string, state: CtxState, pc: PlanCtx, extraCols: ColRef[] = [], homeSource?: string): Relation {
     const needed = new Set<string>();
     for (const k of state.keys) needed.add(k.target.tableId);
     for (const f of state.filters) f.cols.forEach((c) => needed.add(c.tableId));
     for (const d of state.dyns) needed.add(d.spec.col.tableId);
     for (const c of extraCols) needed.add(c.tableId);
-    const { from, resolver } = this.fromClause(homeTableId, needed);
+    const { from, resolver } = this.fromClause(homeTableId, needed, homeSource);
     const keyExprs = new Map<number, string>();
     const direct = new Set<number>();
     for (const k of state.keys) {
@@ -647,7 +647,77 @@ export class QueryPlanner {
     return { sql, keyColumns, measureColumns, keyTypes };
   }
 
+  /**
+   * Agregasi awal tabel rumah sebelum JOIN himpunan tanggal (DECISIONS.md butir 18 dan 55). Grup
+   * dengan filter dinamis menggandakan setiap baris fakta untuk setiap baris konteks yang himpunannya
+   * memuat tanggal baris itu (YTD harian: sampai 366 kali). Bila semua atom dapat diuraikan (SUM,
+   * COUNT, COUNTROWS, MIN, MAX atas kolom tabel rumah), baris rumah lebih dulu dikelompokkan menurut
+   * kolom yang dibutuhkan konteks (kunci, filter, kolom tanggal, dan kunci relasi ke tabel yang
+   * di-JOIN), lalu hasil parsial digabung lagi. Hasilnya identik; tanpa syarat itu, query biasa dipakai.
+   */
+  private preAggregate(group: AtomGroup): { source: string; outer: string[] } | null {
+    const state = group.state;
+    if (!state.dyns.length) return null;
+    const home = group.homeTableId;
+    const homeOnly = (f: { cols: ColRef[] } | null | undefined) => !f || f.cols.every((c) => c.tableId === home);
+    const decomposable = new Set(['sum', 'count', 'countrows', 'min', 'max']);
+    if (!group.atoms.every((a) => !a.iter && decomposable.has(a.agg) && homeOnly(a.value) && homeOnly(a.rowFilter))) return null;
+    const cols = new Set<string>();
+    const needed = new Set<string>();
+    for (const k of state.keys) needed.add(k.target.tableId);
+    for (const f of state.filters) f.cols.forEach((c) => needed.add(c.tableId));
+    for (const d of state.dyns) needed.add(d.spec.col.tableId);
+    for (const tableId of needed) {
+      if (tableId === home) continue;
+      const first = this.graph.pathTo(home, tableId)?.[0];
+      if (first) cols.add(first.fromColumn);
+    }
+    for (const k of state.keys) if (k.target.tableId === home) cols.add(k.target.column);
+    for (const f of state.filters) for (const c of f.cols) if (c.tableId === home) cols.add(c.column);
+    for (const d of state.dyns) if (d.spec.col.tableId === home) cols.add(d.spec.col.column);
+    const src: Resolver = {
+      col: (c) => `s.${quoteIdent(c.column)}`,
+      atom: () => {
+        throw new Error('atom tidak valid di tingkat baris');
+      },
+    };
+    const partials = group.atoms.map((a, i) => {
+      const fn = a.agg === 'countrows' || a.agg === 'count' ? 'COUNT' : a.agg.toUpperCase();
+      const value = a.value ? a.value.render(src) : '*';
+      const filter = a.rowFilter ? ` FILTER (WHERE ${a.rowFilter.render(src)})` : '';
+      return `${fn}(${value})${filter} AS ${quoteIdent(`__p${i}`)}`;
+    });
+    const keep = [...cols].map((c) => `s.${quoteIdent(c)}`);
+    const table = this.table(home);
+    const source = `(SELECT ${[...keep, ...partials].join(', ')} FROM ${quoteIdent(table.sqlName)} AS s${keep.length ? ` GROUP BY ${keep.join(', ')}` : ''})`;
+    const outer = group.atoms.map((a, i) => {
+      const p = `t0.${quoteIdent(`__p${i}`)}`;
+      switch (a.agg) {
+        case 'sum':
+          return `SUM(${p})`;
+        case 'min':
+          return `MIN(${p})`;
+        case 'max':
+          return `MAX(${p})`;
+        default:
+          // COUNT/COUNTROWS: jumlah hitungan parsial; nol menjadi BLANK seperti hitungan biasa.
+          return `NULLIF(SUM(${p}), 0)`;
+      }
+    });
+    return { source, outer };
+  }
+
   private groupSql(group: AtomGroup, pc: PlanCtx): string {
+    const pre = this.preAggregate(group);
+    if (pre) {
+      const rel = this.relation(group.homeTableId, group.state, pc, [], pre.source);
+      group.outKeys = [...rel.keyExprs.keys()];
+      const select = [...[...rel.keyExprs].map(([index, expr]) => `${expr} AS ${quoteIdent(`k${index}`)}`), ...pre.outer.map((o, i) => `${o} AS ${quoteIdent(`a${i}`)}`)];
+      let sql = `  SELECT ${select.join(', ')}\n  FROM ${rel.from}`;
+      if (rel.where.length) sql += `\n  WHERE ${rel.where.join('\n    AND ')}`;
+      if (group.outKeys.length) sql += `\n  GROUP BY ${group.outKeys.map((_, i) => i + 1).join(', ')}`;
+      return sql;
+    }
     const extra: ColRef[] = [];
     for (const a of group.atoms) {
       a.value?.cols.forEach((c) => extra.push(c));

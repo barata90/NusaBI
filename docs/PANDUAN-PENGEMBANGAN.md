@@ -21,6 +21,7 @@ Status fase ada di `README.md`. Asumsi di `docs/ASSUMPTIONS.md`, keputusan tekni
 | Build produksi ke `dist/` | `npm run build` |
 | Typecheck saja | `npm run typecheck` |
 | Lint | `npm run lint` |
+| Uji performa 1 juta baris (fitur Fase 2) | `npm run perf` |
 | Buat ulang dataset contoh | `npm run samples` |
 | Sajikan `dist/` dengan header produksi | `node scripts/serve-dist.mjs 4173` |
 

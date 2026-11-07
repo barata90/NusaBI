@@ -126,7 +126,7 @@ Fungsi tabel tanggal (DATESYTD, SAMEPERIODLASTYEAR, DATEADD, …) dan `VALUES` s
 
 Alternatif yang ditolak: *window function* (jumlah berjalan) hanya benar untuk agregasi aditif dan tidak menangani tabel tanggal yang difilter sebagian, PARALLELPERIOD, atau himpunan tidak kontinu; menghitung di JavaScript melanggar prinsip total dihitung engine. Pendekatan relasi jangkar memakai *planner* yang sama untuk semua agregasi (termasuk DISTINCTCOUNT dan rata-rata) dan untuk total/subtotal.
 
-Konsekuensi performa: setiap baris fakta ikut dihitung sekali untuk setiap baris visual yang himpunannya memuat tanggal baris itu (YTD bulanan: paling banyak 12 kali; YTD harian: sampai 366 kali). Untuk visual bulanan atas jutaan baris ini masih wajar; agregasi awal per tanggal sebelum *join* dapat ditambahkan bila diperlukan.
+Konsekuensi performa: setiap baris fakta ikut dihitung sekali untuk setiap baris visual yang himpunannya memuat tanggal baris itu (YTD bulanan: paling banyak 12 kali; YTD harian: sampai 366 kali). Sejak Sub-fase 2D-2, tabel rumah diagregasi lebih dulu sebelum *join* bila agregasinya dapat diuraikan (butir 55).
 
 ## 19. Urutan penerapan lapisan CALCULATE
 
@@ -222,7 +222,7 @@ Versi 5 menambah jenis visual dan sumur baru, opsi `showTotal`, `subtotals`, `fu
 
 ## 41. Ukuran bundel
 
-Modul ECharts tambahan (custom, gauge, heatmap, map/geo, treemap, funnel) menambah bundel utama ±0,3 MB (1,7 MB, ±0,55 MB gzip). Semua berkas build tetap di bawah 20 MiB. Pemuatan malas per jenis visual dapat ditambahkan bila ukuran bundel menjadi masalah.
+Modul ECharts tambahan (custom, gauge, heatmap, map/geo, treemap, funnel) menambah bundel utama ±0,3 MB (1,7 MB, ±0,55 MB gzip). Semua berkas build tetap di bawah 20 MiB. Sejak Sub-fase 2D-2 visual grafik dimuat malas (butir 55).
 
 ## 42. Undo/redo dari cuplikan store immutable, bukan pola perintah
 
@@ -289,6 +289,37 @@ Karena hasil iterasi dapat bernilai di luar baris data (mis. `[M] + 0`), baris k
 | `typescript-eslint` 8.72 dan `@typescript-eslint/*` | moderate (lewat `minimatch`) | tidak | Ditunda dengan alasan yang sama; perbaikan yang ditawarkan audit (8.36) adalah turun versi. |
 
 Pembaruan yang aman dan diterapkan (seluruh test, lint, typecheck, build, dan e2e hijau): `tailwindcss` dan `@tailwindcss/vite` 4.3.4 → 4.3.5 (patch), `zustand` 5.0.16 → 5.1.0 (minor). Yang sengaja tidak dinaikkan: `@playwright/test` (dipin sama dengan Chromium yang terpasang, butir 1), `typescript` 7 (`typescript-eslint` belum mendukung), `@types/node` 26 (mengikuti Node 22 di CI), dan `apache-arrow` 21 (major; harness test DuckDB memakai salinan Arrow sendiri dan format IPC data tertanam perlu diuji ulang).
+
+## 55. Pemuatan malas visual dan uji performa 1 juta baris
+
+**Pemuatan malas.** Komponen visual berbasis ECharts (kartu/KPI, batang/kolom/garis/area, pai, sebar, waterfall, funnel, gauge, treemap, heatmap, peta) dimuat dengan `React.lazy` dari `VisualFrame`, dengan *spinner* yang sama dengan pemuatan data sebagai *fallback*. `EChart.tsx` hanya mendaftarkan komponen bersama (grid, tooltip, legenda, aria, renderer kanvas); setiap modul visual mendaftarkan jenis grafiknya sendiri (`registerCharts`), sehingga kode peta, treemap, gauge, dan lainnya hanya diunduh saat visual itu tampil. `FunnelChart` tidak lagi didaftarkan karena funnel memakai seri `custom` (butir 35). Tabel, matriks, dan slicer tetap dimuat langsung karena ringan dan tidak memakai ECharts. Test e2e tidak berubah karena sudah menunggu `data-chart-ready`.
+
+| Berkas build | Sebelum | Sesudah |
+|---|---|---|
+| Bundel utama `index-*.js` | 1.884,5 kB (568,4 kB gzip) | 1.156,3 kB (324,4 kB gzip) |
+| Potongan ECharts bersama `EChart-*.js` | (di bundel utama) | 491,2 kB (166,7 kB gzip), dimuat saat grafik pertama tampil |
+| Potongan visual terbesar | (di bundel utama) | peta 45,7 kB, treemap 37,2 kB, kolom/garis 21,3 kB, pai 18,9 kB |
+
+**Uji performa.** `src/test/perf.test.ts` membangkitkan data sintetis (penjualan 3 tahun, 200 produk, 100 toko, kalender ditandai, *sort by column* nama bulan) di DuckDB-WASM varian Node (engine yang sama dengan browser), menjalankan transformasi, *time intelligence* (YTD, tahun lalu, YoY dengan VAR, *context transition*), YTD harian, waterfall, treemap bertingkat, heatmap, funnel, gauge, pai dengan "Lainnya", matriks dengan subtotal dan format kondisional dari *measure* lain, serta tanggal relatif + Top N di panel Filter dengan evaluasi format kondisional di klien. Setiap langkah juga memeriksa angka terhadap agregasi SQL langsung. Di suite biasa dijalankan dengan 100.000 baris dan batas waktu longgar (minimal 20 detik per langkah) agar tidak rapuh; pengukuran penuh dengan `npm run perf` (1.000.000 baris, `NUSABI_PERF_DETAIL=1` mencetak waktu setiap query).
+
+Hasil 1.000.000 baris (ms, satu kali jalan di lingkungan pengembangan; urutan besarnya stabil antarjalan):
+
+| Langkah | Sebelum | Sesudah |
+|---|---:|---:|
+| Transformasi: filter baris + kolom kalkulasi (materialisasi 1 juta → ±800 ribu baris) | 241 | 273 |
+| Kolom per tahun: Sales, YTD, tahun lalu, YoY (VAR), rata-rata bulanan (*context transition*) | 212 | 177 |
+| Garis YTD harian 2024 (366 baris visual) | 607 | 23 |
+| Waterfall kategori dengan subtotal pulau | 84 | 92 |
+| Treemap kategori → subkategori → produk | 36 | 42 |
+| Heatmap nama bulan (urut nomor bulan) × kategori | 75 | 83 |
+| Funnel / gauge | 31 / 5 | 29 / 4 |
+| Pai 200 produk dengan "Lainnya" (5 teratas) | 139 | 137 |
+| Matriks 2 level baris × tahun, subtotal, format kondisional dari *measure* lain (13 query) | 520 | 501 |
+| Panel Filter: tanggal relatif + Top N 50 produk | 28 | 33 |
+| Tabel produk × kota dengan filter di atas | 32 | 34 |
+| Evaluasi format kondisional di klien (± 5.000 baris) | 1 | 1 |
+
+Satu-satunya hambatan yang menonjol adalah YTD harian: setiap baris fakta di-*join* dengan himpunan tanggal sampai 366 kali. Perbaikannya agregasi awal di *planner* (`preAggregate`): bila grup atom memakai filter dinamis dan semua atomnya SUM/COUNT/COUNTROWS/MIN/MAX atas kolom tabel rumah, tabel rumah dikelompokkan dulu menurut kolom yang dibutuhkan konteks (kunci dan filter pada tabel rumah, kolom tanggal, serta kunci relasi ke tabel yang di-JOIN), lalu nilai parsial digabung lagi (jumlah dari jumlah, jumlah dari hitungan, min dari min, maks dari maks). Hasilnya identik dengan query biasa (seluruh test *time intelligence* dan uji performa memeriksanya), dan YTD harian menjadi ±26 kali lebih cepat. Rata-rata dan DISTINCTCOUNT tidak dapat diuraikan dengan cara ini sehingga tetap memakai query biasa. Selisih kecil langkah lain antara dua kolom berada dalam variasi antarjalan. Matriks adalah jumlah 13 query kecil (3–90 ms) tanpa hambatan tunggal.
 
 ## Penyimpangan dan tambahan
 

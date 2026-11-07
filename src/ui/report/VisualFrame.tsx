@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState, type KeyboardEvent } from 'react';
+import { lazy, memo, Suspense, useCallback, useMemo, useState, type KeyboardEvent } from 'react';
 import { useT } from '../../i18n';
 import type { SortSpec } from '../../model/planner';
 import { effectiveDrill, hierarchyFields } from '../../report/filterContext';
@@ -7,23 +7,28 @@ import { GRID_COLS, useReportStore } from '../../report/store';
 import { runButtonAction } from '../../app/navigation';
 import { useUiStore } from '../../app/uiStore';
 import type { ButtonOptions, ButtonStyle, VisualConfig } from '../../report/types';
-import { CardVisual, KpiVisual } from '../../visuals/CardVisual';
-import { CartesianVisual } from '../../visuals/CartesianVisual';
 import { tableSpec2c2 } from '../../visuals/dataTables2c2';
-import { FunnelVisual } from '../../visuals/FunnelVisual';
-import { GaugeVisual } from '../../visuals/GaugeVisual';
-import { HeatmapVisual } from '../../visuals/HeatmapVisual';
-import { MapVisual } from '../../visuals/MapVisual';
 import { CHART_VISUALS } from '../../visuals/registry';
-import { TreemapVisual } from '../../visuals/TreemapVisual';
-import { WaterfallVisual } from '../../visuals/WaterfallVisual';
 import { autoTitle, useChartEnv } from '../../visuals/chartEnv';
 import { selectionKey, type PointKey, type VisualBodyProps } from '../../visuals/common';
 import { MatrixVisual } from '../../visuals/MatrixVisual';
-import { PieVisual } from '../../visuals/PieVisual';
-import { ScatterVisual } from '../../visuals/ScatterVisual';
 import { SlicerVisual } from '../../visuals/SlicerVisual';
 import { TableVisual } from '../../visuals/TableVisual';
+
+// Visual berbasis ECharts dimuat malas: pustaka ECharts dan jenis grafiknya baru diunduh saat visual
+// pertama yang membutuhkannya tampil, sehingga bundel utama mengecil. Tabel, matriks, dan slicer
+// tetap dimuat langsung (ringan dan tanpa ECharts).
+const CardVisual = lazy(() => import('../../visuals/CardVisual').then((m) => ({ default: m.CardVisual })));
+const KpiVisual = lazy(() => import('../../visuals/CardVisual').then((m) => ({ default: m.KpiVisual })));
+const CartesianVisual = lazy(() => import('../../visuals/CartesianVisual').then((m) => ({ default: m.CartesianVisual })));
+const PieVisual = lazy(() => import('../../visuals/PieVisual').then((m) => ({ default: m.PieVisual })));
+const ScatterVisual = lazy(() => import('../../visuals/ScatterVisual').then((m) => ({ default: m.ScatterVisual })));
+const WaterfallVisual = lazy(() => import('../../visuals/WaterfallVisual').then((m) => ({ default: m.WaterfallVisual })));
+const FunnelVisual = lazy(() => import('../../visuals/FunnelVisual').then((m) => ({ default: m.FunnelVisual })));
+const GaugeVisual = lazy(() => import('../../visuals/GaugeVisual').then((m) => ({ default: m.GaugeVisual })));
+const TreemapVisual = lazy(() => import('../../visuals/TreemapVisual').then((m) => ({ default: m.TreemapVisual })));
+const HeatmapVisual = lazy(() => import('../../visuals/HeatmapVisual').then((m) => ({ default: m.HeatmapVisual })));
+const MapVisual = lazy(() => import('../../visuals/MapVisual').then((m) => ({ default: m.MapVisual })));
 import { useVisualData } from '../../visuals/useVisualData';
 import { Icon } from '../common/Icon';
 import { Menu } from '../common/Menu';
@@ -373,14 +378,13 @@ function VisualContent({
       </p>
     );
   }
-  if (!data.results) {
-    return (
-      <div className="flex h-full items-center justify-center" aria-busy="true">
-        <span className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
-        <span className="sr-only">{t('visual.loading')}</span>
-      </div>
-    );
-  }
+  const spinner = (
+    <div className="flex h-full items-center justify-center" aria-busy="true">
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
+      <span className="sr-only">{t('visual.loading')}</span>
+    </div>
+  );
+  if (!data.results) return spinner;
   const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, onPoint };
   const main = data.results.main;
   const empty = main && main.rows.length === 0 && !['card', 'kpi', 'slicer', 'gauge'].includes(visual.type);
@@ -438,7 +442,7 @@ function VisualContent({
   }
   return (
     <>
-      {body}
+      <Suspense fallback={spinner}>{body}</Suspense>
       {data.status === 'loading' && <div className="pointer-events-none absolute top-0 right-0 left-0 h-0.5 animate-pulse bg-[var(--accent)]" aria-hidden="true" />}
     </>
   );
