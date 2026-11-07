@@ -46,8 +46,91 @@ Agregasi atas nol baris menghasilkan BLANK, termasuk COUNT dan COUNTROWS.
 | `ALL(T)` / `REMOVEFILTERS(T)` | Menghapus filter pada tabel `T` dan tabel yang diperluasnya (dimensi yang dapat dicapai dari `T`). |
 | `ALL(T[c1], T[c2])` / `REMOVEFILTERS(T[c])` | Menghapus filter pada kolom tertentu. |
 | `REMOVEFILTERS()` / `ALL()` | Menghapus semua filter. |
+| `ALLEXCEPT(T, T[c1], …)` | Menghapus filter pada tabel diperluas `T` kecuali filter pada kolom yang disebut. Bila kolom itu tidak sedang difilter, hasilnya sama dengan `ALL(T)` (perilaku DAX). |
+| `ALLSELECTED()`, `ALLSELECTED(T)`, `ALLSELECTED(T[c])` | Melepas pengelompokan visual (baris, kolom, sumbu) dan filter CALCULATE di dalam cakupan, lalu memulihkan filter tingkat laporan: slicer, *cross-filter*, dan *drill*. Dipakai untuk "porsi terhadap total visual". |
+| `FILTER(T, kondisi)` | Baris `T` yang terlihat di konteks luar dan memenuhi kondisi (konteks baris `T`, boleh memakai `RELATED`). Konteks luar atas tabel diperluas `T` dipertahankan walaupun lapisan yang sama memuat `ALL`. |
+| `FILTER(ALL(T), kondisi)`, `FILTER(ALL(T[c]), kondisi)` | Menghapus filter pada `T` (atau kolom `c`), lalu menerapkan kondisi. |
+| `FILTER(VALUES(T[c]), kondisi)` | Nilai `c` yang terlihat di konteks luar dan memenuhi kondisi. |
+| `VALUES(T[c])`, `DISTINCT(T[c])` | Kolom `c` dibatasi pada nilai yang terlihat di konteks luar. Bersama `ALL(T)` di lapisan yang sama, hasilnya mempertahankan nilai `c` yang terlihat, termasuk pengaruh filter kolom lain di `T`. |
+| `T` (nama tabel) | Baris `T` yang terlihat di konteks luar (filter tabel diperluas dipertahankan). |
+| Fungsi tabel tanggal (`DATESYTD`, `SAMEPERIODLASTYEAR`, …) | Lihat bagian *Time intelligence*. |
 
-Dalam satu CALCULATE, penghapusan filter diterapkan lebih dulu, lalu filter boolean. CALCULATE bertingkat diterapkan dari luar ke dalam. Filter pada tabel yang tidak terhubung ke tabel agregasi diabaikan.
+Dalam satu CALCULATE, semua argumen filter dievaluasi di konteks di luar CALCULATE itu. Penghapusan filter (`ALL`, `REMOVEFILTERS`, `ALLEXCEPT`, `ALLSELECTED`) diterapkan lebih dulu, lalu filter yang ditimpa oleh argumen boolean dilepas, lalu semua argumen filter ditambahkan dan saling diiriskan. Contohnya `CALCULATE([Total], T[x] >= 2, T[x] <= 3)` menghasilkan baris dengan `x` antara 2 dan 3. CALCULATE bertingkat diterapkan dari luar ke dalam. Filter pada tabel yang tidak terhubung ke tabel agregasi diabaikan.
+
+### Fungsi konteks filter skalar
+
+| Fungsi | Keterangan |
+|---|---|
+| `SELECTEDVALUE(T[c], [alternatif])` | Nilai `c` bila tepat satu nilai yang terlihat di konteks (BLANK dihitung sebagai satu nilai); selain itu `alternatif` (bawaan BLANK). |
+| `HASONEVALUE(T[c])` | TRUE bila tepat satu nilai `c` yang terlihat. |
+| `VALUES(T[c])`, `DISTINCT(T[c])` sebagai nilai | Nilai tunggal `c`. Bila terlihat lebih dari satu nilai, query menghasilkan galat "VALUES menghasilkan lebih dari satu nilai…", sama dengan DAX. |
+| `COUNTROWS(VALUES(T[c]))` | Jumlah nilai unik `c` yang terlihat (BLANK dihitung). |
+| `COUNTROWS(FILTER(T, kondisi))`, `COUNTROWS(ALL(T))` | Jumlah baris yang lolos kondisi / tanpa filter pada `T`. |
+| `ISBLANK(x)` | TRUE bila `x` BLANK, termasuk hasil measure. |
+
+Iterator (`SUMX`, `AVERAGEX`, `MINX`, `MAXX`, `COUNTX`) menerima `T`, `ALL(T)`, `FILTER(T, kondisi)`, dan `FILTER` bertingkat sebagai argumen tabel.
+
+## Time intelligence
+
+Fungsi *time intelligence* bekerja atas kolom bertipe tanggal. Hasil paling tepat diperoleh dengan tabel tanggal (lihat bagian berikut) yang terhubung ke tabel fakta, lalu kolom tabel tanggal itu dipakai di visual.
+
+### Fungsi tabel tanggal (argumen filter CALCULATE)
+
+Setiap fungsi menghasilkan himpunan tanggal yang dihitung dari tanggal yang terlihat di konteks luar, per baris visual, dan selalu dibatasi pada tanggal yang ada di kolom. Argumen `dates` boleh berupa kolom tanggal atau fungsi tabel tanggal lain (bertingkat), mis. `DATESYTD(SAMEPERIODLASTYEAR(Kalender[tanggal]))`.
+
+| Fungsi | Himpunan tanggal |
+|---|---|
+| `DATESYTD(dates, ["MM-DD"])` | Awal tahun (atau awal tahun fiskal bila akhir tahun diberikan) sampai tanggal terakhir yang terlihat. |
+| `DATESQTD(dates)`, `DATESMTD(dates)` | Awal kuartal/bulan sampai tanggal terakhir yang terlihat. |
+| `SAMEPERIODLASTYEAR(dates)` | Sama dengan `DATEADD(dates, -1, YEAR)`. |
+| `DATEADD(dates, n, DAY \| MONTH \| QUARTER \| YEAR)` | Setiap tanggal digeser `n` interval. Tanggal yang tidak ada di bulan tujuan dijepit ke akhir bulan (31 Mar − 1 bulan = 29 Feb 2024). Bila dua hari terakhir sebuah bulan ikut terpilih, hasil diperluas sampai akhir bulan tujuan (Februari penuh + 1 bulan = Maret penuh), sesuai contoh dokumentasi DAX. |
+| `PARALLELPERIOD(dates, n, MONTH \| QUARTER \| YEAR)` | Tanggal pertama dan terakhir digeser `n` interval, lalu diperluas menjadi periode penuh. |
+| `PREVIOUSDAY(dates)`, `PREVIOUSMONTH(dates)`, `PREVIOUSQUARTER(dates)`, `PREVIOUSYEAR(dates, ["MM-DD"])` | Hari/bulan/kuartal/tahun penuh sebelum periode tanggal **pertama** yang terlihat. |
+| `DATESBETWEEN(dates, awal, akhir)` | Tanggal dari `awal` sampai `akhir` (inklusif). BLANK sebagai `awal`/`akhir` berarti tanggal paling awal/akhir di kolom. |
+| `DATESINPERIOD(dates, awal, n, interval)` | `n > 0`: `[awal, awal + n interval)`; `n < 0`: `(awal + n interval, awal]`. |
+| `FIRSTDATE(dates)`, `LASTDATE(dates)` | Tanggal pertama/terakhir yang terlihat (mis. saldo akhir: `CALCULATE([Saldo], LASTDATE(Kalender[tanggal]))`). |
+
+Jumlah interval (`n`) harus bilangan bulat tetap. Batas `awal`/`akhir` pada `DATESBETWEEN` dan `DATESINPERIOD` boleh berupa konstanta atau `MIN`/`MAX`/`FIRSTDATE`/`LASTDATE` kolom tanggal yang sama (dievaluasi di konteks luar per baris visual), dan boleh diolah dengan `EOMONTH`, `EDATE`, `DATE`, `YEAR`, serta `± hari`. Akhir tahun fiskal ditulis sebagai teks `"06-30"`, `"6/30"` (bulan/hari seperti DAX), atau `"2024-06-30"` (tahun diabaikan).
+
+### Fungsi measure
+
+| Fungsi | Setara dengan |
+|---|---|
+| `TOTALYTD(ekspr, dates, [filter], ["MM-DD"])` | `CALCULATE(ekspr, DATESYTD(dates, ["MM-DD"]), [filter])`. Argumen ketiga berupa teks dianggap akhir tahun. |
+| `TOTALQTD(ekspr, dates, [filter])`, `TOTALMTD(ekspr, dates, [filter])` | `CALCULATE(ekspr, DATESQTD/DATESMTD(dates), [filter])`. |
+| `FIRSTDATE(dates)`, `LASTDATE(dates)` sebagai nilai | Tanggal pertama/terakhir yang terlihat (atau batas himpunan bila argumennya fungsi tabel tanggal). |
+| `COUNTROWS(fungsi tabel tanggal)` | Jumlah tanggal dalam himpunan, mis. jumlah hari YTD. |
+
+### Fungsi tanggal skalar
+
+`EOMONTH(tanggal, bulan)` (akhir bulan setelah digeser), `EDATE(tanggal, bulan)` (dijepit ke akhir bulan), `DATEDIFF(t1, t2, DAY | MONTH | QUARTER | YEAR)` (jumlah batas interval yang dilewati, sama dengan DAX), `tanggal ± angka` (hari), dan `tanggal − tanggal` (selisih hari).
+
+### Total, subtotal, dan tabel tanggal yang difilter sebagian
+
+- Total dan subtotal dihitung ulang oleh engine dengan konteksnya sendiri. Pada baris total tanpa filter, `TOTALYTD` memakai tanggal terakhir yang terlihat (akhir data) sehingga hasilnya YTD tahun terakhir, dan `SAMEPERIODLASTYEAR` menggeser seluruh rentang satu tahun. Perilaku ini sama dengan DAX.
+- Bila slicer membatasi tabel tanggal, mis. 1 Januari s.d. 28 Februari 2024, YTD baris Februari dan total berhenti di 28 Februari, dan tahun lalu memakai 1 Januari s.d. 28 Februari 2023.
+- Di awal data, periode pembanding yang berada di luar tabel tanggal menghasilkan BLANK (mis. tahun lalu untuk 2023 bila tabel tanggal dimulai 2023).
+
+### Tabel tanggal
+
+Tabel tanggal ditandai lewat **Data → Tabel tanggal…** (kolom harus unik, tanpa BLANK, kontinu, dan tanpa jam) atau dibuat otomatis lewat **Data → Tabel tanggal** (langsung ditandai). Seperti DAX, filter pada kolom tanggal tabel tanggal, baik dari fungsi tabel tanggal maupun filter boolean CALCULATE, menghapus filter lain pada tabel tanggal (mis. tahun dan bulan di baris visual). Aturan yang sama berlaku untuk kolom bertipe tanggal yang menjadi kunci sisi *one* sebuah relasi aktif walaupun tabelnya belum ditandai. Pada kolom tanggal lain (mis. kolom tanggal tabel fakta), hanya filter kolom itu dan bagian tanggalnya (tahun/kuartal/bulan) yang dihapus.
+
+Fungsi *time intelligence* juga dapat dipakai atas kolom tanggal tabel fakta, mis. `TOTALYTD([Total], Penjualan[tanggal])` dengan hierarki tanggal otomatis kolom itu. Tanggal terakhir yang terlihat lalu adalah transaksi terakhir di konteks (termasuk filter toko atau produk), sama dengan DAX.
+
+## Galeri measure siap pakai
+
+Panel **Model → Galeri** membuat measure biasa dari pola berikut (`[M]` = measure dasar, atau `SUM(Tabel[kolom])` bila dasar berupa kolom angka; `D` = kolom tanggal). Setelah dibuat, measure dibuka di editor dan dapat diubah.
+
+| Pola | Ekspresi |
+|---|---|
+| YTD / MTD | `TOTALYTD([M], D)`, `TOTALMTD([M], D)` |
+| Periode sebelumnya | `CALCULATE([M], DATEADD(D, -1, MONTH))`, `… QUARTER`, atau `CALCULATE([M], SAMEPERIODLASTYEAR(D))` |
+| Pertumbuhan YoY (%) | `IF(ISBLANK([M]), BLANK(), DIVIDE([M] - LY, LY))` dengan `LY = CALCULATE([M], SAMEPERIODLASTYEAR(D))` |
+| Pertumbuhan MoM (%) | Sama, dengan `DATEADD(D, -1, MONTH)` |
+| Rata-rata bergerak N bulan | `DIVIDE(CALCULATE([M], jendela), CALCULATE(DATEDIFF(MIN(D), MAX(D), MONTH) + 1, jendela))`, `jendela = DATESBETWEEN(D, EOMONTH(MAX(D), -N) + 1, EOMONTH(MAX(D), 0))` |
+| Kontribusi terhadap total | `DIVIDE([M], CALCULATE([M], ALLSELECTED()))` (total visual) atau `ALL()` (total keseluruhan) |
+
+Pertumbuhan dibuat BLANK bila periode berjalan tidak bernilai agar baris tanpa data (mis. bulan mendatang di tabel tanggal) tidak tampil sebagai −100%. Rata-rata bergerak memakai N bulan kalender penuh yang berakhir di bulan tanggal terakhir yang terlihat, dibagi jumlah bulan dalam jendela yang ada di kolom tanggal; di awal data pembaginya lebih kecil dari N.
 
 ### Fungsi skalar
 
@@ -108,7 +191,19 @@ Baris visual yang semua measure-nya BLANK disembunyikan, sama dengan Power BI. K
 - Perbandingan `BLANK() = 0` bernilai FALSE (di DAX bernilai TRUE). Gunakan `ISBLANK` atau `COALESCE(x, 0) = 0` bila perlu.
 - `ROUND`, `ROUNDUP`, `ROUNDDOWN` membulatkan menjauhi nol setelah membersihkan galat representasi *floating point* (mis. `ROUND(2.345, 2) = 2.35`).
 - Bagian tanggal (Tahun/Kuartal/Bulan) pada hierarki tanggal diperlakukan sebagai turunan kolom tanggal dasarnya: filter CALCULATE pada kolom tanggal ikut menghapus filter bagian tanggalnya.
-- Belum didukung: FILTER, ALLEXCEPT, ALLSELECTED, USERELATIONSHIP, *time intelligence* (Fase 2), variabel `VAR/RETURN`, referensi measure di dalam iterator (*context transition*), dan CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
+- **PREVIOUSYEAR** memakai tanggal *pertama* yang terlihat, mengikuti dokumentasi Microsoft terbaru (dokumentasi lama menyebut tanggal terakhir). Hasilnya hanya berbeda bila pilihan mencakup lebih dari satu tahun, mis. baris total.
+- **DATEADD/SAMEPERIODLASTYEAR atas pilihan yang tidak kontinu** (mis. Januari dan Maret) menggeser setiap tanggal; sebagian versi DAX menolak pilihan seperti ini dengan galat.
+- Perluasan akhir bulan pada DATEADD diterapkan bila hari terakhir bulan dan hari sebelumnya sama-sama terpilih (contoh dokumentasi DAX: 27–28 Feb 2013 + 1 bulan = 27–31 Mar 2013). Satu hari 28 Februari saja tidak diperluas. Parameter tambahan DATEADD versi terbaru (*Extension*, *Truncation*) belum didukung.
+- Batas `DATESBETWEEN`/`DATESINPERIOD` hanya boleh konstanta atau MIN/MAX/FIRSTDATE/LASTDATE kolom tanggal yang sama; measure lain sebagai batas (mis. tanggal transaksi terakhir dari tabel fakta) menghasilkan galat. `DATESINPERIOD` dengan awal BLANK menghasilkan himpunan kosong.
+- Jumlah interval `DATEADD`/`PARALLELPERIOD`/`DATESINPERIOD` harus bilangan bulat tetap.
+- Kolom TIMESTAMP dibandingkan per hari (jam diabaikan) oleh fungsi *time intelligence*.
+- Aritmetika tanggal dengan BLANK menghasilkan BLANK (DAX memperlakukan BLANK sebagai 30 Desember 1899).
+- `FILTER(TabelFakta, …)` sebagai filter CALCULATE tidak memfilter agregasi pada tabel dimensi (DAX memfilternya lewat tabel yang diperluas); kombinasi ini ditolak dengan galat "FILTER atas tabel … belum dapat memfilter agregasi pada tabel …".
+- `VALUES`/`COUNTROWS(VALUES(…))` tidak menyertakan baris BLANK virtual yang dibuat DAX untuk baris fakta yatim. Pada baris visual BLANK dari kunci yatim, `SELECTEDVALUE(Dimensi[kolom], alt)` menghasilkan `alt` (DAX menghasilkan BLANK).
+- `ALLSELECTED` memakai filter tingkat laporan (slicer, *cross-filter*, *drill*) sebagai konteks yang dipulihkan; filter dari CALCULATE luar di dalam cakupan ikut dilepas.
+- `KEEPFILTERS` atas fungsi tabel tanggal belum didukung.
+- **Referensi measure di dalam iterator atau kondisi FILTER (*context transition*) belum didukung**, termasuk iterasi atas `VALUES(…)` atau fungsi tabel tanggal (mis. `AVERAGEX(VALUES(Kalender[bulan]), [Total])`). Penggunaan ini menghasilkan galat yang jelas. Alasannya: hasil yang benar membutuhkan domain iterasi yang persis (semua nilai yang terlihat, termasuk yang measure-nya BLANK), dan perluasan *planner* untuk itu ditunda. Rata-rata bergerak di galeri memakai rumus tanpa *context transition*.
+- Belum didukung: USERELATIONSHIP, CALCULATETABLE, STARTOFMONTH/ENDOFMONTH dan keluarga NEXT…, variabel `VAR/RETURN`, dan CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
 
 ## Contoh
 
@@ -118,6 +213,15 @@ Rata-rata Transaksi    = DIVIDE([Total Penjualan], COUNTROWS(Penjualan))
 Pendapatan Kotor       = SUMX(Penjualan, Penjualan[jumlah] * Penjualan[harga_satuan])
 Nilai Katalog          = SUMX(Penjualan, Penjualan[jumlah] * RELATED(Produk[harga_satuan]))
 Porsi terhadap Total   = DIVIDE([Total Penjualan], CALCULATE([Total Penjualan], ALL(Produk)))
+Porsi Total Visual     = DIVIDE([Total Penjualan], CALCULATE([Total Penjualan], ALLSELECTED()))
+Penjualan YTD          = TOTALYTD([Total Penjualan], Kalender[tanggal])
+Penjualan Tahun Lalu   = CALCULATE([Total Penjualan], SAMEPERIODLASTYEAR(Kalender[tanggal]))
+YTD Tahun Lalu         = CALCULATE([Penjualan YTD], SAMEPERIODLASTYEAR(Kalender[tanggal]))
+YTD Fiskal (Jul–Jun)   = TOTALYTD([Total Penjualan], Kalender[tanggal], "06-30")
+Saldo Akhir Bulan      = CALCULATE([Total Penjualan], LASTDATE(Kalender[tanggal]))
+Transaksi Besar        = COUNTROWS(FILTER(Penjualan, Penjualan[jumlah] >= 3))
+Total per Kategori     = CALCULATE([Total Penjualan], ALLEXCEPT(Produk, Produk[kategori]))
+Bulan Terpilih         = SELECTEDVALUE(Kalender[nama_bulan], "Beberapa bulan")
 Penjualan Elektronik   = CALCULATE([Total Penjualan], Produk[kategori] = "Elektronik")
 Status Target          = IF([Total Penjualan] >= [Target], "Tercapai", "Belum")
 Kelas Toko             = SWITCH(TRUE(), [Total Penjualan] >= 500000000, "A", [Total Penjualan] >= 300000000, "B", "C")
@@ -132,3 +236,5 @@ Setiap galat memiliki kode, parameter, dan rentang posisi di teks ekspresi. Edit
 - `Kolom Penjualan[nilai] harus dibungkus agregasi, misalnya SUM(Penjualan[nilai]).`
 - `Referensi melingkar melalui measure [Siklus A].`
 - `Filter CALCULATE hanya boleh merujuk kolom dari satu tabel.`
+- `Jumlah interval pada DATEADD harus berupa bilangan bulat tetap, misalnya -1.`
+- `Measure [Total Penjualan] tidak dapat dipakai di dalam ekspresi baris (iterator, FILTER, atau kolom kalkulasi): context transition belum didukung.`

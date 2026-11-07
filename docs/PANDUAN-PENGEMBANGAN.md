@@ -33,8 +33,8 @@ src/
   engine/            DuckDB-WASM, cache query, konversi Arrow, kompilator measure
     measure/         lexer, parser, AST, kompilator (atom + lapisan CALCULATE), galat
     import/          impor CSV (DuckDB), Excel/JSON/Parquet (parser JS), inferensi tipe
-    transform/       langkah transformasi: tipe, kompilator ke SQL, pipeline CTE, dependensi, materialisasi
-  model/             tipe model, graf relasi, filter, query planner, validasi relasi, store
+    transform/       langkah transformasi: tipe, kompilator ke SQL, pipeline CTE, dependensi, materialisasi, tabel tanggal
+  model/             tipe model, graf relasi, filter, query planner (+ himpunan tanggal dinamis), galeri measure, validasi relasi, store
   visuals/           registry visual, pembangun query visual, renderer ECharts/tabel/matriks/slicer
   report/            tipe laporan, store halaman/visual, konteks filter, interaksi, serialisasi dan migrasi .nusabi.json
   ui/                komponen antarmuka (common, data, model, report, transform)
@@ -53,7 +53,7 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 1. Impor: file → tabel DuckDB (`src/engine/import`). Metadata tabel (kolom, tipe, sumber, opsi impor, langkah transformasi) disimpan di `useModelStore`.
 2. Transformasi (bila tabel punya langkah): data mentah (`rawSqlName`) → rantai CTE hasil kompilasi langkah (`src/engine/transform`) → tabel hasil (`sqlName`) yang dipakai model. Tabel turunan memakai tabel hasil lain sebagai sumber. Setiap perubahan sumber atau langkah memicu materialisasi ulang tabel itu dan tabel yang bergantung padanya (`materializeWithDependents`).
 3. Visual: `VisualQueryBuilder` (`src/visuals/query.ts`) mengubah konfigurasi visual + konteks filter menjadi `PlanRequest`.
-4. Measure dikompilasi oleh `MeasureCompiler` menjadi atom agregasi + ekspresi skalar; `QueryPlanner` (`src/model/planner.ts`) menyusun SQL multi-CTE dengan propagasi filter satu arah (sisi one → sisi many).
+4. Measure dikompilasi oleh `MeasureCompiler` menjadi atom agregasi + ekspresi skalar; `QueryPlanner` (`src/model/planner.ts`) menyusun SQL multi-CTE dengan propagasi filter satu arah (sisi one → sisi many). Fungsi *time intelligence* dan `VALUES` sebagai filter menjadi filter dinamis: *planner* menyusun relasi himpunan tanggal per baris visual (`src/model/dateSets.ts`) lalu menggabungkannya ke tabel fakta (lihat DECISIONS.md butir 18).
 5. Query dijalankan lewat `QueryCache` (dikunci `dataVersion`), hasil Arrow dikonversi ke nilai kanonis (tanggal = string ISO).
 
 ## Konvensi kode
@@ -64,7 +64,8 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 - Teks UI hanya lewat `t('kunci')`/`useT()`. Tambah kunci di `src/i18n/id.ts` lalu terjemahkan di `en.ts` (TypeScript menolak kamus yang tidak lengkap).
 - Galat untuk pengguna memakai kode + parameter (`MeasureError`, `PlanError`, `ImportError`, `TransformError`) dan dirender via `describeError`.
 - Operasi transformasi baru: tambah tipe parameter di `transform/types.ts`, kompilasi di `transform/compile.ts` (wajib membawa kolom urutan `__nusabi_rn`), nilai default dan form di `ui/transform`, lalu test dengan hasil yang dihitung manual termasuk BLANK, duplikat, dan tipe campuran. Tambahkan contoh operasi baru ke daftar di test "ketahanan engine" agar setiap pasangannya dengan operasi lain ikut diuji.
-- Perubahan struktur `.nusabi.json`: naikkan `LATEST_REPORT_VERSION` dan tambah fungsi migrasi di `src/report/migrate.ts` beserta test-nya.
+- Perubahan struktur `.nusabi.json`: naikkan `LATEST_REPORT_VERSION` dan tambah fungsi migrasi di `src/report/migrate.ts` beserta test-nya. Simpan salinan laporan contoh versi sebelumnya di `src/test/fixtures/` sebagai uji kompatibilitas.
+- Fungsi *measure* baru yang menghasilkan angka diuji dengan menjalankan SQL hasil kompilasi di DuckDB atas fixture yang angkanya dihitung manual (`src/test/fixtures.ts`, `src/test/timeFixtures.ts`), termasuk total, kasus tepi, dan galat yang jelas untuk penggunaan yang belum didukung.
 - State global memakai Zustand dengan selector sempit; nilai turunan yang berupa objek diserialisasi (JSON) di selector agar tidak memicu render berlebih.
 - Warna grafik hanya dari `src/visuals/theme.ts` (palet tervalidasi); teks tidak memakai warna seri.
 - Aksesibilitas: setiap kontrol punya label, dapat dioperasikan dengan keyboard, fokus terlihat.

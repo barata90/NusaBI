@@ -20,6 +20,8 @@ Buka http://localhost:5173, lalu klik **Buka laporan contoh** atau seret file CS
 
 Untuk mencoba transformasi data: buka laporan contoh, pilih **Data** → tabel **Toko** → **Transformasi**. Klik setiap langkah untuk melihat pratinjau dan jumlah baris yang dibuang, ubah parameternya, lalu **Terapkan ke model**. Halaman laporan **Hasil Transformasi** memakai tabel hasil tersebut beserta tabel turunan **Ringkasan Produk**.
 
+Untuk mencoba *time intelligence*: buka laporan contoh, pilih halaman **Time Intelligence**, lalu ubah slicer tahun. Di **Data** → **Tabel tanggal**, buat tabel tanggal baru dari `Penjualan[tanggal]` (relasi dibuat otomatis), atau buka tabel **Kalender** → **Tabel tanggal…** untuk melihat hasil pemeriksaan penanda tabel tanggal. Di **Model** → **Galeri**, pilih pola (YTD, MTD, periode sebelumnya, pertumbuhan YoY/MoM, rata-rata bergerak, kontribusi terhadap total), measure dasar, dan kolom tanggal; measure yang dibuat langsung terbuka di editor.
+
 Perintah lain:
 
 ```bash
@@ -95,11 +97,29 @@ Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berba
 - Laporan Fase 1 (versi 1) tetap dapat dibuka lewat migrasi otomatis; penggantian tipe kolom lama menjadi langkah "Ubah tipe".
 - Fungsi teks baru untuk ekspresi: LEFT, RIGHT, MID, TRIM, SUBSTITUTE, VALUE.
 
+### Sub-fase 2B: *time intelligence* dan fungsi *measure* lanjutan (selesai)
+
+**Tabel tanggal**
+- Tabel tanggal dibuat otomatis dari rentang sebuah kolom tanggal (opsional diperluas ke tahun penuh): tanggal, tahun, kuartal, bulan, nama bulan, minggu (ISO), hari dalam minggu, nama hari, dan tahun-bulan terurut. Nama kolom, bulan, dan hari mengikuti bahasa antarmuka saat tabel dibuat. Relasi dari kolom sumber dapat dibuat sekaligus, dan tabel dibangun ulang otomatis saat data sumber berubah.
+- Penanda tabel tanggal untuk tabel apa pun, dengan pemeriksaan BLANK, duplikat, tanggal terlewat, dan nilai berjam beserta jumlah dan contohnya. Lencana di tampilan Data menunjukkan bila penanda menjadi bermasalah setelah data berubah. Hierarki tanggal otomatis tetap berfungsi pada kolom tabel tanggal.
+
+**Bahasa *measure***
+- *Time intelligence*: TOTALYTD, TOTALQTD, TOTALMTD, DATESYTD, DATESQTD, DATESMTD, SAMEPERIODLASTYEAR, DATEADD, PARALLELPERIOD, PREVIOUSDAY, PREVIOUSMONTH, PREVIOUSQUARTER, PREVIOUSYEAR, DATESBETWEEN, DATESINPERIOD, FIRSTDATE, LASTDATE, termasuk tahun fiskal, fungsi bertingkat (mis. YTD tahun lalu), total/subtotal, tabel tanggal yang difilter sebagian, dan awal/akhir data. Semantik mengikuti DAX; perbedaan yang disengaja dicatat di [docs/MEASURES.md](docs/MEASURES.md).
+- Konteks filter: FILTER, ALLEXCEPT, ALLSELECTED, VALUES, DISTINCT, SELECTEDVALUE, HASONEVALUE, ISBLANK, serta EOMONTH, EDATE, DATEDIFF, dan aritmetika tanggal.
+- Beberapa filter pada kolom yang sama dalam satu CALCULATE kini diiriskan seperti DAX, dan baris visual dengan beberapa kolom dari satu tabel hanya memuat kombinasi yang ada (*auto-exist*).
+
+**Galeri *measure* siap pakai**: YTD, MTD, periode sebelumnya (bulan/kuartal/tahun), pertumbuhan YoY (%), pertumbuhan MoM (%), rata-rata bergerak N bulan, dan kontribusi terhadap total (total visual atau keseluruhan). Satu klik membuat *measure* biasa yang dapat diedit.
+
+**Transformasi**: operasi "Gunakan baris pertama sebagai *header*" dengan deteksi tipe kolom opsional.
+
+**Penyimpanan**: format laporan versi 3; laporan versi 1 dan 2 tetap dapat dibuka lewat migrasi otomatis.
+
 ### Belum dikerjakan
 
-- **Fase 1, dibatasi atau ditunda**: *undo/redo*; filter tingkat visual/halaman di panel Filter (filter saat ini lewat slicer, *cross-filter*, dan *drill*); slicer yang disinkronkan antar halaman; relasi dua arah, *many-to-many*, dan USERELATIONSHIP; fungsi FILTER, ALLEXCEPT, ALLSELECTED, dan referensi measure di dalam iterator (*context transition*); kategori "Lainnya" pada pai; penyembunyian kolom lewat UI; Excel .xls lama.
-- **Fase 2A, ditunda**: *merge* dengan pencocokan kabur (*fuzzy*) dan ekspansi kolom bersarang (kolom kanan langsung diekspansi); pisah kolom menjadi baris; "gunakan baris pertama sebagai *header*"; kolom kondisional berbasis formulir (sudah dapat ditulis dengan IF di kolom kalkulasi); *undo* di dalam editor (draf dapat dibuang dengan **Tutup**); tabel tanggal otomatis (CALENDAR).
-- **Fase 2, sub-fase berikutnya**: *time intelligence* (YTD, MTD, periode sebelumnya, YoY), *conditional formatting*, *bookmark*, tombol navigasi halaman, visual waterfall/funnel/gauge/treemap/heatmap/peta choropleth.
+- **Fase 1, dibatasi atau ditunda**: *undo/redo*; filter tingkat visual/halaman di panel Filter (filter saat ini lewat slicer, *cross-filter*, dan *drill*); slicer yang disinkronkan antar halaman; relasi dua arah, *many-to-many*, dan USERELATIONSHIP; kategori "Lainnya" pada pai; penyembunyian kolom lewat UI; Excel .xls lama.
+- **Fase 2A, ditunda**: *merge* dengan pencocokan kabur (*fuzzy*) dan ekspansi kolom bersarang (kolom kanan langsung diekspansi); pisah kolom menjadi baris; kolom kondisional berbasis formulir (sudah dapat ditulis dengan IF di kolom kalkulasi); *undo* di dalam editor (draf dapat dibuang dengan **Tutup**).
+- **Sub-fase 2B, ditunda**: referensi *measure* di dalam iterator atau FILTER (*context transition*), termasuk iterasi atas VALUES dan fungsi tabel tanggal; CALCULATETABLE, STARTOFMONTH/ENDOFMONTH, keluarga NEXT…, dan parameter *Extension*/*Truncation* DATEADD terbaru; variabel `VAR/RETURN`; urutan kolom berdasarkan kolom lain (*sort by column*, mis. nama bulan menurut nomor bulan); kalender fiskal berbasis minggu; agregasi awal per tanggal untuk mempercepat YTD harian atas data sangat besar.
+- **Fase 2, sub-fase berikutnya**: *conditional formatting*, *bookmark*, tombol navigasi halaman, visual waterfall/funnel/gauge/treemap/heatmap/peta choropleth.
 - **Fase 3**: asisten bahasa alami (lapisan penyedia LLM), deteksi anomali dan *insight* otomatis, kolaborasi hanya-lihat lewat tautan, template laporan.
 - Autentikasi sungguhan (dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access).
 
@@ -125,9 +145,11 @@ Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berba
 |---|---|---|
 | `penjualan.csv` | 6.211 transaksi 2023–2024 | ya |
 | `produk.csv` | 27 produk | ya |
-| `kalender.csv` | tabel tanggal 2023–2024 (731 hari) | ya, ditambah kolom kalkulasi `periode_kuartal` |
+| `kalender.csv` | tabel tanggal 2023–2024 (731 hari) | ya, ditandai sebagai tabel tanggal dan ditambah kolom kalkulasi `periode_kuartal` dan `tahun_bulan` |
 | `toko_mentah.csv` | 12 toko versi "kotor": baris kosong, baris ganda, spasi berlebih, kota dan provinsi digabung | ya, dibersihkan dengan 5 langkah menjadi tabel Toko |
 | `target_bulanan.csv` | target per toko format lebar (satu kolom per bulan) | ya, di-*unpivot* menjadi tabel Target |
 | `toko.csv`, `target.csv` | versi bersih kedua tabel di atas | acuan test dan laporan format versi 1 |
 
 Laporan contoh juga memuat tabel turunan **Ringkasan Produk** (dari Penjualan: *group by* per produk lalu *merge* dengan Produk). Test memastikan Toko dan Target hasil transformasi identik baris demi baris dengan `toko.csv` dan `target.csv`, dan total Ringkasan Produk sama dengan total Penjualan.
+
+Halaman **Time Intelligence** memakai *measure* YTD, YTD tahun lalu, pertumbuhan YTD dan YoY, rata-rata 3 bulan, porsi dari total visual, dan bulan terpilih. Test mencocokkan setiap angka bulanan, subtotal tahun, dan total halaman ini dengan agregasi langsung dari `penjualan.csv`.
