@@ -1,9 +1,26 @@
 import { useDroppable } from '@dnd-kit/core';
-import { useT, type MessageKey } from '../../i18n';
+import { useMemo, useRef } from 'react';
+import { importGeoFile } from '../../app/actions';
+import { useLocale, useT, type MessageKey } from '../../i18n';
 import { findVisual, useReportStore } from '../../report/store';
-import type { ButtonAction, ButtonIcon, ButtonOptions, ButtonStyle, FieldRef, ImplicitAgg, SlicerMode, SortMode, Stacking, VisualConfig, VisualType } from '../../report/types';
+import type {
+  ButtonAction,
+  ButtonIcon,
+  ButtonOptions,
+  ButtonStyle,
+  ColorScaleId,
+  FieldRef,
+  ImplicitAgg,
+  SlicerMode,
+  SortMode,
+  Stacking,
+  VisualConfig,
+  VisualType,
+} from '../../report/types';
 import { fieldLabel } from '../../visuals/chartEnv';
-import { useQueryBuilder } from '../../visuals/useVisualData';
+import { formatBytes } from '../../visuals/format';
+import { GEO_EMBED_LIMIT, propertyMatchCounts, suggestProperty } from '../../visuals/geo';
+import { useQueryBuilder, useVisualData } from '../../visuals/useVisualData';
 import { CF_VISUALS, VISUAL_ORDER, VISUALS, type WellDef } from '../../visuals/registry';
 import { Icon, type IconName } from '../common/Icon';
 import { ConditionalFormatSection } from './ConditionalFormatPane';
@@ -125,13 +142,21 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
   const update = useReportStore((s) => s.updateOptions);
   const o = visual.options;
   const type = visual.type;
-  const check = (key: 'showLegend' | 'dataLabels' | 'donut' | 'smooth' | 'totals' | 'singleSelect', label: MessageKey, def: boolean) => (
-    <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={o[key] ?? def} onChange={(e) => update(visual.id, { [key]: e.target.checked })} />
+  const check = (
+    key: 'showLegend' | 'dataLabels' | 'donut' | 'smooth' | 'totals' | 'singleSelect' | 'showTotal' | 'subtotals',
+    label: MessageKey,
+    def: boolean,
+    disabled = false,
+  ) => (
+    <label className={`flex items-center gap-2 text-sm ${disabled ? 'opacity-60' : ''}`}>
+      <input type="checkbox" checked={o[key] ?? def} disabled={disabled} onChange={(e) => update(visual.id, { [key]: e.target.checked })} data-testid={`opt-${key}`} />
       {t(label)}
     </label>
   );
   const isCartesian = ['bar', 'column', 'line', 'area'].includes(type);
+  const sorted = isCartesian || type === 'pie' || type === 'waterfall' || type === 'funnel';
+  const limited = isCartesian || type === 'pie' || type === 'scatter' || type === 'waterfall' || type === 'funnel' || type === 'treemap';
+  const labelled = ['waterfall', 'funnel', 'treemap', 'heatmap', 'map'].includes(type);
   return (
     <>
       {(type === 'bar' || type === 'column' || type === 'area') && (
@@ -146,7 +171,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
           </select>
         </div>
       )}
-      {(isCartesian || type === 'pie') && (
+      {sorted && (
         <div>
           <label className="label" htmlFor="opt-sort">
             {t('opt.sort')}
@@ -159,7 +184,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
           </select>
         </div>
       )}
-      {(isCartesian || type === 'pie' || type === 'scatter') && (
+      {limited && (
         <div>
           <label className="label" htmlFor="opt-max">
             {t('opt.maxCategories')}
@@ -177,6 +202,47 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
       )}
       {(isCartesian || type === 'pie' || type === 'scatter') && check('showLegend', 'opt.legend', true)}
       {(isCartesian || type === 'pie') && check('dataLabels', 'opt.dataLabels', type === 'pie')}
+      {labelled && check('dataLabels', 'opt.dataLabels', true)}
+      {type === 'waterfall' && (
+        <>
+          {check('showTotal', 'opt.showTotal', true)}
+          {check('subtotals', 'opt.subtotals', true, !visual.fields.group?.length)}
+          {!visual.fields.group?.length && <p className="text-xs text-[var(--text-muted)]">{t('opt.subtotalsHint')}</p>}
+        </>
+      )}
+      {type === 'funnel' && (
+        <div>
+          <label className="label" htmlFor="opt-funnel-pct">
+            {t('opt.funnelPercent')}
+          </label>
+          <select
+            id="opt-funnel-pct"
+            className="input h-8"
+            value={o.funnelPercent ?? 'first'}
+            onChange={(e) => update(visual.id, { funnelPercent: e.target.value as 'first' | 'previous' })}
+          >
+            <option value="first">{t('opt.funnelFirst')}</option>
+            <option value="previous">{t('opt.funnelPrevious')}</option>
+          </select>
+        </div>
+      )}
+      {type === 'gauge' && <GaugeRange visual={visual} />}
+      {(type === 'heatmap' || type === 'map') && (
+        <div>
+          <label className="label" htmlFor="opt-scale">
+            {t('opt.colorScale')}
+          </label>
+          <select id="opt-scale" className="input h-8" value={o.colorScale ?? 'blue'} onChange={(e) => update(visual.id, { colorScale: e.target.value as ColorScaleId })}>
+            {SCALE_COLORS.map((c) => (
+              <option key={c} value={c}>
+                {t('opt.scaleSequential', { color: t(`cf.color.${c}`).toLowerCase() })}
+              </option>
+            ))}
+            <option value="diverging">{t('opt.scaleDiverging')}</option>
+          </select>
+        </div>
+      )}
+      {type === 'map' && <MapSettings visual={visual} />}
       {type === 'pie' && check('donut', 'opt.donut', true)}
       {type === 'line' && check('smooth', 'opt.smooth', false)}
       {(type === 'table' || type === 'matrix') && check('totals', 'opt.totals', true)}
@@ -197,6 +263,137 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
         </>
       )}
     </>
+  );
+}
+
+const SCALE_COLORS = ['blue', 'teal', 'green', 'orange', 'purple'] as const;
+
+/** Batas gauge tetap; kosong = otomatis. Sumur Minimum/Maksimum (measure) didahulukan. */
+function GaugeRange({ visual }: { visual: VisualConfig }) {
+  const t = useT();
+  const update = useReportStore((s) => s.updateOptions);
+  const num = (v: string) => (v.trim() === '' || !Number.isFinite(Number(v)) ? undefined : Number(v));
+  return (
+    <div className="space-y-1">
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="label" htmlFor="opt-gauge-min">
+            {t('opt.gaugeMin')}
+          </label>
+          <input
+            id="opt-gauge-min"
+            type="number"
+            className="input h-8"
+            placeholder={t('opt.gaugeAuto')}
+            value={visual.options.gaugeMin ?? ''}
+            disabled={!!visual.fields.min?.length}
+            onChange={(e) => update(visual.id, { gaugeMin: num(e.target.value) })}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor="opt-gauge-max">
+            {t('opt.gaugeMax')}
+          </label>
+          <input
+            id="opt-gauge-max"
+            type="number"
+            className="input h-8"
+            placeholder={t('opt.gaugeAuto')}
+            value={visual.options.gaugeMax ?? ''}
+            disabled={!!visual.fields.max?.length}
+            onChange={(e) => update(visual.id, { gaugeMax: num(e.target.value) })}
+          />
+        </div>
+      </div>
+      <p className="text-xs text-[var(--text-muted)]">{t('opt.gaugeHint')}</p>
+    </div>
+  );
+}
+
+/**
+ * GeoJSON peta: pilih aset yang sudah diimpor atau impor berkas baru, lalu pilih properti fitur
+ * yang dicocokkan dengan lokasi data (jumlah kecocokan ditampilkan per properti).
+ */
+function MapSettings({ visual }: { visual: VisualConfig }) {
+  const t = useT();
+  const locale = useLocale();
+  const update = useReportStore((s) => s.updateOptions);
+  const geo = useReportStore((s) => s.geo);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const data = useVisualData(visual);
+  const map = visual.options.map;
+  const asset = geo.find((g) => g.id === map?.geoId);
+  const keys = useMemo(() => (data.status === 'ready' ? (data.results.main?.rows ?? []).map((r) => r[0] ?? null) : []), [data]);
+  const counts = useMemo(() => (asset?.data ? propertyMatchCounts(asset.data, asset.properties, keys) : null), [asset, keys]);
+  const suggested = useMemo(() => (asset?.data ? suggestProperty(asset.data, asset.properties, keys) : undefined), [asset, keys]);
+  const onFile = (file: File | undefined, assetId?: string) => {
+    if (file) void importGeoFile(file, { visualId: visual.id, ...(assetId ? { assetId } : {}) });
+  };
+  return (
+    <section className="space-y-2 rounded-lg border border-[var(--border)] p-2" aria-label={t('map.geo')}>
+      <div>
+        <label className="label" htmlFor="map-geo">
+          {t('map.geo')}
+        </label>
+        <select
+          id="map-geo"
+          className="input h-8"
+          value={map?.geoId ?? ''}
+          onChange={(e) => update(visual.id, { map: e.target.value ? { geoId: e.target.value } : undefined })}
+          data-testid="map-geo"
+        >
+          <option value="">{t('map.chooseGeo')}</option>
+          {geo.map((g) => (
+            <option key={g.id} value={g.id}>
+              {g.name} ({g.fileName})
+            </option>
+          ))}
+        </select>
+      </div>
+      <button type="button" className="btn w-full" onClick={() => fileRef.current?.click()}>
+        {t('map.import')}
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".geojson,.json,application/geo+json,application/json"
+        className="hidden"
+        aria-label={t('map.import')}
+        data-testid="map-geo-input"
+        onChange={(e) => {
+          onFile(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      {asset && (
+        <p className="text-xs text-[var(--text-muted)]">
+          {t('map.geoInfo', { n: asset.featureCount, size: formatBytes(asset.bytes, locale) })}
+          {asset.bytes > GEO_EMBED_LIMIT && <span className="mt-0.5 block text-[var(--danger)]">{t('map.notEmbedded', { limit: formatBytes(GEO_EMBED_LIMIT, locale) })}</span>}
+        </p>
+      )}
+      {asset && !asset.data && <p className="text-xs text-[var(--danger)]">{t('map.missingData', { name: asset.name, file: asset.fileName })}</p>}
+      {asset?.data && (
+        <div>
+          <label className="label" htmlFor="map-property">
+            {t('map.property')}
+          </label>
+          <select
+            id="map-property"
+            className="input h-8"
+            value={map?.property ?? ''}
+            onChange={(e) => update(visual.id, { map: { geoId: asset.id, ...(e.target.value ? { property: e.target.value } : {}) } })}
+            data-testid="map-property"
+          >
+            <option value="">{t('map.propertyAuto', { name: suggested ?? '–' })}</option>
+            {asset.properties.map((p) => (
+              <option key={p} value={p}>
+                {t('map.propertyOption', { name: p, n: counts?.get(p) ?? 0 })}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+    </section>
   );
 }
 

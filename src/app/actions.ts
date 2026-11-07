@@ -53,6 +53,9 @@ import {
   type ReportFile,
 } from '../report/serialize';
 import { useReportStore } from '../report/store';
+import type { GeoAsset } from '../report/types';
+import { formatBytes } from '../visuals/format';
+import { GEO_EMBED_LIMIT, GeoError, parseGeoJson } from '../visuals/geo';
 import { describeError, describeTransformIssue } from '../ui/errors';
 import { confirmAction, toast, useUiStore } from './uiStore';
 import { queryCache } from './services';
@@ -483,9 +486,19 @@ export function download(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export async function buildReportFile(name: string, embed: boolean): Promise<ReportFile> {
+/** GeoJSON yang isinya tidak dapat disimpan di laporan karena melebihi batas. */
+export function geoTooLargeToEmbed(geo: GeoAsset[]): GeoAsset[] {
+  return geo.filter((g) => g.data && g.bytes > GEO_EMBED_LIMIT);
+}
+
+/** Metadata GeoJSON selalu disimpan; isinya hanya bila diminta dan tidak melebihi batas simpan. */
+function geoForFile(geo: GeoAsset[], embedGeo: boolean): GeoAsset[] {
+  return geo.map(({ data, ...meta }) => (embedGeo && data && meta.bytes <= GEO_EMBED_LIMIT ? { ...meta, data } : meta));
+}
+
+export async function buildReportFile(name: string, embed: boolean, embedGeo = true): Promise<ReportFile> {
   const model = modelSnapshot();
-  const { pages, theme, bookmarks } = useReportStore.getState();
+  const { pages, theme, bookmarks, geo } = useReportStore.getState();
   const file: ReportFile = {
     format: REPORT_FORMAT,
     version: REPORT_VERSION,
@@ -494,7 +507,7 @@ export async function buildReportFile(name: string, embed: boolean): Promise<Rep
     name,
     // Status galat langkah dihitung ulang saat laporan dibuka, jadi tidak disimpan.
     model: structuredClone({ ...model, tables: model.tables.map(({ stepIssues: _issues, ...rest }) => rest) }),
-    report: structuredClone({ pages, theme, bookmarks }),
+    report: { ...structuredClone({ pages, theme, bookmarks }), geo: geoForFile(geo, embedGeo) },
   };
   if (embed) {
     file.data = {};
@@ -510,15 +523,17 @@ export async function buildReportFile(name: string, embed: boolean): Promise<Rep
   return file;
 }
 
-export async function saveReport(name: string, embed: boolean): Promise<void> {
+export async function saveReport(name: string, embed: boolean, embedGeo = true): Promise<void> {
   const ui = useUiStore.getState();
   ui.setBusy(t('common.loading'));
   try {
-    const file = await buildReportFile(name, embed);
+    const file = await buildReportFile(name, embed, embedGeo);
     const fileName = safeFileName(name);
     download(new Blob([JSON.stringify(file)], { type: 'application/json' }), fileName);
     markSaved();
     toast('success', t('save.done', { name: fileName }));
+    const skipped = embedGeo ? geoTooLargeToEmbed(useReportStore.getState().geo) : [];
+    if (skipped.length) toast('warning', t('save.geoSkipped', { names: skipped.map((g) => g.fileName).join(', ') }));
   } catch (e) {
     toast('error', t('save.failed', { message: tr(e) }));
   } finally {
@@ -571,6 +586,7 @@ export async function openReportFile(fileOrText: File | { name: string; text: st
     ui.setView('report');
     const withIssues = getTables().filter((x) => x.stepIssues?.length);
     if (!pending.length) withIssues.forEach((x) => reportIssues(x.id, x.stepIssues!));
+    warnMissingGeo();
     if (pending.length) {
       ui.setRelink({
         tables: pending.map((x) => ({ tableId: x.id, name: x.name, fileName: x.source.fileName, format: x.source.format })),
@@ -630,6 +646,64 @@ export async function loadSample(): Promise<void> {
     toast('error', tr(e));
   } finally {
     ui.setBusy(null);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// GeoJSON untuk peta choropleth
+
+/** GeoJSON yang dipakai visual peta tetapi isinya tidak tersimpan di laporan. */
+function warnMissingGeo(): void {
+  const { pages, geo } = useReportStore.getState();
+  const used = new Set(pages.flatMap((p) => p.visuals.map((v) => (v.type === 'map' ? v.options.map?.geoId : undefined))).filter(Boolean));
+  const missing = geo.filter((g) => used.has(g.id) && !g.data);
+  if (missing.length) toast('warning', t('open.geoMissing', { names: missing.map((g) => g.fileName).join(', ') }));
+}
+
+function describeGeoError(e: unknown): string {
+  if (!(e instanceof GeoError)) return tr(e);
+  const locale = localeOf(useLangStore.getState().lang);
+  const p = { ...e.params };
+  for (const k of ['size', 'limit'] as const) if (typeof p[k] === 'number' && e.code === 'tooLarge') p[k] = formatBytes(p[k] as number, locale);
+  return t(`geo.error.${e.code}`, p);
+}
+
+/**
+ * Mengimpor berkas GeoJSON sebagai aset laporan. Dengan `assetId`, isi aset yang sudah ada
+ * diganti (impor ulang berkas yang tidak tersimpan). Dengan `visualId`, visual peta itu langsung
+ * memakai aset tersebut; properti yang dicocokkan dipilih otomatis dari data.
+ */
+export async function importGeoFile(file: File, opts: { assetId?: string; visualId?: string } = {}): Promise<GeoAsset | null> {
+  const locale = localeOf(useLangStore.getState().lang);
+  try {
+    const parsed = parseGeoJson(await file.text(), file.size);
+    const store = useReportStore.getState();
+    const existing = opts.assetId ? store.geo.find((g) => g.id === opts.assetId) : undefined;
+    const asset: GeoAsset = {
+      id: existing?.id ?? newId('geo'),
+      name: existing?.name ?? file.name.replace(/\.(geo)?json$/i, ''),
+      fileName: file.name,
+      bytes: parsed.bytes,
+      featureCount: parsed.collection.features.length,
+      properties: parsed.properties,
+      data: parsed.collection,
+    };
+    store.upsertGeo(asset);
+    if (opts.visualId) {
+      const found = store.pages.flatMap((p) => p.visuals).find((v) => v.id === opts.visualId);
+      const keep = found?.options.map?.geoId === asset.id && found.options.map.property && asset.properties.includes(found.options.map.property);
+      store.updateOptions(opts.visualId, { map: { geoId: asset.id, ...(keep ? { property: found!.options.map!.property } : {}) } });
+    }
+    toast('success', existing ? t('geo.reattached', { name: asset.name }) : t('geo.imported', { name: asset.name, n: asset.featureCount }));
+    const skipped = parsed.skipped.nonPolygon + parsed.skipped.noGeometry + parsed.skipped.invalidGeometry;
+    if (skipped) toast('info', t('geo.skipped', { n: skipped }));
+    if (asset.bytes > GEO_EMBED_LIMIT) {
+      toast('warning', t('geo.tooLargeToEmbed', { name: asset.name, size: formatBytes(asset.bytes, locale), limit: formatBytes(GEO_EMBED_LIMIT, locale) }));
+    }
+    return asset;
+  } catch (e) {
+    toast('error', t('geo.failed', { file: file.name, message: describeGeoError(e) }));
+    return null;
   }
 }
 

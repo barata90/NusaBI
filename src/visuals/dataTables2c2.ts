@@ -1,0 +1,132 @@
+import type { QueryResult } from '../engine/result';
+import type { GeoAsset, VisualConfig } from '../report/types';
+import type { ChartEnv } from './chartEnv';
+import { featureName } from './geo';
+import { pctText, rowRegion, rowStatus, waterfallBarLabel, waterfallKindLabel } from './labels2c2';
+import { funnelView, gaugeView, heatmapView, mapView, treemapView, waterfallView } from './models2c2';
+import type { VisualQueries } from './query';
+
+/**
+ * Tampilan tabel alternatif visual Sub-fase 2C-2: angka yang sama dengan grafik (dibentuk oleh
+ * model yang sama) ditambah status baris yang tidak digambar, untuk aksesibilitas dan verifikasi.
+ */
+export interface TableSpec {
+  columns: Array<{ label: string; numeric?: boolean }>;
+  rows: string[][];
+}
+
+export function tableSpec2c2(visual: VisualConfig, queries: VisualQueries, results: Record<string, QueryResult>, env: ChartEnv, geo: GeoAsset[]): TableSpec | null {
+  const t = env.t;
+  const drawn = t('visual.drawn');
+  const notDrawn = (reason: 'blank' | 'zero' | 'negative') => t('visual.notDrawn', { reason: t(`visual.reason.${reason}`) });
+  switch (visual.type) {
+    case 'waterfall': {
+      const v = waterfallView(visual, queries, results);
+      const columns = [
+        { label: t('wf.kind') },
+        { label: env.fieldLabel(v.category) },
+        ...(v.group ? [{ label: env.fieldLabel(v.group) }] : []),
+        { label: env.fieldLabel(v.value), numeric: true },
+        { label: t('wf.start'), numeric: true },
+        { label: t('wf.end'), numeric: true },
+      ];
+      const rows = v.model.bars.map((b) => [
+        waterfallKindLabel(b, t),
+        waterfallBarLabel(b, v, env),
+        ...(v.group ? [b.group !== undefined && b.kind !== 'subtotal' ? env.keyText(v.group, b.group) : ''] : []),
+        env.valueText(v.value, b.value),
+        env.valueText(v.value, b.start),
+        env.valueText(v.value, b.end),
+      ]);
+      for (const s of v.model.skipped) {
+        rows.push([notDrawn('blank'), env.keyText(v.category, s.category), ...(v.group ? [env.keyText(v.group, s.group ?? null)] : []), env.valueText(v.value, null), '', '']);
+      }
+      return { columns, rows };
+    }
+    case 'funnel': {
+      const v = funnelView(queries, results);
+      return {
+        columns: [
+          { label: env.fieldLabel(v.category) },
+          { label: env.fieldLabel(v.value), numeric: true },
+          { label: t('fn.pctFirst'), numeric: true },
+          { label: t('fn.pctPrev'), numeric: true },
+          { label: t('visual.status') },
+        ],
+        rows: v.rows.map((r, i) => {
+          const s = v.model.stages.find((x) => x.row === i);
+          const x = v.model.excluded.find((e) => e.row === i);
+          return [
+            env.keyText(v.category, r[0] ?? null),
+            env.valueText(v.value, r[1] ?? null),
+            s ? pctText(s.pctFirst, env.locale) : '',
+            s ? pctText(s.pctPrev, env.locale) : '',
+            s ? drawn : notDrawn(x?.reason ?? 'blank'),
+          ];
+        }),
+      };
+    }
+    case 'gauge': {
+      const v = gaugeView(visual, queries, results);
+      const g = v.model;
+      const auto = (src: string) => (src === 'auto' ? ` ${t('gauge.auto')}` : '');
+      const rows = [
+        [env.fieldLabel(v.value), env.valueText(v.value, g.value)],
+        [t('gauge.min'), env.valueText(v.min ?? v.value, g.min) + auto(g.minSource)],
+        [t('gauge.max'), env.valueText(v.max ?? v.value, g.max) + auto(g.maxSource)],
+      ];
+      if (v.target) {
+        rows.push([env.fieldLabel(v.target), env.valueText(v.target, g.target)]);
+        rows.push([t('gauge.target'), g.ofTarget === null ? env.valueText(v.target, null) : t('gauge.ofTarget', { pct: pctText(g.ofTarget, env.locale) })]);
+      }
+      return { columns: [{ label: '' }, { label: env.fieldLabel(v.value), numeric: true }], rows };
+    }
+    case 'treemap': {
+      const v = treemapView(queries, results);
+      const depth = v.levels.length;
+      const total = v.model.nodes.reduce((s, n) => s + n.value, 0);
+      return {
+        columns: [...v.levels.map((f) => ({ label: env.fieldLabel(f) })), { label: env.fieldLabel(v.value), numeric: true }, { label: t('visual.share'), numeric: true }, { label: t('visual.status') }],
+        rows: v.rows.map((r) => {
+          const value = r[depth] ?? null;
+          const ok = typeof value === 'number' && value > 0;
+          const x = v.model.excluded.find((e) => JSON.stringify(e.path) === JSON.stringify(r.slice(0, depth)));
+          return [
+            ...v.levels.map((f, i) => env.keyText(f, r[i] ?? null)),
+            env.valueText(v.value, value),
+            ok && total > 0 ? pctText((value as number) / total, env.locale) : '',
+            ok ? drawn : notDrawn(x?.reason ?? 'blank'),
+          ];
+        }),
+      };
+    }
+    case 'heatmap': {
+      const v = heatmapView(queries, results);
+      return {
+        columns: [{ label: env.fieldLabel(v.row) }, { label: env.fieldLabel(v.column) }, { label: env.fieldLabel(v.value), numeric: true }],
+        rows: v.model.cells.map((c) => [env.keyText(v.row, v.model.rows[c.ri]!), env.keyText(v.column, v.model.cols[c.ci]!), env.valueText(v.value, c.value)]),
+      };
+    }
+    case 'map': {
+      const v = mapView(visual, queries, results, geo);
+      const rows = v.rows.map((r, i) => [
+        env.keyText(v.location, r[0] ?? null),
+        env.valueText(v.value, r[1] ?? null),
+        v.state === 'ready' ? t(`map.status.${rowStatus(v, i)}`) : '',
+        v.state === 'ready' ? rowRegion(v, i) : '',
+      ]);
+      const data = v.asset?.data;
+      if (v.match && data) {
+        v.match.featureState.forEach((s, i) => {
+          if (s === 'noData') rows.push(['', '', t('map.status.noData'), featureName(data.features[i]!, v.property, i)]);
+        });
+      }
+      return {
+        columns: [{ label: env.fieldLabel(v.location) }, { label: env.fieldLabel(v.value), numeric: true }, { label: t('visual.status') }, { label: t('map.region') }],
+        rows,
+      };
+    }
+    default:
+      return null;
+  }
+}

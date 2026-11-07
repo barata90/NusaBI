@@ -65,10 +65,11 @@ export function autoTitle(
   activeKey?: ResolvedField,
 ): string {
   const measureWells = ['values', 'x', 'y'];
-  const keyWells = ['axis', 'category', 'rows', 'details', 'columns', 'legend', 'field'];
+  const keyWells = ['axis', 'category', 'rows', 'details', 'location', 'columns', 'legend', 'field'];
   const measures = measureWells.flatMap((w) => fields[w] ?? []).map((f) => fieldLabel(f, t));
   let keys = keyWells.flatMap((w) => fields[w] ?? []);
-  if (visual.type !== 'table' && visual.type !== 'matrix') keys = activeKey ? [activeKey] : keys.slice(0, 1);
+  if (visual.type === 'heatmap') keys = [activeKey ?? fields.rows?.[0], fields.columns?.[0]].filter((f): f is ResolvedField => !!f);
+  else if (visual.type !== 'table' && visual.type !== 'matrix') keys = activeKey ? [activeKey] : keys.slice(0, 1);
   const keyNames = [...new Set(keys.map((f) => (f.datePart ? t(`datePart.${f.datePart}`) : fieldLabel(f, t))))];
   if (visual.type === 'slicer') return keyNames[0] ?? t('vt.slicer');
   if (!measures.length) return keyNames.join(', ') || t(`vt.${visual.type}`);

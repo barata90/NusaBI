@@ -232,3 +232,28 @@ export function featureName(f: GeoFeature, property: string | undefined, index: 
   const v = property ? f.properties[property] : undefined;
   return v === null || v === undefined || v === '' ? `#${index + 1}` : String(v);
 }
+
+/**
+ * Skala aspek proyeksi lon/lat sederhana (equirectangular): cos(lintang tengah), sehingga bentuk
+ * wilayah tidak gepeng atau memanjang. Koordinat di luar rentang derajat (mis. sudah
+ * diproyeksikan) memakai 1.
+ */
+export function geoAspectScale(collection: GeoFeatureCollection): number {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  const visit = (p: number[]) => {
+    const [x, y] = p as [number, number];
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+  };
+  for (const f of collection.features) {
+    const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
+    for (const poly of polys) for (const r of poly) for (const p of r) visit(p);
+  }
+  if (!(minX >= -180 && maxX <= 180 && minY >= -90 && maxY <= 90)) return 1;
+  return Math.max(0.2, Math.cos((((minY + maxY) / 2) * Math.PI) / 180));
+}

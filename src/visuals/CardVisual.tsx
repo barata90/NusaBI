@@ -9,7 +9,7 @@ import { formatNumber } from './format';
 import type { ResolvedField } from './query';
 
 /** Format "auto" untuk angka besar di kartu memakai satuan ringkas (rb/jt/M) seperti Power BI. */
-function cardFormat(field: ResolvedField, value: number): FormatSpec {
+export function cardFormat(field: ResolvedField, value: number): FormatSpec {
   const f = field.format ?? { kind: 'auto' };
   if (f.compact !== undefined || f.kind === 'percent') return f;
   return Math.abs(value) >= 1_000_000 ? { ...f, compact: true } : f;

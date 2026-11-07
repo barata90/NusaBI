@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { featureName, GEO_IMPORT_LIMIT, GeoError, geoKey, isGeoCollection, matchGeo, parseGeoJson, propertyMatchCounts, suggestProperty } from './geo';
+import { featureName, geoAspectScale, GEO_IMPORT_LIMIT, GeoError, geoKey, isGeoCollection, matchGeo, parseGeoJson, propertyMatchCounts, suggestProperty } from './geo';
 
 const square = (x: number, y: number) => [[[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1], [x, y]]];
 const fc = (features: unknown[]) => JSON.stringify({ type: 'FeatureCollection', features });
@@ -100,5 +100,16 @@ describe('pencocokan lokasi', () => {
     expect(suggestProperty(geo, props, [])).toBe('nama');
     expect(featureName(geo.features[2]!, 'nama', 2)).toBe('Bali & Nusa Tenggara');
     expect(featureName(geo.features[2]!, 'tidakada', 2)).toBe('#3');
+  });
+});
+
+describe('aspek peta', () => {
+  it('cos(lintang tengah) untuk koordinat derajat; 1 untuk koordinat terproyeksi', () => {
+    const at = (lat: number) =>
+      parseGeoJson(JSON.stringify({ type: 'Polygon', coordinates: [[[10, lat - 1], [12, lat - 1], [12, lat + 1], [10, lat + 1], [10, lat - 1]]] })).collection;
+    expect(geoAspectScale(at(0))).toBeCloseTo(1, 6);
+    expect(geoAspectScale(at(60))).toBeCloseTo(0.5, 6);
+    const projected = parseGeoJson(JSON.stringify({ type: 'Polygon', coordinates: [[[500000, 9000000], [600000, 9000000], [600000, 9100000], [500000, 9000000]]] })).collection;
+    expect(geoAspectScale(projected)).toBe(1);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drillDown, drillUp, nextLevel, toggleCrossFilter } from './interactions';
+import { drillDown, drillDownPath, drillUp, levelAssignments, nextLevel, toggleCrossFilter } from './interactions';
 
 const kota = { tableId: 'toko', column: 'kota' };
 const tahun = { tableId: 'p', column: 'tgl', datePart: 'year' as const };
@@ -42,5 +42,45 @@ describe('drill', () => {
     expect(d2).toEqual({ level: 2, path: [{ value: 2024 }, null] });
     expect(drillUp(d2)).toEqual({ level: 1, path: [{ value: 2024 }] });
     expect(drillUp(d1)).toBeNull();
+  });
+});
+
+describe('drill dari titik dengan beberapa level (treemap bertingkat)', () => {
+  const visual = {
+    id: 'tm',
+    type: 'treemap' as const,
+    layout: { x: 0, y: 0, w: 4, h: 4 },
+    fields: {
+      category: [
+        { kind: 'column' as const, tableId: 'p', column: 'kategori' },
+        { kind: 'column' as const, tableId: 'p', column: 'sub' },
+        { kind: 'column' as const, tableId: 'p', column: 'nama' },
+      ],
+    },
+    options: {},
+  };
+  const kat = { tableId: 'p', column: 'kategori' };
+  const sub = { tableId: 'p', column: 'sub' };
+
+  it('kunci kolom hierarki dipetakan ke levelnya; kolom lain diabaikan', () => {
+    expect(
+      levelAssignments(visual, [
+        { target: sub, value: 'Laptop' },
+        { target: kat, value: 'E' },
+        { target: { tableId: 'x', column: 'y' }, value: 1 },
+      ]),
+    ).toEqual([
+      { level: 1, value: 'Laptop' },
+      { level: 0, value: 'E' },
+    ]);
+  });
+
+  it('"level berikutnya" lalu klik daun: jalur induk ikut diisi', () => {
+    const drill = nextLevel({ level: 0, path: [] });
+    expect(drillDownPath(drill, [{ level: 1, value: 'Laptop' }, { level: 0, value: 'E' }])).toEqual({ level: 2, path: [{ value: 'E' }, { value: 'Laptop' }] });
+    // Klik persegi induk (level 0) saat level aktif 1: bukan drill.
+    expect(drillDownPath(drill, [{ level: 0, value: 'E' }])).toBeNull();
+    // Sama dengan drillDown biasa untuk satu level.
+    expect(drillDownPath({ level: 0, path: [] }, [{ level: 0, value: 'E' }])).toEqual(drillDown({ level: 0, path: [] }, 'E'));
   });
 });

@@ -1,5 +1,5 @@
 import type { FieldTarget, Scalar } from '../model/filters';
-import { hierarchyFields } from './filterContext';
+import { columnTarget, hierarchyFields } from './filterContext';
 import type { CrossFilter, DrillState, VisualConfig } from './types';
 
 const key = (v: unknown) => JSON.stringify(v);
@@ -46,4 +46,30 @@ export function drillUp(drill: DrillState): DrillState | null {
   if (drill.level <= 0) return null;
   const level = drill.level - 1;
   return level === 0 ? null : { level, path: drill.path.slice(0, level) };
+}
+
+/**
+ * Nilai level hierarki dari kunci titik yang diklik: setiap kunci yang merupakan kolom hierarki
+ * visual dipetakan ke levelnya. Treemap bertingkat mengirim level induk sekaligus.
+ */
+export function levelAssignments(visual: VisualConfig, keys: Array<{ target: FieldTarget | undefined; value: Scalar }>): Array<{ level: number; value: Scalar }> {
+  const levels = hierarchyFields(visual).map((r) => columnTarget(r));
+  const same = (a: FieldTarget | null | undefined, b: FieldTarget | undefined) =>
+    !!a && !!b && a.tableId === b.tableId && a.column === b.column && (a.datePart ?? null) === (b.datePart ?? null);
+  const out: Array<{ level: number; value: Scalar }> = [];
+  for (const k of keys) {
+    const level = levels.findIndex((t) => same(t, k.target));
+    if (level >= 0 && !out.some((o) => o.level === level)) out.push({ level, value: k.value });
+  }
+  return out;
+}
+
+/** Drill turun dari level aktif dengan nilai level aktif (dan induknya bila diketahui). */
+export function drillDownPath(drill: DrillState, assignments: Array<{ level: number; value: Scalar }>): DrillState | null {
+  const current = assignments.find((a) => a.level === drill.level);
+  if (!current) return null;
+  const path = [...drill.path.slice(0, drill.level)];
+  for (const a of assignments) if (a.level < drill.level) path[a.level] = { value: a.value };
+  path[drill.level] = { value: current.value };
+  return { level: drill.level + 1, path };
 }
