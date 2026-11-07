@@ -1,5 +1,5 @@
 import type { Scalar } from '../model/filters';
-import type { GeoFeature, GeoFeatureCollection, GeoGeometry, GeoProperty } from '../report/types';
+import type { GeoAsset, GeoFeature, GeoFeatureCollection, GeoGeometry, GeoProperty } from '../report/types';
 
 /**
  * GeoJSON untuk peta choropleth (murni): validasi dan perapian berkas impor, pencocokan lokasi
@@ -256,4 +256,17 @@ export function geoAspectScale(collection: GeoFeatureCollection): number {
   }
   if (!(minX >= -180 && maxX <= 180 && minY >= -90 && maxY <= 90)) return 1;
   return Math.max(0.2, Math.cos((((minY + maxY) / 2) * Math.PI) / 180));
+}
+
+// -----------------------------------------------------------------------------
+// Penyimpanan di laporan
+
+/** GeoJSON yang isinya tidak dapat disimpan di laporan karena melebihi batas simpan. */
+export function geoTooLargeToEmbed(geo: GeoAsset[]): GeoAsset[] {
+  return geo.filter((g) => g.data && g.bytes > GEO_EMBED_LIMIT);
+}
+
+/** Metadata GeoJSON selalu disimpan; isinya hanya bila diminta dan tidak melebihi batas simpan. */
+export function geoForFile(geo: GeoAsset[], embedGeo: boolean): GeoAsset[] {
+  return geo.map(({ data, ...meta }) => (embedGeo && data && meta.bytes <= GEO_EMBED_LIMIT ? { ...meta, data } : meta));
 }

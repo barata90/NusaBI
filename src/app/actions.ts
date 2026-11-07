@@ -55,7 +55,9 @@ import {
 import { useReportStore } from '../report/store';
 import type { GeoAsset } from '../report/types';
 import { formatBytes } from '../visuals/format';
-import { GEO_EMBED_LIMIT, GeoError, parseGeoJson } from '../visuals/geo';
+import { GEO_EMBED_LIMIT, GeoError, geoForFile, geoTooLargeToEmbed, parseGeoJson } from '../visuals/geo';
+
+export { geoTooLargeToEmbed };
 import { describeError, describeTransformIssue } from '../ui/errors';
 import { confirmAction, toast, useUiStore } from './uiStore';
 import { queryCache } from './services';
@@ -486,16 +488,6 @@ export function download(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-/** GeoJSON yang isinya tidak dapat disimpan di laporan karena melebihi batas. */
-export function geoTooLargeToEmbed(geo: GeoAsset[]): GeoAsset[] {
-  return geo.filter((g) => g.data && g.bytes > GEO_EMBED_LIMIT);
-}
-
-/** Metadata GeoJSON selalu disimpan; isinya hanya bila diminta dan tidak melebihi batas simpan. */
-function geoForFile(geo: GeoAsset[], embedGeo: boolean): GeoAsset[] {
-  return geo.map(({ data, ...meta }) => (embedGeo && data && meta.bytes <= GEO_EMBED_LIMIT ? { ...meta, data } : meta));
-}
-
 export async function buildReportFile(name: string, embed: boolean, embedGeo = true): Promise<ReportFile> {
   const model = modelSnapshot();
   const { pages, theme, bookmarks, geo } = useReportStore.getState();
@@ -752,7 +744,9 @@ export async function exportPage(kind: 'png' | 'pdf'): Promise<void> {
 /** Memilah file yang dijatuhkan: laporan dibuka, data dimasukkan antrean impor. */
 export function handleDroppedFiles(files: File[]): void {
   const reports = files.filter((f) => f.name.toLowerCase().endsWith('.nusabi.json'));
-  const data = files.filter((f) => !f.name.toLowerCase().endsWith('.nusabi.json'));
+  // Berkas .geojson menjadi aset peta (dipilih di panel Format visual peta), bukan tabel data.
+  for (const f of files.filter((x) => x.name.toLowerCase().endsWith('.geojson'))) void importGeoFile(f);
+  const data = files.filter((f) => !f.name.toLowerCase().endsWith('.nusabi.json') && !f.name.toLowerCase().endsWith('.geojson'));
   if (reports[0]) void openReportFile(reports[0]);
   const supported: File[] = [];
   for (const f of data) {

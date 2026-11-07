@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { featureName, geoAspectScale, GEO_IMPORT_LIMIT, GeoError, geoKey, isGeoCollection, matchGeo, parseGeoJson, propertyMatchCounts, suggestProperty } from './geo';
+import { featureName, geoAspectScale, GEO_EMBED_LIMIT, geoForFile, GEO_IMPORT_LIMIT, GeoError, geoKey, geoTooLargeToEmbed, isGeoCollection, matchGeo, parseGeoJson, propertyMatchCounts, suggestProperty } from './geo';
 
 const square = (x: number, y: number) => [[[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1], [x, y]]];
 const fc = (features: unknown[]) => JSON.stringify({ type: 'FeatureCollection', features });
@@ -111,5 +111,24 @@ describe('aspek peta', () => {
     expect(geoAspectScale(at(60))).toBeCloseTo(0.5, 6);
     const projected = parseGeoJson(JSON.stringify({ type: 'Polygon', coordinates: [[[500000, 9000000], [600000, 9000000], [600000, 9100000], [500000, 9000000]]] })).collection;
     expect(geoAspectScale(projected)).toBe(1);
+  });
+});
+
+describe('GeoJSON di berkas laporan', () => {
+  const data = parseGeoJson(fc([feat({ nama: 'A' })])).collection;
+  const small = { id: 'a', name: 'A', fileName: 'a.geojson', bytes: 100, featureCount: 1, properties: ['nama'], data };
+  const big = { ...small, id: 'b', fileName: 'b.geojson', bytes: GEO_EMBED_LIMIT + 1 };
+  const atLimit = { ...small, id: 'c', bytes: GEO_EMBED_LIMIT };
+  const missing = { id: 'd', name: 'D', fileName: 'd.geojson', bytes: 10, featureCount: 1, properties: [] };
+
+  it('isi disimpan sampai batas (inklusif); yang melebihi batas hanya metadata', () => {
+    const out = geoForFile([small, big, atLimit, missing], true);
+    expect(out.map((g) => 'data' in g)).toEqual([true, false, true, false]);
+    expect(out[1]).toEqual({ id: 'b', name: 'A', fileName: 'b.geojson', bytes: GEO_EMBED_LIMIT + 1, featureCount: 1, properties: ['nama'] });
+    expect(geoTooLargeToEmbed([small, big, atLimit, missing]).map((g) => g.id)).toEqual(['b']);
+  });
+
+  it('tanpa opsi simpan GeoJSON: hanya metadata', () => {
+    expect(geoForFile([small], false)).toEqual([{ id: 'a', name: 'A', fileName: 'a.geojson', bytes: 100, featureCount: 1, properties: ['nama'] }]);
   });
 });
