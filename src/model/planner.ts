@@ -1,6 +1,8 @@
 import {
   CANONICAL,
   aggregateSql,
+  effectiveRelationships,
+  relationshipKey,
   type Atom,
   type ColRef,
   type CompiledMeasure,
@@ -21,7 +23,7 @@ import {
 } from './filters';
 import { renderSet } from './dateSets';
 import { sortColumnFor, sortMapSql } from './sortBy';
-import type { ModelGraph } from './graph';
+import { ModelGraph } from './graph';
 import type { DataType, TableMeta } from './types';
 
 /**
@@ -111,6 +113,8 @@ interface AtomGroup {
   atoms: Atom[];
   /** Indeks kunci visual yang dihasilkan CTE grup (langsung + dibawa himpunan dinamis). */
   outKeys: number[];
+  /** Planner dengan graf relasi efektif grup (berbeda dari model bila memakai USERELATIONSHIP). */
+  planner: QueryPlanner;
 }
 
 /** Status per pemanggilan plan(): CTE himpunan dinamis yang sudah dibuat. */
@@ -129,7 +133,31 @@ interface Relation {
 }
 
 export class QueryPlanner {
-  constructor(private readonly graph: ModelGraph) {}
+  /** Planner turunan per himpunan relasi aktif (USERELATIONSHIP). */
+  private readonly variants = new Map<string, QueryPlanner>();
+
+  constructor(
+    private readonly graph: ModelGraph,
+    /** Kunci himpunan relasi aktif bila planner ini turunan USERELATIONSHIP (kosong untuk model). */
+    private readonly relKey = '',
+  ) {}
+
+  /**
+   * Planner untuk sebuah atom: atom yang lapisannya memuat USERELATIONSHIP dihitung dengan graf
+   * relasi efektifnya (propagasi filter, perluasan tabel untuk ALL, dan JOIN mengikuti relasi itu).
+   */
+  private plannerFor(atom: Atom): QueryPlanner {
+    const rels = effectiveRelationships(this.graph.relationships, atom.layers);
+    if (!rels) return this;
+    const key = relationshipKey(rels);
+    if (key === relationshipKey(this.graph.relationships)) return this;
+    let variant = this.variants.get(key);
+    if (!variant) {
+      variant = new QueryPlanner(new ModelGraph(this.graph.tables, rels), key);
+      this.variants.set(key, variant);
+    }
+    return variant;
+  }
 
   private table(id: string): TableMeta {
     const t = this.graph.table(id);
@@ -341,7 +369,8 @@ export class QueryPlanner {
 
   /** CTE relasi himpunan (k…, v) untuk filter dinamis; dibuat sekali per tanda tangan. */
   private setCte(d: CtxDyn, pc: PlanCtx): { name: string; anchor: number[] } {
-    const existing = pc.sets.get(d.signature);
+    const cacheKey = `${this.relKey}|${d.signature}`;
+    const existing = pc.sets.get(cacheKey);
     if (existing) return existing;
     const col = d.spec.col;
     const table = this.table(col.tableId);
@@ -358,7 +387,7 @@ export class QueryPlanner {
     const name = `s${pc.sets.size}`;
     pc.ctes.push(`${name} AS (\n${sql}\n)`);
     const entry = { name, anchor };
-    pc.sets.set(d.signature, entry);
+    pc.sets.set(cacheKey, entry);
     return entry;
   }
 
@@ -382,11 +411,12 @@ export class QueryPlanner {
     const initial: CtxState = { keys: visualKeys, filters: outer, dyns: [] };
 
     for (const atom of allAtoms.values()) {
-      const state = this.restrict(this.applyLayers(initial, atom.layers, outer), atom.homeTableId);
-      const signature = JSON.stringify([atom.homeTableId, this.stateSignature(state)]);
+      const planner = this.plannerFor(atom);
+      const state = planner.restrict(planner.applyLayers(initial, atom.layers, outer), atom.homeTableId);
+      const signature = JSON.stringify([atom.homeTableId, planner.relKey, this.stateSignature(state)]);
       let group = groups.get(signature);
       if (!group) {
-        group = { name: `g${groups.size}`, homeTableId: atom.homeTableId, state, atoms: [], outKeys: [] };
+        group = { name: `g${groups.size}`, homeTableId: atom.homeTableId, state, atoms: [], outKeys: [], planner };
         groups.set(signature, group);
       }
       group.atoms.push(atom);
@@ -395,7 +425,7 @@ export class QueryPlanner {
 
     const pc: PlanCtx = { ctes: [], sets: new Map() };
     for (const group of groups.values()) {
-      const sql = this.groupSql(group, pc);
+      const sql = group.planner.groupSql(group, pc);
       pc.ctes.push(`${group.name} AS (\n${sql}\n)`);
     }
     const ctes = pc.ctes;

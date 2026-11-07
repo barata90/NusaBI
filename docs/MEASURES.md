@@ -83,6 +83,7 @@ Agregasi atas nol baris menghasilkan BLANK, termasuk COUNT dan COUNTROWS.
 | `VALUES(T[c])`, `DISTINCT(T[c])` | Kolom `c` dibatasi pada nilai yang terlihat di konteks luar. Bersama `ALL(T)` di lapisan yang sama, hasilnya mempertahankan nilai `c` yang terlihat, termasuk pengaruh filter kolom lain di `T`. |
 | `T` (nama tabel) | Baris `T` yang terlihat di konteks luar (filter tabel diperluas dipertahankan). |
 | Fungsi tabel tanggal (`DATESYTD`, `SAMEPERIODLASTYEAR`, …) | Lihat bagian *Time intelligence*. |
+| `USERELATIONSHIP(T1[c1], T2[c2])` | Mengaktifkan relasi (aktif atau nonaktif) antara dua kolom itu untuk ekspresi di dalam CALCULATE; relasi aktif lain antara dua tabel yang sama dinonaktifkan. Urutan argumen bebas. Lihat bagian *Relasi nonaktif*. |
 
 Dalam satu CALCULATE, semua argumen filter dievaluasi di konteks di luar CALCULATE itu. Penghapusan filter (`ALL`, `REMOVEFILTERS`, `ALLEXCEPT`, `ALLSELECTED`) diterapkan lebih dulu, lalu filter yang ditimpa oleh argumen boolean dilepas, lalu semua argumen filter ditambahkan dan saling diiriskan. Contohnya `CALCULATE([Total], T[x] >= 2, T[x] <= 3)` menghasilkan baris dengan `x` antara 2 dan 3. CALCULATE bertingkat diterapkan dari luar ke dalam. Filter pada tabel yang tidak terhubung ke tabel agregasi diabaikan.
 
@@ -98,6 +99,19 @@ Dalam satu CALCULATE, semua argumen filter dievaluasi di konteks di luar CALCULA
 | `ISBLANK(x)` | TRUE bila `x` BLANK, termasuk hasil measure. |
 
 Iterator (`SUMX`, `AVERAGEX`, `MINX`, `MAXX`, `COUNTX`) menerima `T`, `ALL(T)`, `FILTER(T, kondisi)`, dan `FILTER` bertingkat sebagai argumen tabel.
+
+## Relasi nonaktif dan USERELATIONSHIP
+
+Relasi nonaktif (dibuat nonaktif di tampilan Model, atau otomatis karena menimbulkan jalur filter ganda) tidak memfilter apa pun, kecuali diaktifkan oleh `USERELATIONSHIP` di dalam CALCULATE (termasuk argumen filter `TOTALYTD`/`TOTALQTD`/`TOTALMTD`). Contoh tanggal ganda (*role-playing date*):
+
+```
+Penjualan per Tanggal Kirim = CALCULATE([Total Penjualan], USERELATIONSHIP(Penjualan[tanggal_kirim], Kalender[tanggal]))
+Toko Dibuka                 = CALCULATE(COUNTROWS(Toko), USERELATIONSHIP(Toko[tanggal_buka], Kalender[tanggal]))
+```
+
+Selama ekspresi itu dievaluasi, filter dari tabel sisi *one* (mis. slicer bulan) mengalir lewat relasi yang diaktifkan, dan relasi aktif lain antara dua tabel yang sama tidak berlaku. Pada CALCULATE bertingkat, USERELATIONSHIP paling dalam yang berlaku. Baris fakta yang kolom relasinya BLANK atau tidak cocok masuk baris BLANK, sama dengan relasi aktif.
+
+Bila relasi yang diaktifkan membuat lebih dari satu jalur filter dari tabel agregasi ke tabel lain (mis. `Penjualan → Kalender` langsung dan `Penjualan → Toko → Kalender` lewat tanggal buka), measure ditolak dengan galat `useRelationshipAmbiguous`; agregasi pada tabel yang jalurnya tetap unik (mis. `COUNTROWS(Toko)`) tetap berjalan.
 
 ## Time intelligence
 
@@ -234,7 +248,8 @@ Baris visual yang semua measure-nya BLANK disembunyikan, sama dengan Power BI. K
 - **Referensi measure di dalam iterator atau kondisi FILTER (*context transition*) belum didukung**, termasuk iterasi atas `VALUES(…)` atau fungsi tabel tanggal (mis. `AVERAGEX(VALUES(Kalender[bulan]), [Total])`). Penggunaan ini menghasilkan galat yang jelas. Alasannya: hasil yang benar membutuhkan domain iterasi yang persis (semua nilai yang terlihat, termasuk yang measure-nya BLANK), dan perluasan *planner* untuk itu ditunda. Rata-rata bergerak di galeri memakai rumus tanpa *context transition*.
 - Variabel yang nilainya bergantung pada konteks filter (mis. `VAR m = MAX(Produk[harga])`) belum dapat dibaca di dalam ekspresi baris (kondisi FILTER, filter boolean CALCULATE, iterator); DAX mengizinkannya. Penggunaan ini menghasilkan galat `varInRowContext`. Untuk "tanggal sampai batas", gunakan `DATESBETWEEN(Kalender[tanggal], BLANK(), Akhir)`.
 - Variabel tabel hanya dapat dipakai di konteks filter yang sama dengan definisinya; DAX tetap memakai isi tabel dari konteks definisi walaupun dipakai di dalam CALCULATE lain. Penggunaan di konteks berbeda menghasilkan galat `varTableContext`, bukan angka yang berbeda.
-- Belum didukung: USERELATIONSHIP, CALCULATETABLE, STARTOFMONTH/ENDOFMONTH dan keluarga NEXT…, dan CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
+- USERELATIONSHIP yang menimbulkan jalur filter ganda dari tabel agregasi ditolak dengan galat; DAX menyelesaikan sebagian kasus ini dengan aturan prioritas jalur. CROSSFILTER belum didukung.
+- Belum didukung: CALCULATETABLE, STARTOFMONTH/ENDOFMONTH dan keluarga NEXT…, dan CALCULATE di dalam ekspresi baris. Penggunaan yang tidak didukung menghasilkan galat yang jelas, bukan angka yang salah.
 
 ## Contoh
 

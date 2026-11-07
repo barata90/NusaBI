@@ -159,6 +159,7 @@ export const en: Dictionary = {
   'model.create': 'Create relationship',
   'model.active': 'Active',
   'model.inactive': 'Inactive',
+  'model.inactiveHint': 'Does not filter unless enabled in a measure: CALCULATE(…, USERELATIONSHIP({a}, {b}))',
   'model.toggleActive': 'Toggle relationship active state',
   'model.deleteRelationship': 'Delete relationship',
   'model.flow': 'Filters flow from {one} to {many}',
@@ -332,6 +333,10 @@ export const en: Dictionary = {
   'measureError.varTableContext':
     'Table variable {name} is used in a different filter context than where it is defined (e.g. inside another CALCULATE). Define the variable inside that CALCULATE.',
   'measureError.varNotTable': 'Variable {name} holds a value, not a table.',
+  'measureError.useRelationshipNotFound':
+    'There is no relationship between {a} and {b}. USERELATIONSHIP needs the two columns of an existing (active or inactive) relationship.',
+  'measureError.useRelationshipAmbiguous':
+    'USERELATIONSHIP creates more than one filter path from {home} to {table}, so the result is ambiguous. Deactivate or remove one relationship on that path.',
   'measureError.multipleValues':
     'VALUES returned more than one value where a single value is expected. Use SELECTEDVALUE or an aggregation.',
 

@@ -1,5 +1,5 @@
-import { ModelGraph } from '../../model/graph';
-import type { DataType, Measure, ModelSnapshot, TableMeta } from '../../model/types';
+import { ambiguousTarget, ModelGraph } from '../../model/graph';
+import type { DataType, Measure, ModelSnapshot, Relationship, TableMeta } from '../../model/types';
 import { quoteString, sqlNumber } from '../sql';
 import type { Node, NodeOf } from './ast';
 import { MeasureError, isMeasureError, type Span } from './errors';
@@ -111,6 +111,36 @@ export interface ContextLayer {
   dynamics?: DynamicFilter[];
   /** FILTER(T, …): konteks luar pada tabel diperluas T dipertahankan walau ada penghapusan di lapisan yang sama. */
   retains?: string[];
+  /** USERELATIONSHIP: id relasi yang diaktifkan untuk ekspresi di dalam lapisan ini. */
+  useRelationships?: string[];
+}
+
+/**
+ * Relasi yang berlaku untuk sebuah atom setelah USERELATIONSHIP semua lapisannya (luar → dalam):
+ * relasi yang disebut diaktifkan dan relasi aktif lain antara dua tabel yang sama dinonaktifkan,
+ * sama dengan DAX. Mengembalikan null bila tidak ada USERELATIONSHIP (relasi model dipakai apa adanya).
+ */
+export function effectiveRelationships(relationships: Relationship[], layers: ContextLayer[]): Relationship[] | null {
+  const ids = layers.flatMap((l) => l.useRelationships ?? []);
+  if (!ids.length) return null;
+  let rels = relationships;
+  for (const id of ids) {
+    const target = rels.find((r) => r.id === id);
+    if (!target) continue;
+    const pair = (r: Relationship) =>
+      (r.fromTableId === target.fromTableId && r.toTableId === target.toTableId) || (r.fromTableId === target.toTableId && r.toTableId === target.fromTableId);
+    rels = rels.map((r) => (r.id === id ? { ...r, active: true } : pair(r) && r.active ? { ...r, active: false } : r));
+  }
+  return rels;
+}
+
+/** Kunci himpunan relasi aktif (untuk mengelompokkan atom yang memakai graf relasi yang sama). */
+export function relationshipKey(relationships: Relationship[]): string {
+  return relationships
+    .filter((r) => r.active)
+    .map((r) => r.id)
+    .sort()
+    .join(',');
 }
 
 export interface Atom {
@@ -145,6 +175,7 @@ export function layersSignature(layers: ContextLayer[]): string {
       f: l.filters.map((f) => f.signature),
       d: (l.dynamics ?? []).map((d) => d.signature),
       k: l.retains ?? [],
+      ...(l.useRelationships?.length ? { u: l.useRelationships } : {}),
     })),
   );
 }
@@ -275,6 +306,7 @@ export const FUNCTION_SIGNATURES: Record<string, string> = {
   ALLEXCEPT: 'ALLEXCEPT(Tabel, Tabel[Kolom], …)',
   ALLSELECTED: 'ALLSELECTED([Tabel | Tabel[Kolom], …])',
   FILTER: 'FILTER(Tabel, kondisi)',
+  USERELATIONSHIP: 'USERELATIONSHIP(Fakta[Kolom], Dimensi[Kolom])',
   VALUES: 'VALUES(Tabel[Kolom])',
   DISTINCT: 'DISTINCT(Tabel[Kolom])',
   SELECTEDVALUE: 'SELECTEDVALUE(Tabel[Kolom], [alternatif])',
@@ -373,7 +405,7 @@ export const TIME_TABLE_FUNCTIONS = new Set([
 ]);
 
 /** Fungsi yang hanya bermakna sebagai argumen tabel/filter. */
-const TABLE_ONLY_FUNCTIONS = new Set(['ALL', 'REMOVEFILTERS', 'KEEPFILTERS', 'ALLEXCEPT', 'ALLSELECTED', 'FILTER']);
+const TABLE_ONLY_FUNCTIONS = new Set(['ALL', 'REMOVEFILTERS', 'KEEPFILTERS', 'ALLEXCEPT', 'ALLSELECTED', 'FILTER', 'USERELATIONSHIP']);
 
 const INTERVALS: Record<string, Interval> = { DAY: 'day', MONTH: 'month', QUARTER: 'quarter', YEAR: 'year' };
 
@@ -649,8 +681,9 @@ export class MeasureCompiler {
       // Measure yang dirujuk tidak melihat variabel pemanggilnya (lingkup leksikal).
       return this.node(ast, { ...env, stack: [...env.stack, measure.id], vars: undefined });
     } catch (e) {
-      if (isMeasureError(e) && e.code === 'circularReference') {
-        throw new MeasureError('circularReference', node.span, e.params);
+      // Galat yang timbul karena konteks pemanggil (bukan isi measure) diteruskan apa adanya.
+      if (isMeasureError(e) && (e.code === 'circularReference' || e.code === 'useRelationshipAmbiguous' || e.code === 'tableFilterOnDimension')) {
+        throw new MeasureError(e.code, node.span, e.params);
       }
       if (isMeasureError(e)) {
         throw new MeasureError('referencedMeasureInvalid', node.span, { name: measure.name });
@@ -890,11 +923,23 @@ export class MeasureCompiler {
   ): Frag {
     if (env.mode !== 'scalar') throw new Error('atom di luar konteks skalar');
     const layers = extra.layers ?? env.layers;
+    // USERELATIONSHIP: atom dihitung dengan graf relasi efektifnya; jalur filter harus tetap unik.
+    const rels = effectiveRelationships(this.model.relationships, layers);
+    const graph = rels ? new ModelGraph(this.model.tables, rels) : this.graph;
+    if (rels) {
+      const target = ambiguousTarget(homeTableId, rels);
+      if (target) {
+        throw new MeasureError('useRelationshipAmbiguous', extra.span ?? { start: 0, end: 0 }, {
+          table: this.graph.table(target)?.name ?? '',
+          home: this.graph.table(homeTableId)?.name ?? '',
+        });
+      }
+    }
     // Filter tabel FILTER(Fakta, …) di DAX ikut memfilter dimensi lewat tabel yang diperluas;
     // perilaku itu belum didukung, sehingga ditolak dengan galat yang jelas (bukan angka berbeda).
     for (const layer of layers) {
       for (const f of layer.filters) {
-        if (f.tableFilter && f.tableId !== homeTableId && this.graph.canReach(f.tableId, homeTableId)) {
+        if (f.tableFilter && f.tableId !== homeTableId && graph.canReach(f.tableId, homeTableId)) {
           throw new MeasureError('tableFilterOnDimension', extra.span ?? { start: 0, end: 0 }, {
             table: this.graph.table(f.tableId)?.name ?? '',
             home: this.graph.table(homeTableId)?.name ?? '',
@@ -1304,6 +1349,21 @@ export class MeasureCompiler {
         return;
       }
       layer.removals.push({ kind: 'columns', cols: this.sameTableColumns(arg) });
+      return;
+    }
+    if (arg.type === 'call' && arg.name === 'USERELATIONSHIP') {
+      this.arity(arg, 2, 2);
+      const [a, b] = [this.columnArg(arg, 0), this.columnArg(arg, 1)];
+      const match = (r: Relationship, x: typeof a, y: typeof b) =>
+        r.fromTableId === x.table.id && r.fromColumn === x.column && r.toTableId === y.table.id && r.toColumn === y.column;
+      const rel = this.model.relationships.find((r) => match(r, a, b) || match(r, b, a));
+      if (!rel) {
+        throw new MeasureError('useRelationshipNotFound', arg.span, {
+          a: columnRefText(a.table.name, a.column),
+          b: columnRefText(b.table.name, b.column),
+        });
+      }
+      (layer.useRelationships ??= []).push(rel.id);
       return;
     }
     if (arg.type === 'call' && arg.name === 'ALLEXCEPT') {

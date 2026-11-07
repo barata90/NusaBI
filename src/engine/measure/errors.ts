@@ -57,7 +57,9 @@ export type MeasureErrorCode =
   | 'varNameConflict'
   | 'varInRowContext'
   | 'varTableContext'
-  | 'varNotTable';
+  | 'varNotTable'
+  | 'useRelationshipNotFound'
+  | 'useRelationshipAmbiguous';
 
 export class MeasureError extends Error {
   readonly code: MeasureErrorCode;

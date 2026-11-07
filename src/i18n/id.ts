@@ -158,6 +158,7 @@ export const id = {
   'model.create': 'Buat relasi',
   'model.active': 'Aktif',
   'model.inactive': 'Nonaktif',
+  'model.inactiveHint': 'Tidak memfilter, kecuali diaktifkan di measure: CALCULATE(…, USERELATIONSHIP({a}, {b}))',
   'model.toggleActive': 'Aktif/nonaktifkan relasi',
   'model.deleteRelationship': 'Hapus relasi',
   'model.flow': 'Filter mengalir dari {one} ke {many}',
@@ -331,6 +332,10 @@ export const id = {
   'measureError.varTableContext':
     'Variabel tabel {name} dipakai di konteks filter yang berbeda dari tempat definisinya (mis. di dalam CALCULATE lain). Definisikan variabel di dalam CALCULATE itu.',
   'measureError.varNotTable': 'Variabel {name} berisi nilai, bukan tabel.',
+  'measureError.useRelationshipNotFound':
+    'Tidak ada relasi antara {a} dan {b}. USERELATIONSHIP membutuhkan dua kolom dari relasi yang sudah ada (aktif atau nonaktif).',
+  'measureError.useRelationshipAmbiguous':
+    'USERELATIONSHIP membuat lebih dari satu jalur filter dari {home} ke {table}, sehingga hasilnya ambigu. Nonaktifkan atau hapus salah satu relasi pada jalur itu.',
   'measureError.multipleValues':
     'VALUES menghasilkan lebih dari satu nilai di tempat yang membutuhkan satu nilai. Gunakan SELECTEDVALUE atau agregasi.',
 
