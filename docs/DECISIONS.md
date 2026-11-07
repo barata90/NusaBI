@@ -1,6 +1,6 @@
 # Keputusan teknis
 
-Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, dan Sub-fase 2C-1 beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
+Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, dan Sub-fase 2C-2 beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
 
 ## 1. Versi stack
 
@@ -187,6 +187,42 @@ Dua e2e lama mengklik posisi pada kanvas grafik dan kadang gagal ketika mesin si
 ## 32. Format laporan versi 4
 
 Versi 4 menambah `conditionalFormats`, `options.button`, jenis visual `button`, dan `report.bookmarks`. Semua bagian baru opsional; migrasi v3 → v4 hanya menambah daftar bookmark kosong. Validasi struktural memeriksa bentuk bagian baru (operator, warna, ikon, batas skala, aksi tombol, isi bookmark) dan menunjuk jalur properti yang salah; kecocokan rujukan (field, halaman, visual) diperiksa saat dirender atau diterapkan. Test memakai salinan persis laporan contoh Sub-fase 2B (`src/test/fixtures/laporan-fase2b.nusabi.json`) dan memastikan model, halaman, dan angkanya tidak berubah.
+
+## 33. Visual Sub-fase 2C-2: jenis visual biasa dengan pembentukan data murni
+
+Waterfall, funnel, gauge, treemap, heatmap, dan peta adalah `VisualType` biasa: sumur di registry, query di `VisualQueryBuilder`, dan bingkai yang sama (drill, cross-filter, tampilan tabel, ekspor, bookmark). Pembentukan data ada di modul murni (`waterfallData.ts`, `funnelData.ts`, `gaugeData.ts`, `treemapData.ts`, `heatmapData.ts`, `geo.ts`) dan dihubungkan ke hasil query oleh `models2c2.ts`. Renderer ECharts, tampilan tabel alternatif (`dataTables2c2.ts`), dan test integrasi laporan contoh memakai fungsi penghubung yang sama, sehingga angka yang diuji persis angka yang digambar. Teks bersama (label batang, status lokasi) ada di `labels2c2.ts` tanpa React/ECharts agar dapat dipakai test Node.
+
+## 34. Waterfall dari seri kustom; total dan nilai grup dari engine
+
+Waterfall digambar dengan seri `custom` ECharts (persegi dari total berjalan awal ke akhir, garis penghubung putus-putus). Trik batang bertumpuk dengan seri "bayangan" transparan ditolak karena salah ketika total berjalan melewati nol. Total berjalan memang penjumlahan langkah (itulah geometri waterfall), tetapi batang total dan nilai grup diambil dari query engine terpisah (`total`, `groupTotals`) dan dibandingkan dengan jumlah langkah; selisih (measure tidak aditif) dilaporkan, sesuai prinsip total dihitung engine (butir 5). Penghindar tumpukan label dihitung sendiri di `renderItem` karena `labelLayout.hideOverlap` tidak berlaku untuk elemen seri kustom.
+
+## 35. Funnel dari batang terpusat, bukan seri funnel ECharts
+
+Seri `funnel` ECharts menggambar trapesium: sisi bawah tahap terakhir meruncing ke `minSize`, sehingga tahap terakhir tampak lebih kecil dari nilainya. Funnel NusaBI memakai seri `custom` berupa batang terpusat yang lebarnya tepat sebanding dengan nilai, ditambah poligon penghubung antartahap. Label diletakkan di tengah batang; bila lebih lebar dari batang, label memakai teks utama dengan halo warna permukaan agar terbaca di atas batang maupun latar.
+
+## 36. Treemap bertingkat dari "level berikutnya" dan jalur drill multi-level
+
+Level yang ditampilkan treemap diturunkan dari keadaan drill (`treemapLevels`): dari level setelah nilai induk terakhir yang difilter sampai level aktif. Dengan begitu "Tampilkan level berikutnya" menghasilkan treemap bertingkat tanpa jenis drill baru, dan bookmark lama tetap berlaku. Klik persegi mengirim kunci level terdalam lebih dulu; `levelAssignments` memetakan kunci ke level hierarki dan `drillDownPath` mengisi jalur drill untuk level aktif beserta induknya (perilaku visual lain tidak berubah karena kunci pertamanya selalu level aktif). Nilai induk dihitung dengan query `parent{n}` per prefiks kunci.
+
+## 37. Peta: pencocokan di NusaBI, ECharts hanya menggambar
+
+GeoJSON didaftarkan ke ECharts (`registerMap`) dengan properti sintetis `__nkey = f{indeks}` per fitur, dan seri peta memakai `nameProperty: '__nkey'`. Seluruh pencocokan lokasi (normalisasi, konflik, nama ganda, laporan tidak cocok) dilakukan oleh `geo.ts` yang diuji, bukan oleh pencarian nama ECharts yang peka huruf besar/kecil dan diam-diam mengabaikan nama yang tidak ada. Registrasi di-cache per objek GeoJSON (`WeakMap`), sehingga impor ulang membuat nama peta baru. Rasio aspek dijaga dengan `preserveAspect: 'contain'` (ECharts 6) dan `aspectScale = cos(lintang tengah)`. Label wilayah memakai teks utama dengan halo karena label dapat keluar dari wilayahnya; warna "tinta" dari warna wilayah tidak terbaca di luar wilayah. Wilayah dan sel tanpa nilai diisi pola garis (pola kanvas zrender), bukan warna saja. Peta dasar daring (ubin peta) sengaja tidak dipakai: melanggar CSP `connect-src 'self'` dan prinsip tanpa pihak ketiga.
+
+## 38. GeoJSON di laporan: metadata wajib, isi opsional dengan batas
+
+Aset GeoJSON disimpan di `report.geo` (bukan di data tertanam Arrow) karena bukan tabel model. Metadata selalu disimpan agar laporan tahu berkas mana yang harus diimpor ulang; isi disimpan hanya bila pengguna memilihnya dan ukurannya ≤ 5 MB (`geoForFile`). Batas ini menjaga berkas `.nusabi.json` tetap dapat dibuka cepat dan diunggah; GeoJSON yang lebih besar biasanya perlu disederhanakan di alat GIS terlebih dahulu. Validasi struktural memeriksa isi yang tersimpan dengan aturan yang sama dengan impor (`isGeoCollection`).
+
+## 39. Skala warna dan legenda HTML
+
+Heatmap dan peta memakai warna ujung skala format kondisional (butir 28) agar satu sumber warna teruji untuk tema terang/gelap. Warna setiap sel/wilayah dihitung di NusaBI (`colorScale.ts`), bukan oleh `visualMap` ECharts, sehingga warna teks label dapat dipilih per sel dengan aturan kontras yang diuji dan legenda berupa elemen HTML yang dapat dibaca pembaca layar (gradasi beserta teks minimum/maksimum dan contoh pola "tanpa data").
+
+## 40. Format laporan versi 5
+
+Versi 5 menambah jenis visual dan sumur baru, opsi `showTotal`, `subtotals`, `funnelPercent`, `gaugeMin`, `gaugeMax`, `colorScale`, `map`, dan `report.geo`. Semua opsional; migrasi v4 → v5 hanya menambah daftar GeoJSON kosong. Test membandingkan SQL dan hasil setiap visual salinan persis laporan contoh Sub-fase 2C-1 (`src/test/fixtures/laporan-fase2c1.nusabi.json`) sebelum dan sesudah migrasi.
+
+## 41. Ukuran bundel
+
+Modul ECharts tambahan (custom, gauge, heatmap, map/geo, treemap, funnel) menambah bundel utama ±0,3 MB (1,7 MB, ±0,55 MB gzip). Semua berkas build tetap di bawah 20 MiB. Pemuatan malas per jenis visual dapat ditambahkan bila ukuran bundel menjadi masalah.
 
 ## Penyimpangan dan tambahan
 
