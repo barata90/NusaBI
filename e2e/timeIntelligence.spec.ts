@@ -25,6 +25,7 @@ test.beforeEach(async ({ page }) => {
 test('halaman Time Intelligence laporan contoh mengikuti slicer tahun', async ({ page }) => {
   await page.getByTestId('open-sample').click();
   await expect(page.locator('[data-visual-id="c_total"]')).toContainText('Rp 6,1 M');
+  await expect(page.getByTestId('busy-overlay')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Time Intelligence' }).click();
   // Tanpa filter: YTD = 2024 (Rp 3,16 M), YTD tahun lalu = 2023 (Rp 2,94 M).
   await expect(page.locator('[data-visual-id="c_ytd"]')).toContainText('Rp 3,2 M');

@@ -458,7 +458,7 @@ function RulesEditor({ f, single, percent, text, onChange }: { f: ConditionalFor
                     />
                   ) : (
                     <NumberInput
-                      value={typeof r.value === 'number' ? r.value : r.value ? Number(r.value) : null}
+                      value={typeof r.value === 'number' ? r.value : r.value !== null && r.value !== undefined && r.value !== '' && Number.isFinite(Number(r.value)) ? Number(r.value) : null}
                       onChange={(v) => setRule(i, { value: v })}
                       percent={asPercentValue}
                       label={`${t('cf.value')} (${t('cf.rule', { n })})`}

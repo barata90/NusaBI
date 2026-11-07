@@ -10,6 +10,8 @@ async function ready(page: Page) {
 async function openSample(page: Page) {
   await page.getByTestId('open-sample').click();
   await expect(page.getByTestId('visual-card').first()).toContainText('Rp 6,1 M');
+  // Sinyal eksplisit bahwa seluruh tabel contoh selesai dimuat (overlay proses hilang).
+  await expect(page.getByTestId('busy-overlay')).toHaveCount(0);
 }
 
 /** Pilih visual lewat judulnya (klik di area judul, bukan isi). */
@@ -27,6 +29,7 @@ async function saveAndReopen(page: Page, name: string) {
   await expect(page.getByTestId('open-sample')).toBeVisible();
   await page.getByTestId('open-report-input').setInputFiles(path);
   await expect(page.locator('[data-visual-id="c_total"]')).toContainText('Rp 6,1 M');
+  await expect(page.getByTestId('busy-overlay')).toHaveCount(0);
 }
 
 test.beforeEach(async ({ page }) => {

@@ -11,6 +11,8 @@ async function ready(page: Page) {
 async function openSample(page: Page) {
   await page.getByTestId('open-sample').click();
   await expect(page.getByTestId('visual-card').first()).toContainText('Rp 6,1 M');
+  // Sinyal eksplisit bahwa seluruh tabel contoh selesai dimuat (overlay proses hilang).
+  await expect(page.getByTestId('busy-overlay')).toHaveCount(0);
 }
 
 const nav = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name });

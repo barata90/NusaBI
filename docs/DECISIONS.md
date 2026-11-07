@@ -1,6 +1,6 @@
 # Keputusan teknis
 
-Catatan keputusan arsitektur Fase 1, Sub-fase 2A, dan Sub-fase 2B beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
+Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, dan Sub-fase 2C-1 beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
 
 ## 1. Versi stack
 
@@ -157,6 +157,36 @@ Versi 3 menambah `source.format = 'calendar'` (`source.calendar`), `TableMeta.da
 ## 25. Header dari baris pertama dan deteksi tipe
 
 Langkah `promoteHeaders` membaca baris pertama saat kompilasi (seperti *pivot*) dan membuang baris itu dengan `ORDER BY rn OFFSET 1`, pola yang aman di DuckDB 1.5.4 (butir 17). Deteksi tipe memakai pola teks eksplisit, karena `TRY_CAST('1.5' AS BIGINT)` di DuckDB membulatkan menjadi 2 dan tidak gagal.
+
+## 26. Format kondisional dievaluasi di klien atas hasil engine
+
+Aturan, gradasi, data bar, dan ikon dievaluasi di JavaScript atas nilai yang sudah dihitung DuckDB (`src/visuals/conditionalFormat.ts`, murni dan diuji dengan angka manual). Angka itu sendiri, termasuk subtotal dan total, tetap dihitung engine (butir 5). Alternatif menyusun ekspresi `CASE` di SQL ditolak: rentang otomatis bergantung pada seluruh sel yang ditampilkan per kelompok, warna bergantung pada tema, dan logikanya akan terpecah antara SQL dan renderer.
+
+Measure dasar yang tidak ada di visual dihitung lewat query terpisah berawalan `cf:` dengan kunci dan filter yang sama, lalu dicocokkan per kunci (`src/visuals/cfData.ts`). Menambahkannya ke query utama ditolak karena *planner* membentuk baris dari data setiap grup atom: measure dari tabel fakta lain dapat menambah baris (kunci yang hanya ada di fakta itu) dan mengubah tampilan visual.
+
+## 27. Rentang otomatis per kelompok sel
+
+Pada matriks, subtotal dan total jauh lebih besar daripada sel nilai. Satu rentang untuk semua sel membuat sel nilai berwarna hampir seragam begitu subtotal diaktifkan. Karena itu rentang dihitung per kelompok yang setara (sel nilai, subtotal per level, kolom Total per level, baris Total, total keseluruhan), dan sel yang diciutkan tetap dihitung agar warna stabil. Hasil query matriks disusun oleh `buildMatrixData` (`src/visuals/matrixData.ts`) yang dipakai bersama oleh renderer dan format kondisional, sehingga test integrasi memeriksa struktur yang sama dengan yang dirender.
+
+## 28. Warna format kondisional bernama, berbasis tema, dan diuji kontrasnya
+
+Laporan menyimpan nama warna (`blue`, `orange`, …), bukan hex, sehingga satu aturan tampil benar di tema terang dan gelap. Setiap warna punya varian `ink` (teks/ikon), `soft` (latar aturan), `bar` (data bar), dan `scale` (ujung gradasi); test memeriksa kontras ≥ 4,5:1 untuk semua kombinasi teks. Gradasi diinterpolasi di OKLab agar perubahan kecerahan merata. Teks di atas latar gradasi memilih hitam murni atau putih dengan ambang luminans 0,179; hitam yang dilunakkan (#0b0b0b) ditolak karena di ambang itu kontrasnya turun ke 4,44:1. Makna aturan tidak hanya lewat warna: setiap aturan membawa penanda bentuk SVG yang berbeda dan teks pendamping.
+
+## 29. Bookmark sebagai cuplikan keadaan interaksi, divalidasi saat diterapkan
+
+Bookmark (`src/report/bookmarks.ts`) menyimpan cuplikan keadaan interaksi (slicer, cross-filter, drill, halaman), termasuk field slicer saat bookmark dibuat. Rujukan tidak dibersihkan ketika halaman atau visual dihapus; pemeriksaan dilakukan setiap kali daftar bookmark ditampilkan dan saat bookmark diterapkan, sehingga pengguna tahu persis bagian mana yang hilang dan bagian lain tetap berfungsi. Mencocokkan field slicer mencegah pilihan lama (mis. nilai kategori) dipasang ke slicer yang kini memfilter kolom lain.
+
+## 30. Tombol sebagai jenis visual tanpa data
+
+Tombol memakai `VisualType = 'button'` agar ikut kanvas grid, duplikasi, penghapusan, keyboard, ekspor, dan penyimpanan tanpa jalur baru. Bingkainya (`ButtonFrame` di `VisualFrame.tsx`) tidak menjalankan query. Aksi dijalankan oleh `src/app/navigation.ts` yang juga memberi pesan bila tujuan tidak ada. Riwayat halaman untuk "Kembali" disimpan di store laporan (tidak di berkas).
+
+## 31. Sinyal selesai render untuk e2e
+
+Dua e2e lama mengklik posisi pada kanvas grafik dan kadang gagal ketika mesin sibuk karena klik terjadi sebelum ECharts selesai menggambar. Pembungkus `EChart` kini menyetel `data-chart-ready="true"` pada peristiwa `finished` ECharts dan mengembalikannya ke `false` setiap kali opsi atau ukuran berubah; bingkai visual menyetel `data-status` (`loading`/`ready`). Test menunggu kedua sinyal itu, tanpa waktu tunggu tetap. Selain itu, pembuka laporan contoh di e2e menunggu overlay proses (`data-testid="busy-overlay"`) hilang: kartu total sudah benar sebelum semua tabel contoh selesai dimuat, dan klik pada saat itu dapat tertahan overlay atau mengenai tombol tetangga karena tata letak masih bergeser. Diuji dengan 6 kali pengulangan × 4 worker paralel.
+
+## 32. Format laporan versi 4
+
+Versi 4 menambah `conditionalFormats`, `options.button`, jenis visual `button`, dan `report.bookmarks`. Semua bagian baru opsional; migrasi v3 → v4 hanya menambah daftar bookmark kosong. Validasi struktural memeriksa bentuk bagian baru (operator, warna, ikon, batas skala, aksi tombol, isi bookmark) dan menunjuk jalur properti yang salah; kecocokan rujukan (field, halaman, visual) diperiksa saat dirender atau diterapkan. Test memakai salinan persis laporan contoh Sub-fase 2B (`src/test/fixtures/laporan-fase2b.nusabi.json`) dan memastikan model, halaman, dan angkanya tidak berubah.
 
 ## Penyimpangan dan tambahan
 
