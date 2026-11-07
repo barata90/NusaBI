@@ -14,8 +14,26 @@ export type FilterPredicate =
   /** Nilai `null` di dalam daftar berarti BLANK. */
   | { kind: 'in'; values: Scalar[] }
   | { kind: 'notIn'; values: Scalar[] }
-  /** Rentang inklusif. Untuk tanggal gunakan string ISO (YYYY-MM-DD). */
-  | { kind: 'range'; min?: number | string | null; max?: number | string | null };
+  /**
+   * Rentang; batas inklusif kecuali ditandai eksklusif. Untuk tanggal gunakan string ISO (YYYY-MM-DD);
+   * pada kolom tanggal-waktu, batas berupa tanggal mencakup seluruh hari itu.
+   */
+  | { kind: 'range'; min?: number | string | null; max?: number | string | null; minExclusive?: boolean; maxExclusive?: boolean }
+  /** Kondisi panel Filter (lanjutan), digabung DAN/ATAU. */
+  | { kind: 'conditions'; join: 'and' | 'or'; conditions: PredicateCondition[] };
+
+export type ConditionOp = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'notContains' | 'startsWith' | 'notStartsWith' | 'blank' | 'notBlank';
+
+export interface PredicateCondition {
+  op: ConditionOp;
+  value?: string | number | null;
+}
+
+/** Kondisi yang lengkap (punya nilai bila operatornya membutuhkan). */
+export function conditionComplete(c: PredicateCondition): boolean {
+  if (c.op === 'blank' || c.op === 'notBlank') return true;
+  return c.value !== undefined && c.value !== null && String(c.value).trim() !== '';
+}
 
 export interface ColumnFilter {
   target: FieldTarget;
@@ -118,31 +136,82 @@ export function renderPredicate(predicate: FilterPredicate, expr: string, dataTy
     case 'range': {
       const parts: string[] = [];
       const { min, max } = predicate;
+      const minEx = !!predicate.minExclusive;
+      const maxEx = !!predicate.maxExclusive;
       if (dataType === 'datetime') {
-        const lo = min != null ? toIsoDateTime(min) : null;
-        if (lo) parts.push(`${expr} >= TIMESTAMP ${quoteString(lo)}`);
+        if (min != null) {
+          if (typeof min === 'string' && ISO_DATE.test(min)) {
+            // Batas bawah berupa tanggal: inklusif = sejak awal hari itu; eksklusif = sesudah hari itu.
+            parts.push(minEx ? `${expr} >= TIMESTAMP ${quoteString(`${min} 00:00:00`)} + INTERVAL 1 DAY` : `${expr} >= TIMESTAMP ${quoteString(`${min} 00:00:00`)}`);
+          } else {
+            const lo = toIsoDateTime(min);
+            if (lo) parts.push(`${expr} ${minEx ? '>' : '>='} TIMESTAMP ${quoteString(lo)}`);
+          }
+        }
         if (max != null) {
-          // Batas atas berupa tanggal mencakup seluruh hari tersebut.
+          // Batas atas berupa tanggal: inklusif mencakup seluruh hari itu; eksklusif = sebelum hari itu.
           if (typeof max === 'string' && ISO_DATE.test(max)) {
-            parts.push(`${expr} < TIMESTAMP ${quoteString(`${max} 00:00:00`)} + INTERVAL 1 DAY`);
+            parts.push(maxEx ? `${expr} < TIMESTAMP ${quoteString(`${max} 00:00:00`)}` : `${expr} < TIMESTAMP ${quoteString(`${max} 00:00:00`)} + INTERVAL 1 DAY`);
           } else {
             const hi = toIsoDateTime(max);
-            if (hi) parts.push(`${expr} <= TIMESTAMP ${quoteString(hi)}`);
+            if (hi) parts.push(`${expr} ${maxEx ? '<' : '<='} TIMESTAMP ${quoteString(hi)}`);
           }
         }
       } else {
         const lo = min != null ? sqlLiteral(min, dataType) : null;
         const hi = max != null ? sqlLiteral(max, dataType) : null;
-        if (lo) parts.push(`${expr} >= ${lo}`);
-        if (hi) parts.push(`${expr} <= ${hi}`);
+        if (lo) parts.push(`${expr} ${minEx ? '>' : '>='} ${lo}`);
+        if (hi) parts.push(`${expr} ${maxEx ? '<' : '<='} ${hi}`);
       }
       return parts.length ? `(${parts.join(' AND ')})` : 'TRUE';
+    }
+    case 'conditions': {
+      const parts = predicate.conditions.filter(conditionComplete).map((c) => renderCondition(c, expr, dataType));
+      if (!parts.length) return 'TRUE';
+      return `(${parts.join(predicate.join === 'or' ? ' OR ' : ' AND ')})`;
     }
   }
 }
 
+const isText = (t: DataType) => t === 'text' || t === 'other';
+
+/**
+ * Satu kondisi panel Filter. Semantik BLANK mengikuti filter transformasi (ASSUMPTIONS 30):
+ * kondisi negatif (tidak sama dengan, tidak berisi, tidak diawali) mempertahankan BLANK; kondisi
+ * lain tidak pernah cocok dengan BLANK. Teks kosong dianggap kosong. Teks dibandingkan tanpa
+ * membedakan huruf besar/kecil, seperti DAX.
+ */
+export function renderCondition(c: PredicateCondition, expr: string, dataType: DataType): string {
+  const text = isText(dataType);
+  const blank = text ? `(${expr} IS NULL OR ${expr} = '')` : `(${expr} IS NULL)`;
+  if (c.op === 'blank') return blank;
+  if (c.op === 'notBlank') return `(NOT ${blank})`;
+  const asText = `lower(CAST(${expr} AS VARCHAR))`;
+  const needle = quoteString(String(c.value ?? '').toLowerCase());
+  switch (c.op) {
+    case 'contains':
+      return `COALESCE(contains(${asText}, ${needle}), FALSE)`;
+    case 'notContains':
+      return `(${expr} IS NULL OR NOT contains(${asText}, ${needle}))`;
+    case 'startsWith':
+      return `COALESCE(starts_with(${asText}, ${needle}), FALSE)`;
+    case 'notStartsWith':
+      return `(${expr} IS NULL OR NOT starts_with(${asText}, ${needle}))`;
+    default:
+      break;
+  }
+  const lit = text ? needle : sqlLiteral(c.value ?? null, dataType);
+  // Nilai yang tidak sah untuk tipe kolom (mis. teks pada kolom angka) tidak pernah cocok.
+  if (lit === null || lit === 'NULL') return c.op === 'neq' ? 'TRUE' : 'FALSE';
+  const lhs = text ? `lower(${expr})` : expr;
+  const op = { eq: '=', neq: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' }[c.op];
+  if (c.op === 'neq') return `(${expr} IS NULL OR ${lhs} <> ${lit})`;
+  return `COALESCE(${lhs} ${op} ${lit}, FALSE)`;
+}
+
 export function isEmptyPredicate(p: FilterPredicate): boolean {
   if (p.kind === 'range') return p.min == null && p.max == null;
+  if (p.kind === 'conditions') return !p.conditions.some(conditionComplete);
   if (p.kind === 'notIn') return p.values.length === 0;
   return false;
 }

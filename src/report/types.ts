@@ -1,4 +1,4 @@
-import type { FieldTarget, FilterPredicate } from '../model/filters';
+import type { FieldTarget, FilterPredicate, Scalar } from '../model/filters';
 import type { DatePart } from '../model/types';
 
 export type VisualType =
@@ -88,6 +88,18 @@ export interface VisualOptions {
   colorScale?: ColorScaleId;
   /** Peta choropleth: GeoJSON yang dipakai dan properti fitur yang dicocokkan dengan lokasi data. */
   map?: MapOptions;
+  // --- Sub-fase 2D-1 ---
+  /** Slicer: nama grup sinkronisasi; slicer dengan grup dan field yang sama berbagi pilihan antar halaman. */
+  syncGroup?: string;
+  /** Pai/donat dan treemap: kategori kecil digabung menjadi "Lainnya" (nilainya dihitung engine). */
+  others?: OthersOptions;
+}
+
+/** Pengelompokan "Lainnya": `topN` = N kategori terbesar tampil; `percent` = kategori di bawah p% total digabung. */
+export interface OthersOptions {
+  mode: 'off' | 'topN' | 'percent';
+  n?: number;
+  percent?: number;
 }
 
 export type ColorScaleId = CfColor | 'diverging';
@@ -232,6 +244,56 @@ export interface ButtonOptions {
   tooltip?: string;
 }
 
+// -----------------------------------------------------------------------------
+// Panel Filter (Sub-fase 2D-1)
+
+export type FilterLevel = 'report' | 'page' | 'visual';
+
+export type FilterConditionOp = 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lte' | 'contains' | 'notContains' | 'startsWith' | 'notStartsWith' | 'blank' | 'notBlank';
+
+export interface FilterCondition {
+  op: FilterConditionOp;
+  /** Angka, teks, atau tanggal ISO; tidak dipakai oleh `blank`/`notBlank`. */
+  value?: string | number | null;
+}
+
+export type RelativeUnit = 'day' | 'week' | 'month' | 'quarter' | 'year';
+
+/**
+ * Jenis filter kartu. Kartu tanpa pilihan (mis. filter dasar tanpa nilai) tidak memfilter.
+ * - `basic`: pilih nilai (sertakan atau kecualikan);
+ * - `advanced`: kondisi digabung DAN/ATAU;
+ * - `range`: rentang angka/tanggal dengan batas inklusif (bawaan) atau eksklusif;
+ * - `topN`: N nilai teratas/terbawah menurut measure (hanya tingkat visual, seperti Power BI);
+ * - `relativeDate`: N periode terakhir (bergulir), periode berjalan, atau N periode kalender sebelumnya.
+ */
+export type FilterSpec =
+  | { kind: 'basic'; mode: 'include' | 'exclude'; values: Scalar[] }
+  | { kind: 'advanced'; join: 'and' | 'or'; conditions: FilterCondition[] }
+  | { kind: 'range'; min?: number | string | null; max?: number | string | null; minExclusive?: boolean; maxExclusive?: boolean }
+  | { kind: 'topN'; direction: 'top' | 'bottom'; n: number; by: FieldRef | null }
+  | {
+      kind: 'relativeDate';
+      period: 'last' | 'this' | 'previous';
+      n: number;
+      unit: RelativeUnit;
+      /** `last`: rentang bergulir berakhir hari ini (bawaan) atau kemarin. */
+      includeToday?: boolean;
+      /** Tanggal acuan tetap (YYYY-MM-DD); kosong = hari ini menurut perangkat. */
+      anchor?: string | null;
+    };
+
+export interface FilterCard {
+  id: string;
+  /** Kolom yang difilter (boleh bagian tanggal). */
+  field: FieldTarget;
+  filter: FilterSpec;
+  /** Terkunci: di mode baca, pembaca tidak dapat mengubah filter. */
+  locked?: boolean;
+  /** Tersembunyi: di mode baca, kartu tidak ditampilkan (filter tetap berlaku). */
+  hidden?: boolean;
+}
+
 export interface VisualConfig {
   id: string;
   type: VisualType;
@@ -243,12 +305,16 @@ export interface VisualConfig {
   selection?: FilterPredicate | null;
   /** Format kondisional (tabel, matriks, kartu, KPI). */
   conditionalFormats?: ConditionalFormat[];
+  /** Filter tingkat visual (panel Filter). */
+  filters?: FilterCard[];
 }
 
 export interface Page {
   id: string;
   name: string;
   visuals: VisualConfig[];
+  /** Filter tingkat halaman (panel Filter). */
+  filters?: FilterCard[];
 }
 
 export type PaletteId = 'standar' | 'laut' | 'senja' | 'hutan';
@@ -295,4 +361,14 @@ export interface Bookmark {
   crossFilters: Record<string, CrossFilter>;
   /** Per id visual. */
   drill: Record<string, DrillState>;
+  /** Filter panel Filter (Sub-fase 2D-1). Tidak ada pada bookmark lama: filter tidak diubah saat diterapkan. */
+  filters?: BookmarkFilters;
+}
+
+export interface BookmarkFilters {
+  report: FilterCard[];
+  /** Per id halaman. */
+  pages: Record<string, FilterCard[]>;
+  /** Per id visual. */
+  visuals: Record<string, FilterCard[]>;
 }

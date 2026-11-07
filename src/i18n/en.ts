@@ -1009,4 +1009,9 @@ export const en: Dictionary = {
   'common.none': '(none)',
   'common.more': 'More',
   'common.dismiss': 'Dismiss notification',
+  'bm.issue.filterPageMissing': 'the page whose filters were saved has been deleted',
+  'bm.issue.filterVisualMissing': 'a visual whose filters were saved has been deleted',
+  'filter.error.topNNotNumeric': 'Top N filter: "{name}" is not a numeric measure, so it cannot be used for ranking.',
+  'filter.error.topNTooMany': 'The Top N filter returns more than {n} values (including ties at the cutoff). Use a smaller N.',
+  'filter.error.topNField': 'The Top N filter column no longer exists in the model.',
 };

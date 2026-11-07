@@ -1008,4 +1008,9 @@ export const id = {
   'common.none': '(tidak ada)',
   'common.more': 'Lainnya',
   'common.dismiss': 'Tutup notifikasi',
+  'bm.issue.filterPageMissing': 'halaman yang filternya disimpan sudah dihapus',
+  'bm.issue.filterVisualMissing': 'visual yang filternya disimpan sudah dihapus',
+  'filter.error.topNNotNumeric': 'Filter Top N: "{name}" bukan measure angka, sehingga tidak dapat dipakai untuk memeringkat.',
+  'filter.error.topNTooMany': 'Filter Top N menghasilkan lebih dari {n} nilai (termasuk nilai yang sama di batas peringkat). Kecilkan N.',
+  'filter.error.topNField': 'Kolom filter Top N tidak ada lagi di model.',
 } as const;

@@ -5,10 +5,12 @@ import type { TableMeta } from '../model/types';
 import { applyBookmarkState, captureBookmark, type BookmarkIssue } from './bookmarks';
 import { VISUALS } from '../visuals/registry';
 import { fieldRefKey } from '../visuals/conditionalFormat';
+import { setSyncedSelection, syncMembers } from './sync';
 import type {
   Bookmark,
   ConditionalFormat,
   CrossFilter,
+  FilterCard,
   DrillState,
   FieldRef,
   GeoAsset,
@@ -29,13 +31,19 @@ export interface ReportSnapshot {
   bookmarks?: Bookmark[];
   /** GeoJSON peta choropleth (Sub-fase 2C-2). */
   geo?: GeoAsset[];
+  /** Kartu filter tingkat laporan (Sub-fase 2D-1). */
+  filters?: FilterCard[];
 }
+
+/** Lokasi kartu filter: seluruh laporan, satu halaman, atau satu visual. */
+export type FilterScope = { level: 'report' } | { level: 'page'; pageId: string } | { level: 'visual'; visualId: string };
 
 const HISTORY_LIMIT = 50;
 
 interface ReportState extends ReportSnapshot {
   bookmarks: Bookmark[];
   geo: GeoAsset[];
+  filters: FilterCard[];
   activePageId: string;
   /** Riwayat halaman untuk aksi "Kembali" (tidak disimpan). */
   pageHistory: string[];
@@ -68,7 +76,14 @@ interface ReportState extends ReportSnapshot {
 
   setConditionalFormats(visualId: string, formats: ConditionalFormat[]): void;
 
+  /** Pilihan slicer; anggota grup sinkronisasi ikut berubah. */
   setSelection(visualId: string, predicate: FilterPredicate | null): void;
+  /** Kartu filter panel Filter pada satu tingkat. */
+  setFilters(scope: FilterScope, cards: FilterCard[]): void;
+  /** Nama grup sinkronisasi slicer (null = tidak disinkronkan); anggota baru mengikuti pilihan grup. */
+  setSyncGroup(visualId: string, group: string | null): void;
+  /** Menambah salinan slicer yang disinkronkan ke halaman lain, atau menghapusnya dari halaman itu. */
+  syncSlicerToPage(visualId: string, pageId: string, on: boolean): void;
   setCrossFilter(pageId: string, cf: CrossFilter | null): void;
   setDrill(visualId: string, state: DrillState | null): void;
   toggleDrillMode(visualId: string): void;
@@ -127,6 +142,22 @@ function placeNew(page: Page, w: number, h: number): GridLayout {
 
 const initialPage = makePage('Halaman 1');
 
+function withCards<T extends { filters?: FilterCard[] }>(owner: T, cards: FilterCard[]): T {
+  const next = { ...owner };
+  if (cards.length) next.filters = cards;
+  else delete next.filters;
+  return next;
+}
+
+/** Nama grup sinkronisasi baru dari nama field slicer, unik di laporan. */
+function newSyncGroup(pages: Page[], v: VisualConfig): string {
+  const ref = v.fields.field?.[0];
+  const base = ref && ref.kind === 'column' ? ref.column : 'slicer';
+  const used = new Set(pages.flatMap((p) => p.visuals.map((x) => x.options.syncGroup?.trim().toLowerCase()).filter(Boolean)));
+  if (!used.has(base.toLowerCase())) return base;
+  for (let i = 2; ; i++) if (!used.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
+}
+
 function prefersDark(): boolean {
   try {
     return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -152,6 +183,7 @@ export const useReportStore = create<ReportState>((set, get) => {
     theme: { mode: prefersDark() ? 'dark' : 'light', paletteId: 'standar' },
     bookmarks: [],
     geo: [],
+    filters: [],
     activePageId: initialPage.id,
     pageHistory: [],
     selectedVisualId: null,
@@ -174,6 +206,7 @@ export const useReportStore = create<ReportState>((set, get) => {
           id: newId('page'),
           name,
           visuals: src.visuals.map((v) => ({ ...structuredClone(v), id: newId('vis') })),
+          ...(src.filters ? { filters: structuredClone(src.filters) } : {}),
         };
         const idx = s.pages.findIndex((p) => p.id === id);
         const pages = [...s.pages.slice(0, idx + 1), copy, ...s.pages.slice(idx + 1)];
@@ -367,8 +400,57 @@ export const useReportStore = create<ReportState>((set, get) => {
     setConditionalFormats: (visualId, formats) =>
       set((s) => ({ pages: mapVisual(s.pages, visualId, (v) => ({ ...v, conditionalFormats: formats })), ...touch(s) })),
 
-    setSelection: (visualId, predicate) =>
-      set((s) => ({ pages: mapVisual(s.pages, visualId, (v) => ({ ...v, selection: predicate })), ...touch(s) })),
+    setSelection: (visualId, predicate) => set((s) => ({ pages: setSyncedSelection(s.pages, visualId, predicate), ...touch(s) })),
+    setFilters: (scope, cards) =>
+      set((s) => {
+        if (scope.level === 'report') return { filters: cards, ...touch(s) };
+        if (scope.level === 'page') {
+          return { pages: s.pages.map((p) => (p.id === scope.pageId ? withCards(p, cards) : p)), ...touch(s) };
+        }
+        return { pages: mapVisual(s.pages, scope.visualId, (v) => withCards(v, cards)), ...touch(s) };
+      }),
+    setSyncGroup: (visualId, group) =>
+      set((s) => {
+        const name = group?.trim() || undefined;
+        let pages = mapVisual(s.pages, visualId, (v) => {
+          const options = { ...v.options };
+          if (name) options.syncGroup = name;
+          else delete options.syncGroup;
+          return { ...v, options };
+        });
+        // Anggota baru mengikuti pilihan grup yang sudah ada.
+        const joined = findVisual(pages, visualId)?.visual;
+        if (joined && name) {
+          const other = syncMembers(pages, joined).find((m) => m.visual.id !== visualId);
+          if (other) pages = mapVisual(pages, visualId, (v) => ({ ...v, selection: structuredClone(other.visual.selection ?? null) }));
+        }
+        return { pages, ...touch(s) };
+      }),
+    syncSlicerToPage: (visualId, pageId, on) =>
+      set((s) => {
+        const found = findVisual(s.pages, visualId);
+        const target = s.pages.find((p) => p.id === pageId);
+        if (!found || found.visual.type !== 'slicer' || !target) return s;
+        const members = syncMembers(s.pages, found.visual);
+        const onTarget = members.filter((m) => m.page.id === pageId);
+        if (!on) {
+          // Slicer asal tidak dihapus lewat pengaturan sinkronisasi; hapus slicer itu langsung di kanvasnya.
+          const ids = new Set(onTarget.map((m) => m.visual.id).filter((id) => id !== visualId));
+          if (!ids.size) return s;
+          return { pages: s.pages.map((p) => (p.id === pageId ? { ...p, visuals: p.visuals.filter((v) => !ids.has(v.id)) } : p)), ...touch(s) };
+        }
+        if (onTarget.length) return s;
+        const group = found.visual.options.syncGroup?.trim() || newSyncGroup(s.pages, found.visual);
+        let pages = mapVisual(s.pages, visualId, (v) => ({ ...v, options: { ...v.options, syncGroup: group } }));
+        const src = findVisual(pages, visualId)!.visual;
+        const copy: VisualConfig = { ...structuredClone(src), id: newId('vis') };
+        // Posisi sama dengan slicer asal bila kosong; selain itu di bawah visual terbawah.
+        const l = src.layout;
+        const blocked = target.visuals.some((v) => v.layout.x < l.x + l.w && v.layout.x + v.layout.w > l.x && v.layout.y < l.y + l.h && v.layout.y + v.layout.h > l.y);
+        copy.layout = blocked ? placeNew(target, l.w, l.h) : { ...l };
+        pages = pages.map((p) => (p.id === pageId ? { ...p, visuals: [...p.visuals, copy] } : p));
+        return { pages, ...touch(s) };
+      }),
     setCrossFilter: (pageId, cf) => set((s) => ({ crossFilters: { ...s.crossFilters, [pageId]: cf } })),
     setDrill: (visualId, state) =>
       set((s) => {
@@ -409,9 +491,11 @@ export const useReportStore = create<ReportState>((set, get) => {
       const b = s.bookmarks.find((x) => x.id === id);
       if (!b) return null;
       const applied = applyBookmarkState(b, s, tables);
-      const selectionChanged = applied.pages !== s.pages && JSON.stringify(applied.pages) !== JSON.stringify(s.pages);
+      const selectionChanged =
+        (applied.pages !== s.pages && JSON.stringify(applied.pages) !== JSON.stringify(s.pages)) || JSON.stringify(applied.filters) !== JSON.stringify(s.filters);
       set((st) => ({
         pages: applied.pages,
+        filters: applied.filters,
         crossFilters: applied.crossFilters,
         drill: applied.drill,
         activePageId: applied.activePageId,
@@ -437,9 +521,13 @@ export const useReportStore = create<ReportState>((set, get) => {
     clearPageFilters: (pageId) =>
       set((s) => {
         const page = s.pages.find((p) => p.id === pageId);
-        const hasSelection = !!page?.visuals.some((v) => v.type === 'slicer' && v.selection);
+        const slicers = page?.visuals.filter((v) => v.type === 'slicer' && v.selection) ?? [];
+        const hasSelection = slicers.length > 0;
+        // Slicer yang disinkronkan ikut dikosongkan di halaman lain agar grup tetap seragam.
+        let pages = s.pages;
+        for (const v of slicers) pages = setSyncedSelection(pages, v.id, null);
         return {
-          pages: hasSelection ? s.pages.map((p) => (p.id === pageId ? { ...p, visuals: p.visuals.map((v) => (v.type === 'slicer' ? { ...v, selection: null } : v)) } : p)) : s.pages,
+          pages,
           crossFilters: { ...s.crossFilters, [pageId]: null },
           ...(hasSelection ? touch(s) : {}),
         };
@@ -458,6 +546,7 @@ export const useReportStore = create<ReportState>((set, get) => {
         theme: snapshot.theme,
         bookmarks: snapshot.bookmarks ?? [],
         geo: snapshot.geo ?? [],
+        filters: snapshot.filters ?? [],
         pageHistory: [],
         activePageId: snapshot.pages[0]?.id ?? '',
         selectedVisualId: null,
@@ -473,6 +562,7 @@ export const useReportStore = create<ReportState>((set, get) => {
         theme: s.theme,
         bookmarks: [],
         geo: [],
+        filters: [],
         pageHistory: [],
         activePageId: page.id,
         selectedVisualId: null,

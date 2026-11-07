@@ -222,12 +222,11 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(reason((r) => (r.report.bookmarks![0]!.name = 5 as never))).toMatch(/bookmarks\[0\]\.name/);
   });
 
-  it('laporan Sub-fase 2C-1 (v4) terbuka sebagai v5: isi identik, SQL dan angka setiap visual sama', async () => {
+  it('laporan Sub-fase 2C-1 (v4) terbuka sebagai format terbaru: isi identik, SQL dan angka setiap visual sama', async () => {
     const v4 = JSON.parse(FASE2C1) as ReportFile;
     expect(v4.version).toBe(4);
     const report = parseReportText(FASE2C1);
-    expect(report.version).toBe(5);
-    expect(LATEST_REPORT_VERSION).toBe(5);
+    expect(report.version).toBe(LATEST_REPORT_VERSION);
     expect(report.model).toEqual(v4.model);
     expect(report.report).toEqual({ ...v4.report, geo: [] });
     const tables = await loadReportIntoDb(db, report);

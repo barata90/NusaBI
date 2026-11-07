@@ -18,8 +18,14 @@
  *   `group`, `min`, `max`, `location`; opsi visual baru; dan aset GeoJSON (`report.geo`, isi
  *   opsional). Semua bagian baru opsional, sehingga migrasi v4 → v5 hanya menambah daftar GeoJSON
  *   kosong; aplikasi versi 4 menolak berkas v5 karena tidak mengenal jenis visual baru.
+ * - 6 (Sub-fase 2D-1): kartu panel Filter (`report.filters`, `page.filters`, `visual.filters`),
+ *   filter di bookmark (`bookmark.filters`), grup sinkronisasi slicer (`options.syncGroup`), kategori
+ *   "Lainnya" (`options.others`), serta penyembunyian tabel/kolom/measure dari panel field
+ *   (`table.hidden`, `table.hiddenColumns`, `measure.hidden`). Semua bagian baru opsional dan
+ *   ketiadaannya berarti perilaku lama, sehingga migrasi v5 → v6 tidak mengubah isi berkas;
+ *   aplikasi versi 5 menolak berkas v6 karena filternya tidak akan diterapkan.
  */
-export const LATEST_REPORT_VERSION = 5;
+export const LATEST_REPORT_VERSION = 6;
 
 type Obj = Record<string, unknown>;
 
@@ -69,6 +75,15 @@ function v4ToV5(report: Obj): void {
   if (isObj(report.report) && report.report.geo === undefined) report.report.geo = [];
 }
 
+/**
+ * v5 → v6: tidak ada perubahan struktur. Laporan lama tidak memiliki kartu filter, grup
+ * sinkronisasi, atau field tersembunyi; bookmark lama tanpa `filters` tidak mengubah filter saat
+ * diterapkan, sehingga tampilan dan angka tidak berubah.
+ */
+function v5ToV6(report: Obj): void {
+  void report;
+}
+
 /** Menaikkan objek laporan ke versi terbaru. Objek yang bukan laporan dikembalikan apa adanya. */
 export function migrateReport(raw: unknown): unknown {
   if (!isObj(raw)) return raw;
@@ -79,6 +94,7 @@ export function migrateReport(raw: unknown): unknown {
   if (version < 3) v2ToV3(out);
   if (version < 4) v3ToV4(out);
   if (version < 5) v4ToV5(out);
+  if (version < 6) v5ToV6(out);
   out.version = LATEST_REPORT_VERSION;
   return out;
 }

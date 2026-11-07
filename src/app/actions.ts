@@ -490,7 +490,7 @@ export function download(blob: Blob, fileName: string): void {
 
 export async function buildReportFile(name: string, embed: boolean, embedGeo = true): Promise<ReportFile> {
   const model = modelSnapshot();
-  const { pages, theme, bookmarks, geo } = useReportStore.getState();
+  const { pages, theme, bookmarks, geo, filters } = useReportStore.getState();
   const file: ReportFile = {
     format: REPORT_FORMAT,
     version: REPORT_VERSION,
@@ -499,7 +499,7 @@ export async function buildReportFile(name: string, embed: boolean, embedGeo = t
     name,
     // Status galat langkah dihitung ulang saat laporan dibuka, jadi tidak disimpan.
     model: structuredClone({ ...model, tables: model.tables.map(({ stepIssues: _issues, ...rest }) => rest) }),
-    report: { ...structuredClone({ pages, theme, bookmarks }), geo: geoForFile(geo, embedGeo) },
+    report: { ...structuredClone({ pages, theme, bookmarks }), geo: geoForFile(geo, embedGeo), ...(filters.length ? { filters: structuredClone(filters) } : {}) },
   };
   if (embed) {
     file.data = {};

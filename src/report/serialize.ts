@@ -3,7 +3,7 @@ import type { ModelSnapshot } from '../model/types';
 import { VISUALS } from '../visuals/registry';
 import { LATEST_REPORT_VERSION, migrateReport } from './migrate';
 import { isGeoCollection } from '../visuals/geo';
-import type { Bookmark, GeoAsset, Page, ThemeSettings, VisualType } from './types';
+import type { Bookmark, FilterCard, GeoAsset, Page, ThemeSettings, VisualType } from './types';
 
 /**
  * Format file laporan `.nusabi.json`. Berisi model (tabel + sumber + tipe kolom), relasi,
@@ -26,7 +26,7 @@ export interface ReportFile {
   savedAt: string;
   name: string;
   model: ModelSnapshot;
-  report: { pages: Page[]; theme: ThemeSettings; bookmarks?: Bookmark[]; geo?: GeoAsset[] };
+  report: { pages: Page[]; theme: ThemeSettings; bookmarks?: Bookmark[]; geo?: GeoAsset[]; filters?: FilterCard[] };
   data?: Record<string, EmbeddedTable>;
 }
 
@@ -179,11 +179,98 @@ function bookmarks(v: Json, path: string): void {
       num((d as Record<string, Json>).level, `${p}.drill.${id}.level`);
       arr((d as Record<string, Json>).path, `${p}.drill.${id}.path`);
     }
+    if (bb.filters !== undefined) {
+      obj(bb.filters, `${p}.filters`);
+      const bf = bb.filters as Record<string, Json>;
+      filterCards(bf.report, `${p}.filters.report`, 'report');
+      obj(bf.pages, `${p}.filters.pages`);
+      for (const [id, cards] of Object.entries(bf.pages as Record<string, Json>)) filterCards(cards, `${p}.filters.pages.${id}`, 'page');
+      obj(bf.visuals, `${p}.filters.visuals`);
+      for (const [id, cards] of Object.entries(bf.visuals as Record<string, Json>)) filterCards(cards, `${p}.filters.visuals.${id}`, 'visual');
+    }
   });
 }
 const SCALES = ['diverging', ...CF_COLORS];
 
+const FILTER_KINDS = ['basic', 'advanced', 'range', 'topN', 'relativeDate'];
+const FILTER_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'notContains', 'startsWith', 'notStartsWith', 'blank', 'notBlank'];
+const RELATIVE_UNITS = ['day', 'week', 'month', 'quarter', 'year'];
+const isScalar = (v: Json) => v === null || typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v));
+const scalarOrNull = (v: Json, path: string) => expect(v === undefined || v === null || typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v)), path, 'expected number, string, or null');
+const bool = (v: Json, path: string) => expect(v === undefined || typeof v === 'boolean', path, 'expected boolean');
+
+/** Kartu panel Filter (v6). Kolom yang tidak ada lagi dilaporkan saat dirender, bukan ditolak. */
+function filterCards(v: Json, path: string, level: 'report' | 'page' | 'visual'): void {
+  arr(v, path);
+  const ids = new Set<string>();
+  (v as Json[]).forEach((c, i) => {
+    const p = `${path}[${i}]`;
+    obj(c, p);
+    const cc = c as Record<string, Json>;
+    str(cc.id, `${p}.id`);
+    expect(!ids.has(cc.id as string), `${p}.id`, 'duplicate id');
+    ids.add(cc.id as string);
+    obj(cc.field, `${p}.field`);
+    const field = cc.field as Record<string, Json>;
+    str(field.tableId, `${p}.field.tableId`);
+    str(field.column, `${p}.field.column`);
+    if (field.datePart !== undefined) oneOf(field.datePart, ['year', 'quarter', 'month', 'day'], `${p}.field.datePart`);
+    bool(cc.locked, `${p}.locked`);
+    bool(cc.hidden, `${p}.hidden`);
+    obj(cc.filter, `${p}.filter`);
+    const f = cc.filter as Record<string, Json>;
+    const fp = `${p}.filter`;
+    oneOf(f.kind, FILTER_KINDS, `${fp}.kind`);
+    switch (f.kind) {
+      case 'basic':
+        oneOf(f.mode, ['include', 'exclude'], `${fp}.mode`);
+        arr(f.values, `${fp}.values`);
+        (f.values as Json[]).forEach((x, j) => expect(isScalar(x), `${fp}.values[${j}]`, 'expected scalar'));
+        break;
+      case 'advanced':
+        oneOf(f.join, ['and', 'or'], `${fp}.join`);
+        arr(f.conditions, `${fp}.conditions`);
+        (f.conditions as Json[]).forEach((x, j) => {
+          obj(x, `${fp}.conditions[${j}]`);
+          oneOf((x as Record<string, Json>).op, FILTER_OPS, `${fp}.conditions[${j}].op`);
+          scalarOrNull((x as Record<string, Json>).value, `${fp}.conditions[${j}].value`);
+        });
+        break;
+      case 'range':
+        scalarOrNull(f.min, `${fp}.min`);
+        scalarOrNull(f.max, `${fp}.max`);
+        bool(f.minExclusive, `${fp}.minExclusive`);
+        bool(f.maxExclusive, `${fp}.maxExclusive`);
+        break;
+      case 'topN':
+        expect(level === 'visual', `${fp}.kind`, 'Top N is only allowed on visual-level filters');
+        oneOf(f.direction, ['top', 'bottom'], `${fp}.direction`);
+        num(f.n, `${fp}.n`);
+        if (f.by !== null) fieldRef(f.by, `${fp}.by`);
+        break;
+      case 'relativeDate':
+        oneOf(f.period, ['last', 'this', 'previous'], `${fp}.period`);
+        num(f.n, `${fp}.n`);
+        oneOf(f.unit, RELATIVE_UNITS, `${fp}.unit`);
+        bool(f.includeToday, `${fp}.includeToday`);
+        if (f.anchor !== undefined && f.anchor !== null) expect(typeof f.anchor === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f.anchor), `${fp}.anchor`, 'expected YYYY-MM-DD');
+        break;
+    }
+  });
+}
+
 /** Opsi visual Sub-fase 2C-2 (v5). Rujukan GeoJSON yang hilang dilaporkan saat dirender. */
+function visualOptions2d1(o: Record<string, Json>, path: string): void {
+  if (o.syncGroup !== undefined) str(o.syncGroup, `${path}.syncGroup`);
+  if (o.others !== undefined) {
+    obj(o.others, `${path}.others`);
+    const x = o.others as Record<string, Json>;
+    oneOf(x.mode, ['off', 'topN', 'percent'], `${path}.others.mode`);
+    if (x.n !== undefined) num(x.n, `${path}.others.n`);
+    if (x.percent !== undefined) num(x.percent, `${path}.others.percent`);
+  }
+}
+
 function visualOptions2c2(o: Record<string, Json>, path: string): void {
   for (const k of ['showTotal', 'subtotals']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
   if (o.funnelPercent !== undefined) oneOf(o.funnelPercent, ['first', 'previous'], `${path}.funnelPercent`);
@@ -275,6 +362,11 @@ export function validateReport(raw: Json): ReportFile {
       str((tt.dateTable as Record<string, Json>).column, `${p}.dateTable.column`);
     }
     checkColumns(tt.columns, `${p}.columns`);
+    if (tt.hidden !== undefined) expect(typeof tt.hidden === 'boolean', `${p}.hidden`, 'expected boolean');
+    if (tt.hiddenColumns !== undefined) {
+      arr(tt.hiddenColumns, `${p}.hiddenColumns`);
+      (tt.hiddenColumns as Json[]).forEach((x, j) => str(x, `${p}.hiddenColumns[${j}]`));
+    }
     if (tt.rawColumns !== undefined) checkColumns(tt.rawColumns, `${p}.rawColumns`);
     if (tt.steps !== undefined) {
       arr(tt.steps, `${p}.steps`);
@@ -305,6 +397,7 @@ export function validateReport(raw: Json): ReportFile {
     const mm = m as Record<string, Json>;
     for (const k of ['id', 'name', 'tableId', 'expression']) str(mm[k], `${p}.${k}`);
     obj(mm.format, `${p}.format`);
+    if (mm.hidden !== undefined) expect(typeof mm.hidden === 'boolean', `${p}.hidden`, 'expected boolean');
   });
   obj(r.report, '$.report');
   const report = r.report as Record<string, Json>;
@@ -316,6 +409,7 @@ export function validateReport(raw: Json): ReportFile {
     str(pp.id, `${p}.id`);
     str(pp.name, `${p}.name`);
     arr(pp.visuals, `${p}.visuals`);
+    if (pp.filters !== undefined) filterCards(pp.filters, `${p}.filters`, 'page');
     (pp.visuals as Json[]).forEach((v, j) => {
       const vp = `${p}.visuals[${j}]`;
       obj(v, vp);
@@ -330,6 +424,8 @@ export function validateReport(raw: Json): ReportFile {
       const options = vv.options as Record<string, Json>;
       if (options.button !== undefined) buttonOptions(options.button, `${vp}.options.button`);
       visualOptions2c2(options, `${vp}.options`);
+      visualOptions2d1(options, `${vp}.options`);
+      if (vv.filters !== undefined) filterCards(vv.filters, `${vp}.filters`, 'visual');
       if (vv.conditionalFormats !== undefined) conditionalFormats(vv.conditionalFormats, `${vp}.conditionalFormats`);
       (vv as { type: VisualType }).type = vv.type as VisualType;
     });
@@ -337,6 +433,7 @@ export function validateReport(raw: Json): ReportFile {
   obj(report.theme, '$.report.theme');
   if (report.bookmarks !== undefined) bookmarks(report.bookmarks, '$.report.bookmarks');
   if (report.geo !== undefined) geoAssets(report.geo, '$.report.geo');
+  if (report.filters !== undefined) filterCards(report.filters, '$.report.filters', 'report');
   if (r.data !== undefined) {
     obj(r.data, '$.data');
     for (const [id, d] of Object.entries(r.data as Record<string, Json>)) {
