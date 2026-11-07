@@ -23,6 +23,13 @@
  * choropleth, waterfall dengan subtotal per pulau, treemap bertingkat, dan heatmap. GeoJSON
  * contoh (wilayah-sederhana.geojson) digambar tangan sebagai bentuk kasar yang sangat
  * disederhanakan; bukan data peta atau batas wilayah resmi.
+ *
+ * Sub-fase 2D-1: format laporan versi 6. Halaman "Filter & Interaksi" memakai filter tingkat
+ * halaman (tahun berjalan dengan tanggal acuan 31 Des 2024, serta filter tersembunyi dan terkunci
+ * yang membuang kode produk P099), filter Top N tingkat visual, slicer kategori yang disinkronkan
+ * dengan slicer di halaman Ringkasan, pai dan treemap dengan kategori "Lainnya", serta bookmark
+ * "Top 3 produk" yang menyimpan filter. Kolom kunci Penjualan dan measure bantu gauge
+ * disembunyikan dari panel field; kartu filter Pulau tingkat laporan disediakan tanpa pilihan.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -311,6 +318,7 @@ const allSlicers = {
   s_jumlah: { field: { tableId: 'penjualan', column: 'jumlah' }, label: 'jumlah' },
   s_ti_tahun: { field: { tableId: 'kalender', column: 'tahun' }, label: 'tahun' },
   s_fmt_pulau: { field: { tableId: 'toko', column: 'pulau' }, label: 'pulau' },
+  s_flt_kat: { field: { tableId: 'produk', column: 'kategori' }, label: 'kategori' },
 };
 /** Bookmark: semua slicer tercatat; yang tidak disebut tanpa pilihan. */
 const bookmark = (id, name, pageId, selections = {}, extra = {}) => ({
@@ -323,15 +331,25 @@ const bookmark = (id, name, pageId, selections = {}, extra = {}) => ({
   ...extra,
 });
 
+/** Sub-fase 2D-1: kolom yang disembunyikan dari panel field laporan. */
+const hideColumns = (meta, columns) => ({ ...meta, hiddenColumns: columns });
+const reportPulau = { id: 'rf_pulau', field: { tableId: 'toko', column: 'pulau' }, filter: { kind: 'basic', mode: 'include', values: [] } };
+/** Filter halaman "Filter & Interaksi": tahun berjalan per 31 Des 2024 dan pembersihan kode P099 (tersembunyi, terkunci). */
+const filterPageCards = [
+  { id: 'pf_tahun', field: { tableId: 'kalender', column: 'tanggal' }, filter: { kind: 'relativeDate', period: 'this', n: 1, unit: 'year', anchor: '2024-12-31' } },
+  { id: 'pf_p099', field: { tableId: 'penjualan', column: 'id_produk' }, filter: { kind: 'advanced', join: 'and', conditions: [{ op: 'neq', value: 'P099' }] }, locked: true, hidden: true },
+];
+const topProduk = (id, n) => ({ id, field: { tableId: 'produk', column: 'nama_produk' }, filter: { kind: 'topN', direction: 'top', n, by: { kind: 'measure', measureId: 'm_total' } } });
+
 const report = {
   format: 'nusabi-report',
-  version: 5,
+  version: 6,
   app: 'NusaBI 0.1.0',
-  savedAt: '2026-11-05T00:00:00.000Z',
+  savedAt: '2026-11-07T00:00:00.000Z',
   name: 'Contoh Penjualan NusaMart',
   model: {
     tables: [
-      tableMeta('penjualan', 'Penjualan', 'penjualan.csv', [
+      hideColumns(tableMeta('penjualan', 'Penjualan', 'penjualan.csv', [
         ['id_transaksi', 'VARCHAR', 'text'],
         ['tanggal', 'DATE', 'date'],
         ['id_produk', 'VARCHAR', 'text'],
@@ -341,7 +359,7 @@ const report = {
         ['diskon', 'DOUBLE', 'decimal'],
         ['nilai_penjualan', 'BIGINT', 'integer'],
         ['metode_bayar', 'VARCHAR', 'text'],
-      ]),
+      ]), ['id_transaksi', 'id_produk', 'id_toko']),
       transformed(
         tableMeta('target', 'Target', 'target_bulanan.csv', [
           ['id_toko', 'VARCHAR', 'text'],
@@ -503,7 +521,7 @@ const report = {
       measure('m_bulan_terpilih', 'Bulan Terpilih', 'kalender', 'SELECTEDVALUE(Kalender[nama_bulan], "Beberapa bulan")', { kind: 'text' }),
       // Sub-fase 2C-2: selisih terhadap target (waterfall) dan batas atas gauge.
       measure('m_selisih', 'Selisih Target', 'penjualan', '[Total Penjualan] - [Target]', rupiah, 'Positif bila penjualan melampaui target.'),
-      measure('m_target_atas', 'Batas Atas Target', 'target', '[Target] * 1.25', rupiah, 'Maksimum gauge: 125% target.'),
+      { ...measure('m_target_atas', 'Batas Atas Target', 'target', '[Target] * 1.25', rupiah, 'Maksimum gauge: 125% target.'), hidden: true },
     ],
   },
   report: {
@@ -521,7 +539,7 @@ const report = {
           v('col_tren', 'column', 0, 4, 14, 10, { axis: dateHierarchy('kalender', 'tanggal'), values: [mea('m_total')] }, { stacking: 'clustered', showLegend: true, sort: 'axisAsc', maxCategories: 50 }),
           v('pie_pulau', 'pie', 14, 4, 10, 10, { category: [col('toko', 'pulau'), col('toko', 'kota')], values: [mea('m_total')] }, { donut: true, showLegend: true, sort: 'valueDesc', maxCategories: 8 }),
           v('bar_kat', 'bar', 0, 14, 10, 10, { axis: [col('produk', 'kategori'), col('produk', 'subkategori')], values: [mea('m_total')], tooltips: [mea('m_porsi'), mea('m_unit')] }, { stacking: 'clustered', showLegend: true, sort: 'valueDesc', maxCategories: 50, dataLabels: true }),
-          v('s_kat', 'slicer', 10, 14, 4, 10, { field: [col('produk', 'kategori')] }, { slicerMode: 'list' }),
+          v('s_kat', 'slicer', 10, 14, 4, 10, { field: [col('produk', 'kategori')] }, { slicerMode: 'list', syncGroup: 'Kategori' }),
           v('line_target', 'line', 14, 14, 10, 10, { axis: [col('kalender', 'tanggal', { datePart: 'month' })], values: [mea('m_total'), mea('m_target')] }, { showLegend: true, sort: 'axisAsc', maxCategories: 500 }),
         ],
       },
@@ -694,6 +712,24 @@ const report = {
           ),
         ],
       },
+      {
+        id: 'pg_filter',
+        name: 'Filter & Interaksi',
+        filters: filterPageCards,
+        visuals: [
+          v('b_flt_top3', 'button', 0, 0, 4, 3, {}, button('Top 3 produk', 'bookmark', 'outline', { kind: 'bookmark', bookmarkId: 'bm_flt_top3' })),
+          v('s_flt_kat', 'slicer', 0, 3, 4, 10, { field: [col('produk', 'kategori')] }, { slicerMode: 'list', syncGroup: 'Kategori' }),
+          v('c_flt_total', 'card', 4, 0, 5, 4, { values: [mea('m_total')] }),
+          v('c_flt_trx', 'card', 9, 0, 5, 4, { values: [mea('m_trx')] }),
+          v('pie_flt_sub', 'pie', 4, 4, 10, 9, { category: [col('produk', 'subkategori')], values: [mea('m_total')] }, { donut: true, showLegend: true, sort: 'valueDesc', others: { mode: 'topN', n: 5 } }),
+          v('tb_flt_top', 'table', 14, 0, 10, 13, { columns: [col('produk', 'nama_produk')], values: [mea('m_total')] }, { totals: true }, { title: 'Produk teratas', filters: [topProduk('tf_top', 5)] }),
+          v('tm_flt_produk', 'treemap', 0, 13, 24, 10, { category: [col('produk', 'nama_produk')], values: [mea('m_total')] }, { maxCategories: 100, dataLabels: true, others: { mode: 'percent', percent: 4 } }),
+        ],
+      },
+    ],
+    filters: [
+      // Kartu siap pakai tanpa pilihan: tidak mengubah angka halaman mana pun sampai pulau dipilih.
+      { id: 'rf_pulau', field: { tableId: 'toko', column: 'pulau' }, filter: { kind: 'basic', mode: 'include', values: [] } },
     ],
     geo: [
       {
@@ -707,9 +743,18 @@ const report = {
       },
     ],
     bookmarks: [
-      bookmark('bm_elek_2024', 'Elektronik 2024', 'pg_ringkasan', { s_tahun: { kind: 'in', values: [2024] }, s_kat: { kind: 'in', values: ['Elektronik'] } }),
+      bookmark('bm_elek_2024', 'Elektronik 2024', 'pg_ringkasan', {
+        s_tahun: { kind: 'in', values: [2024] },
+        s_kat: { kind: 'in', values: ['Elektronik'] },
+        // Slicer kategori di halaman Filter & Interaksi disinkronkan dengan s_kat.
+        s_flt_kat: { kind: 'in', values: ['Elektronik'] },
+      }),
       bookmark('bm_kuartal_2024', 'Tren kuartal 2024', 'pg_ringkasan', {}, { drill: { col_tren: { level: 1, path: [{ value: 2024 }] } } }),
       bookmark('bm_format', 'Format tanpa filter', 'pg_format'),
+      // Sub-fase 2D-1: bookmark yang menyimpan filter panel Filter (Top 3 menggantikan Top 5).
+      bookmark('bm_flt_top3', 'Top 3 produk', 'pg_filter', {}, {
+        filters: { report: [reportPulau], pages: { pg_filter: filterPageCards }, visuals: { tb_flt_top: [topProduk('tf_top', 3)] } },
+      }),
     ],
   },
 };

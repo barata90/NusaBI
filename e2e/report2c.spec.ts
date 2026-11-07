@@ -109,7 +109,7 @@ test('bookmark dan tombol navigasi: simpan keadaan, terapkan, elemen hilang dila
   await page.locator('[data-visual-id="s_kat"]').getByRole('option', { name: 'Elektronik' }).locator('input').check();
   await expect(card).toContainText('Rp 4,4 M');
   await page.getByTestId('bookmark-add').click();
-  await pane.getByRole('button', { name: /Opsi bookmark Bookmark 4/ }).click();
+  await pane.getByRole('button', { name: /Opsi bookmark Bookmark 5/ }).click();
   await page.getByRole('menuitem', { name: 'Ganti nama' }).click();
   await pane.getByLabel('Nama bookmark').fill('Hanya Elektronik');
   await pane.getByLabel('Nama bookmark').press('Enter');
@@ -124,9 +124,12 @@ test('bookmark dan tombol navigasi: simpan keadaan, terapkan, elemen hilang dila
   await page.getByTestId('btn-action').selectOption('bookmark');
   await page.getByTestId('btn-bookmark').selectOption({ label: 'Hanya Elektronik' });
   const button = page.getByRole('button', { name: 'Lihat Elektronik', exact: true });
-  await expect(button).toHaveAttribute('title', 'Terapkan bookmark Hanya Elektronik');
+  // Mode edit (bawaan): Enter hanya memilih tombol; Ctrl+Enter menjalankan aksinya.
+  await expect(button).toHaveAttribute('title', /^Terapkan bookmark Hanya Elektronik · Mode edit: Ctrl\/Cmd\+klik/);
   await button.focus();
   await page.keyboard.press('Enter');
+  await expect(page.getByRole('tab', { name: 'Produk' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Control+Enter');
   await expect(page.getByRole('tab', { name: 'Ringkasan' })).toHaveAttribute('aria-selected', 'true');
   await expect(card).toContainText('Rp 4,4 M');
   // Kembali ke halaman sebelumnya.
@@ -141,7 +144,7 @@ test('bookmark dan tombol navigasi: simpan keadaan, terapkan, elemen hilang dila
   await expect(page.getByTestId('toggle-bookmarks')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('bookmarks-pane').getByTestId('bookmark-Hanya Elektronik')).toBeVisible();
   await page.getByRole('tab', { name: 'Produk' }).click();
-  await page.getByRole('button', { name: 'Lihat Elektronik', exact: true }).click();
+  await page.getByRole('button', { name: 'Lihat Elektronik', exact: true }).click({ modifiers: ['Control'] });
   await expect(page.locator('[data-visual-id="c_total"]')).toContainText('Rp 4,4 M');
 
   // Hapus slicer yang dirujuk bookmark: bookmark ditandai dan diterapkan sebagian tanpa merusak laporan.
@@ -159,6 +162,8 @@ test('bookmark dan tombol navigasi: simpan keadaan, terapkan, elemen hilang dila
 
 test('tombol dan bookmark contoh: Elektronik 2024, drill kuartal, hapus filter, kembali', async ({ page }) => {
   await openSample(page);
+  // Mode baca: klik tombol langsung menjalankan aksinya.
+  await page.getByTestId('mode-read').click();
   await page.getByRole('tab', { name: 'Format & Navigasi' }).click();
   await expect(page.locator('[data-visual-id="tb_fmt_toko"] [data-cf-icons="check"]').first()).toBeVisible();
   await page.getByRole('button', { name: 'Elektronik 2024', exact: true }).click();

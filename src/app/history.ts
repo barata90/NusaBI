@@ -107,6 +107,16 @@ function sameTableSet(a: UndoState, b: UndoState): boolean {
   return ka.length === kb.length && ka.every((k) => k in b.tables);
 }
 
+/**
+ * Kunci perubahan kartu filter: menambah/menghapus kartu dan mengubah isi kartu tertentu adalah
+ * langkah yang berbeda, sehingga memilih nilai sesaat setelah menambah kartu tidak digabung.
+ */
+function filterKey(a: FilterCard[] | undefined, b: FilterCard[] | undefined): string {
+  const ids = (x: FilterCard[] | undefined) => (x ?? []).map((c) => c.id).join(',');
+  if (ids(a) !== ids(b)) return `cards=${ids(b)}`;
+  return (b ?? []).filter((c, i) => json(c) !== json(a?.[i])).map((c) => c.id).join(',');
+}
+
 /** Jenis dan kunci perubahan antara dua cuplikan; null bila bagian yang dicatat tidak berubah. */
 export function describeChange(a: UndoState, b: UndoState): { kind: ChangeKind; key: string } | null {
   // Model lebih dulu: perubahan model sering disertai penyesuaian visual (mis. field measure yang dihapus).
@@ -135,7 +145,7 @@ export function describeChange(a: UndoState, b: UndoState): { kind: ChangeKind; 
       const pa = a.pages[i]!;
       if (pa === pb) return;
       if (pa.name !== pb.name) changed.push({ kind: 'page', id: `${pb.id}.name` });
-      if (json(pa.filters) !== json(pb.filters)) changed.push({ kind: 'filter', id: pb.id });
+      if (json(pa.filters) !== json(pb.filters)) changed.push({ kind: 'filter', id: `${pb.id}:${filterKey(pa.filters, pb.filters)}` });
       const ids = (p: Page) => p.visuals.map((v) => v.id).join('|');
       if (ids(pa) !== ids(pb)) {
         changed.push({ kind: 'visual', id: pb.id });
@@ -149,7 +159,7 @@ export function describeChange(a: UndoState, b: UndoState): { kind: ChangeKind; 
         const props = [...new Set([...Object.keys(ca), ...Object.keys(cb)])].filter((k) => json(ca[k]) !== json(cb[k])).sort();
         if (!props.length) return;
         if (props.length === 1 && props[0] === 'layout') changed.push({ kind: 'layout', id: pb.id });
-        else if (props.length === 1 && props[0] === 'filters') changed.push({ kind: 'filter', id: vb.id });
+        else if (props.length === 1 && props[0] === 'filters') changed.push({ kind: 'filter', id: `${vb.id}:${filterKey(va.filters, vb.filters)}` });
         // Kunci memuat properti yang berubah: mengetik judul digabung, menambah field sesudahnya tidak.
         else changed.push({ kind: 'visual', id: `${vb.id}.${props.join('+')}` });
       });
@@ -160,7 +170,7 @@ export function describeChange(a: UndoState, b: UndoState): { kind: ChangeKind; 
       return { kind, key: `${kind}:${[...new Set(changed.map((c) => c.id))].sort().join(',')}` };
     }
   }
-  if (a.filters !== b.filters && json(a.filters) !== json(b.filters)) return { kind: 'filter', key: 'filter:report' };
+  if (a.filters !== b.filters && json(a.filters) !== json(b.filters)) return { kind: 'filter', key: `filter:report:${filterKey(a.filters, b.filters)}` };
   if (a.bookmarks !== b.bookmarks && json(a.bookmarks) !== json(b.bookmarks)) return { kind: 'bookmark', key: 'bookmark' };
   return null;
 }
