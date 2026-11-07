@@ -14,6 +14,8 @@ const FASE1 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fa
 const FASE2A = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2a.nusabi.json'), 'utf8');
 /** Laporan contoh Sub-fase 2B (format v3), disimpan apa adanya sebelum format v4. */
 const FASE2B = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2b.nusabi.json'), 'utf8');
+/** Laporan contoh Sub-fase 2C-1 (format v4), disimpan apa adanya sebelum format v5. */
+const FASE2C1 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2c1.nusabi.json'), 'utf8');
 
 let db: TestDb;
 beforeAll(async () => {
@@ -117,7 +119,7 @@ describe('migrasi berkas .nusabi.json', () => {
     const report = parseReportText(FASE2A);
     expect(report.version).toBe(LATEST_REPORT_VERSION);
     expect(report.model).toEqual(v2.model);
-    expect(report.report).toEqual({ ...v2.report, bookmarks: [] });
+    expect(report.report).toEqual({ ...v2.report, bookmarks: [], geo: [] });
     expect(report.model.tables.some((t) => t.dateTable)).toBe(false);
     const tables = await loadReportIntoDb(db, report);
     expect(tables.flatMap((t) => t.stepIssues ?? [])).toEqual([]);
@@ -154,13 +156,13 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(() => parseReportText(JSON.stringify({ ...v3, version: LATEST_REPORT_VERSION + 1 }))).toThrow();
   });
 
-  it('laporan Sub-fase 2B (v3) terbuka sebagai v4: model dan halaman identik, angka sama dengan agregasi langsung', async () => {
+  it('laporan Sub-fase 2B (v3) terbuka sebagai format terbaru: model dan halaman identik, angka sama dengan agregasi langsung', async () => {
     const v3 = JSON.parse(FASE2B) as ReportFile;
     expect(v3.version).toBe(3);
     const report = parseReportText(FASE2B);
-    expect(report.version).toBe(4);
+    expect(report.version).toBe(LATEST_REPORT_VERSION);
     expect(report.model).toEqual(v3.model);
-    expect(report.report).toEqual({ ...v3.report, bookmarks: [] });
+    expect(report.report).toEqual({ ...v3.report, bookmarks: [], geo: [] });
     // Tanpa format kondisional, visual tidak membawa query tambahan.
     const tables = await loadReportIntoDb(db, report);
     expect(tables.flatMap((t) => t.stepIssues ?? [])).toEqual([]);
@@ -218,6 +220,83 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(reason((r) => (r.report.pages[0]!.visuals.find((v) => v.id === 'c_total')!.conditionalFormats![1]!.gradient!.colors = ['blue']))).toMatch(/gradient\.colors/);
     expect(reason((r) => (r.report.pages[0]!.visuals.find((v) => v.id === 'btn')!.options.button!.action = { kind: 'page' } as never))).toMatch(/action\.pageId/);
     expect(reason((r) => (r.report.bookmarks![0]!.name = 5 as never))).toMatch(/bookmarks\[0\]\.name/);
+  });
+
+  it('laporan Sub-fase 2C-1 (v4) terbuka sebagai v5: isi identik, SQL dan angka setiap visual sama', async () => {
+    const v4 = JSON.parse(FASE2C1) as ReportFile;
+    expect(v4.version).toBe(4);
+    const report = parseReportText(FASE2C1);
+    expect(report.version).toBe(5);
+    expect(LATEST_REPORT_VERSION).toBe(5);
+    expect(report.model).toEqual(v4.model);
+    expect(report.report).toEqual({ ...v4.report, geo: [] });
+    const tables = await loadReportIntoDb(db, report);
+    expect(tables.flatMap((t) => t.stepIssues ?? [])).toEqual([]);
+    // Pembanding: berkas v4 yang sama tanpa migrasi (struktur v4 tetap sah sebagai v5).
+    const builderNew = new VisualQueryBuilder({ ...report.model, tables });
+    const builderOld = new VisualQueryBuilder({ ...v4.model, tables });
+    let compared = 0;
+    report.report.pages.forEach((page, pi) => {
+      page.visuals.forEach((visual, vi) => {
+        if (visual.type === 'button') return;
+        const oldPage = v4.report.pages[pi]!;
+        const a = builderNew.build(visual, filtersForVisual(page, visual, null, undefined), undefined);
+        const b = builderOld.build(oldPage.visuals[vi]!, filtersForVisual(oldPage, oldPage.visuals[vi]!, null, undefined), undefined);
+        expect(Object.keys(a.plans), visual.id).toEqual(Object.keys(b.plans));
+        for (const [name, plan] of Object.entries(a.plans)) {
+          expect(plan.sql, `${visual.id}.${name}`).toBe(b.plans[name]!.sql);
+          expect(db.run(plan.sql).rows).toEqual(db.run(b.plans[name]!.sql).rows);
+          compared++;
+        }
+      });
+    });
+    expect(compared).toBeGreaterThan(60);
+    const card = report.report.pages[0]!.visuals.find((v) => v.id === 'c_total')!;
+    expect(db.run(builderNew.build(card, [], undefined).plans.main!.sql).rows[0]![0]).toBe(db.run('SELECT SUM(nilai_penjualan) FROM tbl_penjualan').rows[0]![0]);
+  });
+
+  it('bagian baru v5 divalidasi: visual baru, opsi, dan GeoJSON', () => {
+    const v5 = parseReportText(FASE2C1);
+    const page = v5.report.pages[0]!;
+    const square = [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]];
+    v5.report.geo = [
+      {
+        id: 'geo1',
+        name: 'Wilayah',
+        fileName: 'wilayah.geojson',
+        bytes: 100,
+        featureCount: 1,
+        properties: ['nama'],
+        data: { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { nama: 'Jawa' }, geometry: { type: 'Polygon', coordinates: square } }] },
+      },
+      // Tanpa isi: GeoJSON melebihi batas simpan, diimpor ulang saat dibuka.
+      { id: 'geo2', name: 'Besar', fileName: 'besar.geojson', bytes: 9_000_000, featureCount: 300, properties: ['kode'] },
+    ];
+    page.visuals.push(
+      { id: 'peta', type: 'map', layout: { x: 0, y: 40, w: 8, h: 8 }, fields: { location: [{ kind: 'column', tableId: 'toko', column: 'pulau' }] }, options: { colorScale: 'diverging', map: { geoId: 'geo1', property: 'nama' } } },
+      { id: 'wf', type: 'waterfall', layout: { x: 8, y: 40, w: 8, h: 8 }, fields: {}, options: { showTotal: false, subtotals: true } },
+      { id: 'gg', type: 'gauge', layout: { x: 16, y: 40, w: 8, h: 8 }, fields: {}, options: { gaugeMin: 0, gaugeMax: 10 } },
+      { id: 'fn', type: 'funnel', layout: { x: 0, y: 48, w: 8, h: 8 }, fields: {}, options: { funnelPercent: 'previous' } },
+    );
+    expect(() => parseReportText(JSON.stringify(v5))).not.toThrow();
+    const reason = (mutate: (r: ReportFile) => void) => {
+      const copy = structuredClone(v5);
+      mutate(copy);
+      try {
+        parseReportText(JSON.stringify(copy));
+      } catch (e) {
+        return String((e as Error).message);
+      }
+      return '';
+    };
+    const vis = (r: ReportFile, id: string) => r.report.pages[0]!.visuals.find((v) => v.id === id)!;
+    expect(reason((r) => (vis(r, 'peta').options.colorScale = 'pink' as 'blue'))).toMatch(/options\.colorScale/);
+    expect(reason((r) => (vis(r, 'peta').options.map = { property: 'nama' } as never))).toMatch(/options\.map\.geoId/);
+    expect(reason((r) => (vis(r, 'gg').options.gaugeMax = 'sepuluh' as never))).toMatch(/options\.gaugeMax/);
+    expect(reason((r) => (vis(r, 'fn').options.funnelPercent = 'last' as never))).toMatch(/options\.funnelPercent/);
+    expect(reason((r) => (r.report.geo![0]!.data = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [0, 0] } }] } as never))).toMatch(/geo\[0\]\.data/);
+    expect(reason((r) => (r.report.geo![1]!.id = 'geo1'))).toMatch(/geo\[1\]\.id/);
+    expect(reason((r) => (r.report.geo![1]!.bytes = 'besar' as never))).toMatch(/geo\[1\]\.bytes/);
   });
 
   it('berkas tanpa versi atau bukan laporan tetap ditolak oleh validasi', () => {

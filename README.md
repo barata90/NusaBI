@@ -22,6 +22,8 @@ Untuk mencoba transformasi data: buka laporan contoh, pilih **Data** → tabel *
 
 Untuk mencoba format kondisional dan navigasi: buka laporan contoh, pilih halaman **Format & Navigasi**. Klik tombol **Elektronik 2024** atau **Tren kuartal 2024** (menerapkan bookmark), lalu tombol panah untuk kembali. Pilih tabel atau matriks, lalu di panel **Visualisasi** → **Format kondisional** tambah atau ubah aturan; kanvas langsung mengikuti. Buka panel **Bookmark** di bilah bawah untuk menyimpan keadaan halaman, slicer, cross-filter, dan drill.
 
+Untuk mencoba visual lanjutan: buka laporan contoh, pilih halaman **Visual Lanjutan**. Klik tahap funnel untuk memfilter visual lain, aktifkan **Mode telusur** pada treemap lalu klik sebuah kategori, dan pakai tombol tabel di sudut visual untuk melihat angka di balik waterfall, peta, atau heatmap. Untuk membuat peta sendiri: tambah visual **Peta choropleth**, isi sumur **Lokasi** dan **Nilai**, lalu di panel **Format** klik **Impor GeoJSON…** dan pilih `samples/wilayah-sederhana.geojson` (atau seret berkas `.geojson` ke jendela). Lokasi yang tidak cocok dan wilayah tanpa data dilaporkan di bawah peta.
+
 Untuk mencoba *time intelligence*: buka laporan contoh, pilih halaman **Time Intelligence**, lalu ubah slicer tahun. Di **Data** → **Tabel tanggal**, buat tabel tanggal baru dari `Penjualan[tanggal]` (relasi dibuat otomatis), atau buka tabel **Kalender** → **Tabel tanggal…** untuk melihat hasil pemeriksaan penanda tabel tanggal. Di **Model** → **Galeri**, pilih pola (YTD, MTD, periode sebelumnya, pertumbuhan YoY/MoM, rata-rata bergerak, kontribusi terhadap total), measure dasar, dan kolom tanggal; measure yang dibuat langsung terbuka di editor.
 
 Perintah lain:
@@ -138,13 +140,28 @@ Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berba
 
 **Mutu**: test e2e yang mengklik grafik kini menunggu sinyal selesai render (`data-chart-ready`), sehingga stabil saat mesin sibuk.
 
+### Sub-fase 2C-2: visual lanjutan (selesai)
+
+**Visual baru** (semuanya punya sumur field di panel, cross-filter, tooltip berformat lokal, tampilan tabel alternatif, tema terang/gelap, palet aman buta warna, dan ekspor PNG/PDF)
+- **Waterfall**: kenaikan dan penurunan dari total berjalan, batang total dari engine, subtotal per grup (opsional), garis penghubung, label bertanda +/− dan pola garis untuk penurunan. Selisih karena measure tidak aditif dilaporkan; kategori di luar batas digabung menjadi "Lainnya".
+- **Funnel**: batang terpusat yang lebarnya tepat sebanding dengan nilai, persentase terhadap tahap pertama atau tahap sebelumnya.
+- **Gauge**: nilai, minimum, maksimum, dan target dari measure atau angka tetap (otomatis seperti Power BI), capaian target, catatan bila nilai di luar rentang.
+- **Treemap**: hierarki dengan drill dan tampilan bertingkat ("level berikutnya"); nilai nol, negatif, dan kosong dilaporkan.
+- **Heatmap**: matriks baris × kolom dengan skala gradasi (berurutan atau divergen), drill pada baris, sel tanpa nilai berpola garis, legenda skala.
+- **Peta choropleth**: GeoJSON diimpor pengguna, properti fitur dipilih otomatis atau manual dengan jumlah kecocokan, pencocokan nama/kode tidak peka huruf besar/kecil, laporan lokasi data yang tidak cocok, wilayah tanpa data, dan lokasi ganda. GeoJSON dapat disimpan di laporan (batas 5 MB, dengan peringatan) atau diimpor ulang saat laporan dibuka.
+- Drill tersedia pada waterfall, funnel, treemap, dan heatmap.
+
+**Perbaikan**: label kartu dan KPI yang panjang (mis. "Penjualan YTD Tahun Lalu") dibungkus dua baris dan memiliki tooltip teks penuh; nilai teks pada kartu tidak lagi terpotong.
+
+**Penyimpanan**: format laporan versi 5; laporan versi 1–4 tetap dapat dibuka dengan tampilan dan angka yang sama.
+
 ### Belum dikerjakan
 
 - **Fase 1, dibatasi atau ditunda**: *undo/redo*; filter tingkat visual/halaman di panel Filter (filter saat ini lewat slicer, *cross-filter*, dan *drill*); slicer yang disinkronkan antar halaman; relasi dua arah, *many-to-many*, dan USERELATIONSHIP; kategori "Lainnya" pada pai; penyembunyian kolom lewat UI; Excel .xls lama.
 - **Fase 2A, ditunda**: *merge* dengan pencocokan kabur (*fuzzy*) dan ekspansi kolom bersarang (kolom kanan langsung diekspansi); pisah kolom menjadi baris; kolom kondisional berbasis formulir (sudah dapat ditulis dengan IF di kolom kalkulasi); *undo* di dalam editor (draf dapat dibuang dengan **Tutup**).
 - **Sub-fase 2B, ditunda**: referensi *measure* di dalam iterator atau FILTER (*context transition*), termasuk iterasi atas VALUES dan fungsi tabel tanggal; CALCULATETABLE, STARTOFMONTH/ENDOFMONTH, keluarga NEXT…, dan parameter *Extension*/*Truncation* DATEADD terbaru; variabel `VAR/RETURN`; urutan kolom berdasarkan kolom lain (*sort by column*, mis. nama bulan menurut nomor bulan); kalender fiskal berbasis minggu; agregasi awal per tanggal untuk mempercepat YTD harian atas data sangat besar.
 - **Sub-fase 2C-1, dibatasi atau ditunda**: format kondisional pada grafik (batang, garis, dll.); warna dari nilai field (*field value*) dan aturan berbasis persentil; format kondisional pada kolom/baris kunci matriks; bookmark per visual atau yang hanya menyimpan sebagian keadaan (*data*/*display*), grup bookmark, dan tayangan slide bookmark; mode baca terpisah untuk tombol (saat ini klik di kanvas langsung menjalankan aksi); aksi tombol lain (tautan web, *drill-through*).
-- **Sub-fase 2C-2 (berikutnya)**: visual waterfall, funnel, gauge, treemap, heatmap, dan peta choropleth.
+- **Sub-fase 2C-2, dibatasi atau ditunda**: format kondisional pada visual baru; peta dengan TopoJSON, proyeksi ulang, geser/perbesar (*roam*), peta titik/gelembung, drill antarlevel wilayah, dan peta dasar daring (sengaja tidak, karena CSP dan tanpa pihak ketiga); sumur *Breakdown* pada waterfall; rentang warna (pita) pada gauge; urutan baris/kolom heatmap berdasarkan nilai; kategori "Lainnya" pada treemap; pemuatan malas modul visual.
 - **Fase 3**: asisten bahasa alami (lapisan penyedia LLM), deteksi anomali dan *insight* otomatis, kolaborasi hanya-lihat lewat tautan, template laporan.
 - Autentikasi sungguhan (dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access).
 
@@ -153,6 +170,10 @@ Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berba
 | Matriks dan grafik sebar (mode gelap) | Model dan editor measure |
 |---|---|
 | ![Halaman produk mode gelap](docs/screenshots/produk-gelap.jpg) | ![Tampilan model](docs/screenshots/model.jpg) |
+
+Halaman **Visual Lanjutan**: gauge, funnel, peta choropleth, waterfall dengan subtotal per pulau, treemap, dan heatmap.
+
+![Halaman Visual Lanjutan](docs/screenshots/visual-lanjutan.jpg)
 
 ## Dokumentasi
 
@@ -164,7 +185,7 @@ Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berba
 
 ## Dataset contoh
 
-`samples/` berisi data penjualan sintetis jaringan toko fiktif "NusaMart" (total < 450 KB) dan laporan `contoh-penjualan.nusabi.json`. Data dibuat deterministik oleh `npm run samples`. Tiga transaksi sengaja memakai kode produk yang tidak ada (P099) untuk memperlihatkan peringatan integritas referensial.
+`samples/` berisi data penjualan sintetis jaringan toko fiktif "NusaMart" (total < 500 KB), laporan `contoh-penjualan.nusabi.json`, dan GeoJSON contoh `wilayah-sederhana.geojson`. Data dibuat deterministik oleh `npm run samples`. Tiga transaksi sengaja memakai kode produk yang tidak ada (P099) untuk memperlihatkan peringatan integritas referensial.
 
 | File | Isi | Dipakai laporan contoh |
 |---|---|---|
@@ -174,9 +195,12 @@ Hasil build ada di `dist/`. Panduan deploy dengan akses terbatas (undangan berba
 | `toko_mentah.csv` | 12 toko versi "kotor": baris kosong, baris ganda, spasi berlebih, kota dan provinsi digabung | ya, dibersihkan dengan 5 langkah menjadi tabel Toko |
 | `target_bulanan.csv` | target per toko format lebar (satu kolom per bulan) | ya, di-*unpivot* menjadi tabel Target |
 | `toko.csv`, `target.csv` | versi bersih kedua tabel di atas | acuan test dan laporan format versi 1 |
+| `wilayah-sederhana.geojson` | 7 poligon kasar pulau-pulau besar, digambar tangan (bukan data peta resmi, CC0) | ya, tertanam di laporan untuk peta per pulau |
 
 Laporan contoh juga memuat tabel turunan **Ringkasan Produk** (dari Penjualan: *group by* per produk lalu *merge* dengan Produk). Test memastikan Toko dan Target hasil transformasi identik baris demi baris dengan `toko.csv` dan `target.csv`, dan total Ringkasan Produk sama dengan total Penjualan.
 
 Halaman **Format & Navigasi** memperlihatkan format kondisional (data bar, ikon capaian target, aturan teks, gradasi warna teks, gradasi matriks dengan subtotal), tombol navigasi, dan tiga bookmark. Test memastikan ikon capaian setiap toko sama dengan rasio penjualan/target yang dihitung langsung, dan bookmark "Elektronik 2024" memberi angka yang sama dengan agregasi langsung.
 
 Halaman **Time Intelligence** memakai *measure* YTD, YTD tahun lalu, pertumbuhan YTD dan YoY, rata-rata 3 bulan, porsi dari total visual, dan bulan terpilih. Test mencocokkan setiap angka bulanan, subtotal tahun, dan total halaman ini dengan agregasi langsung dari `penjualan.csv`.
+
+Halaman **Visual Lanjutan** memuat gauge penjualan terhadap target, funnel jumlah transaksi per metode bayar, peta penjualan per pulau, waterfall selisih penjualan terhadap target per toko dengan subtotal per pulau, treemap kategori → subkategori → produk, dan heatmap bulan × kategori. Test mencocokkan setiap langkah dan total berjalan waterfall, urutan dan persentase funnel, gauge, nilai treemap (datar, bertingkat, dan setelah drill), setiap sel heatmap, dan pencocokan peta dengan agregasi langsung dari CSV. Nama "JAWA" dan "kalimantan" di GeoJSON sengaja berbeda huruf besar/kecilnya dari data; Maluku dan Papua tampil sebagai wilayah tanpa data.

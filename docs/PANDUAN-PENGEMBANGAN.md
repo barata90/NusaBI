@@ -35,7 +35,8 @@ src/
     import/          impor CSV (DuckDB), Excel/JSON/Parquet (parser JS), inferensi tipe
     transform/       langkah transformasi: tipe, kompilator ke SQL, pipeline CTE, dependensi, materialisasi, tabel tanggal
   model/             tipe model, graf relasi, filter, query planner (+ himpunan tanggal dinamis), galeri measure, validasi relasi, store
-  visuals/           registry visual, pembangun query visual, renderer ECharts/tabel/matriks/slicer, format kondisional
+  visuals/           registry visual, pembangun query visual, renderer ECharts/tabel/matriks/slicer, format kondisional,
+                     waterfall/funnel/gauge/treemap/heatmap/peta (data murni *Data.ts, models2c2.ts), GeoJSON (geo.ts)
   report/            tipe laporan, store halaman/visual, konteks filter, interaksi, bookmark, serialisasi dan migrasi .nusabi.json
   ui/                komponen antarmuka (common, data, model, report, transform)
   app/               aksi aplikasi (impor, simpan, buka, ekspor), store UI, laporan contoh
@@ -69,6 +70,8 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 - State global memakai Zustand dengan selector sempit; nilai turunan yang berupa objek diserialisasi (JSON) di selector agar tidak memicu render berlebih.
 - Warna grafik hanya dari `src/visuals/theme.ts` (palet tervalidasi); teks tidak memakai warna seri. Format kondisional memakai warna bernama `CF_COLORS` (varian terang/gelap yang diuji kontrasnya) dan selalu menyertakan penanda bentuk atau teks pendamping.
 - Format kondisional: logika murni di `src/visuals/conditionalFormat.ts` (aturan, gradasi, data bar, ikon) dan `cfData.ts` (vektor nilai per sel dan kelompok rentang). Aturan atau jenis baru diuji dengan angka manual termasuk batas inklusif/eksklusif, BLANK, dan sel total/subtotal.
+- Visual yang menghasilkan angka: pembentukan data di modul murni (`*Data.ts`) yang diuji dengan angka manual, dihubungkan ke hasil query lewat `models2c2.ts` yang juga dipakai tampilan tabel alternatif dan test integrasi laporan contoh. Data yang tidak dapat digambar (nilai negatif pada treemap, BLANK, lokasi peta tidak cocok) wajib dilaporkan lewat `Notes` dan status di tampilan tabel, tidak dibuang diam-diam.
+- Peta: pencocokan lokasi hanya lewat `geo.ts` (`matchGeo`), bukan pencarian nama ECharts. GeoJSON baru dalam laporan selalu disimpan metadatanya; isinya mengikuti batas `GEO_EMBED_LIMIT`.
 - Elemen kanvas yang dapat dirujuk (halaman, slicer, visual) boleh dihapus kapan saja: rujukan dari bookmark dan tombol divalidasi saat ditampilkan/diterapkan dan dilaporkan, bukan dibersihkan diam-diam.
 - Test e2e yang mengklik posisi pada grafik menunggu `data-status="ready"` pada bingkai visual dan `data-chart-ready="true"` pada grafik, bukan waktu tunggu tetap.
 - Aksesibilitas: setiap kontrol punya label, dapat dioperasikan dengan keyboard, fokus terlihat.

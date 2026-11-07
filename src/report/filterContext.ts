@@ -8,8 +8,10 @@ export function columnTarget(ref: FieldRef | undefined): FieldTarget | null {
 
 /** Sumur hierarki visual (dipakai untuk drill-down). */
 export function hierarchyFields(visual: VisualConfig): FieldRef[] {
-  if (visual.type === 'pie') return visual.fields.category ?? [];
+  if (['pie', 'waterfall', 'funnel', 'treemap'].includes(visual.type)) return visual.fields.category ?? [];
   if (['bar', 'column', 'line', 'area'].includes(visual.type)) return visual.fields.axis ?? [];
+  // Heatmap: drill pada sumbu baris; kolom tetap.
+  if (visual.type === 'heatmap') return visual.fields.rows ?? [];
   return [];
 }
 

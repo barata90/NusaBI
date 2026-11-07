@@ -1,11 +1,32 @@
 import { useEffect, useRef } from 'react';
-import { BarChart, LineChart, PieChart, ScatterChart } from 'echarts/charts';
+import { BarChart, CustomChart, FunnelChart, GaugeChart, HeatmapChart, LineChart, MapChart, PieChart, ScatterChart, TreemapChart } from 'echarts/charts';
 import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
 import * as echarts from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { EChartsCoreOption, ECElementEvent, EChartsType } from 'echarts/core';
 
-echarts.use([BarChart, LineChart, PieChart, ScatterChart, GridComponent, TooltipComponent, LegendComponent, AriaComponent, CanvasRenderer]);
+echarts.use([
+  BarChart,
+  LineChart,
+  PieChart,
+  ScatterChart,
+  CustomChart,
+  FunnelChart,
+  GaugeChart,
+  HeatmapChart,
+  MapChart,
+  TreemapChart,
+  GridComponent,
+  TooltipComponent,
+  LegendComponent,
+  AriaComponent,
+  CanvasRenderer,
+]);
+
+/** Mendaftarkan GeoJSON ke registry peta ECharts (nama unik per isi; lihat MapVisual). */
+export function registerGeoMap(name: string, geoJson: object): void {
+  echarts.registerMap(name, geoJson as Parameters<typeof echarts.registerMap>[1]);
+}
 
 export type ChartClick = (e: ECElementEvent, native: MouseEvent | undefined) => void;
 

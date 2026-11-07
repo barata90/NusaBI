@@ -113,3 +113,15 @@ export function formatKey(
   }
   return formatValue(value, dataType, locale);
 }
+
+/** Ukuran berkas ringkas (basis 1024): "5 MB", "812 KB". */
+export function formatBytes(bytes: number, locale: string): string {
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let v = bytes;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${nf(locale, { maximumFractionDigits: i === 0 ? 0 : 1 }).format(v)} ${units[i]}`;
+}

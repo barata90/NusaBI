@@ -18,6 +18,11 @@
  * Sub-fase 2C-1: format laporan versi 4. Halaman "Format & Navigasi" memperlihatkan format
  * kondisional (data bar, ikon, aturan warna, gradasi matriks dengan subtotal), tombol navigasi,
  * dan bookmark ("Elektronik 2024", "Tren kuartal 2024", "Format tanpa filter").
+ *
+ * Sub-fase 2C-2: format laporan versi 5. Halaman "Visual Lanjutan" memuat gauge, funnel, peta
+ * choropleth, waterfall dengan subtotal per pulau, treemap bertingkat, dan heatmap. GeoJSON
+ * contoh (wilayah-sederhana.geojson) digambar tangan sebagai bentuk kasar yang sangat
+ * disederhanakan; bukan data peta atau batas wilayah resmi.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -198,6 +203,58 @@ for (const [name, rows] of Object.entries(files)) {
   console.log(`${name.padEnd(16)} ${String(rows.length - 1).padStart(6)} baris  ${(Buffer.byteLength(text) / 1024).toFixed(1)} KB`);
 }
 
+
+// --- GeoJSON contoh (Sub-fase 2C-2) ----------------------------------------------
+// Poligon kasar buatan sendiri (beberapa titik per pulau) untuk ilustrasi peta choropleth.
+// Bukan data peta resmi dan tidak menggambarkan batas administratif. Huruf besar/kecil nama
+// sengaja dibuat beragam ("JAWA", "kalimantan") untuk memperlihatkan pencocokan yang tidak peka
+// huruf besar/kecil. Maluku dan Papua tidak punya toko, sehingga tampil sebagai wilayah tanpa data.
+const ring = (pts) => [[...pts, pts[0]]];
+const wilayah = [
+  ['SM', 'Sumatera', [ring([[95.3, 5.6], [97.6, 5.2], [98.9, 3.6], [100.4, 2.2], [102.0, 1.3], [103.8, 0.2], [104.6, -1.4], [106.0, -3.0], [105.9, -5.8], [104.6, -5.9], [103.3, -4.9], [102.0, -3.8], [100.9, -2.3], [100.0, -0.9], [98.8, 1.0], [97.5, 2.3], [95.9, 3.6]])]],
+  ['JW', 'JAWA', [ring([[105.2, -6.8], [106.0, -5.9], [107.6, -6.0], [108.6, -6.6], [110.4, -6.9], [111.5, -6.6], [112.6, -6.9], [114.4, -7.7], [114.5, -8.6], [113.0, -8.3], [111.0, -8.2], [109.0, -7.8], [107.2, -7.6], [105.9, -7.0]])]],
+  ['KL', 'kalimantan', [ring([[109.0, 1.8], [109.6, 2.0], [110.4, 1.2], [111.8, 1.0], [113.0, 1.4], [114.6, 1.5], [115.6, 2.8], [116.6, 4.2], [117.9, 4.1], [118.0, 2.0], [117.6, 0.8], [117.4, -0.6], [116.6, -1.5], [116.4, -3.0], [115.9, -3.8], [114.6, -3.7], [113.3, -3.2], [112.0, -3.4], [110.6, -2.9], [110.1, -1.7], [109.2, -0.6], [108.9, 0.6]])]],
+  ['SL', 'Sulawesi', [ring([[119.4, -5.6], [119.8, -4.5], [119.5, -3.5], [118.9, -2.7], [119.4, -1.0], [119.8, 0.5], [120.6, 0.8], [121.8, 0.9], [123.5, 0.9], [124.8, 1.6], [125.2, 1.4], [124.3, 0.4], [122.9, 0.5], [121.3, 0.4], [120.4, -0.3], [120.7, -1.3], [121.6, -0.9], [123.3, -0.9], [122.8, -1.7], [121.4, -1.9], [122.2, -3.0], [122.7, -4.4], [121.6, -4.8], [121.0, -2.8], [120.5, -3.0], [120.4, -5.5]])]],
+  [
+    'BN',
+    'Bali & Nusa Tenggara',
+    [
+      ring([[114.4, -8.1], [115.2, -8.1], [115.7, -8.4], [115.2, -8.8], [114.6, -8.5]]),
+      ring([[115.9, -8.4], [116.6, -8.2], [116.7, -8.9], [116.0, -8.9]]),
+      ring([[116.8, -8.5], [118.3, -8.1], [119.1, -8.3], [118.8, -8.8], [117.3, -9.0]]),
+      ring([[119.8, -8.5], [121.5, -8.4], [123.0, -8.3], [122.8, -8.7], [121.0, -8.9], [119.9, -8.8]]),
+      ring([[119.0, -9.6], [120.4, -9.5], [120.9, -10.2], [119.7, -10.2]]),
+      ring([[123.5, -10.2], [124.4, -9.4], [125.1, -9.2], [124.9, -9.6], [123.9, -10.3]]),
+    ],
+  ],
+  [
+    'ML',
+    'Maluku',
+    [
+      ring([[127.6, 1.9], [128.1, 2.1], [128.0, 0.9], [128.7, 1.1], [128.2, 0.4], [128.7, -0.3], [127.9, -0.7], [127.4, 0.4]]),
+      ring([[127.9, -2.9], [129.5, -2.8], [130.8, -3.4], [130.3, -3.7], [128.4, -3.5]]),
+      ring([[125.9, -3.2], [126.7, -3.1], [127.2, -3.6], [126.4, -3.9], [125.9, -3.5]]),
+    ],
+  ],
+  ['PP', 'Papua', [ring([[131.0, -1.0], [132.5, -0.4], [134.1, -0.9], [134.3, -2.5], [135.4, -3.3], [137.0, -1.6], [138.8, -1.8], [140.7, -2.5], [141.0, -2.6], [141.0, -9.1], [139.9, -8.1], [138.6, -8.4], [137.6, -7.5], [138.4, -6.6], [137.8, -5.3], [136.0, -4.5], [134.2, -3.9], [133.6, -3.7], [132.9, -4.1], [132.0, -2.9], [133.0, -2.4], [131.9, -1.6]])]],
+];
+const geoCollection = {
+  type: 'FeatureCollection',
+  features: wilayah.map(([kode, nama, polygons]) => ({
+    type: 'Feature',
+    properties: { kode, nama },
+    geometry: polygons.length === 1 ? { type: 'Polygon', coordinates: polygons[0] } : { type: 'MultiPolygon', coordinates: polygons },
+  })),
+};
+const geoText = JSON.stringify(
+  { type: 'FeatureCollection', keterangan: 'Bentuk wilayah kasar buatan sendiri untuk contoh NusaBI, bukan data peta atau batas wilayah resmi. Bebas dipakai (CC0).', features: geoCollection.features },
+  null,
+  1,
+) + '\n';
+writeFileSync(join(root, 'wilayah-sederhana.geojson'), geoText);
+total += Buffer.byteLength(geoText);
+console.log(`wilayah-sederhana.geojson   ${geoCollection.features.length} wilayah  ${(Buffer.byteLength(geoText) / 1024).toFixed(1)} KB`);
+
 // --- Laporan contoh -----------------------------------------------------------
 const col = (tableId, column, extra = {}) => ({ kind: 'column', tableId, column, ...extra });
 const mea = (measureId) => ({ kind: 'measure', measureId });
@@ -268,7 +325,7 @@ const bookmark = (id, name, pageId, selections = {}, extra = {}) => ({
 
 const report = {
   format: 'nusabi-report',
-  version: 4,
+  version: 5,
   app: 'NusaBI 0.1.0',
   savedAt: '2026-11-05T00:00:00.000Z',
   name: 'Contoh Penjualan NusaMart',
@@ -444,6 +501,9 @@ const report = {
       ),
       measure('m_porsi_visual', 'Porsi dari Total Visual', 'penjualan', 'DIVIDE([Total Penjualan], CALCULATE([Total Penjualan], ALLSELECTED()))', { kind: 'percent', decimals: 1 }),
       measure('m_bulan_terpilih', 'Bulan Terpilih', 'kalender', 'SELECTEDVALUE(Kalender[nama_bulan], "Beberapa bulan")', { kind: 'text' }),
+      // Sub-fase 2C-2: selisih terhadap target (waterfall) dan batas atas gauge.
+      measure('m_selisih', 'Selisih Target', 'penjualan', '[Total Penjualan] - [Target]', rupiah, 'Positif bila penjualan melampaui target.'),
+      measure('m_target_atas', 'Batas Atas Target', 'target', '[Target] * 1.25', rupiah, 'Maksimum gauge: 125% target.'),
     ],
   },
   report: {
@@ -603,6 +663,47 @@ const report = {
             },
           ),
         ],
+      },
+      {
+        id: 'pg_lanjutan',
+        name: 'Visual Lanjutan',
+        visuals: [
+          v('g_capaian', 'gauge', 0, 0, 6, 10, { values: [mea('m_total')], max: [mea('m_target_atas')], target: [mea('m_target')] }),
+          v('fn_bayar', 'funnel', 6, 0, 7, 10, { category: [col('penjualan', 'metode_bayar')], values: [mea('m_trx')] }, { sort: 'valueDesc', maxCategories: 20, dataLabels: true, funnelPercent: 'first' }),
+          v('map_pulau', 'map', 13, 0, 11, 10, { location: [col('toko', 'pulau')], values: [mea('m_total')] }, { colorScale: 'blue', dataLabels: true, map: { geoId: 'geo_wilayah', property: 'nama' } }),
+          v(
+            'wf_selisih',
+            'waterfall',
+            0,
+            10,
+            24,
+            11,
+            { category: [col('toko', 'nama_toko')], group: [col('toko', 'pulau')], values: [mea('m_selisih')] },
+            { sort: 'axisAsc', maxCategories: 50, dataLabels: true, showTotal: true, subtotals: true },
+          ),
+          v('tm_produk', 'treemap', 0, 21, 10, 10, { category: [col('produk', 'kategori'), col('produk', 'subkategori'), col('produk', 'nama_produk')], values: [mea('m_total')] }, { maxCategories: 100, dataLabels: true }),
+          v(
+            'hm_bulan',
+            'heatmap',
+            10,
+            21,
+            14,
+            10,
+            { rows: [col('kalender', 'tanggal', { datePart: 'month' })], columns: [col('produk', 'kategori')], values: [mea('m_total')] },
+            { colorScale: 'blue', dataLabels: true },
+          ),
+        ],
+      },
+    ],
+    geo: [
+      {
+        id: 'geo_wilayah',
+        name: 'Wilayah sederhana',
+        fileName: 'wilayah-sederhana.geojson',
+        bytes: Buffer.byteLength(JSON.stringify(geoCollection)),
+        featureCount: geoCollection.features.length,
+        properties: ['kode', 'nama'],
+        data: geoCollection,
       },
     ],
     bookmarks: [

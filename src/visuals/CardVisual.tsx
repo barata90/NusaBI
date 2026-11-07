@@ -9,7 +9,7 @@ import { formatNumber } from './format';
 import type { ResolvedField } from './query';
 
 /** Format "auto" untuk angka besar di kartu memakai satuan ringkas (rb/jt/M) seperti Power BI. */
-function cardFormat(field: ResolvedField, value: number): FormatSpec {
+export function cardFormat(field: ResolvedField, value: number): FormatSpec {
   const f = field.format ?? { kind: 'auto' };
   if (f.compact !== undefined || f.kind === 'percent') return f;
   return Math.abs(value) >= 1_000_000 ? { ...f, compact: true } : f;
@@ -54,10 +54,18 @@ export function CardVisual(props: VisualBodyProps) {
         style={fmt?.style.color ? { color: fmt.style.color } : undefined}
       >
         <Marks style={style} size={22} />
-        {style?.barOnly ? <span className="sr-only">{text}</span> : <span className="truncate">{text}</span>}
+        {style?.barOnly ? (
+          <span className="sr-only">{text}</span>
+        ) : (
+          // Angka tetap satu baris (ringkas); nilai teks boleh dua baris agar terbaca utuh.
+          <span className={typeof raw === 'number' ? 'truncate' : 'line-clamp-2 text-center break-words'}>{text}</span>
+        )}
       </div>
       {style?.bar && <SingleBar bar={style.bar} />}
-      <div className={`mt-1 max-w-full truncate text-sm ${background ? '' : 'text-[var(--text-secondary)]'}`}>{env.fieldLabel(field)}</div>
+      {/* Label dibungkus sampai dua baris (bukan dipotong satu baris); teks lengkap selalu ada di tooltip. */}
+      <div className={`mt-1 line-clamp-2 max-w-full text-sm leading-snug break-words ${background ? '' : 'text-[var(--text-secondary)]'}`} title={env.fieldLabel(field)} data-testid="card-label">
+        {env.fieldLabel(field)}
+      </div>
       {fmt && fmt.labels.length > 0 && <div className="max-w-full truncate text-xs font-medium">{fmt.labels.join(' · ')}</div>}
     </div>
   );
@@ -114,7 +122,9 @@ export function KpiVisual(props: VisualBodyProps) {
       {...fmt?.data}
     >
       <div className="flex flex-1 flex-col justify-center">
-        <div className={`truncate text-xs ${background ? '' : 'text-[var(--text-secondary)]'}`}>{env.fieldLabel(valueField)}</div>
+        <div className={`line-clamp-2 text-xs leading-snug break-words ${background ? '' : 'text-[var(--text-secondary)]'}`} title={env.fieldLabel(valueField)} data-testid="card-label">
+          {env.fieldLabel(valueField)}
+        </div>
         <div
           className={`flex items-center gap-1.5 text-[clamp(1.25rem,12cqw,2.75rem)] font-semibold leading-tight ${background || fmt?.style.color ? '' : 'text-[var(--text-primary)]'}`}
           style={fmt?.style.color ? { color: fmt.style.color } : undefined}

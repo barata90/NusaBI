@@ -2,12 +2,20 @@ import { memo, useCallback, useMemo, useState, type KeyboardEvent } from 'react'
 import { useT } from '../../i18n';
 import type { SortSpec } from '../../model/planner';
 import { effectiveDrill, hierarchyFields } from '../../report/filterContext';
-import { canDrillDown, drillDown, drillUp, nextLevel, toggleCrossFilter } from '../../report/interactions';
+import { canDrillDown, drillDownPath, drillUp, levelAssignments, nextLevel, toggleCrossFilter } from '../../report/interactions';
 import { GRID_COLS, useReportStore } from '../../report/store';
 import { runButtonAction } from '../../app/navigation';
 import type { ButtonOptions, ButtonStyle, VisualConfig } from '../../report/types';
 import { CardVisual, KpiVisual } from '../../visuals/CardVisual';
 import { CartesianVisual } from '../../visuals/CartesianVisual';
+import { tableSpec2c2 } from '../../visuals/dataTables2c2';
+import { FunnelVisual } from '../../visuals/FunnelVisual';
+import { GaugeVisual } from '../../visuals/GaugeVisual';
+import { HeatmapVisual } from '../../visuals/HeatmapVisual';
+import { MapVisual } from '../../visuals/MapVisual';
+import { CHART_VISUALS } from '../../visuals/registry';
+import { TreemapVisual } from '../../visuals/TreemapVisual';
+import { WaterfallVisual } from '../../visuals/WaterfallVisual';
 import { autoTitle, useChartEnv } from '../../visuals/chartEnv';
 import { selectionKey, type PointKey, type VisualBodyProps } from '../../visuals/common';
 import { MatrixVisual } from '../../visuals/MatrixVisual';
@@ -186,10 +194,14 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
 
   const onPoint = useCallback(
     (keys: PointKey[], multi: boolean) => {
-      if (keys.length === 0 || visual.type === 'slicer' || visual.type === 'card' || visual.type === 'kpi') return;
+      if (keys.length === 0 || visual.type === 'slicer' || visual.type === 'card' || visual.type === 'kpi' || visual.type === 'gauge') return;
       if (drillMode && canDrillDown(visual, drill) && levels > 0) {
-        setDrill(visual.id, drillDown(drill, keys[0]!.value));
-        return;
+        // Nilai level aktif (dan level induk bila titik membawanya, mis. treemap bertingkat).
+        const next = drillDownPath(drill, levelAssignments(visual, keys.map((k) => ({ target: k.field.target, value: k.value }))));
+        if (next) {
+          setDrill(visual.id, next);
+          return;
+        }
       }
       const targets = keys.map((k) => k.field.target!).filter(Boolean);
       if (targets.length !== keys.length) return;
@@ -200,7 +212,7 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
 
   const onKeyDown = useFrameKeys(visual, pageId, selected);
 
-  const showChartControls = ['bar', 'column', 'line', 'area', 'pie', 'scatter'].includes(visual.type);
+  const showChartControls = CHART_VISUALS.includes(visual.type);
 
   return (
     <div
@@ -348,7 +360,7 @@ function VisualContent({
   }
   const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, onPoint };
   const main = data.results.main;
-  const empty = main && main.rows.length === 0 && !['card', 'kpi', 'slicer'].includes(visual.type);
+  const empty = main && main.rows.length === 0 && !['card', 'kpi', 'slicer', 'gauge'].includes(visual.type);
   let body;
   if (empty) body = <p className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">{t('visual.noData')}</p>;
   else if (showData) body = <DataTableView {...props} />;
@@ -381,6 +393,24 @@ function VisualContent({
       case 'slicer':
         body = <SlicerVisual {...props} />;
         break;
+      case 'waterfall':
+        body = <WaterfallVisual {...props} />;
+        break;
+      case 'funnel':
+        body = <FunnelVisual {...props} />;
+        break;
+      case 'gauge':
+        body = <GaugeVisual {...props} />;
+        break;
+      case 'treemap':
+        body = <TreemapVisual {...props} />;
+        break;
+      case 'heatmap':
+        body = <HeatmapVisual {...props} />;
+        break;
+      case 'map':
+        body = <MapVisual {...props} />;
+        break;
     }
   }
   return (
@@ -392,7 +422,43 @@ function VisualContent({
 }
 
 /** Tampilan tabel alternatif untuk grafik (aksesibilitas dan verifikasi angka). */
-function DataTableView({ visual, queries, results, env }: VisualBodyProps) {
+function DataTableView(props: VisualBodyProps) {
+  const geo = useReportStore((s) => s.geo);
+  const spec = useMemo(() => tableSpec2c2(props.visual, props.queries, props.results, props.env, geo), [props.visual, props.queries, props.results, props.env, geo]);
+  if (spec) {
+    const { visual, env } = props;
+    return (
+      <div className="h-full overflow-auto text-sm" data-testid="visual-data-table">
+        <table className="min-w-full">
+          <caption className="sr-only">{env.t('visual.dataTableCaption', { name: visual.title ?? env.t(`vt.${visual.type}`) })}</caption>
+          <thead className="sticky top-0 bg-[var(--surface)] text-left text-[var(--text-secondary)]">
+            <tr>
+              {spec.columns.map((c, i) => (
+                <th key={i} scope="col" className={`border-b border-[var(--border-strong)] px-2 py-1 font-medium ${c.numeric ? 'text-right' : ''}`}>
+                  {c.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {spec.rows.map((r, ri) => (
+              <tr key={ri} className="border-b border-[var(--border)]">
+                {r.map((cell, i) => (
+                  <td key={i} className={`px-2 py-1 ${spec.columns[i]?.numeric ? 'text-right tabular-nums' : ''}`}>
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  return <GenericDataTable {...props} />;
+}
+
+function GenericDataTable({ visual, queries, results, env }: VisualBodyProps) {
   const main = results.main ?? results.axisTotals;
   if (!main) return null;
   const fields = [...queries.mainKeys, ...queries.mainMeasures];

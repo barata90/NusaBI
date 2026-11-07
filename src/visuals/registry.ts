@@ -127,6 +127,75 @@ export const VISUALS: Record<VisualType, VisualDef> = {
     defaultSize: { w: 5, h: 8 },
     defaultOptions: { slicerMode: 'list' },
   },
+  waterfall: {
+    type: 'waterfall',
+    label: 'vt.waterfall',
+    wells: [
+      { id: 'category', label: 'well.category', accepts: 'column', hierarchy: true, max: 4, required: true },
+      { id: 'group', label: 'well.group', accepts: 'column', max: 1 },
+      { id: 'values', label: 'well.values', accepts: 'measure', max: 1, required: true },
+      { id: 'tooltips', label: 'well.tooltips', accepts: 'measure' },
+    ],
+    defaultSize: { w: 12, h: 10 },
+    defaultOptions: { sort: 'axisAsc', maxCategories: 50, dataLabels: true, showTotal: true, subtotals: true },
+  },
+  funnel: {
+    type: 'funnel',
+    label: 'vt.funnel',
+    wells: [
+      { id: 'category', label: 'well.category', accepts: 'column', hierarchy: true, max: 4, required: true },
+      { id: 'values', label: 'well.values', accepts: 'measure', max: 1, required: true },
+      { id: 'tooltips', label: 'well.tooltips', accepts: 'measure' },
+    ],
+    defaultSize: { w: 10, h: 10 },
+    defaultOptions: { sort: 'valueDesc', maxCategories: 20, dataLabels: true, funnelPercent: 'first' },
+  },
+  gauge: {
+    type: 'gauge',
+    label: 'vt.gauge',
+    wells: [
+      { id: 'values', label: 'well.values', accepts: 'measure', max: 1, required: true },
+      { id: 'min', label: 'well.min', accepts: 'measure', max: 1 },
+      { id: 'max', label: 'well.max', accepts: 'measure', max: 1 },
+      { id: 'target', label: 'well.target', accepts: 'measure', max: 1 },
+    ],
+    defaultSize: { w: 7, h: 8 },
+    defaultOptions: {},
+  },
+  treemap: {
+    type: 'treemap',
+    label: 'vt.treemap',
+    wells: [
+      { id: 'category', label: 'well.category', accepts: 'column', hierarchy: true, max: 4, required: true },
+      { id: 'values', label: 'well.values', accepts: 'measure', max: 1, required: true },
+      { id: 'tooltips', label: 'well.tooltips', accepts: 'measure' },
+    ],
+    defaultSize: { w: 10, h: 10 },
+    defaultOptions: { maxCategories: 100, dataLabels: true },
+  },
+  heatmap: {
+    type: 'heatmap',
+    label: 'vt.heatmap',
+    wells: [
+      { id: 'rows', label: 'well.rows', accepts: 'column', hierarchy: true, max: 4, required: true },
+      { id: 'columns', label: 'well.columns', accepts: 'column', max: 1, required: true },
+      { id: 'values', label: 'well.values', accepts: 'measure', max: 1, required: true },
+      { id: 'tooltips', label: 'well.tooltips', accepts: 'measure' },
+    ],
+    defaultSize: { w: 14, h: 10 },
+    defaultOptions: { colorScale: 'blue', dataLabels: true },
+  },
+  map: {
+    type: 'map',
+    label: 'vt.map',
+    wells: [
+      { id: 'location', label: 'well.location', accepts: 'column', max: 1, required: true },
+      { id: 'values', label: 'well.values', accepts: 'measure', max: 1, required: true },
+      { id: 'tooltips', label: 'well.tooltips', accepts: 'measure' },
+    ],
+    defaultSize: { w: 10, h: 10 },
+    defaultOptions: { colorScale: 'blue', dataLabels: true },
+  },
   button: {
     type: 'button',
     label: 'vt.button',
@@ -150,6 +219,15 @@ export const VISUAL_ORDER: VisualType[] = [
   'scatter',
   'table',
   'matrix',
+  'waterfall',
+  'funnel',
+  'gauge',
+  'treemap',
+  'heatmap',
+  'map',
   'slicer',
   'button',
 ];
+
+/** Visual berbasis grafik: tombol tampilan tabel alternatif dan sinyal `data-chart-ready`. */
+export const CHART_VISUALS: VisualType[] = ['bar', 'column', 'line', 'area', 'pie', 'scatter', 'waterfall', 'funnel', 'gauge', 'treemap', 'heatmap', 'map'];
