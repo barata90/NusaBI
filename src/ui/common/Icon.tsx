@@ -37,6 +37,13 @@ const PATHS = {
   toggle: 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7zM16 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   wand: 'M15 4V2M15 10V8M11 6h2M17 6h2M4 20 14 10M18 13h2M19 12v2',
+  arrowLeft: 'M19 12H5M12 5l-7 7 7 7',
+  arrowRight: 'M5 12h14M12 5l7 7-7 7',
+  arrowDown: 'M12 5v14M5 12l7 7 7-7',
+  home: 'M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10',
+  bookmark: 'M6 3h12v18l-6-4-6 4z',
+  filterOff: 'M3 4h18l-7 8v6l-4 2v-8zM16 16l5 5M21 16l-5 5',
+  palette: 'M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 9.8C22 6 17.5 3 12 3zM7.5 12h.01M9 7.5h.01M14 7h.01M17.5 10h.01',
   // Ikon jenis visual
   vCard: 'M4 6h16v12H4zM8 12h8',
   vKpi: 'M4 18l5-6 4 3 7-8M15 7h5v5',
@@ -49,6 +56,7 @@ const PATHS = {
   vTable: 'M3 5h18v14H3zM3 10h18M3 15h18',
   vMatrix: 'M3 5h18v14H3zM3 10h18M9 5v14M15 5v14',
   vSlicer: 'M4 6h16M4 12h10M4 18h6M18 15l2 2 2-2',
+  vButton: 'M3 8h18v8H3zM8 12h8',
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -1,4 +1,4 @@
-import type { PaletteId } from '../report/types';
+import type { CfColor, PaletteId } from '../report/types';
 
 /**
  * Palet kategoris. Setiap palet memiliki varian terang dan gelap; urutan slot adalah
@@ -84,4 +84,133 @@ export function inkOn(hex: string): string {
   });
   const lum = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
   return lum > 0.35 ? '#0b0b0b' : '#ffffff';
+}
+
+// -----------------------------------------------------------------------------
+// Warna format kondisional (Sub-fase 2C-1)
+
+/**
+ * Warna bernama untuk format kondisional. Nilai disimpan di laporan sebagai nama (bukan hex)
+ * sehingga mengikuti tema terang/gelap. Setiap warna punya empat varian:
+ * - `ink`: teks dan ikon di atas permukaan (kontras ≥ 4,5:1),
+ * - `soft`: latar sel aturan; teks utama di atasnya tetap ≥ 4,5:1,
+ * - `bar`: isian data bar; teks utama di atasnya tetap ≥ 4,5:1,
+ * - `scale`: ujung skala gradasi latar; warna teks di atasnya dipilih dengan `readableInk`.
+ * Kontras diuji di `conditionalFormat.test.ts`. Makna warna aturan selalu didampingi
+ * bentuk ikon yang berbeda, sehingga tidak bergantung pada pembedaan warna saja.
+ */
+export const CF_COLOR_NAMES: CfColor[] = ['blue', 'teal', 'green', 'yellow', 'orange', 'red', 'purple', 'gray'];
+
+interface CfShades {
+  ink: string;
+  soft: string;
+  bar: string;
+  scale: string;
+}
+
+export const CF_COLORS: Record<'light' | 'dark', Record<CfColor, CfShades>> = {
+  light: {
+    blue: { ink: '#1d4ed8', soft: '#dbeafe', bar: '#93c5fd', scale: '#1d4ed8' },
+    teal: { ink: '#0f766e', soft: '#ccfbf1', bar: '#5eead4', scale: '#0f766e' },
+    green: { ink: '#15803d', soft: '#dcfce7', bar: '#86efac', scale: '#15803d' },
+    yellow: { ink: '#a16207', soft: '#fef3c7', bar: '#fde047', scale: '#ca8a04' },
+    orange: { ink: '#c2410c', soft: '#ffedd5', bar: '#fdba74', scale: '#c2410c' },
+    red: { ink: '#b91c1c', soft: '#fee2e2', bar: '#fca5a5', scale: '#b91c1c' },
+    purple: { ink: '#7e22ce', soft: '#f3e8ff', bar: '#d8b4fe', scale: '#7e22ce' },
+    gray: { ink: '#52525b', soft: '#e4e4e7', bar: '#d4d4d8', scale: '#52525b' },
+  },
+  dark: {
+    blue: { ink: '#60a5fa', soft: '#1e3a8a', bar: '#1d4ed8', scale: '#2563eb' },
+    teal: { ink: '#2dd4bf', soft: '#134e4a', bar: '#115e59', scale: '#0d9488' },
+    green: { ink: '#4ade80', soft: '#14532d', bar: '#166534', scale: '#16a34a' },
+    yellow: { ink: '#facc15', soft: '#713f12', bar: '#854d0e', scale: '#ca8a04' },
+    orange: { ink: '#fb923c', soft: '#7c2d12', bar: '#9a3412', scale: '#ea580c' },
+    red: { ink: '#f87171', soft: '#7f1d1d', bar: '#b91c1c', scale: '#dc2626' },
+    purple: { ink: '#c084fc', soft: '#581c87', bar: '#7e22ce', scale: '#9333ea' },
+    gray: { ink: '#a1a1aa', soft: '#3f3f46', bar: '#52525b', scale: '#71717a' },
+  },
+};
+
+/** Titik netral skala gradasi: `scale` untuk latar, `ink` untuk warna teks. */
+export const CF_NEUTRAL: Record<'light' | 'dark', { scale: string; ink: string }> = {
+  light: { scale: '#f4f4f2', ink: '#52514e' },
+  dark: { scale: '#2a2b30', ink: '#c3c2b7' },
+};
+
+/** Luminans relatif WCAG 2.x. */
+export function relativeLuminance(hex: string): number {
+  const v = hex.replace('#', '');
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(v.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+}
+
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x);
+  return (hi! + 0.05) / (lo! + 0.05);
+}
+
+/**
+ * Teks di atas latar sembarang: hitam atau putih, dipilih dengan ambang luminans 0,179
+ * (titik ketika kontras keduanya sama, 4,58:1), sehingga kontras selalu ≥ 4,5:1.
+ * Hitam murni dipakai karena hitam yang dilunakkan (#0b0b0b) turun ke 4,44:1 di titik itu.
+ */
+export function readableInk(hex: string): string {
+  return relativeLuminance(hex) > 0.179 ? '#000000' : '#ffffff';
+}
+
+// Interpolasi warna di ruang OKLab agar gradasi tampak merata dan tidak keruh di tengah.
+function toLinear(c: number): number {
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+function fromLinear(c: number): number {
+  return c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055;
+}
+function hexToOklab(hex: string): [number, number, number] {
+  const v = hex.replace('#', '');
+  const [r, g, b] = [0, 2, 4].map((i) => toLinear(parseInt(v.slice(i, i + 2), 16) / 255)) as [number, number, number];
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+function oklabToHex([L, a, b]: [number, number, number]): string {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const rgb = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  return `#${rgb
+    .map((c) =>
+      Math.round(Math.min(1, Math.max(0, fromLinear(c))) * 255)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
+/** Warna pada posisi `t` (0..1) di antara dua warna, diinterpolasi di OKLab. */
+export function mixColors(a: string, b: string, t: number): string {
+  if (t <= 0) return a.toLowerCase();
+  if (t >= 1) return b.toLowerCase();
+  const x = hexToOklab(a);
+  const y = hexToOklab(b);
+  return oklabToHex([x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t]);
+}
+
+/** Warna pada posisi `t` (0..1) sepanjang daftar titik warna yang berjarak sama. */
+export function colorAlong(stops: string[], t: number): string {
+  if (stops.length === 1) return stops[0]!;
+  const x = Math.min(1, Math.max(0, t)) * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(x));
+  return mixColors(stops[i]!, stops[i + 1]!, x - i);
 }

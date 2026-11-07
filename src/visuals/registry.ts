@@ -127,7 +127,17 @@ export const VISUALS: Record<VisualType, VisualDef> = {
     defaultSize: { w: 5, h: 8 },
     defaultOptions: { slicerMode: 'list' },
   },
+  button: {
+    type: 'button',
+    label: 'vt.button',
+    wells: [],
+    defaultSize: { w: 4, h: 3 },
+    defaultOptions: { button: { label: '', icon: 'arrowRight', style: 'primary', action: { kind: 'none' } } },
+  },
 };
+
+/** Visual yang mendukung format kondisional. */
+export const CF_VISUALS: VisualType[] = ['table', 'matrix', 'card', 'kpi'];
 
 export const VISUAL_ORDER: VisualType[] = [
   'card',
@@ -141,4 +151,5 @@ export const VISUAL_ORDER: VisualType[] = [
   'table',
   'matrix',
   'slicer',
+  'button',
 ];

@@ -19,6 +19,7 @@ export const VISUAL_ICON: Record<VisualType, IconName> = {
   table: 'vTable',
   matrix: 'vMatrix',
   slicer: 'vSlicer',
+  button: 'vButton',
 };
 
 export function VisualizationsPane() {
