@@ -21,6 +21,8 @@ export type TransformErrorCode =
   | 'notTextColumn'
   | 'notNumericColumn'
   | 'missingParam'
+  | 'notDateColumn'
+  | 'calendarTooLarge'
   | 'sqlError';
 
 export class TransformError extends Error {

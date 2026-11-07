@@ -68,7 +68,8 @@ describe('laporan contoh', () => {
     expect(got).toHaveLength(24 * 12);
   });
 
-  it('kolom terhitung periode_kuartal di tabel tanggal', () => {
+  it('kolom terhitung periode_kuartal dan tahun_bulan di tabel tanggal', () => {
+    expect(db.run(`SELECT COUNT(DISTINCT tahun_bulan), MIN(tahun_bulan), MAX(tahun_bulan) FROM tbl_kalender`).rows).toEqual([[24, '2023-01', '2024-12']]);
     const rows = db.run(`SELECT DISTINCT periode_kuartal FROM tbl_kalender ORDER BY 1`).rows.map((r) => r[0]);
     expect(rows).toEqual(['2023 K1', '2023 K2', '2023 K3', '2023 K4', '2024 K1', '2024 K2', '2024 K3', '2024 K4']);
     expect(db.run('SELECT COUNT(*) FROM tbl_kalender').rows[0]![0]).toBe(731);
@@ -144,6 +145,64 @@ describe('laporan contoh', () => {
       if (r[0] === null) continue;
       expect(r[2]).toBe(map.get(key(r[0], r[1])));
     }
+  });
+
+  it('Kalender ditandai sebagai tabel tanggal dan lolos pemeriksaan (unik, tanpa BLANK, kontinu)', async () => {
+    const kalender = tables.find((t) => t.id === 'kalender')!;
+    expect(kalender.dateTable).toEqual({ column: 'tanggal' });
+    const { checkDateTable } = await import('../engine/transform/calendar');
+    expect(await checkDateTable(db, kalender, 'tanggal')).toMatchObject({ ok: true, rows: 731, partialYears: false });
+  });
+
+  it('halaman Time Intelligence: YTD, tahun lalu, dan YoY per bulan sama dengan agregasi langsung', () => {
+    const builder = new VisualQueryBuilder({ ...report.model, tables });
+    const page = report.report.pages.find((p) => p.id === 'pg_ti')!;
+    const matrix = page.visuals.find((v) => v.id === 'mx_yoy')!;
+    const rows = db.run(builder.build(matrix, [], undefined).plans.r2!.sql).rows;
+    const monthly = new Map(
+      db.run(`SELECT year(tanggal), month(tanggal), SUM(nilai_penjualan) FROM tbl_penjualan GROUP BY 1, 2`).rows.map((r) => [`${r[0]}-${r[1]}`, Number(r[2])]),
+    );
+    const ytd = (y: number, m: number) => Array.from({ length: m }, (_, i) => monthly.get(`${y}-${i + 1}`) ?? 0).reduce((a, b) => a + b, 0);
+    expect(rows).toHaveLength(24);
+    for (const [y, m, total, ly, yoy, ytdValue] of rows as Array<[number, number, number, number | null, number | null, number]>) {
+      expect(total).toBe(monthly.get(`${y}-${m}`));
+      expect(ytdValue).toBe(ytd(y, m));
+      if (y === 2023) {
+        expect(ly).toBeNull();
+        expect(yoy).toBeNull();
+      } else {
+        expect(ly).toBe(monthly.get(`2023-${m}`));
+        expect(yoy).toBeCloseTo((total - ly!) / ly!, 12);
+      }
+    }
+    // Subtotal per tahun dan total dihitung engine: YTD = total setahun / tahun terakhir.
+    const perYear = db.run(builder.build(matrix, [], undefined).plans.r1!.sql).rows;
+    expect(perYear.map((r) => [r[0], r[4]])).toEqual([
+      [2023, ytd(2023, 12)],
+      [2024, ytd(2024, 12)],
+    ]);
+    const grand = db.run(builder.build(matrix, [], undefined).plans.g!.sql).rows[0]!;
+    // Total: semua tanggal terlihat → tahun lalu = 2023 (2022 tidak ada di Kalender), YTD = 2024.
+    expect(grand[0]).toBe(ytd(2023, 12) + ytd(2024, 12));
+    expect(grand[1]).toBe(ytd(2023, 12));
+    expect(grand[3]).toBe(ytd(2024, 12));
+  });
+
+  it('kartu YTD dan YTD tahun lalu mengikuti slicer tahun', () => {
+    const builder = new VisualQueryBuilder({ ...report.model, tables });
+    const page = report.report.pages.find((p) => p.id === 'pg_ti')!;
+    const filters = [{ target: { tableId: 'kalender', column: 'tahun' }, predicate: { kind: 'in' as const, values: [2024] } }];
+    const value = (id: string) => db.run(builder.build(page.visuals.find((v) => v.id === id)!, filters, undefined).plans.main!.sql).rows[0]![0];
+    const sumYear = (y: number) => Number(db.run(`SELECT SUM(nilai_penjualan) FROM tbl_penjualan WHERE year(tanggal) = ${y}`).rows[0]![0]);
+    expect(value('c_ytd')).toBe(sumYear(2024));
+    expect(value('c_ly')).toBe(sumYear(2023));
+    // Kartu pertumbuhan memakai YTD vs YTD tahun lalu agar bermakna juga tanpa filter tahun.
+    expect(value('c_yoy')).toBeCloseTo((sumYear(2024) - sumYear(2023)) / sumYear(2023), 12);
+    expect(db.run(builder.build(page.visuals.find((v) => v.id === 'c_yoy')!, [], undefined).plans.main!.sql).rows[0]![0]).toBeCloseTo(
+      (sumYear(2024) - sumYear(2023)) / sumYear(2023),
+      12,
+    );
+    expect(value('c_bulan')).toBe('Beberapa bulan');
   });
 
   it('baris yatim (P099) tampil sebagai kategori kosong, bukan hilang', () => {

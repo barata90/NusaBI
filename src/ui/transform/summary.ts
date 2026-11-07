@@ -51,5 +51,7 @@ export function summarizeStep(step: TransformStep, t: TFunction, tables: TableMe
       return `${step.mode === 'others' ? '¬ ' : ''}${list(step.columns)}`;
     case 'transpose':
       return '';
+    case 'promoteHeaders':
+      return step.detectTypes !== false ? t('tf.detectTypes') : '';
   }
 }

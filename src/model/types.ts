@@ -40,11 +40,25 @@ export interface ExcelOptions {
   header?: boolean;
 }
 
+/** Tabel tanggal yang dibangkitkan dari rentang kolom tanggal tabel lain. */
+export interface CalendarSpec {
+  tableId: string;
+  column: string;
+  /** Perluas rentang ke 1 Januari tahun awal s.d. 31 Desember tahun akhir. */
+  fullYears: boolean;
+  /** Bahasa nama kolom, bulan, dan hari saat tabel dibuat. */
+  locale: 'id' | 'en';
+}
+
 export interface DataSource {
-  /** `derived` = tabel turunan yang dimulai dari hasil akhir tabel lain (`baseTableId`). */
-  format: SourceFormat | 'derived';
+  /**
+   * `derived` = tabel turunan yang dimulai dari hasil akhir tabel lain (`baseTableId`);
+   * `calendar` = tabel tanggal yang dibangkitkan (`calendar`).
+   */
+  format: SourceFormat | 'derived' | 'calendar';
   fileName: string;
   baseTableId?: string;
+  calendar?: CalendarSpec;
   fileSize?: number;
   csv?: CsvOptions;
   excel?: ExcelOptions;
@@ -80,6 +94,11 @@ export interface TableMeta {
   /** Skema data mentah (dipakai saat data belum dimuat dan untuk validasi). */
   rawColumns?: ColumnMeta[];
   stepIssues?: StepIssue[];
+  /**
+   * Penanda tabel tanggal (seperti "Mark as date table" di Power BI): kolom tanggal yang unik,
+   * tanpa BLANK, dan kontinu. Filter pada kolom ini menghapus filter lain pada tabel tanggal.
+   */
+  dateTable?: { column: string };
 }
 
 /**
@@ -109,6 +128,11 @@ export interface ModelSnapshot {
   tables: TableMeta[];
   relationships: Relationship[];
   measures: Measure[];
+}
+
+/** Tabel yang datanya dibangun dari tabel lain (tanpa data mentah sendiri). */
+export function isGeneratedTable(t: Pick<TableMeta, 'source'>): boolean {
+  return t.source.format === 'derived' || t.source.format === 'calendar';
 }
 
 export function isNumericType(t: DataType): boolean {

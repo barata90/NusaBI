@@ -1,6 +1,6 @@
 # Keputusan teknis
 
-Catatan keputusan arsitektur Fase 1 dan Fase 2A beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
+Catatan keputusan arsitektur Fase 1, Sub-fase 2A, dan Sub-fase 2B beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
 
 ## 1. Versi stack
 
@@ -115,6 +115,48 @@ Field `version` sudah ada sejak Fase 1; Fase 2A menaikkannya menjadi 2 dan menam
 ## 17. Menghindari bug DuckDB 1.5.4 pada `QUALIFY` + `row_number()`
 
 Pada DuckDB-WASM 1.33.1-dev57.0 (DuckDB 1.5.4), pola `QUALIFY row_number() OVER (ORDER BY rn) <= N` yang dibungkus query luar ber-`ORDER BY` memicu galat *INTERNAL* ("ExpressionExecutor ... does not match expression type BIGINT") yang membuat instans database tidak dapat dipakai lagi. Langkah "pertahankan/hapus N baris teratas" memakai `ORDER BY rn LIMIT/OFFSET`. Test "ketahanan engine" menjalankan setiap pasangan jenis langkah (pratinjau, diagnostik, materialisasi) untuk menangkap regresi serupa saat versi DuckDB diperbarui.
+
+## 18. Time intelligence sebagai filter dinamis dengan relasi jangkar (Sub-fase 2B)
+
+Fungsi tabel tanggal (DATESYTD, SAMEPERIODLASTYEAR, DATEADD, …) dan `VALUES` sebagai filter tidak dapat dinyatakan sebagai predikat tetap, karena himpunan tanggalnya bergantung pada konteks setiap baris visual. Kompilator menambahkan *filter dinamis* ke lapisan CALCULATE: kolom yang difilter, rumus himpunan (`SetExpr`), dan penghapusan filter yang menyertainya. *Planner* menerjemahkannya menjadi relasi `(k…, v)`:
+
+1. **Relasi terlihat**: nilai kolom tanggal yang terlihat di konteks luar lapisan, per kombinasi kunci visual yang memengaruhi tabel kolom itu (kunci jangkar), dihitung dari tabel kolom itu sendiri beserta filter yang mencapainya.
+2. **Tahap himpunan** (`src/model/dateSets.ts`): setiap fungsi menurunkan himpunan baru dari himpunan masukannya (mis. YTD = `MAX(v)` per kunci → rentang awal tahun s.d. tanggal itu), lalu digabung dengan seluruh nilai kolom agar hasil hanya memuat tanggal yang ada. Fungsi bertingkat dan CALCULATE bertingkat (mis. YTD tahun lalu) menjadi rantai tahap, karena relasi terlihat lapisan dalam dibangun dari konteks yang sudah memuat himpunan lapisan luar.
+3. **Agregasi**: CTE grup atom melakukan `JOIN` relasi himpunan pada kolom tanggal; kunci jangkar yang dilepas oleh filter dibawa dari relasi himpunan, kunci lain tetap dikelompokkan dari tabel fakta.
+
+Alternatif yang ditolak: *window function* (jumlah berjalan) hanya benar untuk agregasi aditif dan tidak menangani tabel tanggal yang difilter sebagian, PARALLELPERIOD, atau himpunan tidak kontinu; menghitung di JavaScript melanggar prinsip total dihitung engine. Pendekatan relasi jangkar memakai *planner* yang sama untuk semua agregasi (termasuk DISTINCTCOUNT dan rata-rata) dan untuk total/subtotal.
+
+Konsekuensi performa: setiap baris fakta ikut dihitung sekali untuk setiap baris visual yang himpunannya memuat tanggal baris itu (YTD bulanan: paling banyak 12 kali; YTD harian: sampai 366 kali). Untuk visual bulanan atas jutaan baris ini masih wajar; agregasi awal per tanggal sebelum *join* dapat ditambahkan bila diperlukan.
+
+## 19. Urutan penerapan lapisan CALCULATE
+
+Dalam satu CALCULATE, semua argumen dievaluasi di konteks luar lapisan: penghapusan (ALL, REMOVEFILTERS, ALLEXCEPT, ALLSELECTED, penghapusan tabel tanggal implisit) diterapkan dulu, lalu filter yang ditimpa argumen boolean dilepas, lalu konteks yang dipertahankan `FILTER(T, …)` dipulihkan, lalu semua filter lapisan ditambahkan. Implementasi Fase 1 menerapkan argumen satu per satu sehingga `CALCULATE(x, T[a] >= 2, T[a] <= 3)` hanya menyisakan argumen terakhir; urutan baru memperbaikinya (DAX mengiriskan keduanya) dan diuji.
+
+`FILTER(T, kondisi)` sebagai argumen CALCULATE diterapkan sebagai kondisi yang mempertahankan konteks luar atas tabel diperluas `T`. Ini persis sama dengan DAX selama agregasi berada di `T` atau tabel yang mencapai `T`; untuk agregasi pada dimensi `T` (yang di DAX ikut terfilter lewat tabel diperluas), kompilator menolak dengan galat yang jelas.
+
+## 20. Domain kunci per tabel (auto-exist)
+
+Bila sebuah grup atom tidak membawa sebagian kunci visual, domain kunci yang hilang diambil dari tabel asal kolomnya. Kini, bila grup sudah membawa kunci lain dari tabel yang sama, domain disusun dari kombinasi yang ada di tabel itu dan dicocokkan pada kunci tersebut (`LEFT JOIN`), sehingga tidak muncul kombinasi fiktif (mis. Elektronik × Kemeja). Kunci dari tabel berbeda tetap dikombinasikan penuh, sama dengan Power BI.
+
+## 21. Tabel tanggal: sumber pipeline `calendar` dan penanda sebagai metadata
+
+Tabel tanggal yang dibangkitkan memakai `source.format = 'calendar'`, diperlakukan seperti tabel turunan: sumber pipeline-nya adalah deret tanggal (`generate_series`) yang dihitung dari rentang kolom sumber setiap kali tabel dimaterialisasi, tidak memiliki data mentah, tidak disimpan sebagai data tertanam, dan dibangun ulang lewat `deps.ts` saat tabel sumber berubah. Langkah transformasi tetap dapat ditambahkan. Penanda tabel tanggal (`TableMeta.dateTable`) adalah metadata biasa yang dibaca kompilator; pemeriksaan syarat (BLANK, duplikat, tanggal terlewat, jam) dijalankan dengan satu query agregat ditambah query contoh nilai.
+
+## 22. Context transition ditunda
+
+Measure di dalam iterator atau FILTER membutuhkan evaluasi measure per baris iterasi. Cara yang benar adalah merencanakan ulang measure dengan kunci tambahan, lalu mengagregasi hasilnya atas domain iterasi yang persis (semua nilai yang terlihat, termasuk yang measure-nya BLANK, karena rumus seperti `[M] + 0` atau `COUNTROWS(FILTER(VALUES(…), ISBLANK([M])))` bergantung padanya), dan konteksnya dapat memuat filter dinamis. Karena *planner* saat ini membentuk kunci dari data, domain itu belum dapat dijamin persis, sehingga fitur ini ditunda dan pemakaiannya menghasilkan galat `measureInRowContext` atau `iteratorTableUnsupported`. Rata-rata bergerak di galeri memakai rumus tanpa *context transition*.
+
+## 23. VALUES sebagai nilai tunggal: galat saat dijalankan
+
+Seperti DAX, `VALUES(T[c])` sebagai nilai tunggal menghasilkan galat bila terlihat lebih dari satu nilai. Kompilator memakai `CASE … ELSE error('NUSABI_MULTIPLE_VALUES') END`; DuckDB 1.5.4 hanya mengevaluasi `error()` pada baris yang mencapai cabang itu (diuji), dan pesan DuckDB tersebut diterjemahkan oleh `describeError`.
+
+## 24. Format laporan versi 3
+
+Versi 3 menambah `source.format = 'calendar'` (`source.calendar`), `TableMeta.dateTable`, dan langkah `promoteHeaders`. Struktur lama tidak berubah sehingga migrasi v2 → v3 hanya menaikkan versi; test memakai salinan persis laporan contoh Sub-fase 2A (`src/test/fixtures/laporan-fase2a.nusabi.json`) dan memastikan model, halaman, dan angkanya tidak berubah. Validasi struktural memeriksa bagian baru (mis. `locale` tabel tanggal).
+
+## 25. Header dari baris pertama dan deteksi tipe
+
+Langkah `promoteHeaders` membaca baris pertama saat kompilasi (seperti *pivot*) dan membuang baris itu dengan `ORDER BY rn OFFSET 1`, pola yang aman di DuckDB 1.5.4 (butir 17). Deteksi tipe memakai pola teks eksplisit, karena `TRY_CAST('1.5' AS BIGINT)` di DuckDB membulatkan menjadi 2 dan tidak gagal.
 
 ## Penyimpangan dan tambahan
 

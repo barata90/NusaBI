@@ -1,6 +1,6 @@
 {
   "format": "nusabi-report",
-  "version": 2,
+  "version": 3,
   "app": "NusaBI 0.1.0",
   "savedAt": "2026-11-05T00:00:00.000Z",
   "name": "Contoh Penjualan NusaMart",
@@ -276,6 +276,11 @@
             "name": "periode_kuartal",
             "sqlType": "VARCHAR",
             "dataType": "text"
+          },
+          {
+            "name": "tahun_bulan",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
           }
         ],
         "rawSqlName": "tbl_kalender__sumber",
@@ -319,8 +324,19 @@
             "name": "periode_kuartal",
             "expression": "[tahun] & \" \" & [kuartal]",
             "label": "Periode kuartal (urut kronologis)"
+          },
+          {
+            "id": "kalender_2",
+            "enabled": true,
+            "kind": "addColumn",
+            "name": "tahun_bulan",
+            "expression": "[tahun] & \"-\" & IF([bulan] < 10, \"0\", \"\") & [bulan]",
+            "label": "Tahun-bulan (urut kronologis)"
           }
-        ]
+        ],
+        "dateTable": {
+          "column": "tanggal"
+        }
       },
       {
         "id": "produk",
@@ -780,6 +796,92 @@
         "format": {
           "kind": "number",
           "decimals": 0
+        }
+      },
+      {
+        "id": "m_ytd",
+        "name": "Penjualan YTD",
+        "tableId": "penjualan",
+        "expression": "TOTALYTD([Total Penjualan], Kalender[tanggal])",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        },
+        "description": "Akumulasi sejak awal tahun."
+      },
+      {
+        "id": "m_ly",
+        "name": "Penjualan Tahun Lalu",
+        "tableId": "penjualan",
+        "expression": "CALCULATE([Total Penjualan], SAMEPERIODLASTYEAR(Kalender[tanggal]))",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        }
+      },
+      {
+        "id": "m_yoy",
+        "name": "Pertumbuhan YoY",
+        "tableId": "penjualan",
+        "expression": "IF(ISBLANK([Total Penjualan]), BLANK(), DIVIDE([Total Penjualan] - [Penjualan Tahun Lalu], [Penjualan Tahun Lalu]))",
+        "format": {
+          "kind": "percent",
+          "decimals": 1
+        }
+      },
+      {
+        "id": "m_yoy_ytd",
+        "name": "Pertumbuhan YTD",
+        "tableId": "penjualan",
+        "expression": "DIVIDE([Penjualan YTD] - [Penjualan YTD Tahun Lalu], [Penjualan YTD Tahun Lalu])",
+        "format": {
+          "kind": "percent",
+          "decimals": 1
+        },
+        "description": "YTD dibanding YTD periode yang sama tahun lalu."
+      },
+      {
+        "id": "m_ytd_ly",
+        "name": "Penjualan YTD Tahun Lalu",
+        "tableId": "penjualan",
+        "expression": "CALCULATE([Penjualan YTD], SAMEPERIODLASTYEAR(Kalender[tanggal]))",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        }
+      },
+      {
+        "id": "m_ma3",
+        "name": "Rata-rata 3 Bulan",
+        "tableId": "penjualan",
+        "expression": "DIVIDE(CALCULATE([Total Penjualan], DATESBETWEEN(Kalender[tanggal], EOMONTH(MAX(Kalender[tanggal]), -3) + 1, EOMONTH(MAX(Kalender[tanggal]), 0))), CALCULATE(DATEDIFF(MIN(Kalender[tanggal]), MAX(Kalender[tanggal]), MONTH) + 1, DATESBETWEEN(Kalender[tanggal], EOMONTH(MAX(Kalender[tanggal]), -3) + 1, EOMONTH(MAX(Kalender[tanggal]), 0))))",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        },
+        "description": "Rata-rata bulanan tiga bulan terakhir sampai bulan berjalan."
+      },
+      {
+        "id": "m_porsi_visual",
+        "name": "Porsi dari Total Visual",
+        "tableId": "penjualan",
+        "expression": "DIVIDE([Total Penjualan], CALCULATE([Total Penjualan], ALLSELECTED()))",
+        "format": {
+          "kind": "percent",
+          "decimals": 1
+        }
+      },
+      {
+        "id": "m_bulan_terpilih",
+        "name": "Bulan Terpilih",
+        "tableId": "kalender",
+        "expression": "SELECTEDVALUE(Kalender[nama_bulan], \"Beberapa bulan\")",
+        "format": {
+          "kind": "text"
         }
       }
     ]
@@ -1604,6 +1706,256 @@
                 {
                   "kind": "measure",
                   "measureId": "m_target"
+                }
+              ]
+            },
+            "options": {
+              "totals": true
+            }
+          }
+        ]
+      },
+      {
+        "id": "pg_ti",
+        "name": "Time Intelligence",
+        "visuals": [
+          {
+            "id": "s_ti_tahun",
+            "type": "slicer",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 4
+            },
+            "fields": {
+              "field": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tahun"
+                }
+              ]
+            },
+            "options": {
+              "slicerMode": "dropdown"
+            }
+          },
+          {
+            "id": "c_ytd",
+            "type": "card",
+            "layout": {
+              "x": 4,
+              "y": 0,
+              "w": 5,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_ytd"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "c_ly",
+            "type": "card",
+            "layout": {
+              "x": 9,
+              "y": 0,
+              "w": 5,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_ytd_ly"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "c_yoy",
+            "type": "card",
+            "layout": {
+              "x": 14,
+              "y": 0,
+              "w": 5,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_yoy_ytd"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "c_bulan",
+            "type": "card",
+            "layout": {
+              "x": 19,
+              "y": 0,
+              "w": 5,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_bulan_terpilih"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "line_ytd",
+            "type": "line",
+            "layout": {
+              "x": 0,
+              "y": 4,
+              "w": 14,
+              "h": 10
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tahun_bulan"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_ytd"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_ytd_ly"
+                }
+              ]
+            },
+            "options": {
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 500
+            }
+          },
+          {
+            "id": "col_ma",
+            "type": "column",
+            "layout": {
+              "x": 14,
+              "y": 4,
+              "w": 10,
+              "h": 10
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tahun_bulan"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_ma3"
+                }
+              ]
+            },
+            "options": {
+              "stacking": "clustered",
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 50
+            }
+          },
+          {
+            "id": "mx_yoy",
+            "type": "matrix",
+            "layout": {
+              "x": 0,
+              "y": 14,
+              "w": 14,
+              "h": 10
+            },
+            "fields": {
+              "rows": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tahun"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "bulan"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_ly"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_yoy"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_ytd"
+                }
+              ]
+            },
+            "options": {
+              "totals": true
+            }
+          },
+          {
+            "id": "tb_porsi",
+            "type": "table",
+            "layout": {
+              "x": 14,
+              "y": 14,
+              "w": 10,
+              "h": 10
+            },
+            "fields": {
+              "columns": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_porsi_visual"
                 }
               ]
             },

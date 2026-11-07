@@ -101,6 +101,9 @@ export function defaultStep(kind: StepKind, columns: ColumnMeta[], others: Table
     case 'transpose':
       p = { kind };
       break;
+    case 'promoteHeaders':
+      p = { kind, detectTypes: true };
+      break;
   }
   return { id: newId('step'), enabled: true, ...p } as TransformStep;
 }
@@ -114,5 +117,5 @@ export const STEP_GROUPS: Array<{ label: 'transform.groupColumns' | 'transform.g
     label: 'transform.groupRows',
     kinds: ['filterRows', 'sortRows', 'removeDuplicates', 'removeRows', 'replaceValues', 'fill'],
   },
-  { label: 'transform.groupTable', kinds: ['groupBy', 'merge', 'append', 'pivot', 'unpivot', 'transpose'] },
+  { label: 'transform.groupTable', kinds: ['promoteHeaders', 'groupBy', 'merge', 'append', 'pivot', 'unpivot', 'transpose'] },
 ];

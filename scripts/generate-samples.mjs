@@ -11,6 +11,9 @@
  * target_bulanan.csv (format lebar), lalu membersihkannya dengan langkah transformasi sehingga
  * hasil akhirnya identik dengan toko.csv dan target.csv. Kedua file bersih tetap dibuat sebagai
  * acuan uji dan untuk laporan format versi 1 (uji migrasi).
+ *
+ * Sub-fase 2B: tabel Kalender ditandai sebagai tabel tanggal dan laporan memuat halaman
+ * "Time Intelligence" (YTD, tahun lalu, pertumbuhan YoY, rata-rata bergerak, porsi terhadap total visual).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -221,12 +224,14 @@ const derived = (id, name, baseTableId, columns, steps) => ({
   columns: columnsOf(columns),
   steps: steps.map((st, i) => ({ id: `${id}_${i + 1}`, enabled: true, ...st })),
 });
+/** Penanda tabel tanggal (Sub-fase 2B). */
+const markDateTable = (meta, column) => ({ ...meta, dateTable: { column } });
 const measure = (id, name, tableId, expression, format, description) => ({ id, name, tableId, expression, format, ...(description ? { description } : {}) });
 const rupiah = { kind: 'currency', currency: 'IDR', compact: true };
 
 const report = {
   format: 'nusabi-report',
-  version: 2,
+  version: 3,
   app: 'NusaBI 0.1.0',
   savedAt: '2026-11-05T00:00:00.000Z',
   name: 'Contoh Penjualan NusaMart',
@@ -258,7 +263,7 @@ const report = {
           { kind: 'selectColumns', columns: ['id_toko', 'tanggal', 'target_penjualan'] },
         ],
       ),
-      transformed(
+      markDateTable(transformed(
         tableMeta('kalender', 'Kalender', 'kalender.csv', [
           ['tanggal', 'DATE', 'date'],
           ['tahun', 'BIGINT', 'integer'],
@@ -267,6 +272,7 @@ const report = {
           ['nama_bulan', 'VARCHAR', 'text'],
           ['akhir_pekan', 'BOOLEAN', 'boolean'],
           ['periode_kuartal', 'VARCHAR', 'text'],
+          ['tahun_bulan', 'VARCHAR', 'text'],
         ]),
         [
           ['tanggal', 'DATE', 'date'],
@@ -276,8 +282,11 @@ const report = {
           ['nama_bulan', 'VARCHAR', 'text'],
           ['akhir_pekan', 'BOOLEAN', 'boolean'],
         ],
-        [{ kind: 'addColumn', name: 'periode_kuartal', expression: '[tahun] & " " & [kuartal]', label: 'Periode kuartal (urut kronologis)' }],
-      ),
+        [
+          { kind: 'addColumn', name: 'periode_kuartal', expression: '[tahun] & " " & [kuartal]', label: 'Periode kuartal (urut kronologis)' },
+          { kind: 'addColumn', name: 'tahun_bulan', expression: '[tahun] & "-" & IF([bulan] < 10, "0", "") & [bulan]', label: 'Tahun-bulan (urut kronologis)' },
+        ],
+      ), 'tanggal'),
       tableMeta('produk', 'Produk', 'produk.csv', [
         ['id_produk', 'VARCHAR', 'text'],
         ['nama_produk', 'VARCHAR', 'text'],
@@ -369,6 +378,35 @@ const report = {
       measure('m_toko', 'Toko Aktif', 'penjualan', 'DISTINCTCOUNT(Penjualan[id_toko])', { kind: 'number', decimals: 0 }),
       measure('m_ring_total', 'Penjualan (Ringkasan)', 'ringkasan', "SUM('Ringkasan Produk'[total_penjualan])", rupiah, 'Dari tabel turunan Ringkasan Produk; totalnya harus sama dengan Total Penjualan.'),
       measure('m_ring_trx', 'Transaksi (Ringkasan)', 'ringkasan', "SUM('Ringkasan Produk'[jumlah_transaksi])", { kind: 'number', decimals: 0 }),
+      // Sub-fase 2B: time intelligence atas tabel tanggal Kalender.
+      measure('m_ytd', 'Penjualan YTD', 'penjualan', 'TOTALYTD([Total Penjualan], Kalender[tanggal])', rupiah, 'Akumulasi sejak awal tahun.'),
+      measure('m_ly', 'Penjualan Tahun Lalu', 'penjualan', 'CALCULATE([Total Penjualan], SAMEPERIODLASTYEAR(Kalender[tanggal]))', rupiah),
+      measure(
+        'm_yoy',
+        'Pertumbuhan YoY',
+        'penjualan',
+        'IF(ISBLANK([Total Penjualan]), BLANK(), DIVIDE([Total Penjualan] - [Penjualan Tahun Lalu], [Penjualan Tahun Lalu]))',
+        { kind: 'percent', decimals: 1 },
+      ),
+      measure(
+        'm_yoy_ytd',
+        'Pertumbuhan YTD',
+        'penjualan',
+        'DIVIDE([Penjualan YTD] - [Penjualan YTD Tahun Lalu], [Penjualan YTD Tahun Lalu])',
+        { kind: 'percent', decimals: 1 },
+        'YTD dibanding YTD periode yang sama tahun lalu.',
+      ),
+      measure('m_ytd_ly', 'Penjualan YTD Tahun Lalu', 'penjualan', 'CALCULATE([Penjualan YTD], SAMEPERIODLASTYEAR(Kalender[tanggal]))', rupiah),
+      measure(
+        'm_ma3',
+        'Rata-rata 3 Bulan',
+        'penjualan',
+        'DIVIDE(CALCULATE([Total Penjualan], DATESBETWEEN(Kalender[tanggal], EOMONTH(MAX(Kalender[tanggal]), -3) + 1, EOMONTH(MAX(Kalender[tanggal]), 0))), CALCULATE(DATEDIFF(MIN(Kalender[tanggal]), MAX(Kalender[tanggal]), MONTH) + 1, DATESBETWEEN(Kalender[tanggal], EOMONTH(MAX(Kalender[tanggal]), -3) + 1, EOMONTH(MAX(Kalender[tanggal]), 0))))',
+        rupiah,
+        'Rata-rata bulanan tiga bulan terakhir sampai bulan berjalan.',
+      ),
+      measure('m_porsi_visual', 'Porsi dari Total Visual', 'penjualan', 'DIVIDE([Total Penjualan], CALCULATE([Total Penjualan], ALLSELECTED()))', { kind: 'percent', decimals: 1 }),
+      measure('m_bulan_terpilih', 'Bulan Terpilih', 'kalender', 'SELECTEDVALUE(Kalender[nama_bulan], "Beberapa bulan")', { kind: 'text' }),
     ],
   },
   report: {
@@ -421,6 +459,21 @@ const report = {
           v('tb_ringkasan', 'table', 0, 4, 14, 18, { columns: [col('ringkasan', 'nama_produk'), col('ringkasan', 'kategori')], values: [mea('m_ring_total'), mea('m_ring_trx')] }, { totals: true }),
           v('col_kuartal', 'column', 14, 0, 10, 11, { axis: [col('kalender', 'periode_kuartal')], values: [mea('m_total'), mea('m_target')] }, { stacking: 'clustered', showLegend: true, sort: 'axisAsc', maxCategories: 50 }),
           v('tb_toko_bersih', 'table', 14, 11, 10, 11, { columns: [col('toko', 'nama_toko'), col('toko', 'provinsi'), col('toko', 'tanggal_buka')], values: [mea('m_target')] }, { totals: true }),
+        ],
+      },
+      {
+        id: 'pg_ti',
+        name: 'Time Intelligence',
+        visuals: [
+          v('s_ti_tahun', 'slicer', 0, 0, 4, 4, { field: [col('kalender', 'tahun')] }, { slicerMode: 'dropdown' }),
+          v('c_ytd', 'card', 4, 0, 5, 4, { values: [mea('m_ytd')] }),
+          v('c_ly', 'card', 9, 0, 5, 4, { values: [mea('m_ytd_ly')] }),
+          v('c_yoy', 'card', 14, 0, 5, 4, { values: [mea('m_yoy_ytd')] }),
+          v('c_bulan', 'card', 19, 0, 5, 4, { values: [mea('m_bulan_terpilih')] }),
+          v('line_ytd', 'line', 0, 4, 14, 10, { axis: [col('kalender', 'tahun_bulan')], values: [mea('m_ytd'), mea('m_ytd_ly')] }, { showLegend: true, sort: 'axisAsc', maxCategories: 500 }),
+          v('col_ma', 'column', 14, 4, 10, 10, { axis: [col('kalender', 'tahun_bulan')], values: [mea('m_total'), mea('m_ma3')] }, { stacking: 'clustered', showLegend: true, sort: 'axisAsc', maxCategories: 50 }),
+          v('mx_yoy', 'matrix', 0, 14, 14, 10, { rows: [col('kalender', 'tahun'), col('kalender', 'bulan')], values: [mea('m_total'), mea('m_ly'), mea('m_yoy'), mea('m_ytd')] }, { totals: true }),
+          v('tb_porsi', 'table', 14, 14, 10, 10, { columns: [col('produk', 'kategori')], values: [mea('m_total'), mea('m_porsi_visual')] }, { totals: true }),
         ],
       },
     ],

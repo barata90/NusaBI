@@ -12,6 +12,7 @@ import type { FormatKind, FormatSpec, Measure } from '../../model/types';
 import { formatValue } from '../../visuals/format';
 import { Icon } from '../common/Icon';
 import { describeError, describeMeasureError } from '../errors';
+import { QuickMeasureDialog } from './QuickMeasureDialog';
 
 export function MeasuresPanel() {
   const t = useT();
@@ -20,6 +21,7 @@ export function MeasuresPanel() {
   const editingId = useUiStore((s) => s.measureEditorId);
   const editMeasure = useUiStore((s) => s.editMeasure);
   const editing = editingId === 'new' ? null : measures.find((m) => m.id === editingId);
+  const [galleryOpen, setGalleryOpen] = useState(false);
 
   return (
     <aside className="flex w-[30rem] shrink-0 flex-col border-l border-[var(--border)] bg-[var(--surface)]" aria-labelledby="measure-title">
@@ -28,6 +30,9 @@ export function MeasuresPanel() {
           {t('measure.title')}
         </h2>
         <div className="flex-1" />
+        <button type="button" className="btn" onClick={() => setGalleryOpen(true)} disabled={tables.length === 0} data-testid="open-gallery">
+          <Icon name="wand" size={15} /> {t('gallery.open')}
+        </button>
         <button type="button" className="btn btn-primary" onClick={() => editMeasure('new')} disabled={tables.length === 0} data-testid="new-measure">
           <Icon name="plus" size={15} /> {t('measure.new')}
         </button>
@@ -51,6 +56,7 @@ export function MeasuresPanel() {
           ))}
         </ul>
       </div>
+      {galleryOpen && <QuickMeasureDialog onClose={() => setGalleryOpen(false)} />}
       <div className="min-h-0 flex-1 overflow-auto p-4">
         {editingId ? (
           <MeasureEditor key={editingId} measure={editing ?? null} />

@@ -97,7 +97,13 @@ export type StepParams =
       valueName: string;
       includeNulls: boolean;
     }
-  | { kind: 'transpose' };
+  | { kind: 'transpose' }
+  /**
+   * "Gunakan baris pertama sebagai header": nilai baris pertama menjadi nama kolom, baris itu
+   * dibuang. Dengan `detectTypes`, kolom teks dikonversi ke angka/tanggal/boolean bila semua
+   * nilainya cocok (seperti langkah "Changed Type" otomatis di Power Query).
+   */
+  | { kind: 'promoteHeaders'; detectTypes?: boolean };
 
 export type StepKind = StepParams['kind'];
 
@@ -129,6 +135,7 @@ export const STEP_KINDS: StepKind[] = [
   'pivot',
   'unpivot',
   'transpose',
+  'promoteHeaders',
 ];
 
 /** Langkah yang merujuk tabel lain (menimbulkan ketergantungan antartabel). */

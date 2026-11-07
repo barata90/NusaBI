@@ -558,6 +558,15 @@ export function StepForm({ step, columns, tables, onChange }: Props) {
     case 'transpose':
       body = <p className="text-sm text-[var(--text-secondary)]">{t('tf.transposeHint')}</p>;
       break;
+    case 'promoteHeaders':
+      body = (
+        <>
+          <p className="text-sm text-[var(--text-secondary)]">{t('tf.promoteHint')}</p>
+          <Check label={t('tf.detectTypes')} checked={s.detectTypes !== false} onChange={(detectTypes) => set({ detectTypes })} />
+          <p className="text-xs text-[var(--text-muted)]">{t('tf.detectTypesHint')}</p>
+        </>
+      );
+      break;
   }
 
   return (

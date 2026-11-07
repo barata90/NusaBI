@@ -14,6 +14,7 @@ import {
 } from '../engine/import/importer';
 import { parseExcel, parseJson, parseParquet } from '../engine/import/sources';
 import { makeSqlTableName, quoteIdent } from '../engine/sql';
+import { CALENDAR_TEXT, checkDateTable, type DateTableCheck } from '../engine/transform/calendar';
 import { dependentsOf } from '../engine/transform/deps';
 import {
   materializeAll,
@@ -30,7 +31,9 @@ import { findAmbiguity } from '../model/graph';
 import { checkRelationship, judgeRelationship, suggestRelationships, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
 import { modelSnapshot, newId, useModelStore } from '../model/store';
 import {
+  isGeneratedTable,
   sqlTypeForDataType,
+  type CalendarSpec,
   type CsvOptions,
   type DataType,
   type ExcelOptions,
@@ -153,8 +156,8 @@ const updateTable = (id: string, patch: Partial<TableMeta>) => useModelStore.get
  * ditandai galat tanpa merusak aplikasi.
  */
 export async function reloadTableFromFile(meta: TableMeta, file: File): Promise<{ missing: string[]; issues: StepIssue[] }> {
-  if (meta.source.format === 'derived') return { missing: [], issues: [] };
-  const format = meta.source.format;
+  if (isGeneratedTable(meta)) return { missing: [], issues: [] };
+  const format = meta.source.format as SourceFormat;
   const tmp = makeSqlTableName(`${meta.name} tmp`, physicalNames(getTables()));
   await loadIntoTable(file, tmp, format, meta.source.csv, meta.source.excel);
   const cols = await tableColumns(engine, tmp);
@@ -247,6 +250,74 @@ export async function createDerivedTable(baseTableId: string, name: string): Pro
     toast('error', tr(e));
     return null;
   }
+}
+
+/**
+ * Membuat tabel tanggal dari rentang kolom tanggal tabel lain, menandainya sebagai tabel tanggal,
+ * dan (opsional) membuat relasi kolom sumber → kolom tanggal tabel baru.
+ */
+export async function createCalendarTable(spec: CalendarSpec, name: string, relate: boolean): Promise<TableMeta | null> {
+  const source = getTables().find((x) => x.id === spec.tableId);
+  if (!source) return null;
+  const dateColumn = CALENDAR_TEXT[spec.locale].columns.date;
+  const meta: TableMeta = {
+    id: newId('tbl'),
+    name,
+    sqlName: makeSqlTableName(name, physicalNames(getTables())),
+    columns: [],
+    rowCount: 0,
+    source: { format: 'calendar', fileName: '', calendar: spec },
+    steps: [],
+    dateTable: { column: dateColumn },
+  };
+  const ui = useUiStore.getState();
+  ui.setBusy(t('common.loading'));
+  try {
+    const outcome = await materializeTable(engine, meta, getTables());
+    if (outcome.sourceError) {
+      await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(meta.sqlName)}`);
+      toast('error', tr(outcome.sourceError));
+      return null;
+    }
+    const created = { ...meta, ...outcome.patch };
+    useModelStore.getState().addTable(created);
+    ui.selectTable(meta.id);
+    toast('success', t('calendar.created', { name, rows: (outcome.patch.rowCount ?? 0).toLocaleString(localeOf(useLangStore.getState().lang)) }));
+    const sourceColumn = source.columns.find((c) => c.name === spec.column);
+    if (relate && sourceColumn?.dataType === 'date') {
+      await createRelationship({ fromTableId: source.id, fromColumn: spec.column, toTableId: meta.id, toColumn: dateColumn });
+    }
+    return created;
+  } catch (e) {
+    toast('error', tr(e));
+    return null;
+  } finally {
+    ui.setBusy(null);
+  }
+}
+
+/** Memeriksa apakah kolom sebuah tabel memenuhi syarat tabel tanggal. */
+export function inspectDateTable(tableId: string, column: string): Promise<DateTableCheck> {
+  const table = getTables().find((x) => x.id === tableId);
+  if (!table) return Promise.resolve({ ok: false, problems: [{ kind: 'notDate' }], start: null, end: null, rows: 0, partialYears: false });
+  return checkDateTable(engine, table, column);
+}
+
+/** Menandai (atau menghapus penanda, `column = null`) tabel tanggal setelah kolomnya diperiksa. */
+export async function markDateTable(tableId: string, column: string | null): Promise<DateTableCheck | null> {
+  const table = getTables().find((x) => x.id === tableId);
+  if (!table) return null;
+  if (column === null) {
+    updateTable(tableId, { dateTable: undefined });
+    toast('info', t('dateTable.unmarked', { name: table.name }));
+    return null;
+  }
+  const check = await checkDateTable(engine, table, column);
+  if (check.ok) {
+    updateTable(tableId, { dateTable: { column } });
+    toast('success', t('dateTable.marked', { name: table.name, column }));
+  }
+  return check;
 }
 
 export async function deleteTable(id: string): Promise<void> {
@@ -429,7 +500,8 @@ export async function buildReportFile(name: string, embed: boolean): Promise<Rep
     file.data = {};
     for (const table of model.tables) {
       // Yang disimpan adalah data mentah, sehingga langkah transformasi tetap dapat diubah.
-      if (table.source.format === 'derived') continue;
+      // Tabel turunan dan tabel tanggal dibangun ulang dari tabel lain, jadi tidak disimpan.
+      if (isGeneratedTable(table)) continue;
       const raw = rawTableName(table);
       const ipc = await browserEngine.exportIPC(`SELECT * FROM ${quoteIdent(raw)}`);
       file.data[table.id] = await encodeTableData(ipc, await tableRowCount(engine, raw));
@@ -470,7 +542,7 @@ export async function applyReportFile(file: ReportFile): Promise<TableMeta[]> {
   await dropAllTables();
   const pending: TableMeta[] = [];
   for (const table of file.model.tables) {
-    if (table.source.format === 'derived') continue;
+    if (isGeneratedTable(table)) continue;
     const embedded = file.data?.[table.id];
     if (embedded) {
       await browserEngine.importIPC(await decodeTableData(embedded), rawTableName(table));

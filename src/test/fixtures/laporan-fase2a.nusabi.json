@@ -1,0 +1,1618 @@
+{
+  "format": "nusabi-report",
+  "version": 2,
+  "app": "NusaBI 0.1.0",
+  "savedAt": "2026-11-05T00:00:00.000Z",
+  "name": "Contoh Penjualan NusaMart",
+  "model": {
+    "tables": [
+      {
+        "id": "penjualan",
+        "name": "Penjualan",
+        "sqlName": "tbl_penjualan",
+        "rowCount": 0,
+        "source": {
+          "format": "csv",
+          "fileName": "penjualan.csv",
+          "csv": {
+            "delimiter": ",",
+            "header": true,
+            "decimalSeparator": "."
+          }
+        },
+        "columns": [
+          {
+            "name": "id_transaksi",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "tanggal",
+            "sqlType": "DATE",
+            "dataType": "date"
+          },
+          {
+            "name": "id_produk",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "id_toko",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "jumlah",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "harga_satuan",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "diskon",
+            "sqlType": "DOUBLE",
+            "dataType": "decimal"
+          },
+          {
+            "name": "nilai_penjualan",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "metode_bayar",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          }
+        ]
+      },
+      {
+        "id": "target",
+        "name": "Target",
+        "sqlName": "tbl_target",
+        "rowCount": 0,
+        "source": {
+          "format": "csv",
+          "fileName": "target_bulanan.csv",
+          "csv": {
+            "delimiter": ",",
+            "header": true,
+            "decimalSeparator": "."
+          }
+        },
+        "columns": [
+          {
+            "name": "id_toko",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "tanggal",
+            "sqlType": "DATE",
+            "dataType": "date"
+          },
+          {
+            "name": "target_penjualan",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          }
+        ],
+        "rawSqlName": "tbl_target__sumber",
+        "rawColumns": [
+          {
+            "name": "id_toko",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "tahun",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_01",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_02",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_03",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_04",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_05",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_06",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_07",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_08",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_09",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_10",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_11",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "bulan_12",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          }
+        ],
+        "steps": [
+          {
+            "id": "target_1",
+            "enabled": true,
+            "kind": "unpivot",
+            "mode": "others",
+            "columns": [
+              "id_toko",
+              "tahun"
+            ],
+            "attributeName": "bulan",
+            "valueName": "target_penjualan",
+            "includeNulls": false
+          },
+          {
+            "id": "target_2",
+            "enabled": true,
+            "kind": "replaceValues",
+            "columns": [
+              "bulan"
+            ],
+            "find": "bulan_",
+            "replace": "",
+            "matchWhole": false
+          },
+          {
+            "id": "target_3",
+            "enabled": true,
+            "kind": "changeType",
+            "changes": [
+              {
+                "column": "bulan",
+                "to": "integer"
+              }
+            ]
+          },
+          {
+            "id": "target_4",
+            "enabled": true,
+            "kind": "addColumn",
+            "name": "tanggal",
+            "expression": "DATE([tahun], [bulan], 1)"
+          },
+          {
+            "id": "target_5",
+            "enabled": true,
+            "kind": "selectColumns",
+            "columns": [
+              "id_toko",
+              "tanggal",
+              "target_penjualan"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "kalender",
+        "name": "Kalender",
+        "sqlName": "tbl_kalender",
+        "rowCount": 0,
+        "source": {
+          "format": "csv",
+          "fileName": "kalender.csv",
+          "csv": {
+            "delimiter": ",",
+            "header": true,
+            "decimalSeparator": "."
+          }
+        },
+        "columns": [
+          {
+            "name": "tanggal",
+            "sqlType": "DATE",
+            "dataType": "date"
+          },
+          {
+            "name": "tahun",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "kuartal",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "bulan",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "nama_bulan",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "akhir_pekan",
+            "sqlType": "BOOLEAN",
+            "dataType": "boolean"
+          },
+          {
+            "name": "periode_kuartal",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          }
+        ],
+        "rawSqlName": "tbl_kalender__sumber",
+        "rawColumns": [
+          {
+            "name": "tanggal",
+            "sqlType": "DATE",
+            "dataType": "date"
+          },
+          {
+            "name": "tahun",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "kuartal",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "bulan",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "nama_bulan",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "akhir_pekan",
+            "sqlType": "BOOLEAN",
+            "dataType": "boolean"
+          }
+        ],
+        "steps": [
+          {
+            "id": "kalender_1",
+            "enabled": true,
+            "kind": "addColumn",
+            "name": "periode_kuartal",
+            "expression": "[tahun] & \" \" & [kuartal]",
+            "label": "Periode kuartal (urut kronologis)"
+          }
+        ]
+      },
+      {
+        "id": "produk",
+        "name": "Produk",
+        "sqlName": "tbl_produk",
+        "rowCount": 0,
+        "source": {
+          "format": "csv",
+          "fileName": "produk.csv",
+          "csv": {
+            "delimiter": ",",
+            "header": true,
+            "decimalSeparator": "."
+          }
+        },
+        "columns": [
+          {
+            "name": "id_produk",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "nama_produk",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "kategori",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "subkategori",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "harga_satuan",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          }
+        ]
+      },
+      {
+        "id": "toko",
+        "name": "Toko",
+        "sqlName": "tbl_toko",
+        "rowCount": 0,
+        "source": {
+          "format": "csv",
+          "fileName": "toko_mentah.csv",
+          "csv": {
+            "delimiter": ",",
+            "header": true,
+            "decimalSeparator": "."
+          }
+        },
+        "columns": [
+          {
+            "name": "id_toko",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "nama_toko",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "kota",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "provinsi",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "pulau",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "tanggal_buka",
+            "sqlType": "DATE",
+            "dataType": "date"
+          }
+        ],
+        "rawSqlName": "tbl_toko__sumber",
+        "rawColumns": [
+          {
+            "name": "Kode Toko",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "Nama Toko",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "Lokasi",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "Pulau",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "Tgl Buka",
+            "sqlType": "DATE",
+            "dataType": "date"
+          }
+        ],
+        "steps": [
+          {
+            "id": "toko_1",
+            "enabled": true,
+            "kind": "removeRows",
+            "mode": "blank"
+          },
+          {
+            "id": "toko_2",
+            "enabled": true,
+            "kind": "formatText",
+            "columns": [
+              "Nama Toko"
+            ],
+            "op": "trim"
+          },
+          {
+            "id": "toko_3",
+            "enabled": true,
+            "kind": "removeDuplicates",
+            "columns": []
+          },
+          {
+            "id": "toko_4",
+            "enabled": true,
+            "kind": "splitColumn",
+            "column": "Lokasi",
+            "mode": "delimiter",
+            "delimiter": ", ",
+            "at": "each"
+          },
+          {
+            "id": "toko_5",
+            "enabled": true,
+            "kind": "renameColumns",
+            "renames": [
+              {
+                "from": "Kode Toko",
+                "to": "id_toko"
+              },
+              {
+                "from": "Nama Toko",
+                "to": "nama_toko"
+              },
+              {
+                "from": "Lokasi.1",
+                "to": "kota"
+              },
+              {
+                "from": "Lokasi.2",
+                "to": "provinsi"
+              },
+              {
+                "from": "Pulau",
+                "to": "pulau"
+              },
+              {
+                "from": "Tgl Buka",
+                "to": "tanggal_buka"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ringkasan",
+        "name": "Ringkasan Produk",
+        "sqlName": "tbl_ringkasan",
+        "rowCount": 0,
+        "source": {
+          "format": "derived",
+          "fileName": "",
+          "baseTableId": "penjualan"
+        },
+        "columns": [
+          {
+            "name": "id_produk",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "total_penjualan",
+            "sqlType": "HUGEINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "unit_terjual",
+            "sqlType": "HUGEINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "jumlah_transaksi",
+            "sqlType": "BIGINT",
+            "dataType": "integer"
+          },
+          {
+            "name": "nama_produk",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          },
+          {
+            "name": "kategori",
+            "sqlType": "VARCHAR",
+            "dataType": "text"
+          }
+        ],
+        "steps": [
+          {
+            "id": "ringkasan_1",
+            "enabled": true,
+            "kind": "groupBy",
+            "keys": [
+              "id_produk"
+            ],
+            "aggregations": [
+              {
+                "name": "total_penjualan",
+                "op": "sum",
+                "column": "nilai_penjualan"
+              },
+              {
+                "name": "unit_terjual",
+                "op": "sum",
+                "column": "jumlah"
+              },
+              {
+                "name": "jumlah_transaksi",
+                "op": "countRows"
+              }
+            ]
+          },
+          {
+            "id": "ringkasan_2",
+            "enabled": true,
+            "kind": "merge",
+            "tableId": "produk",
+            "joinKind": "left",
+            "leftKeys": [
+              "id_produk"
+            ],
+            "rightKeys": [
+              "id_produk"
+            ],
+            "columns": [
+              "nama_produk",
+              "kategori"
+            ],
+            "prefix": ""
+          },
+          {
+            "id": "ringkasan_3",
+            "enabled": true,
+            "kind": "sortRows",
+            "keys": [
+              {
+                "column": "total_penjualan",
+                "dir": "desc"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "relationships": [
+      {
+        "id": "r_pj_kal",
+        "fromTableId": "penjualan",
+        "fromColumn": "tanggal",
+        "toTableId": "kalender",
+        "toColumn": "tanggal",
+        "active": true
+      },
+      {
+        "id": "r_pj_prd",
+        "fromTableId": "penjualan",
+        "fromColumn": "id_produk",
+        "toTableId": "produk",
+        "toColumn": "id_produk",
+        "active": true
+      },
+      {
+        "id": "r_pj_tko",
+        "fromTableId": "penjualan",
+        "fromColumn": "id_toko",
+        "toTableId": "toko",
+        "toColumn": "id_toko",
+        "active": true
+      },
+      {
+        "id": "r_tg_kal",
+        "fromTableId": "target",
+        "fromColumn": "tanggal",
+        "toTableId": "kalender",
+        "toColumn": "tanggal",
+        "active": true
+      },
+      {
+        "id": "r_tg_tko",
+        "fromTableId": "target",
+        "fromColumn": "id_toko",
+        "toTableId": "toko",
+        "toColumn": "id_toko",
+        "active": true
+      }
+    ],
+    "measures": [
+      {
+        "id": "m_total",
+        "name": "Total Penjualan",
+        "tableId": "penjualan",
+        "expression": "SUM(Penjualan[nilai_penjualan])",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        },
+        "description": "Nilai penjualan setelah diskon."
+      },
+      {
+        "id": "m_trx",
+        "name": "Jumlah Transaksi",
+        "tableId": "penjualan",
+        "expression": "COUNTROWS(Penjualan)",
+        "format": {
+          "kind": "number",
+          "decimals": 0
+        }
+      },
+      {
+        "id": "m_unit",
+        "name": "Unit Terjual",
+        "tableId": "penjualan",
+        "expression": "SUM(Penjualan[jumlah])",
+        "format": {
+          "kind": "number",
+          "decimals": 0
+        }
+      },
+      {
+        "id": "m_avg",
+        "name": "Rata-rata per Transaksi",
+        "tableId": "penjualan",
+        "expression": "DIVIDE([Total Penjualan], [Jumlah Transaksi])",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR"
+        }
+      },
+      {
+        "id": "m_gross",
+        "name": "Pendapatan Kotor",
+        "tableId": "penjualan",
+        "expression": "SUMX(Penjualan, Penjualan[jumlah] * Penjualan[harga_satuan])",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        }
+      },
+      {
+        "id": "m_disc",
+        "name": "Total Diskon",
+        "tableId": "penjualan",
+        "expression": "[Pendapatan Kotor] - [Total Penjualan]",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        }
+      },
+      {
+        "id": "m_target",
+        "name": "Target",
+        "tableId": "target",
+        "expression": "SUM(Target[target_penjualan])",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        }
+      },
+      {
+        "id": "m_capaian",
+        "name": "Capaian Target",
+        "tableId": "target",
+        "expression": "DIVIDE([Total Penjualan], [Target])",
+        "format": {
+          "kind": "percent",
+          "decimals": 1
+        }
+      },
+      {
+        "id": "m_porsi",
+        "name": "Porsi Penjualan",
+        "tableId": "penjualan",
+        "expression": "DIVIDE([Total Penjualan], CALCULATE([Total Penjualan], ALL(Produk)))",
+        "format": {
+          "kind": "percent",
+          "decimals": 1
+        }
+      },
+      {
+        "id": "m_elek",
+        "name": "Penjualan Elektronik",
+        "tableId": "penjualan",
+        "expression": "CALCULATE([Total Penjualan], Produk[kategori] = \"Elektronik\")",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        }
+      },
+      {
+        "id": "m_toko",
+        "name": "Toko Aktif",
+        "tableId": "penjualan",
+        "expression": "DISTINCTCOUNT(Penjualan[id_toko])",
+        "format": {
+          "kind": "number",
+          "decimals": 0
+        }
+      },
+      {
+        "id": "m_ring_total",
+        "name": "Penjualan (Ringkasan)",
+        "tableId": "ringkasan",
+        "expression": "SUM('Ringkasan Produk'[total_penjualan])",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        },
+        "description": "Dari tabel turunan Ringkasan Produk; totalnya harus sama dengan Total Penjualan."
+      },
+      {
+        "id": "m_ring_trx",
+        "name": "Transaksi (Ringkasan)",
+        "tableId": "ringkasan",
+        "expression": "SUM('Ringkasan Produk'[jumlah_transaksi])",
+        "format": {
+          "kind": "number",
+          "decimals": 0
+        }
+      }
+    ]
+  },
+  "report": {
+    "theme": {
+      "mode": "light",
+      "paletteId": "standar"
+    },
+    "pages": [
+      {
+        "id": "pg_ringkasan",
+        "name": "Ringkasan",
+        "visuals": [
+          {
+            "id": "s_tahun",
+            "type": "slicer",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 4,
+              "h": 4
+            },
+            "fields": {
+              "field": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tahun"
+                }
+              ]
+            },
+            "options": {
+              "slicerMode": "dropdown"
+            }
+          },
+          {
+            "id": "c_total",
+            "type": "card",
+            "layout": {
+              "x": 4,
+              "y": 0,
+              "w": 5,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "c_trx",
+            "type": "card",
+            "layout": {
+              "x": 9,
+              "y": 0,
+              "w": 5,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "c_avg",
+            "type": "card",
+            "layout": {
+              "x": 14,
+              "y": 0,
+              "w": 5,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_avg"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "k_capaian",
+            "type": "kpi",
+            "layout": {
+              "x": 19,
+              "y": 0,
+              "w": 5,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ],
+              "target": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_target"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "col_tren",
+            "type": "column",
+            "layout": {
+              "x": 0,
+              "y": 4,
+              "w": 14,
+              "h": 10
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal",
+                  "datePart": "year"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal",
+                  "datePart": "quarter"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal",
+                  "datePart": "month"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {
+              "stacking": "clustered",
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 50
+            }
+          },
+          {
+            "id": "pie_pulau",
+            "type": "pie",
+            "layout": {
+              "x": 14,
+              "y": 4,
+              "w": 10,
+              "h": 10
+            },
+            "fields": {
+              "category": [
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "pulau"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "kota"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {
+              "donut": true,
+              "showLegend": true,
+              "sort": "valueDesc",
+              "maxCategories": 8
+            }
+          },
+          {
+            "id": "bar_kat",
+            "type": "bar",
+            "layout": {
+              "x": 0,
+              "y": 14,
+              "w": 10,
+              "h": 10
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "subkategori"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ],
+              "tooltips": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_porsi"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_unit"
+                }
+              ]
+            },
+            "options": {
+              "stacking": "clustered",
+              "showLegend": true,
+              "sort": "valueDesc",
+              "maxCategories": 50,
+              "dataLabels": true
+            }
+          },
+          {
+            "id": "s_kat",
+            "type": "slicer",
+            "layout": {
+              "x": 10,
+              "y": 14,
+              "w": 4,
+              "h": 10
+            },
+            "fields": {
+              "field": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                }
+              ]
+            },
+            "options": {
+              "slicerMode": "list"
+            }
+          },
+          {
+            "id": "line_target",
+            "type": "line",
+            "layout": {
+              "x": 14,
+              "y": 14,
+              "w": 10,
+              "h": 10
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal",
+                  "datePart": "month"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_target"
+                }
+              ]
+            },
+            "options": {
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 500
+            }
+          }
+        ]
+      },
+      {
+        "id": "pg_produk",
+        "name": "Produk",
+        "visuals": [
+          {
+            "id": "mx_produk",
+            "type": "matrix",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 14,
+              "h": 12
+            },
+            "fields": {
+              "rows": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "subkategori"
+                }
+              ],
+              "columns": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tahun"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_unit"
+                }
+              ]
+            },
+            "options": {
+              "totals": true
+            }
+          },
+          {
+            "id": "sc_produk",
+            "type": "scatter",
+            "layout": {
+              "x": 14,
+              "y": 0,
+              "w": 10,
+              "h": 12
+            },
+            "fields": {
+              "details": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "nama_produk"
+                }
+              ],
+              "legend": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                }
+              ],
+              "x": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_unit"
+                }
+              ],
+              "y": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ],
+              "size": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx"
+                }
+              ]
+            },
+            "options": {
+              "showLegend": true,
+              "maxCategories": 2000
+            }
+          },
+          {
+            "id": "tb_produk",
+            "type": "table",
+            "layout": {
+              "x": 0,
+              "y": 12,
+              "w": 14,
+              "h": 10
+            },
+            "fields": {
+              "columns": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "nama_produk"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_porsi"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_disc"
+                }
+              ]
+            },
+            "options": {
+              "totals": true
+            }
+          },
+          {
+            "id": "pie_bayar",
+            "type": "pie",
+            "layout": {
+              "x": 14,
+              "y": 12,
+              "w": 10,
+              "h": 10
+            },
+            "fields": {
+              "category": [
+                {
+                  "kind": "column",
+                  "tableId": "penjualan",
+                  "column": "metode_bayar"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {
+              "donut": false,
+              "showLegend": true,
+              "sort": "valueDesc",
+              "maxCategories": 8
+            }
+          }
+        ]
+      },
+      {
+        "id": "pg_toko",
+        "name": "Toko & Target",
+        "visuals": [
+          {
+            "id": "s_tanggal",
+            "type": "slicer",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 7,
+              "h": 5
+            },
+            "fields": {
+              "field": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal"
+                }
+              ]
+            },
+            "options": {
+              "slicerMode": "dateRange"
+            }
+          },
+          {
+            "id": "s_jumlah",
+            "type": "slicer",
+            "layout": {
+              "x": 7,
+              "y": 0,
+              "w": 7,
+              "h": 5
+            },
+            "fields": {
+              "field": [
+                {
+                  "kind": "column",
+                  "tableId": "penjualan",
+                  "column": "jumlah"
+                }
+              ]
+            },
+            "options": {
+              "slicerMode": "numberRange"
+            }
+          },
+          {
+            "id": "k_tren",
+            "type": "kpi",
+            "layout": {
+              "x": 14,
+              "y": 0,
+              "w": 10,
+              "h": 5
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ],
+              "target": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_target"
+                }
+              ],
+              "trend": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "col_toko",
+            "type": "column",
+            "layout": {
+              "x": 0,
+              "y": 5,
+              "w": 15,
+              "h": 10
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "nama_toko"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_target"
+                }
+              ]
+            },
+            "options": {
+              "stacking": "clustered",
+              "showLegend": true,
+              "sort": "valueDesc",
+              "maxCategories": 50
+            }
+          },
+          {
+            "id": "tb_toko",
+            "type": "table",
+            "layout": {
+              "x": 15,
+              "y": 5,
+              "w": 9,
+              "h": 10
+            },
+            "fields": {
+              "columns": [
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "kota"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "pulau"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_capaian"
+                }
+              ]
+            },
+            "options": {
+              "totals": true
+            }
+          },
+          {
+            "id": "area_pulau",
+            "type": "area",
+            "layout": {
+              "x": 0,
+              "y": 15,
+              "w": 24,
+              "h": 9
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal",
+                  "datePart": "year"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal",
+                  "datePart": "quarter"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal",
+                  "datePart": "month"
+                }
+              ],
+              "legend": [
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "pulau"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {
+              "stacking": "stacked",
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 500
+            }
+          }
+        ]
+      },
+      {
+        "id": "pg_transformasi",
+        "name": "Hasil Transformasi",
+        "visuals": [
+          {
+            "id": "c_ring_total",
+            "type": "card",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 7,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_ring_total"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "c_ring_trx",
+            "type": "card",
+            "layout": {
+              "x": 7,
+              "y": 0,
+              "w": 7,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_ring_trx"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "tb_ringkasan",
+            "type": "table",
+            "layout": {
+              "x": 0,
+              "y": 4,
+              "w": 14,
+              "h": 18
+            },
+            "fields": {
+              "columns": [
+                {
+                  "kind": "column",
+                  "tableId": "ringkasan",
+                  "column": "nama_produk"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "ringkasan",
+                  "column": "kategori"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_ring_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_ring_trx"
+                }
+              ]
+            },
+            "options": {
+              "totals": true
+            }
+          },
+          {
+            "id": "col_kuartal",
+            "type": "column",
+            "layout": {
+              "x": 14,
+              "y": 0,
+              "w": 10,
+              "h": 11
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "periode_kuartal"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_target"
+                }
+              ]
+            },
+            "options": {
+              "stacking": "clustered",
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 50
+            }
+          },
+          {
+            "id": "tb_toko_bersih",
+            "type": "table",
+            "layout": {
+              "x": 14,
+              "y": 11,
+              "w": 10,
+              "h": 11
+            },
+            "fields": {
+              "columns": [
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "nama_toko"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "provinsi"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "tanggal_buka"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_target"
+                }
+              ]
+            },
+            "options": {
+              "totals": true
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

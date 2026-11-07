@@ -99,8 +99,20 @@ export function validateReport(raw: Json): ReportFile {
     obj(tt.source, `${p}.source`);
     const source = tt.source as Record<string, Json>;
     str(source.fileName, `${p}.source.fileName`);
-    expect(['csv', 'excel', 'parquet', 'json', 'derived'].includes(source.format as string), `${p}.source.format`, 'unknown format');
+    expect(['csv', 'excel', 'parquet', 'json', 'derived', 'calendar'].includes(source.format as string), `${p}.source.format`, 'unknown format');
     if (source.format === 'derived') str(source.baseTableId, `${p}.source.baseTableId`);
+    if (source.format === 'calendar') {
+      obj(source.calendar, `${p}.source.calendar`);
+      const cal = source.calendar as Record<string, Json>;
+      str(cal.tableId, `${p}.source.calendar.tableId`);
+      str(cal.column, `${p}.source.calendar.column`);
+      expect(typeof cal.fullYears === 'boolean', `${p}.source.calendar.fullYears`, 'expected boolean');
+      expect(cal.locale === 'id' || cal.locale === 'en', `${p}.source.calendar.locale`, 'expected "id" or "en"');
+    }
+    if (tt.dateTable !== undefined) {
+      obj(tt.dateTable, `${p}.dateTable`);
+      str((tt.dateTable as Record<string, Json>).column, `${p}.dateTable.column`);
+    }
     checkColumns(tt.columns, `${p}.columns`);
     if (tt.rawColumns !== undefined) checkColumns(tt.rawColumns, `${p}.rawColumns`);
     if (tt.steps !== undefined) {
