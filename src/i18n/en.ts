@@ -766,6 +766,7 @@ export const en: Dictionary = {
   'cf.bound.auto': 'Automatic',
   'cf.bound.number': 'Number',
   'cf.boundValue': '{name} value',
+  'cf.threeColors': 'Three colors (with a middle point)',
   'cf.preset': 'Color scheme',
   'cf.preset.blue': 'Neutral → blue',
   'cf.preset.teal': 'Neutral → teal',

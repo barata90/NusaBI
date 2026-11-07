@@ -2,7 +2,9 @@ import { create } from 'zustand';
 import type { FilterPredicate } from '../model/filters';
 import { newId } from '../model/store';
 import { VISUALS } from '../visuals/registry';
+import { fieldRefKey } from '../visuals/conditionalFormat';
 import type {
+  ConditionalFormat,
   CrossFilter,
   DrillState,
   FieldRef,
@@ -50,6 +52,8 @@ interface ReportState extends ReportSnapshot {
   removeField(visualId: string, well: WellId, index: number): void;
   moveField(visualId: string, well: WellId, from: number, to: number): void;
   pruneFields(predicate: (ref: FieldRef) => boolean): void;
+
+  setConditionalFormats(visualId: string, formats: ConditionalFormat[]): void;
 
   setSelection(visualId: string, predicate: FilterPredicate | null): void;
   setCrossFilter(pageId: string, cf: CrossFilter | null): void;
@@ -266,8 +270,12 @@ export const useReportStore = create<ReportState>((set, get) => {
       set((s) => ({
         pages: mapVisual(s.pages, visualId, (v) => {
           const list = [...(v.fields[well] ?? [])];
+          const old = list[index];
           list[index] = ref;
-          return { ...v, fields: { ...v.fields, [well]: list } };
+          // Format kondisional mengikuti field yang diganti (mis. agregasi Jumlah → Rata-rata).
+          const swap = (r: typeof ref | undefined) => (r && old && fieldRefKey(r) === fieldRefKey(old) ? ref : r);
+          const conditionalFormats = v.conditionalFormats?.map((f) => ({ ...f, target: swap(f.target)!, ...(f.basis ? { basis: swap(f.basis) } : {}) }));
+          return { ...v, fields: { ...v.fields, [well]: list }, ...(conditionalFormats ? { conditionalFormats } : {}) };
         }),
         ...resetInteraction(s, visualId),
         ...touch(s),
@@ -312,6 +320,9 @@ export const useReportStore = create<ReportState>((set, get) => {
         drill: {},
         ...touch(s),
       })),
+
+    setConditionalFormats: (visualId, formats) =>
+      set((s) => ({ pages: mapVisual(s.pages, visualId, (v) => ({ ...v, conditionalFormats: formats })), ...touch(s) })),
 
     setSelection: (visualId, predicate) =>
       set((s) => ({ pages: mapVisual(s.pages, visualId, (v) => ({ ...v, selection: predicate })), ...touch(s) })),

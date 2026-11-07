@@ -765,6 +765,7 @@ export const id = {
   'cf.bound.auto': 'Otomatis',
   'cf.bound.number': 'Angka',
   'cf.boundValue': 'Nilai {name}',
+  'cf.threeColors': 'Tiga warna (dengan titik tengah)',
   'cf.preset': 'Skema warna',
   'cf.preset.blue': 'Netral → biru',
   'cf.preset.teal': 'Netral → teal',

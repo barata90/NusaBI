@@ -4,8 +4,9 @@ import { findVisual, useReportStore } from '../../report/store';
 import type { FieldRef, ImplicitAgg, SlicerMode, SortMode, Stacking, VisualConfig, VisualType } from '../../report/types';
 import { fieldLabel } from '../../visuals/chartEnv';
 import { useQueryBuilder } from '../../visuals/useVisualData';
-import { VISUAL_ORDER, VISUALS, type WellDef } from '../../visuals/registry';
+import { CF_VISUALS, VISUAL_ORDER, VISUALS, type WellDef } from '../../visuals/registry';
 import { Icon, type IconName } from '../common/Icon';
+import { ConditionalFormatSection } from './ConditionalFormatPane';
 
 export const VISUAL_ICON: Record<VisualType, IconName> = {
   card: 'vCard',
@@ -98,6 +99,7 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
             />
           </div>
           <FormatOptions visual={visual} />
+          {CF_VISUALS.includes(visual.type) && <ConditionalFormatSection visual={visual} />}
         </div>
       </section>
     </div>
