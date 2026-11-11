@@ -58,3 +58,12 @@ describe('baris header dan baris total (T09)', () => {
     expect(p.layout).toBeUndefined();
   });
 });
+
+describe('sheet tersembunyi (T14)', () => {
+  it('status hidden dan veryHidden dibaca dari workbook.xml; nama dengan entitas XML didekode', async () => {
+    const { hiddenSheetsFromWorkbookXml } = await import('./sources');
+    const xml = `<workbook><sheets><sheet name="Data" sheetId="1" r:id="rId1"/><sheet state="hidden" name="Rahasia" sheetId="2" r:id="rId2"/>
+      <sheet name="R&amp;D" sheetId="3" state="veryHidden" r:id="rId3"/><sheet name="Tipe" sheetId="4" state="visible" r:id="rId4"/></sheets></workbook>`;
+    expect(hiddenSheetsFromWorkbookXml(xml)).toEqual(['Rahasia', 'R&D']);
+  });
+});

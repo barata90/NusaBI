@@ -44,6 +44,8 @@ export const en: Dictionary = {
   'relink.ready': 'Ready: {file}',
   'relink.missing': 'No file yet',
   'relink.load': 'Load data',
+  'relink.typeChanged': 'Column types in {file} changed: {changes}. Measures and visuals that use those columns may fail to compute.',
+  'relink.typeChange': '{column} from {from} to {to}',
   'relink.columnsMissing': 'These columns were not found in {file}: {columns}',
   'relink.partial': '{n} tables have no data and will be empty.',
 
@@ -117,6 +119,7 @@ export const en: Dictionary = {
   'import.totalRowSkipped': 'The final total row "{label}" was not imported because its numbers equal the sum of the rows above.',
   'import.totalRowKept': 'The final total row no longer equals the sum of the rows above, so it was imported. Please check the file.',
   'import.headerRowSkipped': 'The header was taken from row {row}; rows above it were not imported.',
+  'import.hiddenSheet': '{name} (hidden)',
   'import.unsupported': 'Unsupported file format: {file}',
   'import.legacyExcel': 'Legacy .xls files are not supported. Save the file as .xlsx.',
   'import.emptyFile': 'The file is empty.',

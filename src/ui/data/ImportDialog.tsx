@@ -224,7 +224,7 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
                   >
                     {preview.sheets.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {preview.hiddenSheets?.includes(s) ? t('import.hiddenSheet', { name: s }) : s}
                       </option>
                     ))}
                   </select>

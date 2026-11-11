@@ -47,6 +47,37 @@ export function fixExcelTimes(rows: unknown[][]): number {
   return fixed;
 }
 
+const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+function decodeXml(s: string): string {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
+    e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (XML_ENTITIES[e.toLowerCase()] ?? _),
+  );
+}
+
+/** Nama sheet yang tersembunyi (`state="hidden"` atau `"veryHidden"`) dari `xl/workbook.xml` (T14). */
+export function hiddenSheetsFromWorkbookXml(xml: string): string[] {
+  const out: string[] = [];
+  for (const m of xml.matchAll(/<(?:\w+:)?sheet\s([^>]*?)\/?>/g)) {
+    const attrs = m[1]!;
+    const name = /\bname="([^"]*)"/.exec(attrs)?.[1];
+    const state = /\bstate="([^"]*)"/.exec(attrs)?.[1];
+    if (name !== undefined && (state === 'hidden' || state === 'veryHidden')) out.push(decodeXml(name));
+  }
+  return out;
+}
+
+async function hiddenSheets(file: Blob): Promise<string[]> {
+  try {
+    const { unzipSync, strFromU8 } = await import('fflate');
+    const files = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (f) => f.name === 'xl/workbook.xml' });
+    const xml = files['xl/workbook.xml'];
+    return xml ? hiddenSheetsFromWorkbookXml(strFromU8(xml)) : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function parseExcel(file: Blob, sheet?: string, header = true, rules = 1, layout: Pick<ExcelOptions, 'headerRow' | 'skipTotalRow'> = {}): Promise<ParsedTable> {
   const sheets = await readSheets(file);
   if (!sheets.length) throw new ImportError('noSheets');
@@ -54,7 +85,8 @@ export async function parseExcel(file: Blob, sheet?: string, header = true, rule
   // Hasil baca disimpan di cache per berkas; salin baris sebelum dikoreksi agar aturan lama tetap utuh.
   const data = rules >= 2 ? chosen.data.map((r) => [...r]) : chosen.data;
   if (rules >= 2) fixExcelTimes(data);
-  return { ...rowsToParsed(data, header, { ...layout, detect: rules >= 2 }), sheets: sheets.map((s) => s.sheet) };
+  const hidden = await hiddenSheets(file);
+  return { ...rowsToParsed(data, header, { ...layout, detect: rules >= 2 }), sheets: sheets.map((s) => s.sheet), ...(hidden.length ? { hiddenSheets: hidden } : {}) };
 }
 
 // -----------------------------------------------------------------------------

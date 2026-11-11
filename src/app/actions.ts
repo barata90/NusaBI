@@ -187,20 +187,35 @@ const updateTable = (id: string, patch: Partial<TableMeta>) => useModelStore.get
  * tabel yang bergantung padanya. Kolom yang hilang dilaporkan; langkah yang merujuknya
  * ditandai galat tanpa merusak aplikasi.
  */
-export async function reloadTableFromFile(meta: TableMeta, file: File): Promise<{ missing: string[]; issues: StepIssue[] }> {
-  if (isGeneratedTable(meta)) return { missing: [], issues: [] };
+export async function reloadTableFromFile(
+  meta: TableMeta,
+  file: File,
+): Promise<{ missing: string[]; issues: StepIssue[]; typeChanges: Array<{ column: string; from: DataType; to: DataType }> }> {
+  if (isGeneratedTable(meta)) return { missing: [], issues: [], typeChanges: [] };
   const format = meta.source.format as SourceFormat;
   const tmp = makeSqlTableName(`${meta.name} tmp`, physicalNames(getTables()));
   await loadIntoTable(file, tmp, format, meta.source.csv, meta.source.excel, meta.source.importRules ?? 1);
   const cols = await tableColumns(engine, tmp);
   const expected = meta.rawColumns ?? meta.columns;
   const missing = expected.filter((c) => !cols.some((x) => x.name === c.name)).map((c) => c.name);
+  // T25: kolom yang tetap ada tetapi tipenya berubah (mis. qty menjadi teks "12 pcs") dilaporkan.
+  const typeChanges = expected.flatMap((c) => {
+    const now = cols.find((x) => x.name === c.name);
+    return now && now.dataType !== c.dataType ? [{ column: c.name, from: c.dataType, to: now.dataType }] : [];
+  });
   const raw = rawTableName(meta);
   await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(raw)}`);
   await engine.exec(`ALTER TABLE ${quoteIdent(tmp)} RENAME TO ${quoteIdent(raw)}`);
   updateTable(meta.id, { source: { ...meta.source, fileName: file.name, fileSize: file.size } });
   const outcomes = await materializeWithDependents(engine, meta.id, getTables, updateTable);
-  return { missing, issues: outcomes[0]?.patch.stepIssues ?? [] };
+  return { missing, issues: outcomes[0]?.patch.stepIssues ?? [], typeChanges };
+}
+
+function typeChangeText(fileName: string, changes: Array<{ column: string; from: DataType; to: DataType }>): string {
+  return t('relink.typeChanged', {
+    file: fileName,
+    changes: changes.map((c) => t('relink.typeChange', { column: c.column, from: t(`type.${c.from}`), to: t(`type.${c.to}`) })).join('; '),
+  });
 }
 
 /** Mengganti file sumber sebuah tabel; langkah transformasi diterapkan ulang. */
@@ -210,10 +225,11 @@ export async function replaceTableSource(tableId: string, file: File): Promise<v
   const ui = useUiStore.getState();
   ui.setBusy(t('import.importing'));
   try {
-    const { missing, issues } = await reloadTableFromFile(meta, file);
+    const { missing, issues, typeChanges } = await reloadTableFromFile(meta, file);
     if (missing.length) toast('warning', t('relink.columnsMissing', { file: file.name, columns: missing.join(', ') }));
+    if (typeChanges.length) toast('warning', typeChangeText(file.name, typeChanges));
     reportIssues(meta.id, issues);
-    if (!missing.length && !issues.length) toast('success', t('transform.sourceReplaced', { name: meta.name, file: file.name }));
+    if (!missing.length && !issues.length && !typeChanges.length) toast('success', t('transform.sourceReplaced', { name: meta.name, file: file.name }));
   } catch (e) {
     toast('error', t('import.failed', { message: tr(e) }));
   } finally {
@@ -701,8 +717,9 @@ export async function relinkTables(assignments: Array<{ tableId: string; file: F
       const meta = useModelStore.getState().tables.find((x) => x.id === tableId);
       if (!meta) continue;
       try {
-        const { missing, issues } = await reloadTableFromFile(meta, file);
+        const { missing, issues, typeChanges } = await reloadTableFromFile(meta, file);
         if (missing.length) problems.push(t('relink.columnsMissing', { file: file.name, columns: missing.join(', ') }));
+        if (typeChanges.length) problems.push(typeChangeText(file.name, typeChanges));
         for (const issue of issues) problems.push(`${meta.name}: ${describeIssue(issue)}`);
       } catch (e) {
         problems.push(`${file.name}: ${tr(e)}`);

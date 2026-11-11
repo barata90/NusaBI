@@ -43,6 +43,8 @@ export const id = {
   'relink.ready': 'Siap: {file}',
   'relink.missing': 'Belum ada file',
   'relink.load': 'Muat data',
+  'relink.typeChanged': 'Tipe kolom di {file} berubah: {changes}. Measure dan visual yang memakai kolom itu mungkin tidak dapat dihitung.',
+  'relink.typeChange': '{column} dari {from} menjadi {to}',
   'relink.columnsMissing': 'Kolom berikut tidak ditemukan di {file}: {columns}',
   'relink.partial': '{n} tabel belum memiliki data dan akan kosong.',
 
@@ -116,6 +118,7 @@ export const id = {
   'import.totalRowSkipped': 'Baris total terakhir "{label}" tidak diimpor karena angkanya sama dengan jumlah baris di atasnya.',
   'import.totalRowKept': 'Baris total terakhir tidak lagi sama dengan jumlah baris di atasnya, sehingga tetap diimpor. Periksa berkasnya.',
   'import.headerRowSkipped': 'Header diambil dari baris {row}; baris di atasnya tidak diimpor.',
+  'import.hiddenSheet': '{name} (tersembunyi)',
   'import.unsupported': 'Format file tidak didukung: {file}',
   'import.legacyExcel': 'Format .xls lama tidak didukung. Simpan ulang file sebagai .xlsx.',
   'import.emptyFile': 'File kosong.',

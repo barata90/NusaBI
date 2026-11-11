@@ -82,6 +82,7 @@ export interface ImportPreview {
   /** Opsi CSV hasil deteksi (untuk ditampilkan dan dapat diubah pengguna). */
   csvDetected?: Required<Pick<CsvOptions, 'delimiter' | 'header' | 'decimalSeparator'>> & Pick<CsvOptions, 'dateFormat' | 'encoding' | 'skipRows' | 'skipTotalRow'>;
   sheets?: string[];
+  hiddenSheets?: string[];
   warnings: string[];
 }
 
@@ -90,6 +91,8 @@ export interface ParsedTable {
   columns: InferredColumn[];
   rows: unknown[][];
   sheets?: string[];
+  /** Sheet yang tersembunyi di Excel (ditandai di daftar sheet, T14). */
+  hiddenSheets?: string[];
   layout?: SheetLayout;
   /** Kode peringatan untuk pengguna (mis. `bigIntText:kolom`). */
   warnings?: string[];
@@ -492,6 +495,7 @@ export function previewParsed(parsed: ParsedTable): ImportPreview {
       }),
     ),
     sheets: parsed.sheets,
+    hiddenSheets: parsed.hiddenSheets,
     layout: parsed.layout,
     warnings: parsed.warnings ?? [],
   };
