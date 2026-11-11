@@ -62,7 +62,7 @@ import { formatBytes } from '../visuals/format';
 import { GEO_EMBED_LIMIT, GeoError, geoForFile, geoTooLargeToEmbed, parseGeoJson } from '../visuals/geo';
 
 export { geoTooLargeToEmbed };
-import { describeError, describeTransformIssue } from '../ui/errors';
+import { describeError, describeReportReason, describeTransformIssue } from '../ui/errors';
 import { confirmAction, toast, useUiStore } from './uiStore';
 import { clearHistory } from './history';
 import { collectTextRuns } from './pdfText';
@@ -684,8 +684,8 @@ export async function openReportFile(fileOrText: File | { name: string; text: st
     }
   } catch (e) {
     if (e instanceof ReportFormatError) {
-      toast('error', e.newerVersion ? t('open.newerVersion', { version: e.newerVersion }) : t('open.invalid', { reason: e.reason }));
-    } else toast('error', t('open.invalid', { reason: tr(e) }));
+      toast('error', e.newerVersion ? t('open.newerVersion', { version: e.newerVersion }) : t('open.invalid', { reason: describeReportReason(e.reason, t) }));
+    } else toast('error', t('open.invalid', { reason: describeReportReason(e instanceof Error ? e.message : String(e), t) }));
   } finally {
     ui.setBusy(null);
   }

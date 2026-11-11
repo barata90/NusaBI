@@ -33,7 +33,7 @@ import { useVisualData } from '../../visuals/useVisualData';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { Icon } from '../common/Icon';
 import { Menu } from '../common/Menu';
-import { describeError } from '../errors';
+import { describeError, describeEngineError } from '../errors';
 
 interface Props {
   visual: VisualConfig;
@@ -352,6 +352,12 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
   );
 }
 
+/** Galat visual; galat mesin query diberi pengantar dan tanpa potongan SQL (T22). */
+function describeVisualError(e: unknown, t: ReturnType<typeof useT>): string {
+  const engine = e instanceof Error ? describeEngineError(e.message, t) : null;
+  return engine ? t('engine.visualFailed', { message: engine }) : describeError(e, t);
+}
+
 function VisualContent({
   visual,
   data,
@@ -378,7 +384,7 @@ function VisualContent({
   if (data.status === 'error') {
     return (
       <p role="alert" className="m-2 rounded-md bg-[var(--danger-soft)] p-2 text-sm text-[var(--danger)]">
-        {describeError(data.error, t)}
+        {describeVisualError(data.error, t)}
       </p>
     );
   }

@@ -73,6 +73,10 @@ export function formatNumber(value: number, locale: string, spec: FormatSpec = {
     default: {
       if (compact) return nf(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
       const abs = Math.abs(value);
+      // T23: nilai bukan nol di bawah 0,0001 tidak boleh tampil "0": empat digit bermakna, atau notasi
+      // ilmiah di bawah 0,000001.
+      if (abs !== 0 && abs < 1e-6) return nf(locale, { notation: 'scientific', maximumFractionDigits: 3 }).format(value);
+      if (abs !== 0 && abs < 1e-4) return nf(locale, { maximumSignificantDigits: 4 }).format(value);
       const maxFrac = abs !== 0 && abs < 1 ? 4 : 2;
       return nf(locale, { maximumFractionDigits: maxFrac }).format(value);
     }

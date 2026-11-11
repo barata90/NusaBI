@@ -61,7 +61,7 @@ export function describeError(e: unknown, t: TFunction): string {
       case 'noSheets':
         return t('import.noSheets');
       case 'parseFailed':
-        return t('import.parseFailed', { detail: e.detail });
+        return t('import.parseFailed', { detail: describeImportDetail(e.detail, t) });
       case 'encoding':
         return t('import.encodingFailed', { encoding: ENCODING_LABEL[e.detail] ?? e.detail });
       default:
@@ -71,7 +71,56 @@ export function describeError(e: unknown, t: TFunction): string {
   if (e instanceof Error) {
     // VALUES sebagai nilai tunggal dengan banyak nilai memicu error() di SQL (lihat kompilator measure).
     if (e.message.includes(MULTIPLE_VALUES_ERROR)) return t('measureError.multipleValues');
-    return e.message;
+    return describeEngineError(e.message, t) ?? e.message;
   }
   return String(e);
+}
+
+/** Pola galat DuckDB ("Conversion Error: …", "Out of Range Error: …"). */
+const ENGINE_ERROR = /^([A-Z][A-Za-z ]+) Error: /;
+
+/**
+ * Galat mesin query (DuckDB) menjadi kalimat berbahasa antarmuka tanpa potongan SQL (T22, T31).
+ * Mengembalikan null bila pesan bukan galat DuckDB.
+ */
+export function describeEngineError(message: string, t: TFunction): string | null {
+  const m = ENGINE_ERROR.exec(message.trim());
+  if (!m) return null;
+  // Buang konteks SQL ("LINE 5: …", baris kode dan tanda ^) yang disertakan DuckDB.
+  const body = message
+    .trim()
+    .slice(m[0].length)
+    .split(/\n|\s+LINE \d+:/)[0]!
+    .trim();
+  if (/square root of a negative/i.test(body)) return t('engine.sqrtNegative');
+  if (/logarithm of (zero|a negative)/i.test(body)) return t('engine.logInvalid');
+  const date = /invalid date field format: "([^"]*)"/i.exec(body) ?? /date field value out of range: "([^"]*)"/i.exec(body);
+  if (date) return t('engine.invalidDate', { value: date[1]! });
+  const conv = /Could not convert string ['"](.*?)['"] to ['"]?([A-Z0-9]+)/i.exec(body);
+  if (conv) return t('engine.conversion', { value: conv[1]!, type: conv[2]! });
+  const col = /column named "([^"]+)"/i.exec(body) ?? /Referenced column "([^"]+)" not found/i.exec(body);
+  if (col) return t('engine.missingColumn', { column: col[1]! });
+  if (m[1] === 'Out of Range') return t('engine.outOfRange', { detail: body });
+  return t('engine.generic', { detail: body.length > 160 ? `${body.slice(0, 157)}…` : body });
+}
+
+/** Rincian galat baca berkas (pesan pustaka atau DuckDB) menjadi kalimat antarmuka (T31). */
+export function describeImportDetail(detail: string, t: TFunction): string {
+  // Rincian teknis tetap tersedia di konsol untuk pelaporan.
+  console.warn('[NusaBI] rincian galat impor:', detail);
+  if (/JSON|Unexpected (token|end)|Unterminated string/i.test(detail)) return t('import.badJson');
+  if (/xlsx|zip|central directory|End of data reached/i.test(detail)) return t('import.badExcel');
+  if (/parquet|PAR1/i.test(detail)) return t('import.badParquet');
+  if (/sniff|dialect|CSV Error|not possible to automatically detect/i.test(detail)) return t('import.badCsv');
+  return describeEngineError(detail, t) ?? t('import.badFile');
+}
+
+/** Alasan berkas laporan ditolak menjadi kalimat antarmuka tanpa pesan parser mentah (T31). */
+export function describeReportReason(reason: string, t: TFunction): string {
+  console.warn('[NusaBI] rincian laporan tidak valid:', reason);
+  if (/^JSON:/.test(reason)) return t('open.badJson');
+  if (/Failed to fetch|incorrect header check|gzip|inflate|decompress|invalid (stored|block)|IPC|Arrow|base64/i.test(reason)) return t('open.badData');
+  const path = /^(\$[^:]*):/.exec(reason);
+  if (path) return t('open.badStructure', { path: path[1]! });
+  return t('import.badFile');
 }
