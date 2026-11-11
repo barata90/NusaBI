@@ -206,7 +206,33 @@ Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transak
 - **Dugaan akar masalah:** sama dengan T04; nilai kunci BIGINT melewati `Number` sebelum dipakai sebagai label dan literal filter.
 - **Bukti:** ![T21](uji-lapangan/img/T21.jpg)
 
-<!-- AREA-C -->
+### Area C: measure
+
+Model uji (`e2e/uji-lapangan/model.ts`) dibuat seluruhnya lewat antarmuka: empat tabel area B, tabel tanggal Kalender dari `Transaksi[tanggal]` (731 hari), relasi nonaktif `Transaksi[tanggal_kirim] → Kalender[Tanggal]`, dan 21 measure: total, rata-rata, jumlah baris, hitung unik, rasio dengan DIVIDE, porsi dari semua (ALL), porsi total visual (ALLSELECTED), CALCULATE dengan filter kolom fakta dan kolom *snowflake*, VAR/RETURN, SWITCH kategori, USERELATIONSHIP, total berjalan, YTD, MTD, tahun lalu, YoY, MoM, rata-rata bergerak tiga bulan, dan rata-rata bulanan dengan *context transition*. Test ada di `e2e/uji-lapangan/c-measure.uji.ts`.
+
+Hasil utama: 917 sel (matriks Tahun > Bulan dengan 20 measure termasuk subtotal tahun, total, dan baris "(Kosong)" untuk kiriman di luar kalender; tabel per kategori, pulau, dan divisi dengan 21 measure) sama dengan oracle pandas. Tidak ada selisih angka.
+
+#### T22. Ekspresi yang lolos validasi tetapi gagal saat dijalankan tampil "valid" tanpa nilai
+
+- **Apa yang dilakukan:** di editor measure menulis `CALCULATE([Total Nilai], Kalender[Tanggal] > "kemarin")` atau `SQRT(-1)`, menyimpannya, lalu memakainya di kartu.
+- **Apa yang terjadi:** editor menampilkan "✓ Ekspresi valid" tanpa nilai pratinjau dan tanpa pesan, tombol Simpan aktif. Kartu lalu menampilkan galat mentah mesin: "Conversion Error: invalid date field format: "kemarin", expected format is (YYYY-MM-DD) LINE 5: WHERE (t1."Tanggal" > 'kemarin') ^" dan "Out of Range Error: cannot take square root of a negative number".
+- **Apa yang diharapkan:** perbandingan tanggal dengan teks yang bukan tanggal ditolak saat validasi; galat saat menjalankan pratinjau ditampilkan di editor; visual menampilkan pesan berbahasa antarmuka tanpa potongan SQL.
+- **Tingkat:** sedang.
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** `MeasuresPanel` menelan galat `runQuery` pratinjau (`.catch(() => undefined)`), dan galat query visual ditampilkan apa adanya.
+- **Bukti:** ![T22](uji-lapangan/img/T22.jpg)
+
+#### T23. Hal kecil di editor measure
+
+- **Apa yang dilakukan:** mengosongkan ekspresi; menulis `[Total Nilai] / 1e15`.
+- **Apa yang terjadi:** ekspresi kosong tidak menampilkan pesan apa pun (tombol Simpan nonaktif tanpa alasan yang terlihat). Nilai 0,0000056635 tampil sebagai "0" pada format otomatis (maksimum empat desimal untuk nilai di bawah 1), sehingga tidak dapat dibedakan dari nol.
+- **Apa yang diharapkan:** pesan "Ekspresi wajib diisi", dan notasi ilmiah atau digit bermakna untuk nilai yang sangat kecil.
+- **Tingkat:** kecil.
+- **Jenis:** saran UX.
+
+Pesan galat lain yang diuji sudah jelas, berbahasa Indonesia, dan menandai posisi: kurung tidak seimbang ("Ekspresi belum lengkap. Diharapkan )."), kurung berlebih, kolom, tabel, measure, dan fungsi tidak dikenal, kolom tanpa agregasi, jumlah argumen, teks dijumlahkan dan `"abc" + 1` ("Nilai di sini harus berupa angka."), *string* tidak ditutup, referensi melingkar, operator menggantung, dan *context transition* yang belum didukung (batasan terdokumentasi, berpesan jelas). Tidak satu pun dapat disimpan.
+
+<!-- AREA-D -->
 
 ## Yang lolos dan diuji
 

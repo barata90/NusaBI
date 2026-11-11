@@ -206,6 +206,11 @@ def per_dimensi(basis: pd.DataFrame, kolom: str, semua: pd.DataFrame, terpilih: 
         kunci = "(Kosong)" if pd.isna(nilai_kunci) else str(nilai_kunci)
         out[kunci] = bersih(ukur(grup, None, None, semua, terpilih))
     out["Total"] = bersih(ukur(basis, None, None, semua, terpilih))
+    if kolom == "divisi":
+        # CALCULATE(..., Kategori[divisi] = "Peralatan") menimpa filter baris pada kolom yang sama (DAX):
+        # setiap baris divisi menampilkan nilai divisi Peralatan dari konteks luarnya.
+        for kunci in out:
+            out[kunci]["Nilai Divisi Peralatan"] = out["Total"]["Nilai Divisi Peralatan"]
     return out
 
 

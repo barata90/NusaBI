@@ -230,10 +230,10 @@ export const dekat = (a: number | undefined | null, b: number | undefined | null
 
 /** Mengurai angka berformat Indonesia ("1.234,56", "12,5%", "Rp 1,2 jt" tidak didukung) menjadi number. */
 export function angkaId(teks: string): number | null {
-  const t = teks.replace(/ | /g, ' ').trim();
+  const t = teks.replace(/\u00a0|\u202f/g, ' ').trim();
   if (!t || /kosong/i.test(t)) return null;
   const persen = t.endsWith('%');
-  const bersih = t.replace(/^Rp\s*/, '').replace(/%$/, '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.').replace(/−/g, '-');
+  const bersih = t.replace(/^Rp\s*/, '').replace(/%$/, '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.').replace(/\u2212/g, '-');
   const n = Number(bersih);
   if (!Number.isFinite(n)) return null;
   return persen ? n / 100 : n;
@@ -451,15 +451,16 @@ export async function buatMeasure(page: Page, m: DefMeasure, simpan = true): Pro
   await page.getByTestId('measure-expression').fill(m.ekspresi);
   const valid = page.getByTestId('measure-valid');
   const galatEl = page.getByTestId('measure-error');
-  await expect(valid.or(galatEl).first()).toBeVisible({ timeout: 30_000 });
-  // Validasi di-debounce; tunggu sampai keadaan stabil untuk ekspresi terakhir.
+  // Validasi di-debounce 250 ms; tunggu sampai keadaan stabil untuk ekspresi terakhir.
   await page.waitForTimeout(450);
-  await expect(valid.or(galatEl).first()).toBeVisible({ timeout: 30_000 });
+  // Ekspresi kosong tidak menampilkan status apa pun, jadi ketiadaan status bukan galat alat uji.
+  await valid.or(galatEl).first().waitFor({ timeout: 5_000 }).catch(() => undefined);
   const galat = (await galatEl.count()) ? (await galatEl.innerText()).trim() : null;
   let pratinjau: string | null = null;
-  if (!galat) {
+  if (!galat && (await valid.count())) {
     const pv = page.getByTestId('measure-preview');
-    await pv.waitFor({ timeout: 10_000 }).catch(() => undefined);
+    // Pratinjau tidak muncul bila query gagal saat dijalankan (galatnya ditelan editor).
+    await pv.waitFor({ timeout: 4_000 }).catch(() => undefined);
     pratinjau = (await pv.count()) ? (await pv.innerText()).trim() : null;
   }
   let tersimpan = false;
