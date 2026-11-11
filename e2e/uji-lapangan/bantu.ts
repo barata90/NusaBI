@@ -373,3 +373,190 @@ export async function bukti(page: Page, id: string, target?: Locator): Promise<v
   if (target) await target.screenshot(opsi).catch(() => page.screenshot(opsi));
   else await page.screenshot(opsi);
 }
+
+// -----------------------------------------------------------------------------
+// Model dan laporan (dibangun lewat antarmuka)
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** Mengimpor beberapa berkas data model berurutan dengan nama tabel yang diberikan. */
+export async function imporBanyak(page: Page, daftar: Array<[berkas: string, nama: string]>): Promise<void> {
+  for (const [berkas, nama] of daftar) {
+    const h = await impor(page, dataFile(berkas), { nama });
+    expect(h.baris, `impor ${berkas}: ${h.galatDialog ?? h.pesan.join(' | ')}`).not.toBeNull();
+  }
+}
+
+export interface HasilRelasi {
+  status: string[];
+  dibuat: boolean;
+  pesan: string[];
+}
+
+/** Mengisi formulir relasi di tampilan Model, menekan Periksa, lalu (opsional) Buat relasi. */
+export async function relasi(page: Page, dari: [tabel: string, kolom: string], ke: [tabel: string, kolom: string], buat = true): Promise<HasilRelasi> {
+  await nav(page, 'Model').click();
+  await tutupToasts(page);
+  await page.locator('#rel-from-t').selectOption({ label: dari[0] });
+  await page.locator('#rel-from-c').selectOption(dari[1]);
+  await page.locator('#rel-to-t').selectOption({ label: ke[0] });
+  await page.locator('#rel-to-c').selectOption(ke[1]);
+  await page.getByRole('button', { name: 'Periksa' }).click();
+  const kotak = page.locator('fieldset [role="status"]');
+  await expect(kotak).toBeVisible();
+  const status = await kotak.locator('p').allTextContents();
+  const tombol = page.getByRole('button', { name: 'Buat relasi' });
+  let dibuat = false;
+  if (buat && (await tombol.isEnabled())) {
+    const sebelum = await daftarRelasi(page);
+    await tombol.click();
+    await expect(async () => expect((await daftarRelasi(page)).length).toBe(sebelum.length + 1)).toPass({ timeout: 15_000 });
+    dibuat = true;
+  }
+  return { status, dibuat, pesan: await toasts(page) };
+}
+
+/** Daftar relasi di tampilan Model sebagai teks "Tabel[kolom] → Tabel[kolom] (Aktif|Nonaktif)". */
+export async function daftarRelasi(page: Page): Promise<string[]> {
+  return page.locator('section[aria-labelledby="rel-title"] ul > li').evaluateAll((lis) =>
+    lis.map((li) => {
+      const s = li.querySelectorAll('span.font-medium');
+      const status = li.querySelector('button[aria-pressed]')?.textContent?.trim() ?? '';
+      return `${s[0]?.textContent?.trim()} → ${s[1]?.textContent?.trim()} (${status})`;
+    }),
+  );
+}
+
+export async function deteksiRelasi(page: Page): Promise<string[]> {
+  await nav(page, 'Model').click();
+  await tutupToasts(page);
+  await page.getByRole('button', { name: 'Deteksi otomatis' }).click();
+  await tidakSibuk(page);
+  await expect(page.locator('[role="status"][aria-live="polite"] p').first()).toBeVisible();
+  return toasts(page);
+}
+
+export interface DefMeasure {
+  nama: string;
+  ekspresi: string;
+  tabel?: string;
+}
+
+/** Membuat measure lewat editor; mengembalikan pesan galat (bila ada) dan nilai pratinjau. */
+export async function buatMeasure(page: Page, m: DefMeasure, simpan = true): Promise<{ galat: string | null; pratinjau: string | null; tersimpan: boolean }> {
+  await nav(page, 'Model').click();
+  await page.getByTestId('new-measure').click();
+  await page.getByLabel('Nama', { exact: true }).fill(m.nama);
+  if (m.tabel) await page.locator('#m-table').selectOption({ label: m.tabel });
+  await page.getByTestId('measure-expression').fill(m.ekspresi);
+  const valid = page.getByTestId('measure-valid');
+  const galatEl = page.getByTestId('measure-error');
+  await expect(valid.or(galatEl).first()).toBeVisible({ timeout: 30_000 });
+  // Validasi di-debounce; tunggu sampai keadaan stabil untuk ekspresi terakhir.
+  await page.waitForTimeout(450);
+  await expect(valid.or(galatEl).first()).toBeVisible({ timeout: 30_000 });
+  const galat = (await galatEl.count()) ? (await galatEl.innerText()).trim() : null;
+  let pratinjau: string | null = null;
+  if (!galat) {
+    const pv = page.getByTestId('measure-preview');
+    await pv.waitFor({ timeout: 10_000 }).catch(() => undefined);
+    pratinjau = (await pv.count()) ? (await pv.innerText()).trim() : null;
+  }
+  let tersimpan = false;
+  const tombol = page.getByTestId('save-measure');
+  if (simpan && !galat && (await tombol.isEnabled())) {
+    await tombol.click();
+    await expect(page.locator('[role="status"][aria-live="polite"] p', { hasText: `Measure ${m.nama} disimpan` }).first()).toBeVisible();
+    tersimpan = true;
+  }
+  return { galat, pratinjau, tersimpan };
+}
+
+/** Menambah visual dari panel Visualisasi; visual baru langsung terpilih. */
+export async function tambahVisual(page: Page, jenis: string): Promise<Locator> {
+  const semua = page.locator('[data-visual-id]');
+  const sebelum = await semua.evaluateAll((els) => els.map((e) => e.getAttribute('data-visual-id')));
+  await page.getByTestId(`add-${jenis}`).click();
+  await expect(semua).toHaveCount(sebelum.length + 1);
+  const sesudah = await semua.evaluateAll((els) => els.map((e) => e.getAttribute('data-visual-id')));
+  const id = sesudah.find((x) => !sebelum.includes(x))!;
+  return page.locator(`[data-visual-id="${id}"]`);
+}
+
+/** Menambahkan field ke sumur visual terpilih lewat menu "+" di panel Data (alternatif keyboard). */
+export async function tambahField(page: Page, tabel: string | null, field: string, sumur: string): Promise<void> {
+  const panel = page.getByRole('complementary', { name: 'Data' });
+  const cakupan = tabel
+    ? panel.locator('div.mb-1').filter({ has: page.locator('button[aria-expanded]', { hasText: new RegExp(`^${esc(tabel)}$`) }) })
+    : panel;
+  const baris = cakupan.getByTestId(`field-${field}`).first().locator('..');
+  await baris.scrollIntoViewIfNeeded();
+  await baris.hover();
+  await baris.getByRole('button', { name: `Tambahkan ${field} ke`, exact: false }).click();
+  await page.getByRole('menuitem', { name: sumur, exact: true }).click();
+}
+
+export async function visualSiap(visual: Locator, timeout = 60_000): Promise<void> {
+  await expect(visual).toHaveAttribute('data-status', 'ready', { timeout });
+}
+
+export interface IsiTabel {
+  kepala: string[];
+  baris: string[][];
+  total: string[] | null;
+}
+
+/** Membaca visual tabel (baris divirtualkan: digulir sampai semua baris terbaca). */
+export async function bacaTabel(visual: Locator): Promise<IsiTabel> {
+  await visualSiap(visual);
+  const tabel = visual.locator('[role="table"]');
+  const kepala = await tabel.locator('[role="columnheader"]').evaluateAll((els) => els.map((e) => e.textContent!.replace(/[▲▼]/g, '').trim()));
+  const jumlah = Number((await tabel.getAttribute('aria-rowcount')) ?? '1') - 1;
+  const terkumpul = new Map<number, string[]>();
+  const gulir = tabel.locator('> div').first();
+  for (let top = 0; terkumpul.size < jumlah && top < jumlah * 30 + 600; top += 240) {
+    await gulir.evaluate((el, y) => el.scrollTo({ top: y }), top);
+    await visual.page().waitForTimeout(40);
+    const batch = await tabel.locator('[role="row"][aria-rowindex]').evaluateAll((rows) =>
+      rows.map((r) => [Number(r.getAttribute('aria-rowindex')), Array.from(r.querySelectorAll('[role="cell"]')).map((c) => c.textContent!.trim())] as [number, string[]]),
+    );
+    for (const [i, sel] of batch) terkumpul.set(i, sel);
+  }
+  await gulir.evaluate((el) => el.scrollTo({ top: 0 }));
+  const baris = [...terkumpul.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+  const totalRow = tabel.locator(':scope > [role="row"]');
+  const total = (await totalRow.count()) ? await totalRow.locator('[role="cell"]').allTextContents() : null;
+  return { kepala, baris, total: total?.map((s) => s.trim()) ?? null };
+}
+
+export interface IsiMatriks {
+  kepala: string[];
+  /** Baris: label, level (1 = teratas), dan sel nilai. */
+  baris: Array<{ label: string; level: number; sel: string[] }>;
+  total: string[] | null;
+}
+
+export async function bacaMatriks(visual: Locator): Promise<IsiMatriks> {
+  await visualSiap(visual);
+  const t = visual.locator('table');
+  const kepala = await t.locator('thead tr').first().locator('th').allTextContents();
+  const baris = await t.locator('tbody tr').evaluateAll((trs) =>
+    trs.map((tr) => {
+      const th = tr.querySelector('th') as HTMLElement;
+      const level = Math.round((parseFloat(th.style.paddingLeft || '8') - 8) / 16) + 1;
+      return { label: th.textContent!.replace(/[▾▸]/g, '').trim(), level, sel: Array.from(tr.querySelectorAll('td')).map((td) => td.textContent!.trim()) };
+    }),
+  );
+  const total = (await t.locator('tfoot tr').count()) ? await t.locator('tfoot tr td').allTextContents() : null;
+  return { kepala: kepala.map((s) => s.trim()), baris, total: total?.map((s) => s.trim()) ?? null };
+}
+
+/** Nilai tampil vs oracle: toleransi mengikuti jumlah desimal yang ditampilkan format otomatis. */
+export function cocokAngka(tampil: string, oracle: number | null): boolean {
+  const v = angkaId(tampil);
+  if (oracle === null) return v === null;
+  if (v === null) return false;
+  const desimal = (tampil.split(',')[1] ?? '').replace(/\D/g, '').length;
+  const tol = 0.5 * 10 ** -desimal + Math.abs(oracle) * 1e-9 + 1e-9;
+  return Math.abs(v - oracle) <= tol * 1.02;
+}

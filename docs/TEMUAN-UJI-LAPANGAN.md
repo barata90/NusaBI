@@ -47,7 +47,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 #### T04. ID di atas 2^53 tampil dengan digit yang salah
 
 - **Apa yang dilakukan:** mengimpor `a6_id_panjang.csv` (NIK 16 digit, sebagian berawalan 91 sampai 94 sehingga melampaui 9.007.199.254.740.992; nomor rekening 18 digit) dan `a4_kotor.csv` (kolom `ID Panjang` 18 digit), lalu melihat grid data. Dua baris pertama `a6` sengaja hanya berbeda pada digit terakhir.
-- **Apa yang terjadi:** kolom terdeteksi Bilangan bulat (BIGINT) dan nilai tersimpan persis, tetapi grid menampilkan `9171172360065936` untuk NIK `9171172360065937`, dan `316725358090125060` untuk dua nomor rekening berbeda `316725358090125068` dan `316725358090125061`. Pengaruhnya pada slicer, tabel, dan filter dicatat di T22.
+- **Apa yang terjadi:** kolom terdeteksi Bilangan bulat (BIGINT) dan nilai tersimpan persis, tetapi grid menampilkan `9171172360065936` untuk NIK `9171172360065937`, dan `316725358090125060` untuk dua nomor rekening berbeda `316725358090125068` dan `316725358090125061`. Pengaruhnya pada slicer, tabel, dan filter dicatat di T21.
 - **Apa yang diharapkan:** ID tampil persis, atau kolom ID panjang diimpor sebagai teks.
 - **Tingkat:** menghalangi (nilai tampil salah tanpa peringatan; dua ID berbeda tampil sama).
 - **Jenis:** *bug*.
@@ -157,7 +157,56 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
 
-<!-- AREA-B -->
+### Area B: model dan relasi
+
+Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transaksi.csv` (2.500 baris, 2023 sampai 2024, Maret 2023 sengaja kosong, 7 baris berkode `P999` yang tidak ada di dimensi, 5 baris tanpa kode, retur bernilai negatif), dimensi `m_produk.csv` dan `m_cabang.csv`, serta `m_kategori.csv` sebagai *snowflake* (Transaksi → Produk → Kategori). Oracle (`oracle-model.json`) dihitung dengan pandas lewat *join* manual. Test ada di `e2e/uji-lapangan/b-model.uji.ts`.
+
+#### T17. Deteksi relasi otomatis membuat relasi yang seluruh barisnya yatim
+
+- **Apa yang dilakukan:** mengimpor `b_auto_penjualan.csv` (kolom `id`, `id_produk`, `nama` berisi nama pelanggan, `qty`) dan `b_auto_produk.csv` (kolom `id`, `nama` berisi nama barang, `harga`), lalu **Model → Deteksi otomatis**.
+- **Apa yang terjadi:** notifikasi "1 relasi dibuat dari deteksi otomatis." dan relasi `Penjualan[nama] → Barang[nama]` aktif, padahal tidak ada satu pun nilai yang cocok. Relasi yang benar (`id_produk → id`) tidak ditemukan karena nama kolomnya berbeda. Tabel `nama` barang × Jumlah `qty` menampilkan satu baris "(Kosong)" = 125 (oracle: delapan barang, misalnya Barang A = 35). Pada kumpulan tabel yang lebih besar, deteksi juga menghubungkan dua salinan dimensi satu sama lain (`ProdukDup[kode_produk] → Produk[kode_produk]`).
+- **Apa yang diharapkan:** kandidat yang tingkat kecocokan nilainya nol (atau sangat rendah) tidak dibuat, atau ditawarkan lebih dulu beserta jumlah baris yatim.
+- **Tingkat:** sedang (angka pindah ke "(Kosong)" sehingga terlihat, tetapi penyebabnya tidak diberitahukan).
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** `suggestRelationships` hanya memeriksa nama kolom, kecocokan tipe, dan keunikan satu sisi; `createRelationshipQuiet` membuang peringatan hasil `checkRelationship`.
+- **Bukti:** ![T17](uji-lapangan/img/T17.jpg)
+
+#### T18. Kunci yang berbeda huruf besar/kecil atau berspasi di tepi tidak diberi petunjuk
+
+- **Apa yang dilakukan:** mengimpor `b_transaksi_kunci_kotor.csv` (kode `p001`, ` P002`, `P003 `) dan `m_produk.csv`, lalu memeriksa relasi lewat formulir.
+- **Apa yang terjadi:** "30 baris di TrxKotor memiliki kunci yang tidak ada di sisi satu (contoh:  P002, P003 , P999, p001)". Jumlahnya sama dengan oracle (30) dan relasi tetap dapat dibuat, jadi tidak ada yang diam-diam. Spasi di tepi sulit terlihat pada contoh, dan tidak ada petunjuk bahwa 29 dari 30 baris itu akan cocok setelah *trim* dan penyeragaman huruf (Power BI mencocokkan teks tanpa membedakan huruf besar/kecil).
+- **Apa yang diharapkan:** peringatan menyebut berapa baris yatim yang cocok bila spasi dan huruf besar/kecil diabaikan, dengan tautan ke langkah "Format teks".
+- **Tingkat:** kecil.
+- **Jenis:** saran UX.
+
+#### T19. Mengganti nama kolom kunci lewat transformasi memutus relasi tanpa pemberitahuan
+
+- **Apa yang dilakukan:** membangun model bersih dengan relasi otomatis dan sebuah tabel `kategori` × measure, lalu di **Data → Produk → Transformasi** menambah langkah "Ganti nama kolom" (`kode_produk` menjadi `kode`) dan **Terapkan ke model**.
+- **Apa yang terjadi:** notifikasi hanya "Langkah transformasi tabel Produk diterapkan." Daftar relasi tetap menampilkan `Transaksi[kode_produk] → Produk[kode_produk] (Aktif)`. Setiap visual yang melewati relasi itu menampilkan galat mentah: "Binder Error: Table "t1" does not have a column named "kode_produk" ... LINE 4: LEFT JOIN "tbl_produk" AS t1 ON ...". Mengganti nama tabel, sebaliknya, berjalan benar: relasi, ekspresi measure (`SUM('Faktur Penjualan'[nilai])`), dan angka visual ikut.
+- **Apa yang diharapkan:** relasi mengikuti nama kolom baru, atau relasi ditandai rusak di tampilan Model dan visual menampilkan pesan yang menyebut relasi mana yang kehilangan kolomnya.
+- **Tingkat:** sedang.
+- **Jenis:** *bug*.
+- **Bukti:** ![T19](uji-lapangan/img/T19.jpg)
+
+#### T20. Deteksi relasi otomatis tidak menyebut baris yatim
+
+- **Apa yang dilakukan:** **Deteksi otomatis** pada model bersih.
+- **Apa yang terjadi:** tiga relasi yang benar dibuat, dengan notifikasi "3 relasi dibuat dari deteksi otomatis." Tujuh baris berkode `P999` baru diketahui bila relasi yang sama diperiksa lewat formulir ("7 baris di Transaksi memiliki kunci yang tidak ada di sisi satu (contoh: P999)").
+- **Apa yang diharapkan:** ringkasan deteksi menyebut relasi yang memiliki baris yatim.
+- **Tingkat:** kecil.
+- **Jenis:** saran UX.
+
+#### T21. ID di atas 2^53 sebagai kunci visual dan slicer: label salah dan filter tidak cocok
+
+- **Apa yang dilakukan:** mengimpor `a6_id_panjang.csv`, membuat tabel `nik` × Jumlah `nilai`, slicer `nik`, dan kartu Jumlah `nilai`, lalu memilih NIK `9171172360065931` di slicer.
+- **Apa yang terjadi:** tabel menampilkan label yang tidak ada di sumber (`9171172360065932`, `9171172360065936`, ...). Slicer menampilkan `9171172360065932` untuk NIK tersebut; setelah dipilih, kartu menjadi "(Kosong)" (oracle 246) karena nilai filter yang dikirim sudah dibulatkan.
+- **Apa yang diharapkan:** label persis dan filter mengembalikan baris NIK itu.
+- **Tingkat:** menghalangi (hasil filter salah tanpa peringatan).
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** sama dengan T04; nilai kunci BIGINT melewati `Number` sebelum dipakai sebagai label dan literal filter.
+- **Bukti:** ![T21](uji-lapangan/img/T21.jpg)
+
+<!-- AREA-C -->
 
 ## Yang lolos dan diuji
 
