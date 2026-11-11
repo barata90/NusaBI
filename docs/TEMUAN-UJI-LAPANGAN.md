@@ -1,0 +1,180 @@
+# Temuan uji lapangan NusaBI
+
+Dokumen ini mencatat hasil uji lapangan otomatis atas hasil *build* produksi NusaBI (commit `d1810b9`, Fase 1 dan Fase 2 selesai). Uji meniru pekerjaan analis dengan data yang menyerupai data nyata, lalu membandingkan setiap angka dengan hitungan independen (*oracle*) yang dibuat di luar kode NusaBI. Kode aplikasi di `src/` tidak diubah; perbaikan dikerjakan di Sub-fase 2E.
+
+Cara menjalankan ulang ada di bagian [Cara menjalankan ulang](#cara-menjalankan-ulang). Judul setiap test memuat ID temuan (`[Txx]`), sehingga test yang sekarang gagal akan lolos setelah temuannya diperbaiki.
+
+## Ringkasan temuan
+
+<!-- RINGKASAN -->
+
+## Rincian temuan
+
+### Area A: impor data
+
+Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapangan/data/`, bersama `oracle-impor.json` yang dihitung dari daftar nilai pembangkit (Python murni). Test ada di `e2e/uji-lapangan/a-impor.uji.ts`.
+
+#### T01. Impor Excel, JSON, dan Parquet gagal total di *build* produksi
+
+- **Apa yang dilakukan:** membuka hasil *build* produksi dengan *header* `public/_headers`, lalu mengimpor `x1_laporan.xlsx` (sheet mana pun), sebuah JSON dua baris, dan `penjualan_200k.parquet` dengan opsi bawaan.
+- **Apa yang terjadi:** pratinjau di dialog impor tampil normal, tetapi setelah tombol **Impor** diklik muncul notifikasi "Impor gagal: Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'self' 'wasm-unsafe-eval'". Tidak ada tabel yang dibuat. Ketiga format gagal dengan pesan yang sama untuk semua tipe kolom (teks, angka, tanggal, boolean).
+- **Apa yang diharapkan:** tabel terimpor seperti pada server pengembangan.
+- **Tingkat:** menghalangi (tiga dari empat format sumber tidak dapat dipakai di *deployment*).
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** `importParsed` membangun tabel Arrow dengan `vectorFromArray` (`src/engine/import/infer.ts`). *Builder* `apache-arrow` membuat fungsi pemeriksa nilai kosong dengan `new Function` (`apache-arrow/builder/valid.mjs`), yang ditolak CSP tanpa `'unsafe-eval'`. Server pengembangan dan test Node tidak memakai CSP, dan e2e bawaan tidak mengimpor Excel, JSON, atau Parquet, sehingga tidak tertangkap.
+- **Bukti:** ![T01](uji-lapangan/img/T01.jpg)
+
+#### T02. Titik pemisah ribuan tanpa bagian desimal dibaca sebagai desimal
+
+- **Apa yang dilakukan:** mengimpor `a7_ribuan_tanpa_desimal.csv` (pemisah titik koma; kolom `harga` dan `stok` berisi bilangan bulat berformat Indonesia seperti `12.500`, `4.500`, `999.900`, tanpa koma desimal) dengan opsi bawaan.
+- **Apa yang terjadi:** dialog menampilkan "Terdeteksi: pemisah ";", desimal "."". Kolom `harga` dan `stok` menjadi Desimal dan `12.500` tersimpan sebagai 12,5. Jumlah `harga` = 29.897,9 (oracle 12.815.000), `stok` = 3.413,9 (oracle 267.050). Tidak ada peringatan. Kolom `omzet` yang memuat nilai dengan dua titik (`2.825.000`) tetap teks.
+- **Apa yang diharapkan:** nilai dibaca 12.500, atau kolom dibiarkan teks, atau pengguna diberi peringatan bahwa titik ditafsirkan sebagai desimal.
+- **Tingkat:** menghalangi (angka salah seribu kali tanpa peringatan; pola ini lazim pada harga dan stok).
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** `guessDecimalSeparator` (`src/engine/import/csv.ts`) baru memilih koma bila menemukan angka dengan koma desimal. Kolom yang seluruh nilainya di bawah satu juta dan tanpa desimal cocok dengan pola angka bertitik biasa.
+- **Bukti:** ![T02](uji-lapangan/img/T02.jpg)
+
+#### T03. Ubah tipe teks ke desimal mengubah "2.300" menjadi 2,3 tanpa masuk laporan konversi
+
+- **Apa yang dilakukan:** mengimpor `a4_kotor.csv`, lalu di tampilan Data mengklik *header* kolom `Saldo` (teks; berisi `1.250.000`, `2.300`, `75`, `(1.500)`, `(250.000)`) dan mengubah tipenya ke Desimal.
+- **Apa yang terjadi:** laporan konversi menyebut "70 nilai tidak dapat dikonversi ke Desimal dan akan menjadi kosong. Contoh: "1.250.000", "(1.500)", "(250.000)"". Nilai `2.300` tidak disebut dan menjadi 2,3. Profil kolom sesudahnya: min 2,3, maks 75 (oracle: min -250.000, maks 1.250.000, jumlah lihat `oracle-impor.json`).
+- **Apa yang diharapkan:** `2.300` ikut dilaporkan sebagai nilai bermasalah, atau dialog menyediakan pilihan format angka (desimal koma, ribuan titik) seperti dialog impor.
+- **Tingkat:** menghalangi (angka salah tanpa peringatan, justru pada langkah yang dimaksudkan untuk membersihkan data).
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** `castExpr` memakai `TRY_CAST(... AS DOUBLE)`, yang menerima `2.300` sebagai 2.3; laporan hanya menghitung nilai yang hasil konversinya NULL.
+- **Bukti:** ![T03 dan T06](uji-lapangan/img/T03-T06.jpg)
+
+#### T04. ID di atas 2^53 tampil dengan digit yang salah
+
+- **Apa yang dilakukan:** mengimpor `a6_id_panjang.csv` (NIK 16 digit, sebagian berawalan 91 sampai 94 sehingga melampaui 9.007.199.254.740.992; nomor rekening 18 digit) dan `a4_kotor.csv` (kolom `ID Panjang` 18 digit), lalu melihat grid data. Dua baris pertama `a6` sengaja hanya berbeda pada digit terakhir.
+- **Apa yang terjadi:** kolom terdeteksi Bilangan bulat (BIGINT) dan nilai tersimpan persis, tetapi grid menampilkan `9171172360065936` untuk NIK `9171172360065937`, dan `316725358090125060` untuk dua nomor rekening berbeda `316725358090125068` dan `316725358090125061`. Pengaruhnya pada slicer, tabel, dan filter dicatat di T22.
+- **Apa yang diharapkan:** ID tampil persis, atau kolom ID panjang diimpor sebagai teks.
+- **Tingkat:** menghalangi (nilai tampil salah tanpa peringatan; dua ID berbeda tampil sama).
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** `converterFor` (`src/engine/result.ts`) mengubah semua `Int64` menjadi `Number`.
+- **Bukti:** ![T04](uji-lapangan/img/T04.jpg)
+
+#### T05. ID 20 digit diimpor sebagai DOUBLE sehingga nilainya rusak
+
+- **Apa yang dilakukan:** mengimpor `a6_id_panjang.csv`; kolom `no_resi` berisi 20 digit.
+- **Apa yang terjadi:** kolom terdeteksi Desimal (DOUBLE). Nilai tersimpan `45878176075302570000` untuk sumber yang berbeda di lima digit terakhir; nilai asli tidak dapat dipulihkan, juga bila tipenya kemudian diubah ke teks. Tidak ada peringatan.
+- **Apa yang diharapkan:** kolom bilangan bulat yang melampaui BIGINT diimpor sebagai teks, atau diberi peringatan.
+- **Tingkat:** menghalangi (kehilangan data tanpa peringatan).
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** deteksi tipe DuckDB memilih DOUBLE untuk bilangan di luar rentang BIGINT, dan impor tidak memeriksa kolom DOUBLE yang seluruh nilainya bilangan bulat panjang.
+
+#### T06. Grid data menampilkan nilai lama setelah tipe kolom diubah
+
+- **Apa yang dilakukan:** langkah T03, lalu melihat grid tanpa berpindah tabel.
+- **Apa yang terjadi:** ikon kolom `Saldo` berubah menjadi angka, tetapi sel tetap menampilkan `1.250.000` dan `(1.500)`, padahal nilainya sudah kosong (profil: 58,33% kosong). Setelah berpindah ke tabel lain dan kembali, sel menampilkan "(kosong)".
+- **Apa yang diharapkan:** grid langsung memperlihatkan nilai hasil konversi.
+- **Tingkat:** sedang (tampilan menyesatkan: konversi tampak berhasil).
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** kunci *cache* halaman `DataGrid` terdiri atas nama tabel, jumlah baris, dan daftar kolom, yang semuanya tidak berubah saat tipe diganti.
+- **Bukti:** gambar T03.
+
+#### T07. CSV Windows-1252 tidak dapat diimpor
+
+- **Apa yang dilakukan:** mengimpor `a3_win1252.csv` (ekspor khas Excel Windows; memuat `“ ” ’ – €`) dengan Encoding bawaan, lalu dengan setiap pilihan Encoding yang tersedia (UTF-8, Latin-1, UTF-16).
+- **Apa yang terjadi:** bawaan gagal (lihat T08). Latin-1 gagal dengan "File is not latin-1 encoded". Tidak ada pilihan Windows-1252, sehingga berkas tidak dapat diimpor tanpa disimpan ulang sebagai UTF-8. CSV Latin-1 murni (hanya huruf beraksen) berhasil setelah Latin-1 dipilih.
+- **Apa yang diharapkan:** pilihan Windows-1252, idealnya dengan deteksi otomatis bila berkas bukan UTF-8.
+- **Tingkat:** sedang.
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** opsi `encoding` DuckDB hanya mengenal `latin-1` dan `utf-16`; byte 0x80 sampai 0x9F ditolak. Berkas dapat didekode di JavaScript (`TextDecoder('windows-1252')`) sebelum didaftarkan ke DuckDB.
+
+#### T08. Galat encoding menampilkan pesan mentah DuckDB
+
+- **Apa yang dilakukan:** mengimpor CSV non-UTF-8 dengan opsi bawaan.
+- **Apa yang terjadi:** dialog menampilkan satu paragraf panjang berbahasa Inggris: "File tidak dapat dibaca: Invalid Input Error: CSV Error on Line: 2 ... Possible Solution: Enable ignore errors (ignore_errors=true) ... LINE 1: ...LECT column_name, column_type FROM (DESCRIBE SELECT * FROM read_csv('nusabi_...". Pilihan Encoding di panel kiri tidak disebut.
+- **Apa yang diharapkan:** pesan singkat berbahasa antarmuka yang menyarankan mengganti Encoding, tanpa potongan SQL.
+- **Tingkat:** sedang.
+- **Jenis:** saran UX.
+
+#### T09. Tidak ada cara menentukan baris header saat impor
+
+- **Apa yang dilakukan:** mengimpor sheet `Laporan` dari `x1_laporan.xlsx` (judul di baris 1 dan 2, *header* di baris 4, sel gabungan pada kolom Wilayah, satu kolom kosong di tengah, baris TOTAL di bawah) dan `a8_ekspor_excel.csv` (susunan yang sama dalam CSV, dengan pemisah berlebih di akhir baris). Excel diuji dengan CSP dilewati karena T01.
+- **Apa yang terjadi:** judul laporan menjadi nama kolom pertama, kolom lain bernama `Kolom 2` dan seterusnya (CSV: `column0` dan seterusnya), semua kolom bertipe teks, baris *header* asli dan baris TOTAL menjadi data (39 baris, oracle 36), sel gabungan hanya terisi di baris pertama kelompoknya (84,62% kosong), dan kolom kosong ikut diimpor. Bila kolom Penjualan diubah ke angka dan dijumlahkan, hasilnya 2.057.614.000 (oracle 1.028.807.000) karena baris TOTAL ikut terhitung. Tidak ada baris yang hilang dan semuanya terlihat di pratinjau.
+- **Apa yang diharapkan:** opsi "header di baris ke-N" atau "lewati N baris" di dialog impor (`CsvOptions.skipRows` sudah ada tetapi tidak tampil di dialog), dan petunjuk ke langkah transformasi yang relevan (hapus baris teratas, gunakan baris pertama sebagai *header*, isi ke bawah, hapus baris terbawah).
+- **Tingkat:** sedang.
+- **Jenis:** saran UX.
+- **Bukti:** ![T09](uji-lapangan/img/T09.jpg)
+
+#### T10. Waktu dari Excel meleset satu milidetik
+
+- **Apa yang dilakukan:** mengimpor sheet `Tipe` (kolom `waktu` bertipe tanggal dan waktu, menit 00, 15, 30, atau 45) dengan CSP dilewati.
+- **Apa yang terjadi:** `2023-01-12 14:30:00` tersimpan sebagai `2023-01-12 14:29:59.999` dan tampil "14.29"; `16:00` tampil "15.59". Pengelompokan per jam atau perbandingan dengan waktu persis ikut meleset.
+- **Apa yang diharapkan:** waktu dibulatkan ke milidetik terdekat.
+- **Tingkat:** sedang.
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** pecahan hari Excel bersifat *floating point*; konversi ke milidetik memotong, tidak membulatkan.
+- **Bukti:** ![T10](uji-lapangan/img/T10.jpg)
+
+#### T11. Angka berformat lokal di kolom teks tidak dapat dikonversi lewat Ubah tipe
+
+- **Apa yang dilakukan:** pada `a4_kotor.csv`, mengubah tipe `Nilai Rp` (`Rp 1.234.567`), `Persen` (`12,5%`), dan `Saldo` (`(1.500)` untuk negatif) ke Desimal.
+- **Apa yang terjadi:** laporan konversi menyebut semua nilai (120 dari 120) akan menjadi kosong. Peringatannya jelas dan tidak ada yang berubah diam-diam, tetapi tidak ada jalur satu langkah; pengguna harus menyusun beberapa langkah "Ganti nilai". Penanda kosong `-`, `N/A`, dan `NULL` dilaporkan dengan benar (53 nilai menjadi kosong).
+- **Apa yang diharapkan:** opsi format angka pada Ubah tipe: desimal koma, ribuan titik, awalan mata uang, akhiran persen, dan kurung sebagai negatif.
+- **Tingkat:** sedang.
+- **Jenis:** saran UX.
+
+#### T12. Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat tanggal dd/mm/yyyy
+
+- **Apa yang dilakukan:** mengimpor `a4_kotor.csv`; kolom `Tgl ISO` berisi `2023-07-07` tanpa jam.
+- **Apa yang terjadi:** kolom bertipe Tanggal & waktu (TIMESTAMP) dan tampil "7 Jul 2023, 00.00". Relasi otomatis ke tabel tanggal tidak dibuat untuk TIMESTAMP (asumsi 56). Mengubah tipe ke Tanggal berhasil tanpa kegagalan.
+- **Apa yang diharapkan:** kolom yang seluruh nilainya tanpa jam dikenali sebagai Tanggal.
+- **Tingkat:** kecil.
+- **Jenis:** *bug*.
+
+#### T13. Tanggal berbahasa Indonesia dan serial tanggal Excel tidak punya jalur konversi
+
+- **Apa yang dilakukan:** mengubah tipe `Tgl Panjang` (`12 Januari 2024`) dan `Tgl Serial` (`45303`) ke Tanggal.
+- **Apa yang terjadi:** laporan konversi menyebut 120 dari 120 nilai akan menjadi kosong. Daftar format tanggal tidak memuat nama bulan, dan bilangan tidak dapat dijadikan tanggal. Serial masih dapat diubah dengan kolom kalkulasi `DATE(1899, 12, 30) + [Tgl Serial]`.
+- **Apa yang diharapkan:** format "d MMMM yyyy" dengan nama bulan Indonesia dan Inggris, serta pilihan "serial tanggal Excel".
+- **Tingkat:** kecil.
+- **Jenis:** saran UX.
+
+#### T14. Sheet tersembunyi tampil tanpa tanda
+
+- **Apa yang dilakukan:** membuka dialog impor `x1_laporan.xlsx`; sheet `Rahasia` berstatus tersembunyi di Excel.
+- **Apa yang terjadi:** daftar sheet berisi `Data, Laporan, Rahasia, Tipe` tanpa penanda.
+- **Apa yang diharapkan:** sheet tersembunyi diberi tanda, misalnya "Rahasia (tersembunyi)".
+- **Tingkat:** kecil.
+- **Jenis:** saran UX.
+
+#### T15. Profil kolom: nilai unik meleset pada tabel kecil dan format angka tidak seragam
+
+- **Apa yang dilakukan:** membuka **Profil kolom** untuk tabel 80 sampai 300 baris.
+- **Apa yang terjadi:** "≈ Unik" menampilkan 339 untuk kolom `id` yang berisi 300 nilai unik, 243 untuk 300 nomor faktur unik, dan 106 untuk 80 kode unik. Kolom Min dan Maks memakai bentuk mentah (`950.0`, `1.1586348034116655e+19`), sedangkan Rata-rata berformat lokal (`259.739,01`).
+- **Apa yang diharapkan:** hitungan persis untuk tabel kecil (misalnya di bawah satu juta baris), dan format angka yang seragam.
+- **Tingkat:** kecil.
+- **Jenis:** saran UX.
+
+#### T16. Nama kolom otomatis tidak seragam antara CSV dan Excel
+
+- **Apa yang dilakukan:** mengimpor berkas dengan *header* kosong dan *header* ganda.
+- **Apa yang terjadi:** CSV memberi `column14` dan `Nilai_1`; Excel memberi `Kolom 4` dan pola `Nama (2)`.
+- **Apa yang diharapkan:** satu pola penamaan berbahasa antarmuka.
+- **Tingkat:** kecil.
+- **Jenis:** saran UX.
+
+<!-- AREA-B -->
+
+## Yang lolos dan diuji
+
+<!-- LOLOS -->
+
+## Tabel performa
+
+<!-- PERFORMA -->
+
+## Usulan isi Sub-fase 2E
+
+<!-- USULAN -->
+
+## Area yang belum sempat diuji
+
+<!-- BELUM -->
+
+## Cara menjalankan ulang
+
+<!-- CARA -->

@@ -1,0 +1,770 @@
+{
+ "impor": {
+  "a1_penjualan_titikkoma.csv": {
+   "baris": 300,
+   "kolom": {
+    "No. Faktur": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 300,
+     "contoh": [
+      "INV/2024/0001",
+      "INV/2023/0002",
+      "INV/2023/0003",
+      "INV/2023/0004",
+      "INV/2023/0005"
+     ],
+     "panjang_total": 3900
+    },
+    "Tanggal": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2023-01-03",
+     "maks": "2024-12-29"
+    },
+    "Kode Produk": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 6,
+     "contoh": [
+      "01500",
+      "00007",
+      "00880",
+      "00880",
+      "00045"
+     ],
+     "panjang_total": 1500
+    },
+    "Nama Pelanggan": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 10,
+     "contoh": [
+      "Warung Bu Sri, Pasar Baru",
+      "Bengkel 'Mandiri' Motor",
+      "Toko \"Berkah\" Abadi",
+      "Warung Bu Sri, Pasar Baru",
+      "PT Sinar Mas Tbk."
+     ],
+     "panjang_total": 5636
+    },
+    "Catatan": {
+     "tipe": "teks",
+     "kosong": 89,
+     "unik": 5,
+     "contoh": [
+      "kirim pagi; hubungi dulu",
+      "lunas",
+      "diskon \"khusus\" akhir tahun",
+      "titip di pos satpam;\nbel dua kali",
+      "lunas"
+     ],
+     "panjang_total": 4552
+    },
+    "Qty": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 38458.0,
+     "min": 1,
+     "maks": 240
+    },
+    "Harga (Rp)": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 77921703.0,
+     "min": 950.0,
+     "maks": 1234567.75
+    },
+    "Diskon %": {
+     "tipe": "angka",
+     "kosong": 58,
+     "jumlah": 1050.0,
+     "min": 0.0,
+     "maks": 12.5
+    },
+    "Total Bayar": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 8608188699.38,
+     "min": 7223.8,
+     "maks": 285185150.25
+    }
+   }
+  },
+  "a2_penjualan_koma.csv": {
+   "baris": 300,
+   "kolom": {
+    "id": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 45150.0,
+     "min": 1,
+     "maks": 300
+    },
+    "tanggal": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2023-01-02",
+     "maks": "2024-12-29"
+    },
+    "pelanggan": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 10,
+     "contoh": [
+      "Toko \"Berkah\" Abadi",
+      "Warung Bu Sri, Pasar Baru",
+      "CV Sumber Rejeki",
+      "CV Sumber Rejeki",
+      "Warung Bu Sri, Pasar Baru"
+     ],
+     "panjang_total": 5598
+    },
+    "kota": {
+     "tipe": "teks",
+     "kosong": 60,
+     "unik": 5,
+     "contoh": [
+      "",
+      "Makassar",
+      "Medan",
+      "",
+      "Medan"
+     ],
+     "panjang_total": 2250
+    },
+    "qty": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 7527.0,
+     "min": 1,
+     "maks": 50
+    },
+    "harga": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 39895092.42,
+     "min": 1789.45,
+     "maks": 249296.5
+    },
+    "total": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 985396181.6,
+     "min": 8148.26,
+     "maks": 11873845.62
+    }
+   }
+  },
+  "a3_win1252.csv": {
+   "baris": 60,
+   "kolom": {
+    "id": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 1830.0,
+     "min": 1,
+     "maks": 60
+    },
+    "nama": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 7,
+     "contoh": [
+      "Café Señor",
+      "Müller & Söhne",
+      "Toko “Maju”",
+      "Crème Brûlée – Dessert",
+      "Harga €uro",
+      "Pâtisserie Ångström",
+      "Niño’s Kitchen"
+     ],
+     "panjang_total": 857
+    },
+    "nilai": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 317810.84,
+     "min": 16.23,
+     "maks": 9974.77
+    }
+   }
+  },
+  "a4_kotor.csv": {
+   "baris": 120,
+   "kolom": {
+    "Nilai Rp": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 578219382.0,
+     "min": 49711,
+     "maks": 9770874
+    },
+    "Persen": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 3569.6,
+     "min": 0.5,
+     "maks": 100.0
+    },
+    "Saldo": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 25774875.0,
+     "min": -250000,
+     "maks": 1250000
+    },
+    "Stok": {
+     "tipe": "angka",
+     "kosong": 53,
+     "jumlah": 104915.0,
+     "min": 0,
+     "maks": 4500
+    },
+    "Tgl Slash": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2023-01-02",
+     "maks": "2024-12-30"
+    },
+    "Tgl Strip": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2023-01-02",
+     "maks": "2024-12-30"
+    },
+    "Tgl ISO": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2023-01-02",
+     "maks": "2024-12-30"
+    },
+    "Tgl Panjang": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2023-01-02",
+     "maks": "2024-12-30"
+    },
+    "Tgl Serial": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2023-01-02",
+     "maks": "2024-12-30"
+    },
+    "Kode": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 4,
+     "contoh": [
+      "00023",
+      "04567",
+      "00023",
+      "00123",
+      "00023"
+     ],
+     "panjang_total": 600
+    },
+    "ID Panjang": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 120,
+     "contoh": [
+      "245948835180930488",
+      "362780115894103087",
+      "288292711438307161",
+      "467831459408083468",
+      "313297638816451462"
+     ],
+     "panjang_total": 2160
+    },
+    "Campur": {
+     "tipe": "angka",
+     "kosong": 12,
+     "jumlah": 25881.0,
+     "min": 4,
+     "maks": 500
+    },
+    "Nilai#1": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 59900.0,
+     "min": 25,
+     "maks": 997
+    },
+    "Nilai#2": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 61328.0,
+     "min": 9,
+     "maks": 999
+    },
+    "(tanpa nama)": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 630.0,
+     "min": 1,
+     "maks": 9
+    }
+   },
+   "mentah": {
+    "Saldo": [
+     "1.250.000",
+     "(1.500)",
+     "75",
+     "(1.500)",
+     "2.300",
+     "(250.000)",
+     "2.300",
+     "1.250.000"
+    ],
+    "Stok": [
+     "0",
+     "5",
+     "5",
+     "120",
+     "-",
+     "4500",
+     "0",
+     "120"
+    ]
+   }
+  },
+  "a5_tanggal_semua_ambigu.csv": {
+   "baris": 144,
+   "kolom": {
+    "tanggal": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2024-01-01",
+     "maks": "2024-12-12"
+    },
+    "nilai": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 76188.0,
+     "min": 8,
+     "maks": 1000
+    }
+   },
+   "nilai_per_bulan": {
+    "1": 6827,
+    "2": 5866,
+    "3": 6363,
+    "4": 7797,
+    "5": 6532,
+    "6": 6116,
+    "7": 5850,
+    "8": 6562,
+    "9": 5276,
+    "10": 5184,
+    "11": 6248,
+    "12": 7567
+   }
+  },
+  "a5_tanggal_ambigu_akhir.csv": {
+   "baris": 300,
+   "kolom": {
+    "tgl_dmy": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2024-01-01",
+     "maks": "2024-12-19"
+    },
+    "tgl_mdy": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2024-01-13",
+     "maks": "2024-12-28"
+    },
+    "nilai": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 44850.0,
+     "min": 0,
+     "maks": 299
+    }
+   }
+  },
+  "a6_id_panjang.csv": {
+   "baris": 100,
+   "kolom": {
+    "nik": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 100,
+     "contoh": [
+      "9171172360065937",
+      "9171172360065931",
+      "9271135516703021",
+      "1271053784789344",
+      "1271155051313263"
+     ],
+     "panjang_total": 1600
+    },
+    "no_rekening": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 100,
+     "contoh": [
+      "316725358090125068",
+      "316725358090125061",
+      "322618334310056712",
+      "626112167452850837",
+      "703093813361111086"
+     ],
+     "panjang_total": 1800
+    },
+    "no_resi": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 100,
+     "contoh": [
+      "45878176075302564877",
+      "18570391634283007542",
+      "46995553104442055914",
+      "25354646650441297102",
+      "56277287327516563262"
+     ],
+     "panjang_total": 2000
+    },
+    "kode": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 5,
+     "contoh": [
+      "000123",
+      "000023",
+      "000001",
+      "000023",
+      "004567"
+     ],
+     "panjang_total": 600
+    },
+    "nilai": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 53615.0,
+     "min": 8,
+     "maks": 994
+    }
+   },
+   "nik_di_atas_2p53": 44
+  },
+  "a7_ribuan_tanpa_desimal.csv": {
+   "baris": 80,
+   "kolom": {
+    "kode": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 80,
+     "contoh": [
+      "B001",
+      "B002",
+      "B003",
+      "B004",
+      "B005"
+     ],
+     "panjang_total": 320
+    },
+    "harga": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 12815000.0,
+     "min": 950,
+     "maks": 999900
+    },
+    "stok": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 267050.0,
+     "min": 75,
+     "maks": 10250
+    },
+    "omzet": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 2700195100.0,
+     "min": 24000,
+     "maks": 390960900
+    }
+   },
+   "mentah": {
+    "harga": [
+     "999.900",
+     "12.500",
+     "999.900",
+     "12.500",
+     "1.500",
+     "67.500"
+    ],
+    "stok": [
+     "120",
+     "4.500",
+     "75",
+     "75",
+     "120",
+     "1.200"
+    ]
+   }
+  },
+  "a8_ekspor_excel.csv": {
+   "baris": 40,
+   "baris_dengan_total": 41,
+   "kolom": {
+    "Qty": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 19657.0,
+     "min": 93,
+     "maks": 879
+    },
+    "Nilai": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 753556000.0,
+     "min": 145500,
+     "maks": 84744000
+    }
+   }
+  },
+  "a8_tanpa_header.csv": {
+   "baris": 50,
+   "kolom": {
+    "kolom3": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 12508.0,
+     "min": 4,
+     "maks": 496
+    }
+   },
+   "baris_pertama": [
+    "Jakarta",
+    "Toko 1",
+    "138"
+   ]
+  }
+ },
+ "excel": {
+  "Data": {
+   "baris": 200,
+   "kolom": {
+    "Tanggal": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2023-01-04",
+     "maks": "2024-12-22"
+    },
+    "Kode": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 4,
+     "contoh": [
+      "00007",
+      "00007",
+      "00007",
+      "00123",
+      "00045"
+     ],
+     "panjang_total": 1000
+    },
+    "Produk": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 5,
+     "contoh": [
+      "Keramik 40x40",
+      "Paku 2\"",
+      "Pipa PVC 3/4",
+      "Keramik 40x40",
+      "Semen 50 kg"
+     ],
+     "panjang_total": 2238
+    },
+    "Qty": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 7964.0,
+     "min": 1,
+     "maks": 80
+    },
+    "Harga": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 14140883.5,
+     "min": 950.0,
+     "maks": 185000.0
+    },
+    "Total": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 555560338.0,
+     "min": 950.0,
+     "maks": 14430000.0
+    },
+    "Catatan": {
+     "tipe": "teks",
+     "kosong": 90,
+     "unik": 2,
+     "contoh": [
+      "tempo 30 hari",
+      "",
+      "tempo 30 hari",
+      "",
+      "lunas"
+     ],
+     "panjang_total": 966
+    }
+   }
+  },
+  "Laporan": {
+   "baris": 36,
+   "baris_header": 4,
+   "baris_total": 41,
+   "kolom": {
+    "Wilayah": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 3,
+     "contoh": [
+      "Barat",
+      "Barat",
+      "Barat",
+      "Barat",
+      "Barat"
+     ],
+     "panjang_total": 192,
+     "per_nilai": {
+      "Barat": 12,
+      "Tengah": 12,
+      "Timur": 12
+     }
+    },
+    "Bulan": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 12,
+     "contoh": [
+      "Januari",
+      "Februari",
+      "Maret",
+      "April",
+      "Mei"
+     ],
+     "panjang_total": 225
+    },
+    "Unit": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 8263.0,
+     "min": 16,
+     "maks": 478
+    },
+    "Penjualan": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 1028807000.0,
+     "min": 1568000,
+     "maks": 66370500
+    },
+    "Target": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 993457000.0,
+     "min": 1518000.0,
+     "maks": 64201000.0
+    }
+   }
+  },
+  "Rahasia": {
+   "baris": 5,
+   "tersembunyi": true
+  },
+  "Tipe": {
+   "baris": 40,
+   "kolom": {
+    "tgl_tanggal": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2023-01-12",
+     "maks": "2024-12-20"
+    },
+    "tgl_teks": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2023-01-12",
+     "maks": "2024-12-20"
+    },
+    "tgl_campur": {
+     "tipe": "tanggal",
+     "kosong": 0,
+     "min": "2023-01-12",
+     "maks": "2024-12-20"
+    },
+    "kode_teks": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 3,
+     "contoh": [
+      "00123",
+      "00023",
+      "00123",
+      "00023",
+      "00023"
+     ],
+     "panjang_total": 200
+    },
+    "id_teks": {
+     "tipe": "teks",
+     "kosong": 0,
+     "unik": 40,
+     "contoh": [
+      "630356479719752868",
+      "622801481002179190",
+      "472757084691232903",
+      "718595197622548552",
+      "577139452391351721"
+     ],
+     "panjang_total": 720
+    },
+    "id_angka": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 2.0235577905342132e+16,
+     "min": 115502681094750,
+     "maks": 882447806264317
+    },
+    "persen": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 19.2,
+     "min": 0.05,
+     "maks": 1.0
+    },
+    "waktu": {
+     "tipe": "waktu",
+     "min": "2023-01-12 14:30:00",
+     "maks": "2024-12-20 08:30:00"
+    },
+    "angka_teks": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 1798604.86,
+     "min": 1322.59,
+     "maks": 99967.81
+    },
+    "aktif": {
+     "tipe": "boolean",
+     "benar": 20
+    },
+    "campur": {
+     "tipe": "angka",
+     "kosong": 0,
+     "jumlah": 2069.0,
+     "min": 7,
+     "maks": 100
+    }
+   }
+  }
+ }
+}

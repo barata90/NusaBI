@@ -17,7 +17,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "perf": "NUSABI_PERF_ROWS=1000000 vitest run src/test/perf.test.ts --reporter=verbose --disableConsoleIntercept",
-    "samples": "node scripts/generate-samples.mjs"
+    "samples": "node scripts/generate-samples.mjs",
+    "uji:lapangan": "node scripts/uji-lapangan/jalankan.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

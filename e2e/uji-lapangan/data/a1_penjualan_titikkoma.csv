@@ -1,0 +1,344 @@
+﻿No. Faktur;Tanggal;Kode Produk;Nama Pelanggan;Catatan;Qty;Harga (Rp);Diskon %;Total Bayar
+INV/2024/0001;16/01/2024;01500;Warung Bu Sri, Pasar Baru;"kirim pagi; hubungi dulu";225;99.900,50;;22.477.612,50
+INV/2023/0002;11/07/2023;00007;Bengkel 'Mandiri' Motor;lunas;239;99.900;;23.876.100,00
+INV/2023/0003;14/07/2023;00880;"Toko ""Berkah"" Abadi";"diskon ""khusus"" akhir tahun";134;99.900;;13.386.600,00
+INV/2023/0004;12/11/2023;00880;Warung Bu Sri, Pasar Baru;"titip di pos satpam;
+bel dua kali";180;950;2,5;166.725,00
+INV/2023/0005;10/12/2023;00045;PT Sinar Mas Tbk.;lunas;32;1.500,75;5,0;45.622,80
+INV/2024/0006;12/07/2024;00007;Ibu Ani (grosir);"kirim pagi; hubungi dulu";43;12.500,50;0,0;537.521,50
+INV/2024/0007;07/11/2024;01500;Bengkel 'Mandiri' Motor;"kirim pagi; hubungi dulu";35;950;5,0;31.587,50
+INV/2024/0008;04/10/2024;00007;Warung Bu Sri, Pasar Baru;;53;99.900,75;;5.294.739,75
+INV/2023/0009;04/03/2023;00045;"Toko ""Berkah"" Abadi";"titip di pos satpam;
+bel dua kali";115;950,75;;109.336,25
+INV/2023/0010;11/02/2023;00007;PT Sinar Mas Tbk.;"titip di pos satpam;
+bel dua kali";16;1.234.567,50;5,0;18.765.426,00
+INV/2023/0011;25/08/2023;00880;CV Sumber Rejeki;;69;99.900,50;2,5;6.720.806,14
+INV/2024/0012;14/12/2024;00045;"Toko ""Berkah"" Abadi";;156;1.234.567,75;5,0;182.962.940,55
+INV/2024/0013;12/07/2024;01500;CV Sumber Rejeki;lunas;80;950,50;12,5;66.535,00
+INV/2023/0014;24/09/2023;00880;PT Maju Jaya;retur sebagian, 2 dus;59;1.500,50;0,0;88.529,50
+INV/2023/0015;30/07/2023;00045;PT Maju Jaya;"titip di pos satpam;
+bel dua kali";39;1.234.567,50;12,5;42.129.615,94
+INV/2023/0016;09/04/2023;00123;Bengkel 'Mandiri' Motor;lunas;41;950;2,5;37.976,25
+INV/2024/0017;24/08/2024;00045;CV Sumber Rejeki;;222;1.500;;333.000,00
+INV/2023/0018;18/07/2023;00007;Bengkel 'Mandiri' Motor;retur sebagian, 2 dus;2;12.500;5,0;23.750,00
+INV/2024/0019;03/05/2024;00007;PT Sinar Mas Tbk.;retur sebagian, 2 dus;121;99.900,75;;12.087.990,75
+INV/2024/0020;09/04/2024;00045;PT Maju Jaya;"kirim pagi; hubungi dulu";76;12.500,75;0,0;950.057,00
+INV/2023/0021;17/05/2023;20011;UD Tani Makmur;lunas;96;950;5,0;86.640,00
+INV/2024/0022;15/02/2024;00880;PT Maju Jaya;"kirim pagi; hubungi dulu";69;950;12,5;57.356,25
+INV/2024/0023;20/04/2024;00045;UD Tani Makmur;;129;99.900;12,5;11.276.212,50
+INV/2023/0024;26/07/2023;00045;Warung Bu Sri, Pasar Baru;"kirim pagi; hubungi dulu";116;1.234.567;0,0;143.209.772,00
+INV/2023/0025;11/08/2023;00045;Ibu Ani (grosir);"kirim pagi; hubungi dulu";7;1.500,50;0,0;10.503,50
+INV/2024/0026;29/09/2024;00123;"Koperasi ""Sejahtera""; Cab. Bogor";;94;99.900;2,5;9.155.835,00
+INV/2024/0027;16/09/2024;00880;CV Sumber Rejeki;lunas;130;99.900,75;0,0;12.987.097,50
+INV/2023/0028;17/12/2023;20011;Warung Bu Sri, Pasar Baru;"diskon ""khusus"" akhir tahun";127;12.500;;1.587.500,00
+INV/2024/0029;16/01/2024;01500;Warung Bu Sri, Pasar Baru;"kirim pagi; hubungi dulu";186;950;2,5;172.282,50
+INV/2023/0030;30/08/2023;00007;Apotek K-24;"diskon ""khusus"" akhir tahun";24;99.900,75;2,5;2.337.677,55
+INV/2023/0031;14/06/2023;00045;"Koperasi ""Sejahtera""; Cab. Bogor";retur sebagian, 2 dus;195;1.234.567;5,0;228.703.536,75
+INV/2024/0032;27/08/2024;00045;"Toko ""Berkah"" Abadi";"kirim pagi; hubungi dulu";114;1.500;0,0;171.000,00
+INV/2023/0033;20/02/2023;00045;Ibu Ani (grosir);;215;99.900;5,0;20.404.575,00
+INV/2024/0034;08/02/2024;00007;PT Maju Jaya;"diskon ""khusus"" akhir tahun";150;950,50;12,5;124.753,12
+INV/2023/0035;13/12/2023;00123;Warung Bu Sri, Pasar Baru;"titip di pos satpam;
+bel dua kali";18;1.234.567;0,0;22.222.206,00
+INV/2024/0036;13/09/2024;00045;Warung Bu Sri, Pasar Baru;lunas;9;99.900,50;;899.104,50
+INV/2024/0037;24/01/2024;01500;"Toko ""Berkah"" Abadi";lunas;146;1.234.567,75;12,5;157.716.030,06
+INV/2024/0038;29/09/2024;00880;PT Sinar Mas Tbk.;"diskon ""khusus"" akhir tahun";174;12.500;12,5;1.903.125,00
+INV/2023/0039;26/11/2023;00007;PT Sinar Mas Tbk.;retur sebagian, 2 dus;122;12.500,75;5,0;1.448.836,93
+INV/2023/0040;03/01/2023;00007;CV Sumber Rejeki;"titip di pos satpam;
+bel dua kali";167;12.500;5,0;1.983.125,00
+INV/2024/0041;18/11/2024;00045;PT Maju Jaya;"kirim pagi; hubungi dulu";21;1.234.567;5,0;24.629.611,65
+INV/2024/0042;18/06/2024;20011;CV Sumber Rejeki;lunas;37;99.900;12,5;3.234.262,50
+INV/2024/0043;30/03/2024;20011;"Koperasi ""Sejahtera""; Cab. Bogor";lunas;78;1.500;0,0;117.000,00
+INV/2024/0044;15/07/2024;00123;UD Tani Makmur;retur sebagian, 2 dus;189;950;2,5;175.061,25
+INV/2024/0045;26/09/2024;00880;PT Sinar Mas Tbk.;;193;1.500,75;12,5;253.439,16
+INV/2023/0046;25/07/2023;00045;"Toko ""Berkah"" Abadi";;41;12.500,50;12,5;448.455,44
+INV/2024/0047;11/07/2024;00123;Apotek K-24;"diskon ""khusus"" akhir tahun";49;1.500,75;5,0;69.859,91
+INV/2024/0048;17/05/2024;01500;PT Maju Jaya;"titip di pos satpam;
+bel dua kali";208;99.900,75;5,0;19.740.388,20
+INV/2023/0049;10/10/2023;00123;UD Tani Makmur;lunas;142;99.900,50;0,0;14.185.871,00
+INV/2023/0050;15/10/2023;20011;PT Sinar Mas Tbk.;"diskon ""khusus"" akhir tahun";62;1.500;2,5;90.675,00
+INV/2024/0051;11/12/2024;00045;Apotek K-24;"diskon ""khusus"" akhir tahun";173;99.900;;17.282.700,00
+INV/2023/0052;17/05/2023;00007;UD Tani Makmur;;236;12.500,75;0,0;2.950.177,00
+INV/2024/0053;20/05/2024;00880;UD Tani Makmur;;91;1.500;0,0;136.500,00
+INV/2024/0054;15/01/2024;20011;Warung Bu Sri, Pasar Baru;;14;1.234.567,75;5,0;16.419.751,07
+INV/2023/0055;21/12/2023;00123;PT Sinar Mas Tbk.;"kirim pagi; hubungi dulu";49;950;12,5;40.731,25
+INV/2024/0056;22/09/2024;00880;Warung Bu Sri, Pasar Baru;"kirim pagi; hubungi dulu";42;12.500;2,5;511.875,00
+INV/2024/0057;04/11/2024;20011;Bengkel 'Mandiri' Motor;"kirim pagi; hubungi dulu";131;12.500;12,5;1.432.812,50
+INV/2023/0058;15/10/2023;20011;CV Sumber Rejeki;"titip di pos satpam;
+bel dua kali";134;1.500,75;0,0;201.100,50
+INV/2024/0059;12/10/2024;01500;Ibu Ani (grosir);lunas;185;12.500;5,0;2.196.875,00
+INV/2024/0060;04/10/2024;00880;Ibu Ani (grosir);lunas;227;950;5,0;204.867,50
+INV/2023/0061;15/05/2023;00123;UD Tani Makmur;;8;1.500,50;5,0;11.403,80
+INV/2024/0062;04/10/2024;00007;PT Maju Jaya;"kirim pagi; hubungi dulu";139;950,75;5,0;125.546,54
+INV/2023/0063;01/11/2023;01500;"Toko ""Berkah"" Abadi";;130;99.900,75;2,5;12.662.420,06
+INV/2023/0064;27/12/2023;00045;UD Tani Makmur;;141;12.500,75;12,5;1.542.280,03
+INV/2024/0065;13/12/2024;00045;PT Maju Jaya;"titip di pos satpam;
+bel dua kali";178;1.234.567,75;0,0;219.753.059,50
+INV/2024/0066;27/06/2024;01500;"Toko ""Berkah"" Abadi";;174;1.500;5,0;247.950,00
+INV/2023/0067;17/04/2023;00007;Ibu Ani (grosir);"titip di pos satpam;
+bel dua kali";183;99.900;;18.281.700,00
+INV/2023/0068;11/05/2023;00045;PT Sinar Mas Tbk.;;76;950,75;;72.257,00
+INV/2023/0069;15/10/2023;00007;Warung Bu Sri, Pasar Baru;lunas;60;1.500;5,0;85.500,00
+INV/2023/0070;07/02/2023;00045;Bengkel 'Mandiri' Motor;"diskon ""khusus"" akhir tahun";237;950;;225.150,00
+INV/2024/0071;25/02/2024;00007;Ibu Ani (grosir);"kirim pagi; hubungi dulu";96;950;;91.200,00
+INV/2023/0072;05/11/2023;01500;PT Maju Jaya;;187;1.234.567,75;5,0;219.320.960,79
+INV/2023/0073;09/11/2023;00880;PT Sinar Mas Tbk.;retur sebagian, 2 dus;183;99.900;;18.281.700,00
+INV/2023/0074;10/09/2023;01500;Bengkel 'Mandiri' Motor;"titip di pos satpam;
+bel dua kali";3;1.234.567,75;;3.703.703,25
+INV/2024/0075;26/05/2024;00123;"Koperasi ""Sejahtera""; Cab. Bogor";"diskon ""khusus"" akhir tahun";223;99.900,50;0,0;22.277.811,50
+INV/2023/0076;24/07/2023;00007;Ibu Ani (grosir);;218;1.500,75;0,0;327.163,50
+INV/2023/0077;11/11/2023;00880;UD Tani Makmur;lunas;188;950;12,5;156.275,00
+INV/2023/0078;15/08/2023;00045;"Koperasi ""Sejahtera""; Cab. Bogor";retur sebagian, 2 dus;116;99.900,75;2,5;11.298.774,82
+INV/2024/0079;21/06/2024;20011;PT Sinar Mas Tbk.;"kirim pagi; hubungi dulu";65;1.500,75;5,0;92.671,31
+INV/2023/0080;08/05/2023;00045;Bengkel 'Mandiri' Motor;;59;99.900;5,0;5.599.395,00
+INV/2023/0081;14/03/2023;00123;"Toko ""Berkah"" Abadi";"diskon ""khusus"" akhir tahun";190;1.500,75;0,0;285.142,50
+INV/2023/0082;31/10/2023;20011;Warung Bu Sri, Pasar Baru;;221;1.234.567;12,5;238.734.393,62
+INV/2023/0083;31/10/2023;00880;Ibu Ani (grosir);"diskon ""khusus"" akhir tahun";162;1.500;5,0;230.850,00
+INV/2024/0084;02/04/2024;00880;Warung Bu Sri, Pasar Baru;retur sebagian, 2 dus;1;1.234.567;0,0;1.234.567,00
+INV/2024/0085;25/01/2024;00123;Warung Bu Sri, Pasar Baru;;237;950,50;0,0;225.268,50
+INV/2023/0086;12/04/2023;20011;Bengkel 'Mandiri' Motor;;147;1.500;12,5;192.937,50
+INV/2023/0087;02/11/2023;00007;Warung Bu Sri, Pasar Baru;retur sebagian, 2 dus;146;99.900;2,5;14.220.765,00
+INV/2024/0088;06/03/2024;00007;Bengkel 'Mandiri' Motor;"kirim pagi; hubungi dulu";37;1.234.567,50;0,0;45.678.997,50
+INV/2023/0089;05/01/2023;00007;"Koperasi ""Sejahtera""; Cab. Bogor";"diskon ""khusus"" akhir tahun";50;950,75;;47.537,50
+INV/2023/0090;20/09/2023;00123;Apotek K-24;;153;1.234.567,75;2,5;184.166.644,11
+INV/2024/0091;03/11/2024;00123;PT Sinar Mas Tbk.;lunas;185;1.234.567,50;2,5;222.685.112,81
+INV/2023/0092;23/06/2023;01500;"Koperasi ""Sejahtera""; Cab. Bogor";;191;12.500,75;12,5;2.089.187,84
+INV/2023/0093;29/06/2023;00880;UD Tani Makmur;"kirim pagi; hubungi dulu";101;12.500;2,5;1.230.937,50
+INV/2023/0094;09/03/2023;00007;Warung Bu Sri, Pasar Baru;;214;1.500;;321.000,00
+INV/2024/0095;08/09/2024;01500;PT Maju Jaya;"kirim pagi; hubungi dulu";217;99.900,50;5,0;20.594.488,07
+INV/2024/0096;07/11/2024;00045;Apotek K-24;"diskon ""khusus"" akhir tahun";28;1.500,75;5,0;39.919,95
+INV/2024/0097;22/01/2024;00880;Ibu Ani (grosir);lunas;142;950;2,5;131.527,50
+INV/2024/0098;20/07/2024;00007;Warung Bu Sri, Pasar Baru;"titip di pos satpam;
+bel dua kali";201;1.234.567;5,0;235.740.568,65
+INV/2024/0099;24/05/2024;20011;UD Tani Makmur;"diskon ""khusus"" akhir tahun";53;1.234.567;5,0;62.160.448,45
+INV/2023/0100;23/04/2023;00123;PT Sinar Mas Tbk.;"diskon ""khusus"" akhir tahun";240;99.900;;23.976.000,00
+INV/2023/0101;03/09/2023;00123;Apotek K-24;;183;1.500;5,0;260.775,00
+INV/2023/0102;27/01/2023;00880;Warung Bu Sri, Pasar Baru;"titip di pos satpam;
+bel dua kali";142;950;2,5;131.527,50
+INV/2024/0103;17/02/2024;20011;UD Tani Makmur;;19;1.234.567;0,0;23.456.773,00
+INV/2023/0104;08/07/2023;00123;CV Sumber Rejeki;"diskon ""khusus"" akhir tahun";163;1.500,75;12,5;214.044,47
+INV/2024/0105;21/06/2024;00007;PT Sinar Mas Tbk.;;155;950,50;;147.327,50
+INV/2024/0106;25/06/2024;00880;"Toko ""Berkah"" Abadi";;121;1.234.567;0,0;149.382.607,00
+INV/2023/0107;03/11/2023;01500;Apotek K-24;;1;1.234.567;;1.234.567,00
+INV/2023/0108;14/10/2023;00007;PT Sinar Mas Tbk.;;77;1.500;0,0;115.500,00
+INV/2023/0109;23/05/2023;01500;"Koperasi ""Sejahtera""; Cab. Bogor";"titip di pos satpam;
+bel dua kali";238;12.500,50;12,5;2.603.229,12
+INV/2024/0110;21/07/2024;00123;"Koperasi ""Sejahtera""; Cab. Bogor";;164;1.500;2,5;239.850,00
+INV/2024/0111;23/05/2024;20011;Bengkel 'Mandiri' Motor;retur sebagian, 2 dus;43;1.234.567;2,5;51.759.221,48
+INV/2023/0112;20/06/2023;01500;Ibu Ani (grosir);"titip di pos satpam;
+bel dua kali";178;12.500;5,0;2.113.750,00
+INV/2023/0113;26/05/2023;20011;CV Sumber Rejeki;retur sebagian, 2 dus;203;1.234.567;0,0;250.617.101,00
+INV/2024/0114;24/11/2024;00123;PT Sinar Mas Tbk.;;232;950,75;2,5;215.059,65
+INV/2024/0115;29/07/2024;20011;PT Sinar Mas Tbk.;;199;99.900;5,0;18.886.095,00
+INV/2023/0116;28/05/2023;00007;Ibu Ani (grosir);"titip di pos satpam;
+bel dua kali";126;950;;119.700,00
+INV/2024/0117;17/01/2024;01500;PT Sinar Mas Tbk.;;149;1.500,50;0,0;223.574,50
+INV/2024/0118;26/08/2024;00007;CV Sumber Rejeki;;141;1.500;;211.500,00
+INV/2023/0119;29/12/2023;00123;"Toko ""Berkah"" Abadi";;112;950;5,0;101.080,00
+INV/2023/0120;10/03/2023;01500;UD Tani Makmur;"kirim pagi; hubungi dulu";2;99.900,75;5,0;189.811,42
+INV/2024/0121;17/01/2024;00880;CV Sumber Rejeki;lunas;205;1.500;0,0;307.500,00
+INV/2023/0122;23/04/2023;00007;PT Sinar Mas Tbk.;lunas;140;12.500;5,0;1.662.500,00
+INV/2023/0123;20/04/2023;01500;Apotek K-24;;225;1.500,75;0,0;337.668,75
+INV/2024/0124;08/01/2024;00123;Ibu Ani (grosir);lunas;138;12.500,75;0,0;1.725.103,50
+INV/2023/0125;11/04/2023;01500;UD Tani Makmur;;213;950;0,0;202.350,00
+INV/2023/0126;21/10/2023;01500;"Toko ""Berkah"" Abadi";;157;950,75;;149.267,75
+INV/2023/0127;24/11/2023;20011;Apotek K-24;"titip di pos satpam;
+bel dua kali";120;950,75;2,5;111.237,75
+INV/2023/0128;26/06/2023;00045;UD Tani Makmur;;84;99.900;2,5;8.181.810,00
+INV/2024/0129;12/01/2024;01500;Ibu Ani (grosir);"titip di pos satpam;
+bel dua kali";235;1.500,50;12,5;308.540,31
+INV/2023/0130;18/07/2023;00880;PT Sinar Mas Tbk.;retur sebagian, 2 dus;107;99.900,50;5,0;10.154.885,82
+INV/2023/0131;09/06/2023;01500;Apotek K-24;;132;99.900;12,5;11.538.450,00
+INV/2024/0132;05/08/2024;00045;Warung Bu Sri, Pasar Baru;"kirim pagi; hubungi dulu";233;950,75;5,0;210.448,51
+INV/2024/0133;13/10/2024;20011;Ibu Ani (grosir);"kirim pagi; hubungi dulu";240;950,50;2,5;222.417,00
+INV/2023/0134;05/09/2023;20011;PT Sinar Mas Tbk.;retur sebagian, 2 dus;134;99.900;;13.386.600,00
+INV/2024/0135;08/09/2024;00123;CV Sumber Rejeki;lunas;203;950;0,0;192.850,00
+INV/2024/0136;14/03/2024;00007;Apotek K-24;"titip di pos satpam;
+bel dua kali";50;1.234.567;0,0;61.728.350,00
+INV/2024/0137;31/08/2024;00880;Bengkel 'Mandiri' Motor;"kirim pagi; hubungi dulu";130;1.234.567,50;0,0;160.493.775,00
+INV/2023/0138;23/08/2023;00045;Ibu Ani (grosir);retur sebagian, 2 dus;66;99.900,75;2,5;6.428.613,26
+INV/2024/0139;22/08/2024;20011;"Toko ""Berkah"" Abadi";lunas;67;1.500,75;2,5;98.036,49
+INV/2023/0140;29/11/2023;00123;PT Sinar Mas Tbk.;;169;12.500;2,5;2.059.687,50
+INV/2023/0141;16/08/2023;00880;Bengkel 'Mandiri' Motor;retur sebagian, 2 dus;186;950;0,0;176.700,00
+INV/2023/0142;29/04/2023;20011;Warung Bu Sri, Pasar Baru;"kirim pagi; hubungi dulu";207;1.500;5,0;294.975,00
+INV/2023/0143;22/09/2023;20011;UD Tani Makmur;retur sebagian, 2 dus;203;1.234.567,50;12,5;219.290.052,19
+INV/2023/0144;03/04/2023;20011;"Koperasi ""Sejahtera""; Cab. Bogor";;134;1.234.567;;165.431.978,00
+INV/2023/0145;19/02/2023;00045;"Koperasi ""Sejahtera""; Cab. Bogor";lunas;38;99.900,75;2,5;3.701.322,79
+INV/2023/0146;12/10/2023;00007;PT Maju Jaya;"kirim pagi; hubungi dulu";234;1.500;0,0;351.000,00
+INV/2024/0147;09/05/2024;00880;Bengkel 'Mandiri' Motor;"diskon ""khusus"" akhir tahun";16;12.500,50;5,0;190.007,60
+INV/2023/0148;31/08/2023;00007;PT Maju Jaya;lunas;38;1.234.567;2,5;45.740.707,35
+INV/2024/0149;09/05/2024;00007;Ibu Ani (grosir);retur sebagian, 2 dus;113;99.900;5,0;10.724.265,00
+INV/2024/0150;29/08/2024;01500;"Toko ""Berkah"" Abadi";"titip di pos satpam;
+bel dua kali";158;1.500,75;;237.118,50
+INV/2023/0151;02/07/2023;00123;PT Sinar Mas Tbk.;"kirim pagi; hubungi dulu";153;12.500;;1.912.500,00
+INV/2024/0152;10/04/2024;01500;PT Maju Jaya;"titip di pos satpam;
+bel dua kali";16;1.234.567;;19.753.072,00
+INV/2023/0153;03/08/2023;00123;PT Sinar Mas Tbk.;"diskon ""khusus"" akhir tahun";178;1.500,50;2,5;260.411,77
+INV/2023/0154;29/09/2023;00880;UD Tani Makmur;;24;1.500;0,0;36.000,00
+INV/2024/0155;25/11/2024;00045;PT Maju Jaya;"kirim pagi; hubungi dulu";91;1.500;;136.500,00
+INV/2023/0156;03/05/2023;00045;Ibu Ani (grosir);;182;99.900;2,5;17.727.255,00
+INV/2023/0157;21/03/2023;00123;"Toko ""Berkah"" Abadi";;108;99.900;;10.789.200,00
+INV/2023/0158;03/11/2023;00007;Bengkel 'Mandiri' Motor;lunas;224;99.900,75;;22.377.768,00
+INV/2024/0159;18/01/2024;00007;PT Maju Jaya;"titip di pos satpam;
+bel dua kali";82;99.900;0,0;8.191.800,00
+INV/2024/0160;16/08/2024;00007;"Koperasi ""Sejahtera""; Cab. Bogor";"diskon ""khusus"" akhir tahun";188;1.500,75;0,0;282.141,00
+INV/2023/0161;24/12/2023;20011;Apotek K-24;retur sebagian, 2 dus;215;1.500;;322.500,00
+INV/2023/0162;26/11/2023;00007;Bengkel 'Mandiri' Motor;;114;1.500;5,0;162.450,00
+INV/2024/0163;14/09/2024;00007;CV Sumber Rejeki;retur sebagian, 2 dus;198;99.900;0,0;19.780.200,00
+INV/2024/0164;26/05/2024;01500;PT Sinar Mas Tbk.;lunas;157;12.500;2,5;1.913.437,50
+INV/2024/0165;10/03/2024;00123;PT Sinar Mas Tbk.;retur sebagian, 2 dus;82;99.900;5,0;7.782.210,00
+INV/2024/0166;03/08/2024;00045;"Koperasi ""Sejahtera""; Cab. Bogor";;34;1.500;;51.000,00
+INV/2024/0167;28/09/2024;00880;Bengkel 'Mandiri' Motor;retur sebagian, 2 dus;191;99.900,50;5,0;18.126.945,72
+INV/2024/0168;28/03/2024;00045;CV Sumber Rejeki;"kirim pagi; hubungi dulu";92;1.234.567;0,0;113.580.164,00
+INV/2024/0169;02/07/2024;01500;PT Maju Jaya;;165;99.900;0,0;16.483.500,00
+INV/2023/0170;18/12/2023;01500;Warung Bu Sri, Pasar Baru;lunas;187;99.900;;18.681.300,00
+INV/2023/0171;03/07/2023;00123;"Koperasi ""Sejahtera""; Cab. Bogor";"kirim pagi; hubungi dulu";69;12.500,75;5,0;819.424,16
+INV/2023/0172;26/05/2023;00880;Bengkel 'Mandiri' Motor;;190;1.234.567,50;0,0;234.567.825,00
+INV/2024/0173;20/03/2024;00045;Apotek K-24;;183;12.500,50;;2.287.591,50
+INV/2024/0174;27/06/2024;01500;Warung Bu Sri, Pasar Baru;"titip di pos satpam;
+bel dua kali";143;99.900,50;0,0;14.285.771,50
+INV/2023/0175;14/03/2023;00007;Ibu Ani (grosir);;107;1.234.567,75;2,5;128.796.280,52
+INV/2023/0176;12/03/2023;00880;Warung Bu Sri, Pasar Baru;;83;12.500,50;12,5;907.848,81
+INV/2023/0177;20/01/2023;00880;"Koperasi ""Sejahtera""; Cab. Bogor";;168;12.500;5,0;1.995.000,00
+INV/2024/0178;18/06/2024;00045;UD Tani Makmur;;175;99.900,50;12,5;15.297.264,06
+INV/2023/0179;08/06/2023;00045;Apotek K-24;;181;12.500;0,0;2.262.500,00
+INV/2024/0180;20/08/2024;01500;Ibu Ani (grosir);"diskon ""khusus"" akhir tahun";36;950,50;2,5;33.362,55
+INV/2024/0181;10/12/2024;00880;Warung Bu Sri, Pasar Baru;;91;1.234.567,50;5,0;106.728.360,38
+INV/2023/0182;15/05/2023;00007;PT Sinar Mas Tbk.;retur sebagian, 2 dus;40;1.234.567,50;12,5;43.209.862,50
+INV/2024/0183;13/11/2024;01500;Bengkel 'Mandiri' Motor;"diskon ""khusus"" akhir tahun";83;950;0,0;78.850,00
+INV/2023/0184;05/11/2023;00880;PT Sinar Mas Tbk.;;107;950;5,0;96.567,50
+INV/2024/0185;13/05/2024;00007;UD Tani Makmur;"titip di pos satpam;
+bel dua kali";176;1.500;0,0;264.000,00
+INV/2023/0186;03/12/2023;00123;Bengkel 'Mandiri' Motor;;172;950,50;2,5;159.398,85
+INV/2023/0187;22/04/2023;00880;CV Sumber Rejeki;"titip di pos satpam;
+bel dua kali";130;1.500,50;2,5;190.188,38
+INV/2023/0188;06/01/2023;00880;CV Sumber Rejeki;retur sebagian, 2 dus;90;99.900;;8.991.000,00
+INV/2023/0189;30/05/2023;20011;Apotek K-24;"diskon ""khusus"" akhir tahun";90;99.900;2,5;8.766.225,00
+INV/2023/0190;26/01/2023;00045;"Koperasi ""Sejahtera""; Cab. Bogor";"titip di pos satpam;
+bel dua kali";190;1.500;2,5;277.875,00
+INV/2023/0191;09/02/2023;01500;CV Sumber Rejeki;"diskon ""khusus"" akhir tahun";180;99.900;;17.982.000,00
+INV/2023/0192;14/03/2023;01500;Bengkel 'Mandiri' Motor;"kirim pagi; hubungi dulu";197;12.500,75;5,0;2.339.515,36
+INV/2023/0193;18/06/2023;01500;UD Tani Makmur;"kirim pagi; hubungi dulu";184;1.234.567,50;12,5;198.765.367,50
+INV/2023/0194;16/02/2023;00880;Bengkel 'Mandiri' Motor;lunas;143;1.500;12,5;187.687,50
+INV/2024/0195;21/04/2024;00123;PT Maju Jaya;retur sebagian, 2 dus;11;950;5,0;9.927,50
+INV/2024/0196;21/01/2024;00880;"Toko ""Berkah"" Abadi";retur sebagian, 2 dus;75;12.500,50;2,5;914.099,06
+INV/2024/0197;04/06/2024;00007;"Koperasi ""Sejahtera""; Cab. Bogor";"kirim pagi; hubungi dulu";74;12.500,75;2,5;901.929,11
+INV/2023/0198;06/06/2023;00880;Warung Bu Sri, Pasar Baru;"titip di pos satpam;
+bel dua kali";119;12.500;;1.487.500,00
+INV/2023/0199;10/10/2023;00880;Ibu Ani (grosir);lunas;206;1.500,75;12,5;270.510,19
+INV/2024/0200;13/04/2024;00045;UD Tani Makmur;retur sebagian, 2 dus;108;1.234.567;0,0;133.333.236,00
+INV/2024/0201;19/11/2024;20011;Ibu Ani (grosir);"kirim pagi; hubungi dulu";132;99.900,50;0,0;13.186.866,00
+INV/2023/0202;04/01/2023;20011;Ibu Ani (grosir);"titip di pos satpam;
+bel dua kali";232;12.500;2,5;2.827.500,00
+INV/2023/0203;16/12/2023;00045;Ibu Ani (grosir);lunas;231;1.234.567,75;;285.185.150,25
+INV/2024/0204;29/12/2024;00123;Bengkel 'Mandiri' Motor;"diskon ""khusus"" akhir tahun";96;99.900;2,5;9.350.640,00
+INV/2023/0205;07/05/2023;20011;Ibu Ani (grosir);"diskon ""khusus"" akhir tahun";174;12.500,75;0,0;2.175.130,50
+INV/2024/0206;27/12/2024;01500;Ibu Ani (grosir);lunas;71;99.900,75;5,0;6.738.305,59
+INV/2024/0207;07/12/2024;00007;Ibu Ani (grosir);;39;12.500,75;12,5;426.588,09
+INV/2023/0208;09/08/2023;00007;"Toko ""Berkah"" Abadi";retur sebagian, 2 dus;34;950;5,0;30.685,00
+INV/2024/0209;18/02/2024;20011;Ibu Ani (grosir);"titip di pos satpam;
+bel dua kali";200;950;2,5;185.250,00
+INV/2024/0210;27/01/2024;01500;PT Maju Jaya;;192;99.900;2,5;18.701.280,00
+INV/2024/0211;21/11/2024;01500;CV Sumber Rejeki;"titip di pos satpam;
+bel dua kali";195;1.234.567,75;12,5;210.648.122,34
+INV/2023/0212;14/07/2023;00880;Warung Bu Sri, Pasar Baru;"kirim pagi; hubungi dulu";88;99.900;0,0;8.791.200,00
+INV/2023/0213;27/05/2023;00123;"Toko ""Berkah"" Abadi";"kirim pagi; hubungi dulu";233;950,75;2,5;215.986,63
+INV/2023/0214;29/05/2023;00007;PT Sinar Mas Tbk.;lunas;130;12.500;12,5;1.421.875,00
+INV/2024/0215;29/07/2024;20011;PT Maju Jaya;;155;950;0,0;147.250,00
+INV/2024/0216;22/03/2024;00007;PT Maju Jaya;;122;99.900;12,5;10.664.325,00
+INV/2023/0217;01/06/2023;00880;UD Tani Makmur;"diskon ""khusus"" akhir tahun";6;1.234.567;;7.407.402,00
+INV/2024/0218;02/12/2024;20011;"Toko ""Berkah"" Abadi";retur sebagian, 2 dus;74;950,75;;70.355,50
+INV/2023/0219;17/04/2023;00007;PT Sinar Mas Tbk.;lunas;238;99.900;0,0;23.776.200,00
+INV/2024/0220;19/11/2024;00045;"Toko ""Berkah"" Abadi";retur sebagian, 2 dus;69;1.500;0,0;103.500,00
+INV/2024/0221;18/06/2024;00123;Apotek K-24;;141;1.500;12,5;185.062,50
+INV/2023/0222;27/03/2023;00007;Bengkel 'Mandiri' Motor;;160;950;2,5;148.200,00
+INV/2023/0223;05/06/2023;00007;Warung Bu Sri, Pasar Baru;lunas;154;950;5,0;138.985,00
+INV/2023/0224;22/05/2023;00045;"Koperasi ""Sejahtera""; Cab. Bogor";"kirim pagi; hubungi dulu";145;1.234.567,75;0,0;179.012.323,75
+INV/2024/0225;23/02/2024;00880;Ibu Ani (grosir);"diskon ""khusus"" akhir tahun";183;12.500,50;12,5;2.001.642,56
+INV/2023/0226;25/05/2023;01500;PT Maju Jaya;"kirim pagi; hubungi dulu";194;950,75;;184.445,50
+INV/2023/0227;31/07/2023;20011;PT Sinar Mas Tbk.;retur sebagian, 2 dus;89;99.900,50;12,5;7.779.751,44
+INV/2023/0228;12/03/2023;01500;PT Sinar Mas Tbk.;retur sebagian, 2 dus;73;12.500;;912.500,00
+INV/2024/0229;13/12/2024;00045;PT Sinar Mas Tbk.;;153;1.234.567;0,0;188.888.751,00
+INV/2024/0230;25/06/2024;00045;PT Maju Jaya;;164;1.500,50;2,5;239.929,95
+INV/2023/0231;25/02/2023;00045;"Toko ""Berkah"" Abadi";;116;12.500,50;5,0;1.377.555,10
+INV/2023/0232;11/06/2023;00045;PT Sinar Mas Tbk.;lunas;27;99.900,50;;2.697.313,50
+INV/2023/0233;27/10/2023;00007;CV Sumber Rejeki;lunas;157;12.500;0,0;1.962.500,00
+INV/2024/0234;02/07/2024;00123;"Koperasi ""Sejahtera""; Cab. Bogor";"titip di pos satpam;
+bel dua kali";211;1.234.567;5,0;247.468.955,15
+INV/2023/0235;11/06/2023;00045;UD Tani Makmur;lunas;119;1.500;2,5;174.037,50
+INV/2024/0236;24/11/2024;00007;"Toko ""Berkah"" Abadi";"kirim pagi; hubungi dulu";214;12.500,75;;2.675.160,50
+INV/2024/0237;07/02/2024;00007;UD Tani Makmur;lunas;137;99.900;2,5;13.344.142,50
+INV/2024/0238;02/01/2024;00123;UD Tani Makmur;lunas;94;1.500,50;2,5;137.520,82
+INV/2023/0239;29/07/2023;00007;"Koperasi ""Sejahtera""; Cab. Bogor";"kirim pagi; hubungi dulu";184;1.234.567;;227.160.328,00
+INV/2024/0240;30/08/2024;00007;"Koperasi ""Sejahtera""; Cab. Bogor";retur sebagian, 2 dus;231;12.500,50;5,0;2.743.234,73
+INV/2024/0241;13/09/2024;00123;Ibu Ani (grosir);;100;99.900;2,5;9.740.250,00
+INV/2024/0242;04/05/2024;20011;Warung Bu Sri, Pasar Baru;"titip di pos satpam;
+bel dua kali";202;1.234.567;2,5;243.147.970,65
+INV/2024/0243;14/10/2024;00123;"Koperasi ""Sejahtera""; Cab. Bogor";"titip di pos satpam;
+bel dua kali";40;950;12,5;33.250,00
+INV/2024/0244;31/05/2024;00007;CV Sumber Rejeki;retur sebagian, 2 dus;161;1.234.567,50;5,0;188.827.099,12
+INV/2024/0245;19/03/2024;00045;"Koperasi ""Sejahtera""; Cab. Bogor";lunas;195;950,50;5,0;176.080,12
+INV/2023/0246;18/12/2023;00123;CV Sumber Rejeki;"kirim pagi; hubungi dulu";191;950;0,0;181.450,00
+INV/2024/0247;06/09/2024;00123;"Toko ""Berkah"" Abadi";"kirim pagi; hubungi dulu";210;1.234.567;5,0;246.296.116,50
+INV/2024/0248;14/10/2024;00045;UD Tani Makmur;retur sebagian, 2 dus;201;950;0,0;190.950,00
+INV/2023/0249;29/01/2023;00045;Warung Bu Sri, Pasar Baru;"diskon ""khusus"" akhir tahun";223;12.500,50;2,5;2.717.921,21
+INV/2023/0250;06/12/2023;20011;PT Sinar Mas Tbk.;;93;1.234.567;;114.814.731,00
+INV/2024/0251;09/04/2024;01500;Ibu Ani (grosir);"diskon ""khusus"" akhir tahun";141;950,50;5,0;127.319,47
+INV/2024/0252;24/06/2024;00123;"Koperasi ""Sejahtera""; Cab. Bogor";;191;12.500;;2.387.500,00
+INV/2024/0253;01/03/2024;00045;CV Sumber Rejeki;;90;99.900;2,5;8.766.225,00
+INV/2023/0254;10/08/2023;00123;PT Sinar Mas Tbk.;retur sebagian, 2 dus;67;12.500,75;12,5;732.856,47
+INV/2023/0255;24/11/2023;20011;"Toko ""Berkah"" Abadi";retur sebagian, 2 dus;121;1.500;0,0;181.500,00
+INV/2024/0256;26/04/2024;00880;UD Tani Makmur;"titip di pos satpam;
+bel dua kali";177;950,50;0,0;168.238,50
+INV/2023/0257;04/03/2023;01500;PT Sinar Mas Tbk.;"diskon ""khusus"" akhir tahun";30;99.900,75;5,0;2.847.171,38
+INV/2024/0258;15/06/2024;00880;UD Tani Makmur;retur sebagian, 2 dus;225;12.500;5,0;2.671.875,00
+INV/2023/0259;20/05/2023;00045;PT Maju Jaya;;184;99.900;5,0;17.462.520,00
+INV/2023/0260;23/12/2023;00045;Warung Bu Sri, Pasar Baru;;49;12.500;0,0;612.500,00
+INV/2024/0261;16/04/2024;20011;"Toko ""Berkah"" Abadi";"titip di pos satpam;
+bel dua kali";12;950;2,5;11.115,00
+INV/2024/0262;04/01/2024;20011;PT Maju Jaya;retur sebagian, 2 dus;166;950,75;5,0;149.933,27
+INV/2023/0263;20/05/2023;20011;Warung Bu Sri, Pasar Baru;;184;12.500;0,0;2.300.000,00
+INV/2024/0264;28/04/2024;00007;PT Maju Jaya;"titip di pos satpam;
+bel dua kali";126;950,50;;119.763,00
+INV/2024/0265;10/04/2024;00880;Apotek K-24;retur sebagian, 2 dus;179;950;0,0;170.050,00
+INV/2023/0266;12/12/2023;00880;Ibu Ani (grosir);;42;950,50;0,0;39.921,00
+INV/2024/0267;25/01/2024;00045;UD Tani Makmur;;29;1.500;12,5;38.062,50
+INV/2023/0268;09/01/2023;01500;Bengkel 'Mandiri' Motor;;188;1.234.567,75;;232.098.737,00
+INV/2024/0269;05/01/2024;00123;PT Sinar Mas Tbk.;"kirim pagi; hubungi dulu";104;99.900,50;2,5;10.129.910,70
+INV/2023/0270;14/03/2023;00007;UD Tani Makmur;"titip di pos satpam;
+bel dua kali";77;1.234.567,75;2,5;92.685.173,83
+INV/2024/0271;17/02/2024;20011;PT Sinar Mas Tbk.;;199;99.900,75;;19.880.249,25
+INV/2024/0272;24/08/2024;20011;"Koperasi ""Sejahtera""; Cab. Bogor";"titip di pos satpam;
+bel dua kali";1;12.500;12,5;10.937,50
+INV/2023/0273;19/03/2023;00007;"Koperasi ""Sejahtera""; Cab. Bogor";"diskon ""khusus"" akhir tahun";107;1.234.567;12,5;115.586.335,38
+INV/2024/0274;11/07/2024;00045;PT Maju Jaya;"titip di pos satpam;
+bel dua kali";40;1.234.567,75;12,5;43.209.871,25
+INV/2024/0275;11/09/2024;20011;Apotek K-24;"kirim pagi; hubungi dulu";184;950;5,0;166.060,00
+INV/2023/0276;12/01/2023;00880;UD Tani Makmur;;87;12.500,75;5,0;1.033.186,99
+INV/2024/0277;08/12/2024;00880;"Koperasi ""Sejahtera""; Cab. Bogor";;202;12.500;0,0;2.525.000,00
+INV/2024/0278;19/02/2024;20011;Bengkel 'Mandiri' Motor;retur sebagian, 2 dus;40;12.500;12,5;437.500,00
+INV/2023/0279;04/12/2023;01500;Bengkel 'Mandiri' Motor;;174;12.500;0,0;2.175.000,00
+INV/2023/0280;12/04/2023;00007;Bengkel 'Mandiri' Motor;;198;12.500,50;;2.475.099,00
+INV/2023/0281;22/12/2023;00007;Bengkel 'Mandiri' Motor;"diskon ""khusus"" akhir tahun";35;99.900;;3.496.500,00
+INV/2024/0282;12/12/2024;20011;Warung Bu Sri, Pasar Baru;;105;1.500,75;0,0;157.578,75
+INV/2024/0283;17/04/2024;01500;Ibu Ani (grosir);lunas;99;1.234.567;;122.222.133,00
+INV/2023/0284;04/02/2023;00007;"Koperasi ""Sejahtera""; Cab. Bogor";"diskon ""khusus"" akhir tahun";70;99.900;12,5;6.118.875,00
+INV/2023/0285;16/08/2023;00123;PT Sinar Mas Tbk.;lunas;230;1.500;;345.000,00
+INV/2024/0286;26/10/2024;01500;Bengkel 'Mandiri' Motor;"kirim pagi; hubungi dulu";8;950,50;5,0;7.223,80
+INV/2024/0287;10/09/2024;00123;CV Sumber Rejeki;"kirim pagi; hubungi dulu";64;950,75;2,5;59.326,80
+INV/2024/0288;05/02/2024;00045;CV Sumber Rejeki;"kirim pagi; hubungi dulu";207;1.234.567,75;;255.555.524,25
+INV/2024/0289;26/07/2024;00007;Ibu Ani (grosir);retur sebagian, 2 dus;182;1.500;2,5;266.175,00
+INV/2024/0290;18/12/2024;20011;"Toko ""Berkah"" Abadi";retur sebagian, 2 dus;87;12.500;12,5;951.562,50
+INV/2024/0291;30/11/2024;00007;"Koperasi ""Sejahtera""; Cab. Bogor";retur sebagian, 2 dus;64;99.900;5,0;6.073.920,00
+INV/2023/0292;22/11/2023;00123;Bengkel 'Mandiri' Motor;;83;1.234.567;2,5;99.907.334,47
+INV/2023/0293;19/09/2023;00880;PT Maju Jaya;"titip di pos satpam;
+bel dua kali";166;1.500;2,5;242.775,00
+INV/2024/0294;09/09/2024;00880;Warung Bu Sri, Pasar Baru;retur sebagian, 2 dus;51;12.500;12,5;557.812,50
+INV/2023/0295;13/04/2023;00880;PT Sinar Mas Tbk.;retur sebagian, 2 dus;13;1.234.567,50;5,0;15.246.908,62
+INV/2023/0296;07/11/2023;00045;UD Tani Makmur;"kirim pagi; hubungi dulu";66;12.500;0,0;825.000,00
+INV/2024/0297;23/12/2024;01500;PT Maju Jaya;;66;1.500,75;;99.049,50
+INV/2023/0298;10/05/2023;00007;CV Sumber Rejeki;lunas;100;950;0,0;95.000,00
+INV/2024/0299;04/10/2024;00880;Ibu Ani (grosir);;146;1.234.567;2,5;175.740.612,45
+INV/2023/0300;11/12/2023;20011;Warung Bu Sri, Pasar Baru;lunas;117;1.500;0,0;175.500,00
+
+
+
