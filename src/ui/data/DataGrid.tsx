@@ -36,12 +36,16 @@ export function DataGrid({ table, onColumnClick }: { table: TableMeta; onColumnC
   const loading = useRef(new Set<number>());
   const columns = table.columns;
   const selectList = useMemo(() => selectListForPreview(columns), [columns]);
-  const key = `${table.sqlName}|${table.rowCount}|${selectList}`;
+  // T06: halaman yang sudah dimuat dibuang setiap kali metadata tabel berubah (objek tabel baru dari
+  // store: ubah tipe, langkah transformasi, ganti sumber), bukan hanya bila nama/jumlah baris/kolom
+  // berubah. Jawaban query lama yang datang terlambat diabaikan lewat nomor generasi.
+  const generation = useRef(0);
 
   useEffect(() => {
+    generation.current++;
     setPages(new Map());
     loading.current.clear();
-  }, [key]);
+  }, [table]);
 
   const rows = useVirtualizer({
     count: table.rowCount,
@@ -66,17 +70,20 @@ export function DataGrid({ table, onColumnClick }: { table: TableMeta; onColumnC
     for (let p = Math.floor(first / PAGE); p <= Math.floor(last / PAGE); p++) {
       if (!pages.has(p) && !loading.current.has(p)) need.push(p);
     }
+    const gen = generation.current;
     for (const p of need) {
       loading.current.add(p);
       const sql = `SELECT ${selectList} FROM ${quoteIdent(table.sqlName)} WHERE rowid >= ${p * PAGE} AND rowid < ${(p + 1) * PAGE} ORDER BY rowid`;
       runQuery(sql)
         .then((res) => {
-          setPages((prev) => new Map(prev).set(p, res.rows));
+          if (gen === generation.current) setPages((prev) => new Map(prev).set(p, res.rows));
         })
         .catch(() => undefined)
-        .finally(() => loading.current.delete(p));
+        .finally(() => {
+          if (gen === generation.current) loading.current.delete(p);
+        });
     }
-  }, [first, last, pages, selectList, table.sqlName, key]);
+  }, [first, last, pages, selectList, table]);
 
   const totalWidth = cols.getTotalSize() + 72;
 
