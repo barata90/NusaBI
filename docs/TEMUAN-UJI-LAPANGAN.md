@@ -28,11 +28,11 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T16](#t16) | A | kecil | Nama kolom otomatis tidak seragam antara CSV dan Excel | terbuka |
 | [T17](#t17) | B | sedang | Deteksi relasi otomatis membuat relasi yang seluruh barisnya yatim | diperbaiki (`895937f`) |
 | [T18](#t18) | B | kecil | Kunci berbeda huruf besar/kecil atau berspasi tidak diberi petunjuk | diperbaiki (`895937f`) |
-| [T19](#t19) | B | sedang | Mengganti nama kolom kunci lewat transformasi memutus relasi tanpa pemberitahuan | terbuka |
+| [T19](#t19) | B | sedang | Mengganti nama kolom kunci lewat transformasi memutus relasi tanpa pemberitahuan | diperbaiki (`51fba85`) |
 | [T20](#t20) | B | kecil | Deteksi relasi otomatis tidak menyebut baris yatim | diperbaiki (`895937f`) |
 | [T21](#t21) | B | menghalangi | ID di atas 2^53 sebagai kunci visual dan slicer: label salah, filter tidak cocok | diperbaiki (`6cc6d4f`) |
-| [T22](#t22) | C | sedang | Ekspresi yang gagal saat dijalankan tampil "valid" tanpa nilai; visual menampilkan galat mentah | terbuka |
-| [T23](#t23) | C | kecil | Ekspresi kosong tanpa pesan; nilai sangat kecil tampil "0" | terbuka |
+| [T22](#t22) | C | sedang | Ekspresi yang gagal saat dijalankan tampil "valid" tanpa nilai; visual menampilkan galat mentah | diperbaiki (`2f56d64`) |
+| [T23](#t23) | C | kecil | Ekspresi kosong tanpa pesan; nilai sangat kecil tampil "0" | diperbaiki (`2f56d64`) |
 | [T24](#t24) | D | menghalangi | Menggeser visual dengan tombol panah beberapa kali membuat layar putih (Chromium) | diperbaiki (`5511c62`) |
 | [T25](#t25) | E | sedang | Perubahan tipe kolom pada berkas sumber tidak diberitahukan | terbuka |
 | [T26](#t26) | E | sedang | PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari | diperbaiki (`e0a8cb0`) |
@@ -40,7 +40,7 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T28](#t28) | F | sedang | Grid data tidak dapat digulir melewati baris ke-1.198.394 | terbuka |
 | [T29](#t29) | F | kecil | Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik | terbuka |
 | [T30](#t30) | H | menghalangi | Memilih berkas yang tidak didukung (termasuk `.xls`) lewat pemilih berkas membuat layar putih | diperbaiki (`91cfe84`) |
-| [T31](#t31) | H | kecil | Pesan galat mentah berbahasa Inggris pada berkas rusak | terbuka |
+| [T31](#t31) | H | kecil | Pesan galat mentah berbahasa Inggris pada berkas rusak | diperbaiki (`2f56d64`) |
 | [T32](#t32) | H | kecil | Impor yang sedang berjalan tidak dapat dibatalkan | terbuka |
 
 Perilaku yang sudah tercatat di bagian "Ditunda dari Fase 2" README dan terkena selama uji (misalnya *context transition* atas tabel fakta, `.xls` lama lewat seret-lepas) menghasilkan pesan yang jelas, jadi dicatat di bagian "Yang lolos dan diuji" sebagai batasan terdokumentasi, tanpa nomor temuan.
@@ -274,6 +274,7 @@ Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transak
 - **Apa yang diharapkan:** relasi mengikuti nama kolom baru, atau relasi ditandai rusak di tampilan Model dan visual menampilkan pesan yang menyebut relasi mana yang kehilangan kolomnya.
 - **Tingkat:** sedang.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `51fba85`. Ganti nama kolom lewat transformasi kini diikuti relasi, ekspresi measure, field visual, kartu filter, urutan kolom, penanda tabel tanggal, dan kolom tersembunyi (dengan notifikasi); relasi yang kolomnya hilang tanpa jejak ganti nama dilaporkan, dan visual yang melewatinya menyebut relasi dan kolomnya (asumsi 153). Regresi: `columnRename.test.ts`.
 - **Bukti:** ![T19](uji-lapangan/img/T19.jpg)
 
 <a id="t20"></a>
@@ -315,6 +316,7 @@ Hasil utama: 917 sel (matriks Tahun > Bulan dengan 20 measure termasuk subtotal 
 - **Apa yang diharapkan:** perbandingan tanggal dengan teks yang bukan tanggal ditolak saat validasi; galat saat menjalankan pratinjau ditampilkan di editor; visual menampilkan pesan berbahasa antarmuka tanpa potongan SQL.
 - **Tingkat:** sedang.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `2f56d64`. Perbandingan tanggal dengan teks bukan tanggal ditolak saat validasi; galat saat menjalankan pratinjau tampil di editor dan Simpan nonaktif; galat mesin di visual diterjemahkan tanpa potongan SQL. Regresi: `compiler.test.ts` dan `errors.test.ts`.
 - **Dugaan akar masalah:** `MeasuresPanel` menelan galat `runQuery` pratinjau (`.catch(() => undefined)`), dan galat query visual ditampilkan apa adanya.
 - **Bukti:** ![T22](uji-lapangan/img/T22.jpg)
 
@@ -327,6 +329,7 @@ Hasil utama: 917 sel (matriks Tahun > Bulan dengan 20 measure termasuk subtotal 
 - **Apa yang diharapkan:** pesan "Ekspresi wajib diisi", dan notasi ilmiah atau digit bermakna untuk nilai yang sangat kecil.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `2f56d64`. Ekspresi kosong menampilkan "Ekspresi wajib diisi."; format otomatis menampilkan nilai di bawah 0,0001 dengan empat digit bermakna dan di bawah 0,000001 dengan notasi ilmiah (asumsi 154).
 
 Pesan galat lain yang diuji sudah jelas, berbahasa Indonesia, dan menandai posisi: kurung tidak seimbang ("Ekspresi belum lengkap. Diharapkan )."), kurung berlebih, kolom, tabel, measure, dan fungsi tidak dikenal, kolom tanpa agregasi, jumlah argumen, teks dijumlahkan dan `"abc" + 1` ("Nilai di sini harus berupa angka."), *string* tidak ditutup, referensi melingkar, operator menggantung, dan *context transition* yang belum didukung (batasan terdokumentasi, berpesan jelas). Tidak satu pun dapat disimpan.
 
@@ -453,6 +456,7 @@ Test ada di `e2e/uji-lapangan/h-ketahanan.uji.ts`. Yang lolos: berkas yang tidak
 - **Apa yang diharapkan:** pesan berbahasa antarmuka yang menyebut dugaan penyebab (berkas bukan CSV, berkas terpotong, data tertanam rusak), dengan rincian teknis di bagian yang dapat dibuka.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `2f56d64`. Berkas JSON, Excel, Parquet, dan CSV rusak serta laporan terpotong, bukan laporan, atau dengan data tertanam rusak diberi pesan berbahasa antarmuka yang menyebut dugaan penyebab; pesan mentah pustaka dan DuckDB tidak tampil, rinciannya dicatat di konsol (asumsi 155).
 
 <a id="t32"></a>
 
