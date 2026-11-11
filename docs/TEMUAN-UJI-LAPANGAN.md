@@ -13,8 +13,8 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T01](#t01) | A | menghalangi | Impor Excel, JSON, dan Parquet gagal total di *build* produksi (CSP) | diperbaiki (`2b37012`) |
 | [T02](#t02) | A | menghalangi | Titik pemisah ribuan tanpa desimal dibaca sebagai desimal (`12.500` menjadi 12,5) | diperbaiki (`2177930`) |
 | [T03](#t03) | A | menghalangi | Ubah tipe teks ke desimal mengubah `2.300` menjadi 2,3 tanpa masuk laporan konversi | diperbaiki (`2177930`) |
-| [T04](#t04) | A | menghalangi | ID di atas 2^53 tampil dengan digit yang salah di grid | terbuka |
-| [T05](#t05) | A | menghalangi | ID 20 digit diimpor sebagai DOUBLE sehingga nilainya rusak | terbuka |
+| [T04](#t04) | A | menghalangi | ID di atas 2^53 tampil dengan digit yang salah di grid | diperbaiki (`6cc6d4f`) |
+| [T05](#t05) | A | menghalangi | ID 20 digit diimpor sebagai DOUBLE sehingga nilainya rusak | diperbaiki (`6cc6d4f`) |
 | [T06](#t06) | A | sedang | Grid data menampilkan nilai lama setelah tipe kolom diubah | diperbaiki (`a5d4d9d`) |
 | [T07](#t07) | A | sedang | CSV Windows-1252 tidak dapat diimpor | terbuka |
 | [T08](#t08) | A | sedang | Galat encoding menampilkan pesan mentah DuckDB | terbuka |
@@ -30,7 +30,7 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T18](#t18) | B | kecil | Kunci berbeda huruf besar/kecil atau berspasi tidak diberi petunjuk | terbuka |
 | [T19](#t19) | B | sedang | Mengganti nama kolom kunci lewat transformasi memutus relasi tanpa pemberitahuan | terbuka |
 | [T20](#t20) | B | kecil | Deteksi relasi otomatis tidak menyebut baris yatim | terbuka |
-| [T21](#t21) | B | menghalangi | ID di atas 2^53 sebagai kunci visual dan slicer: label salah, filter tidak cocok | terbuka |
+| [T21](#t21) | B | menghalangi | ID di atas 2^53 sebagai kunci visual dan slicer: label salah, filter tidak cocok | diperbaiki (`6cc6d4f`) |
 | [T22](#t22) | C | sedang | Ekspresi yang gagal saat dijalankan tampil "valid" tanpa nilai; visual menampilkan galat mentah | terbuka |
 | [T23](#t23) | C | kecil | Ekspresi kosong tanpa pesan; nilai sangat kecil tampil "0" | terbuka |
 | [T24](#t24) | D | menghalangi | Menggeser visual dengan tombol panah beberapa kali membuat layar putih (Chromium) | diperbaiki (`5511c62`) |
@@ -99,6 +99,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** ID tampil persis, atau kolom ID panjang diimpor sebagai teks.
 - **Tingkat:** menghalangi (nilai tampil salah tanpa peringatan; dua ID berbeda tampil sama).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `6cc6d4f`. Nilai BIGINT di atas 2^53 dibawa sebagai teks digit dari hasil query, sehingga grid dan pratinjau impor menampilkan digit yang tepat (DECISIONS.md butir 61). Regresi: `bigIds.test.ts` dan `e2e/impor.spec.ts`.
 - **Dugaan akar masalah:** `converterFor` (`src/engine/result.ts`) mengubah semua `Int64` menjadi `Number`.
 - **Bukti:** ![T04](uji-lapangan/img/T04.jpg)
 
@@ -111,6 +112,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** kolom bilangan bulat yang melampaui BIGINT diimpor sebagai teks, atau diberi peringatan.
 - **Tingkat:** menghalangi (kehilangan data tanpa peringatan).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `6cc6d4f`. Kolom CSV yang seluruhnya bilangan bulat di luar rentang BIGINT dan kolom JSON dengan literal di atas 2^53 diimpor sebagai teks dengan peringatan di dialog dan sesudah impor (aturan impor 2, asumsi 144 dan 145). Regresi: `bigIds.test.ts` dan `e2e/impor.spec.ts`.
 - **Dugaan akar masalah:** deteksi tipe DuckDB memilih DOUBLE untuk bilangan di luar rentang BIGINT, dan impor tidak memeriksa kolom DOUBLE yang seluruh nilainya bilangan bulat panjang.
 
 <a id="t06"></a>
@@ -287,6 +289,7 @@ Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transak
 - **Apa yang diharapkan:** label persis dan filter mengembalikan baris NIK itu.
 - **Tingkat:** menghalangi (hasil filter salah tanpa peringatan).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `6cc6d4f`. Label kunci, slicer, *cross-filter*, dan filter panel memakai teks digit yang persis, dan literal filternya ditulis apa adanya, sehingga memilih NIK di slicer mengembalikan baris NIK itu (DECISIONS.md butir 61). Regresi: `bigIds.test.ts` (planner) dan `e2e/impor.spec.ts` (slicer dan kartu).
 - **Dugaan akar masalah:** sama dengan T04; nilai kunci BIGINT melewati `Number` sebelum dipakai sebagai label dan literal filter.
 - **Bukti:** ![T21](uji-lapangan/img/T21.jpg)
 
