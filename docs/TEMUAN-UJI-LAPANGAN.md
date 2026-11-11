@@ -302,6 +302,37 @@ Catatan lain tanpa nomor temuan: Parquet 1 juta baris (CSP dilewati) dibaca selu
 
 <!-- AREA-G -->
 
+### Area H: ketahanan
+
+Test ada di `e2e/uji-lapangan/h-ketahanan.uji.ts`. Yang lolos: berkas yang tidak didukung lewat seret-lepas ("Format file tidak didukung: foto.png"; untuk `.xls` "Format .xls lama tidak didukung. Simpan ulang file sebagai .xlsx."), CSV kosong ("File kosong."), CSV yang hanya berisi *header*, laporan berversi lebih baru ("Laporan dibuat dengan format versi 99 yang lebih baru dari versi aplikasi ini."), laporan terpotong, bukan laporan, atau dengan data tertanam rusak (ditolak tanpa mengubah keadaan aplikasi, dan laporan yang benar tetap dapat dibuka sesudahnya), enam berkas dijatuhkan sekaligus (antrean impor berurutan, satu dibatalkan tanpa mengganggu yang lain), peringatan `beforeunload` saat memuat ulang dengan pekerjaan belum disimpan (tidak muncul bila belum ada perubahan), dan dua tab yang bekerja terpisah.
+
+#### T30. Memilih berkas yang tidak didukung lewat pemilih berkas membuat layar putih
+
+- **Apa yang dilakukan:** **File → Impor data…** (atau tombol **Impor data**), lalu memilih `foto.png`, `laporan.pdf`, atau `lama.xls`. Pemilih berkas menyaring ekstensi, tetapi pengguna dapat beralih ke "Semua berkas"; `.xls` adalah pilihan yang wajar bagi pengguna Excel.
+- **Apa yang terjadi:** seluruh antarmuka hilang (galat tak tertangkap `unsupportedFormat: foto.png` atau `legacyExcel`). Model dan laporan yang belum disimpan hilang. Berkas yang sama lewat seret-lepas ditolak dengan notifikasi yang benar.
+- **Apa yang diharapkan:** notifikasi yang sama dengan jalur seret-lepas.
+- **Tingkat:** menghalangi (layar putih dan kehilangan pekerjaan).
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** input berkas di `Header` memasukkan berkas ke antrean tanpa pemeriksaan format; `ImportDialogInner` memanggil `formatOf(file)` di dalam inisialisasi *state*, sehingga `ImportError` terlempar saat render. `handleDroppedFiles` sudah menyaringnya. Bersama T24, ini menunjukkan perlunya *error boundary* di tingkat aplikasi.
+
+#### T31. Pesan galat mentah berbahasa Inggris pada berkas rusak
+
+- **Apa yang dilakukan:** mengimpor JSON rusak, gambar berekstensi `.csv` atau `.xlsx`, teks berekstensi `.parquet`; membuka laporan terpotong atau dengan data tertanam rusak.
+- **Apa yang terjadi:** aplikasi tetap berjalan dan menolak berkas, tetapi pesannya mentah: "File tidak dapat dibaca: Unexpected end of JSON input", "Doesn't look like an `.xlsx` file", "parquet file invalid (footer != PAR1)", "Invalid Input Error: Error when sniffing file "nusabi_..." ... Delimiter Candidates: ...", "File bukan laporan NusaBI yang valid: JSON: Unterminated string in JSON at position 38419", "$.format: expected "nusabi-report"", dan "Failed to fetch" untuk data tertanam rusak.
+- **Apa yang diharapkan:** pesan berbahasa antarmuka yang menyebut dugaan penyebab (berkas bukan CSV, berkas terpotong, data tertanam rusak), dengan rincian teknis di bagian yang dapat dibuka.
+- **Tingkat:** kecil.
+- **Jenis:** saran UX.
+
+#### T32. Impor yang sedang berjalan tidak dapat dibatalkan
+
+- **Apa yang dilakukan:** mengimpor CSV 3 juta baris, lalu mencoba membatalkan saat indikator "Mengimpor…" tampil (tombol dan Escape).
+- **Apa yang terjadi:** indikator tidak memiliki tombol batal dan Escape tidak berpengaruh; impor berjalan sampai selesai (6,6 detik untuk 3 juta baris, 43 detik untuk 20 juta baris). Membatalkan di dialog sebelum impor dimulai berjalan benar.
+- **Apa yang diharapkan:** tombol batal untuk impor yang lama.
+- **Tingkat:** kecil.
+- **Jenis:** saran UX.
+
+<!-- AREA-H-SELESAI -->
+
 ## Yang lolos dan diuji
 
 <!-- LOLOS -->

@@ -78,8 +78,8 @@ for (const kunci of UKURAN) {
     test.skip(!o || !existsSync(csv), `berkas ${csv} tidak ada (jalankan bangkit_besar.py)`);
     test.setTimeout(900_000);
     const p = pantau(page);
-    let macet = false;
-    page.on('crash', () => (macet = true));
+    const st = { macet: false };
+    page.on('crash', () => (st.macet = true));
     await pasangPengukur(page);
     await siap(page);
     const h: Record<string, unknown> = { ukuran: kunci, browser: browserName, baris: o!.baris, csvMb: Math.round(o!.csv_byte! / 1048576) };
@@ -97,13 +97,13 @@ for (const kunci of UKURAN) {
     t = Date.now();
     await page.getByTestId('import-confirm').click();
     const gagal = page.locator('[role="status"][aria-live="polite"] p', { hasText: /^Impor gagal/ });
-    await expect(async () => expect(macet || (await dialog.count()) === 0 || (await gagal.count()) > 0).toBe(true)).toPass({ timeout: 800_000, intervals: [250] });
+    await expect(async () => expect(st.macet || (await dialog.count()) === 0 || (await gagal.count()) > 0).toBe(true)).toPass({ timeout: 800_000, intervals: [250] });
     h.imporDetik = detik(Date.now() - t);
-    h.macet = macet;
-    if (macet) {
+    h.macet = st.macet;
+    if (st.macet) {
       h.rssSetelahMacetMb = rssBrowserMb();
       catat('F', `csv-${kunci}`, h);
-      expect.soft(macet, `tab macet (crash) saat mengimpor ${kunci} baris tanpa pesan`).toBe(false);
+      expect.soft(st.macet, `tab macet (crash) saat mengimpor ${kunci} baris tanpa pesan`).toBe(false);
       return;
     }
     await tidakSibuk(page, 300_000);
@@ -196,35 +196,35 @@ test.describe('Parquet (CSP dilewati karena T01)', () => {
       const o = ORACLE[kunci];
       test.skip(!o || !existsSync(pq), `berkas ${pq} tidak ada`);
       test.setTimeout(600_000);
-      let macet = false;
-      page.on('crash', () => (macet = true));
+      const st = { macet: false };
+      page.on('crash', () => (st.macet = true));
       await pasangPengukur(page);
       await siap(page);
       const h: Record<string, unknown> = { ukuran: kunci, parquetMb: Math.round((o!.parquet_byte! / 1048576) * 10) / 10 };
       let t = Date.now();
       await page.getByTestId('import-input').setInputFiles(pq);
       const dialog = page.getByRole('dialog');
-      await expect(async () => expect(macet || (await dialog.locator('table, [role="alert"]').count()) > 0).toBe(true)).toPass({ timeout: 500_000, intervals: [250] });
+      await expect(async () => expect(st.macet || (await dialog.locator('table, [role="alert"]').count()) > 0).toBe(true)).toPass({ timeout: 500_000, intervals: [250] });
       h.pratinjauDetik = detik(Date.now() - t);
-      h.saatPratinjau = macet ? null : await ambilPengukur(page);
-      if (!macet) {
+      h.saatPratinjau = st.macet ? null : await ambilPengukur(page);
+      if (!st.macet) {
         await dialog.getByLabel('Nama tabel').fill('Penjualan');
         t = Date.now();
         await page.getByTestId('import-confirm').click();
         const gagal = page.locator('[role="status"][aria-live="polite"] p', { hasText: /^Impor gagal/ });
-        await expect(async () => expect(macet || (await dialog.count()) === 0 || (await gagal.count()) > 0).toBe(true)).toPass({ timeout: 500_000, intervals: [250] });
+        await expect(async () => expect(st.macet || (await dialog.count()) === 0 || (await gagal.count()) > 0).toBe(true)).toPass({ timeout: 500_000, intervals: [250] });
         h.imporDetik = detik(Date.now() - t);
       }
-      h.macet = macet;
-      if (!macet) {
+      h.macet = st.macet;
+      if (!st.macet) {
         h.pesan = await toasts(page);
         h.saatImpor = await ambilPengukur(page);
         h.heapMb = await heapMb(page);
       }
       h.rssMb = rssBrowserMb();
       catat('F', `parquet-${kunci}`, h);
-      expect.soft(macet, `tab macet saat mengimpor Parquet ${kunci}`).toBe(false);
-      if (!macet) expect.soft((h.pesan as string[]).join(' ')).toContain(`${o!.baris.toLocaleString('id-ID')} baris`);
+      expect.soft(st.macet, `tab macet saat mengimpor Parquet ${kunci}`).toBe(false);
+      if (!st.macet) expect.soft((h.pesan as string[]).join(' ')).toContain(`${o!.baris.toLocaleString('id-ID')} baris`);
     });
   }
 });
@@ -249,8 +249,8 @@ test('simpan 3 juta baris dengan data tertanam (kotak centang diaktifkan penggun
   const csv = join(BESAR, 'penjualan_3jt.csv');
   test.skip(!existsSync(csv), 'berkas 3 juta baris tidak ada');
   test.setTimeout(900_000);
-  let macet = false;
-  page.on('crash', () => (macet = true));
+  const st = { macet: false };
+  page.on('crash', () => (st.macet = true));
   await pasangPengukur(page);
   await siap(page);
   await page.getByTestId('import-input').setInputFiles(csv);
@@ -271,10 +271,10 @@ test('simpan 3 juta baris dengan data tertanam (kotak centang diaktifkan penggun
   const unduh = page.waitForEvent('download', { timeout: 600_000 }).catch(() => null);
   await page.getByTestId('save-confirm').click();
   const selesai = page.locator('[role="status"][aria-live="polite"] p', { hasText: /Laporan disimpan|Gagal menyimpan/ });
-  await expect(async () => expect(macet || (await selesai.count()) > 0).toBe(true)).toPass({ timeout: 700_000, intervals: [500] });
+  await expect(async () => expect(st.macet || (await selesai.count()) > 0).toBe(true)).toPass({ timeout: 700_000, intervals: [500] });
   h.simpanDetik = detik(Date.now() - t);
-  h.macet = macet;
-  if (!macet) {
+  h.macet = st.macet;
+  if (!st.macet) {
     h.pesan = await toasts(page);
     h.saatSimpan = await ambilPengukur(page);
     const d = await Promise.race([unduh, new Promise<null>((r) => setTimeout(() => r(null), 5_000))]);
@@ -285,8 +285,8 @@ test('simpan 3 juta baris dengan data tertanam (kotak centang diaktifkan penggun
   }
   h.rssMb = rssBrowserMb();
   catat('F', 'simpan-3jt-tertanam', h);
-  expect.soft(macet, 'tab macet saat menyimpan 3 juta baris dengan data tertanam').toBe(false);
-  if (!macet) {
+  expect.soft(st.macet, 'tab macet saat menyimpan 3 juta baris dengan data tertanam').toBe(false);
+  if (!st.macet) {
     expect.soft((h.pesan as string[]).join(' '), 'simpan berhasil atau gagal dengan pesan yang jelas').toMatch(/Laporan disimpan|Gagal menyimpan: .*(memori|besar|ukuran)/i);
     const lt = (h.saatSimpan as { tugasTerpanjangMs: number }).tugasTerpanjangMs;
     expect.soft(lt, `[T29] thread utama tidak terblokir lama saat menyimpan (tugas terpanjang ${lt} ms)`).toBeLessThan(2_000);
