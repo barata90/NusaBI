@@ -139,6 +139,8 @@ export async function runPipeline(
   return result;
 }
 
+const WARNING_ONLY = new Set<DiagnosticKey>(['ambiguousNumbers', 'roundedNumbers']);
+
 /** Jumlah baris per langkah dan diagnostik khusus dihitung dalam satu query. */
 async function addDiagnostics(
   env: QueryEngine,
@@ -161,6 +163,8 @@ async function addDiagnostics(
   });
   diags.forEach((d, k) => {
     const value = Number(row[okSteps.length + 1 + k] ?? 0);
+    // Peringatan tafsir angka hanya dicantumkan bila ada nilai yang terdampak.
+    if (value === 0 && WARNING_ONLY.has(d.key)) return;
     result.steps[d.step]!.diagnostics.push({ key: d.key, value, params: d.params });
   });
 }

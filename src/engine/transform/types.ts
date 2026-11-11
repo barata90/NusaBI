@@ -1,3 +1,4 @@
+import type { NumberParse } from '../import/numbers';
 import type { Scalar } from '../../model/filters';
 import type { DataType } from '../../model/types';
 
@@ -5,6 +6,19 @@ import type { DataType } from '../../model/types';
  * Langkah transformasi ala Power Query ("applied steps"). Setiap langkah dikompilasi menjadi
  * satu CTE SQL DuckDB di atas langkah sebelumnya; parameter merujuk kolom berdasarkan nama.
  */
+
+/** Satu penggantian tipe pada langkah "Ubah tipe". */
+export interface TypeChange {
+  column: string;
+  to: DataType;
+  /** Format tanggal teks (strptime DuckDB). */
+  dateFormat?: string;
+  /**
+   * Tafsir angka teks (format laporan 8). Tanpa nilai ini dipakai CAST DuckDB seperti versi
+   * sebelumnya, sehingga langkah dari laporan lama memberi angka yang sama.
+   */
+  number?: NumberParse;
+}
 
 export type FilterOp =
   | 'eq'
@@ -47,7 +61,7 @@ export type StepParams =
   | { kind: 'selectColumns'; columns: string[] }
   | { kind: 'removeColumns'; columns: string[] }
   | { kind: 'renameColumns'; renames: Array<{ from: string; to: string }> }
-  | { kind: 'changeType'; changes: Array<{ column: string; to: DataType; dateFormat?: string }> }
+  | { kind: 'changeType'; changes: TypeChange[] }
   | { kind: 'filterRows'; combine: 'and' | 'or'; conditions: FilterCondition[] }
   | { kind: 'sortRows'; keys: Array<{ column: string; dir: 'asc' | 'desc' }> }
   /** Kolom kosong = semua kolom. Baris pertama dipertahankan. */

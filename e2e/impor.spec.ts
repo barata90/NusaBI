@@ -51,3 +51,44 @@ for (const [file, table] of [
     expect(rows.map((r) => r[3])).toEqual(['15 Jan 2024', '29 Feb 2024', '31 Des 2024', '(kosong)']);
   });
 }
+
+test('angka "12.500" bermakna ganda: dialog impor meminta kepastian, bawaannya terdokumentasi, dan Ubah tipe melaporkan "2.300" (T02, T03)', async ({ page }) => {
+  const csv = 'kode;harga;saldo;persen\nA1;12.500;1.250.000;12,5%\nA2;999.900;2.300;0,5%\nA3;7.250;(1.500);100,0%\n';
+  await page.getByTestId('import-input').setInputFiles({ name: 'harga.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  const dialog = page.getByRole('dialog');
+  const box = dialog.getByTestId('number-ambiguity');
+  await expect(box).toContainText('Kolom harga berisi angka seperti "12.500"');
+  await expect(box.getByRole('radio', { name: /Titik pemisah ribuan/ })).toBeChecked();
+  await expect(box).toContainText('Pilihan bawaan: pemisah ribuan');
+  await expect(dialog.locator('tbody tr').first()).toContainText('12500');
+  // Pilihan sebaliknya langsung terlihat di pratinjau.
+  await box.getByRole('radio', { name: /Titik desimal/ }).check();
+  await expect(dialog.locator('tbody tr').first()).toContainText('12,5');
+  await box.getByRole('radio', { name: /Titik pemisah ribuan/ }).check();
+  await expect(dialog.locator('tbody tr').first()).toContainText('12500');
+  await page.getByTestId('import-confirm').click();
+  await expect(page.getByText('Kolom harga: titik dibaca sebagai pemisah ribuan ("12.500" = 12.500).')).toBeVisible();
+  const grid = page.getByTestId('data-grid');
+  await expect(grid.getByRole('row').nth(1)).toContainText('12500');
+
+  // Ubah tipe: "saldo" punya kurung, jadi Otomatis tidak memilih format Indonesia diam-diam.
+  await grid.locator('button[role="columnheader"][title^="saldo · "]').click();
+  const typeDialog = page.getByRole('dialog');
+  await typeDialog.locator('#type-select').selectOption({ label: 'Desimal' });
+  const status = typeDialog.getByRole('status');
+  await expect(status).toContainText('nilai seperti "2.300" dibaca dengan titik sebagai desimal');
+  await expect(status).toContainText('Saran: Indonesia (1.234,5) dengan kurung sebagai negatif');
+  await status.getByRole('button', { name: 'Pakai saran' }).click();
+  await expect(status).toHaveText('Semua nilai dapat dikonversi.');
+  await typeDialog.getByRole('button', { name: 'Ubah tipe' }).click();
+  await expect(typeDialog).toHaveCount(0);
+  await expect(grid.getByRole('row').nth(3)).toContainText('-1500');
+
+  // Persen berformat Indonesia terbaca otomatis (12,5% = 0,125).
+  await grid.locator('button[role="columnheader"][title^="persen · "]').click();
+  await page.getByRole('dialog').locator('#type-select').selectOption({ label: 'Desimal' });
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText('Semua nilai dapat dikonversi.');
+  await expect(page.getByRole('dialog')).toContainText('Otomatis memakai: Indonesia (1.234,5).');
+  await page.getByRole('dialog').getByRole('button', { name: 'Ubah tipe' }).click();
+  await expect(grid.getByRole('row').nth(1)).toContainText('0,125');
+});

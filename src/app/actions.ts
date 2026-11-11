@@ -25,7 +25,8 @@ import {
   separateRaw,
   type MaterializeOutcome,
 } from '../engine/transform/materialize';
-import type { TransformStep } from '../engine/transform/types';
+import type { TransformStep, TypeChange } from '../engine/transform/types';
+import type { NumberParse } from '../engine/import/numbers';
 import { localeOf, t, useLangStore } from '../i18n';
 import { findAmbiguity } from '../model/graph';
 import { checkRelationship, judgeRelationship, suggestRelationships, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
@@ -70,6 +71,8 @@ export interface ImportSettings {
   format: SourceFormat;
   csv?: CsvOptions;
   excel?: ExcelOptions;
+  /** Peringatan yang ditampilkan setelah impor berhasil (mis. tafsir angka yang dipilih, T02). */
+  notices?: string[];
 }
 
 function tr(e: unknown): string {
@@ -143,6 +146,7 @@ export async function importFile(file: File, settings: ImportSettings): Promise<
     ui.selectTable(meta.id);
     toast('success', t('import.done', { name: meta.name, rows: rowCount.toLocaleString(localeOf(useLangStore.getState().lang)), cols: columns.length }));
     for (const w of warnings) if (w === 'csvAllVarchar') toast('warning', t('import.csvAllVarchar'));
+    for (const n of settings.notices ?? []) toast('warning', n);
     return meta;
   } catch (e) {
     toast('error', t('import.failed', { message: tr(e) }));
@@ -387,11 +391,11 @@ export function renameTable(id: string, name: string): boolean {
  * Mengubah tipe kolom hasil akhir sebagai langkah transformasi "Ubah tipe". Bila langkah
  * terakhir sudah berupa ubah tipe, perubahan digabung ke langkah itu (seperti Power Query).
  */
-export async function changeType(tableId: string, column: string, to: DataType, dateFormat?: string): Promise<void> {
+export async function changeType(tableId: string, column: string, to: DataType, dateFormat?: string, number?: NumberParse): Promise<void> {
   const table = getTables().find((x) => x.id === tableId);
   if (!table) return;
   const steps = [...(table.steps ?? [])];
-  const change = { column, to, ...(dateFormat ? { dateFormat } : {}) };
+  const change: TypeChange = { column, to, ...(dateFormat ? { dateFormat } : {}), ...(number ? { number } : {}) };
   const last = steps[steps.length - 1];
   if (last && last.kind === 'changeType' && last.enabled) {
     steps[steps.length - 1] = { ...last, changes: [...last.changes.filter((c) => c.column !== column), change] };

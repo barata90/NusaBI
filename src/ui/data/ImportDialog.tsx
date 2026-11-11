@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatOf, importFile, previewFile, rejectUnsupported, suggestTableName, type ImportSettings } from '../../app/actions';
 import { useUiStore } from '../../app/uiStore';
 import { DATE_FORMATS } from '../../engine/import/csv';
-import type { ImportPreview } from '../../engine/import/importer';
+import type { ImportPreview, NumberAmbiguity } from '../../engine/import/importer';
 import { useLocale, useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
 import type { CsvOptions, SourceFormat } from '../../model/types';
@@ -47,6 +47,8 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
     return { name: suggestTableName(file.name), format, csv: format === 'csv' ? {} : undefined, excel: format === 'excel' ? { header: true } : undefined };
   });
   const [preview, setPreview] = useState<ImportPreview | null>(null);
+  // Kotak tafsir angka tetap tampil selama pratinjau dimuat ulang setelah pengguna memilih (T02).
+  const [ambiguity, setAmbiguity] = useState<NumberAmbiguity | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const optionsKey = JSON.stringify([settings.format, settings.csv, settings.excel]);
@@ -56,7 +58,11 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
     setPreview(null);
     setError(null);
     previewFile(file, settings)
-      .then((p) => !cancelled && setPreview(p))
+      .then((p) => {
+        if (cancelled) return;
+        setPreview(p);
+        setAmbiguity(p.numberAmbiguity ?? null);
+      })
       .catch((e: unknown) => !cancelled && setError(describeError(e, t)));
     return () => {
       cancelled = true;
@@ -78,7 +84,11 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
     // Opsi CSV yang terdeteksi dibekukan agar impor ulang memberi hasil identik.
     const explicit = Object.fromEntries(Object.entries(settings.csv ?? {}).filter(([, v]) => v !== undefined)) as CsvOptions;
     const csv = settings.format === 'csv' && preview?.csvDetected ? { ...preview.csvDetected, ...explicit } : settings.csv;
-    const result = await importFile(file, { ...settings, name: settings.name.trim(), csv });
+    const amb = preview?.numberAmbiguity;
+    const notices = amb
+      ? [t(amb.decimalSeparator === ',' ? 'import.ambiguous.doneThousands' : 'import.ambiguous.doneDecimal', { columns: amb.columns.join(', ') })]
+      : undefined;
+    const result = await importFile(file, { ...settings, name: settings.name.trim(), csv, notices });
     setBusy(false);
     if (result) shift();
   };
@@ -211,6 +221,30 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
                 {t('import.header')}
               </label>
             </>
+          )}
+          {ambiguity && settings.format === 'csv' && (
+            <fieldset className="space-y-1 rounded-md border border-[var(--warning-text)] bg-[var(--warning-soft)] p-2 text-xs text-[var(--warning-text)]" data-testid="number-ambiguity">
+              <legend className="px-1 font-semibold">{t('import.ambiguous.title')}</legend>
+              <p>
+                {t('import.ambiguous.text', {
+                  columns: ambiguity.columns.join(', '),
+                  sample: ambiguity.examples.map((x) => `"${x}"`).join(', '),
+                })}
+              </p>
+              {([',', '.'] as const).map((sep) => (
+                <label key={sep} className="flex items-start gap-1.5 text-[var(--text-primary)]">
+                  <input
+                    type="radio"
+                    name="imp-ambiguous"
+                    className="mt-0.5"
+                    checked={(settings.csv?.decimalSeparator ?? ambiguity.decimalSeparator) === sep}
+                    onChange={() => setCsv({ decimalSeparator: sep })}
+                  />
+                  {t(sep === ',' ? 'import.ambiguous.thousands' : 'import.ambiguous.decimal')}
+                </label>
+              ))}
+              {ambiguity.auto && <p>{t(ambiguity.decimalSeparator === ',' ? 'import.ambiguous.defaultSemicolon' : 'import.ambiguous.defaultDot')}</p>}
+            </fieldset>
           )}
           {detected && (
             <p className="text-xs text-[var(--text-muted)]">

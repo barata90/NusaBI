@@ -12,6 +12,7 @@ import type { QueryEngine } from '../result';
 import { quoteIdent, quoteString } from '../sql';
 import { csvReadSql, guessDecimalSeparator, guessDelimiter } from './csv';
 import { buildArrowTable, cleanColumnNames, inferColumns, type InferredColumn } from './infer';
+import { emptyStats, numberParseExpr, numberStatsSql, statsFromRow, type NumberParse, type NumberStats } from './numbers';
 
 /** Kemampuan engine yang dibutuhkan proses impor (diimplementasikan browser & test). */
 export interface ImportEngine extends QueryEngine {
@@ -47,9 +48,23 @@ export function defaultTableName(fileName: string): string {
   return base ? base.charAt(0).toUpperCase() + base.slice(1) : 'Data';
 }
 
+/**
+ * Kolom CSV yang angkanya hanya berbentuk "12.500" (satu sampai tiga digit, lalu kelompok tiga digit
+ * bertitik, tanpa bagian desimal) sehingga titiknya dapat berarti pemisah ribuan atau desimal (T02).
+ */
+export interface NumberAmbiguity {
+  columns: string[];
+  examples: string[];
+  /** Pemisah desimal yang dipakai pratinjau (',' = titik dibaca sebagai pemisah ribuan). */
+  decimalSeparator: '.' | ',';
+  /** true bila pemisah dipilih otomatis (pengguna belum memilih). */
+  auto: boolean;
+}
+
 export interface ImportPreview {
   columns: ColumnMeta[];
   rows: Scalar[][];
+  numberAmbiguity?: NumberAmbiguity;
   /** Opsi CSV hasil deteksi (untuk ditampilkan dan dapat diubah pengguna). */
   csvDetected?: Required<Pick<CsvOptions, 'delimiter' | 'header' | 'decimalSeparator'>> & { dateFormat?: string };
   sheets?: string[];
@@ -128,7 +143,17 @@ export async function previewCsv(engine: ImportEngine, file: File, opts: CsvOpti
         header ??= true;
       }
     }
-    const decimalSeparator = opts.decimalSeparator ?? guessDecimalSeparator(sample, delimiter);
+    let decimalSeparator = opts.decimalSeparator ?? guessDecimalSeparator(sample, delimiter);
+    // T02: kolom yang hanya berisi angka seperti "12.500" bermakna ganda. Bila tidak ada angka lain di
+    // berkas yang memastikan titik sebagai desimal, berkas berpemisah titik koma (kebiasaan ekspor Excel
+    // berbahasa Indonesia) dibaca dengan titik sebagai pemisah ribuan. Pilihan selalu ditampilkan.
+    const amb = decimalSeparator === '.' || opts.decimalSeparator !== undefined ? await thousandsAmbiguity(engine, name, { ...opts, delimiter, header }) : null;
+    let numberAmbiguity: NumberAmbiguity | undefined;
+    if (amb && amb.columns.length) {
+      const auto = opts.decimalSeparator === undefined;
+      if (auto && !amb.dotDecimalEvidence && delimiter === ';') decimalSeparator = ',';
+      numberAmbiguity = { columns: amb.columns, examples: amb.examples, decimalSeparator, auto };
+    }
     const effective: CsvOptions = { ...opts, delimiter, header, decimalSeparator };
     const rel = csvReadSql(name, effective);
     let columns: ColumnMeta[];
@@ -142,11 +167,66 @@ export async function previewCsv(engine: ImportEngine, file: File, opts: CsvOpti
       columns,
       rows: res.rows,
       csvDetected: { delimiter: delimiter!, header: header!, decimalSeparator, dateFormat },
+      numberAmbiguity,
       warnings,
     };
   } finally {
     await engine.dropFile(name).catch(() => undefined);
   }
+}
+
+const THOUSANDS_ONLY = String.raw`[+-]?[1-9][0-9]{0,2}(\.[0-9]{3})+`;
+const SINGLE_GROUP = String.raw`[+-]?[1-9][0-9]{0,2}\.[0-9]{3}`;
+const PLAIN_INT = String.raw`[+-]?[0-9]+`;
+const DOT_DECIMAL = String.raw`[+-]?[0-9]*\.[0-9]+`;
+
+/**
+ * Memeriksa teks mentah setiap kolom CSV: kolom bermakna ganda bila ada nilai "12.500" dan semua
+ * nilai tidak kosong berbentuk ribuan bertitik atau bilangan bulat polos. `dotDecimalEvidence`
+ * menandai angka desimal bertitik yang tidak mungkin ribuan (mis. "1.5", "0.125", "12.3456").
+ */
+async function thousandsAmbiguity(
+  engine: ImportEngine,
+  name: string,
+  opts: CsvOptions,
+): Promise<{ columns: string[]; examples: string[]; dotDecimalEvidence: boolean } | null> {
+  const rel = csvReadSql(name, { ...opts, decimalSeparator: '.' }, { allVarchar: true });
+  let cols: ColumnMeta[];
+  try {
+    cols = (await describeRelation(engine, `SELECT * FROM ${rel}`)).slice(0, 300);
+  } catch {
+    return null;
+  }
+  if (!cols.length) return null;
+  const parts: string[] = [];
+  for (const c of cols) {
+    const v = `trim(${quoteIdent(c.name)})`;
+    const m = (re: string) => `regexp_full_match(${v}, ${quoteString(re)})`;
+    parts.push(
+      `count(*) FILTER (WHERE ${v} <> '')`,
+      `count(*) FILTER (WHERE ${m(THOUSANDS_ONLY)} OR ${m(PLAIN_INT)})`,
+      `count(*) FILTER (WHERE ${m(SINGLE_GROUP)})`,
+      `count(*) FILTER (WHERE ${m(DOT_DECIMAL)} AND NOT ${m(THOUSANDS_ONLY)})`,
+    );
+  }
+  let row: Scalar[];
+  try {
+    row = (await engine.query(`SELECT ${parts.join(', ')} FROM ${rel}`)).rows[0] ?? [];
+  } catch {
+    return null;
+  }
+  const columns: string[] = [];
+  let dotDecimalEvidence = false;
+  cols.forEach((c, i) => {
+    const [n, fits, single, dotDec] = [0, 1, 2, 3].map((k) => Number(row[i * 4 + k] ?? 0));
+    if (dotDec! > 0) dotDecimalEvidence = true;
+    if (n! > 0 && single! > 0 && fits === n) columns.push(c.name);
+  });
+  if (!columns.length) return { columns, examples: [], dotDecimalEvidence };
+  const ex = await engine.query(
+    `SELECT DISTINCT v FROM (${columns.map((c) => `SELECT trim(${quoteIdent(c)}) AS v FROM ${rel}`).join(' UNION ALL ')}) WHERE regexp_full_match(v, ${quoteString(SINGLE_GROUP)}) ORDER BY v LIMIT 3`,
+  );
+  return { columns, examples: ex.rows.map((r) => String(r[0])), dotDecimalEvidence };
 }
 
 /**
@@ -238,9 +318,14 @@ export async function tableRowCount(engine: QueryEngine, sqlName: string): Promi
   return Number(r.rows[0]?.[0] ?? 0);
 }
 
-/** Ekspresi konversi tipe yang aman (gagal → NULL), juga dipakai langkah transformasi. */
-export function castExpr(column: string, to: DataType, dateFormat?: string): string {
+/**
+ * Ekspresi konversi tipe yang aman (gagal → NULL), juga dipakai langkah transformasi. `number` (untuk
+ * teks ke angka) menetapkan tafsir pemisah ribuan/desimal; tanpa `number` dipakai CAST DuckDB seperti
+ * versi sebelumnya agar langkah lama memberi angka yang sama.
+ */
+export function castExpr(column: string, to: DataType, dateFormat?: string, number?: NumberParse): string {
   const c = quoteIdent(column);
+  if (number && (to === 'integer' || to === 'decimal')) return numberParseExpr(column, to, number);
   if ((to === 'date' || to === 'datetime') && dateFormat) {
     const parsed = `TRY_STRPTIME(CAST(${c} AS VARCHAR), ${quoteString(dateFormat)})`;
     return to === 'date' ? `CAST(${parsed} AS DATE)` : parsed;
@@ -259,14 +344,29 @@ export async function countConversionFailures(
   column: string,
   to: DataType,
   dateFormat?: string,
+  number?: NumberParse,
 ): Promise<{ failures: number; sample: Scalar[] }> {
   const c = quoteIdent(column);
-  const where = `${c} IS NOT NULL AND trim(CAST(${c} AS VARCHAR)) <> '' AND (${castExpr(column, to, dateFormat)}) IS NULL`;
+  const where = `${c} IS NOT NULL AND trim(CAST(${c} AS VARCHAR)) <> '' AND (${castExpr(column, to, dateFormat, number)}) IS NULL`;
   const count = await engine.query(`SELECT COUNT(*) FROM ${quoteIdent(sqlName)} WHERE ${where}`);
   const sample = await engine.query(
     `SELECT DISTINCT CAST(${c} AS VARCHAR) FROM ${quoteIdent(sqlName)} WHERE ${where} LIMIT 5`,
   );
   return { failures: Number(count.rows[0]?.[0] ?? 0), sample: sample.rows.map((r) => r[0]!) };
+}
+
+/** Statistik bukti format angka kolom teks beserta contoh nilai bertafsir ganda (lihat numbers.ts). */
+export async function inspectNumberText(engine: QueryEngine, sqlName: string, column: string): Promise<NumberStats> {
+  const q = numberStatsSql(quoteIdent(sqlName), column);
+  const r = (await engine.query(q.stats)).rows[0];
+  if (!r) return emptyStats();
+  const stats = statsFromRow(r);
+  for (const scope of ['plain', 'local', 'localParens'] as const) {
+    const a = stats.ambiguity[scope];
+    if (a.dot) a.examplesDot = (await engine.query(q.examples(scope, 'dot'))).rows.map((x) => String(x[0]));
+    if (a.comma) a.examplesComma = (await engine.query(q.examples(scope, 'comma'))).rows.map((x) => String(x[0]));
+  }
+  return stats;
 }
 
 export async function changeColumnType(

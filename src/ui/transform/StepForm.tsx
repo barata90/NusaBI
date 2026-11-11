@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { DATE_FORMATS } from '../../engine/import/csv';
-import type { FilterCondition, FilterOp, GroupAgg, JoinKind, PivotAgg, StepParams, TransformStep } from '../../engine/transform/types';
+import type { NumberFormat } from '../../engine/import/numbers';
+import type { FilterCondition, FilterOp, GroupAgg, JoinKind, PivotAgg, StepParams, TransformStep, TypeChange } from '../../engine/transform/types';
 import { useT, type MessageKey } from '../../i18n';
 import type { Scalar } from '../../model/filters';
 import { isNumericType, isTemporalType, type ColumnMeta, type DataType, type TableMeta } from '../../model/types';
@@ -250,14 +251,30 @@ export function StepForm({ step, columns, tables, onChange }: Props) {
         <RowList
           items={s.changes}
           addLabel={t('tf.addChange')}
-          make={(): { column: string; to: DataType; dateFormat?: string } => ({ column: columns[0]?.name ?? '', to: 'text' })}
+          // Baris baru memakai tafsir angka eksplisit (titik desimal); tanpa `number`, langkah memakai CAST lama.
+          make={(): TypeChange => ({ column: columns[0]?.name ?? '', to: 'text', number: { format: 'plain' } })}
           onChange={(changes) => set({ changes })}
           render={(c, update) => {
             const source = columns.find((x) => x.name === c.column);
+            const numberText = source?.dataType === 'text' && (c.to === 'integer' || c.to === 'decimal');
+            const formats: Array<NumberFormat | 'legacy'> = c.number ? ['plain', 'id', 'en'] : ['legacy', 'plain', 'id', 'en'];
             return (
               <div className="grid grid-cols-2 gap-2">
                 <ColumnSelect label={t('tf.column')} value={c.column} columns={columns} onChange={(column) => update({ ...c, column })} />
                 <Select<DataType> label={t('tf.toType')} value={c.to} options={TYPES.map((x) => ({ value: x, label: t(`type.${x}`) }))} onChange={(to) => update({ ...c, to })} />
+                {numberText && (
+                  <div className="col-span-2 space-y-1">
+                    <Select<NumberFormat | 'legacy'>
+                      label={t('number.format')}
+                      value={c.number?.format ?? 'legacy'}
+                      options={formats.map((f) => ({ value: f, label: t(f === 'legacy' ? 'number.legacy' : `number.${f}`) }))}
+                      onChange={(f) => update({ ...c, number: f === 'legacy' ? undefined : { format: f, ...(f !== 'plain' && c.number?.parens ? { parens: true } : {}) } })}
+                    />
+                    {c.number && c.number.format !== 'plain' && (
+                      <Check label={t('number.parens')} checked={!!c.number.parens} onChange={(on) => update({ ...c, number: { format: c.number!.format, ...(on ? { parens: true } : {}) } })} />
+                    )}
+                  </div>
+                )}
                 {isTemporalType(c.to) && source?.dataType === 'text' && (
                   <div className="col-span-2">
                     <Select

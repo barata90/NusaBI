@@ -28,8 +28,13 @@
  *   pada grafik (`conditionalFormats` dengan target seri grafik). Semua bagian baru opsional,
  *   sehingga migrasi v6 → v7 tidak mengubah isi berkas; aplikasi versi 6 menolak berkas v7 karena
  *   urutan dan warna grafik tidak akan sama.
+ * - 8 (Sub-fase 2E): tafsir angka teks pada langkah "Ubah tipe" (`changes[].number`: format titik
+ *   desimal, Indonesia, atau internasional, dan kurung sebagai negatif) serta opsi impor baru yang
+ *   menjaga nilai (lihat ASSUMPTIONS.md bagian Sub-fase 2E). Semua bagian baru opsional dan
+ *   ketiadaannya berarti perilaku lama (CAST DuckDB), sehingga migrasi v7 → v8 tidak mengubah isi
+ *   berkas; aplikasi versi 7 menolak berkas v8 karena akan mengonversi angka dengan cara lama.
  */
-export const LATEST_REPORT_VERSION = 7;
+export const LATEST_REPORT_VERSION = 8;
 
 type Obj = Record<string, unknown>;
 
@@ -96,6 +101,14 @@ function v6ToV7(report: Obj): void {
   void report;
 }
 
+/**
+ * v7 → v8: tidak ada perubahan struktur. Langkah "Ubah tipe" lama tanpa `number` tetap memakai CAST
+ * DuckDB dan opsi impor lama tanpa opsi baru tetap memakai perilaku lama, sehingga angka tidak berubah.
+ */
+function v7ToV8(report: Obj): void {
+  void report;
+}
+
 /** Menaikkan objek laporan ke versi terbaru. Objek yang bukan laporan dikembalikan apa adanya. */
 export function migrateReport(raw: unknown): unknown {
   if (!isObj(raw)) return raw;
@@ -108,6 +121,7 @@ export function migrateReport(raw: unknown): unknown {
   if (version < 5) v4ToV5(out);
   if (version < 6) v5ToV6(out);
   if (version < 7) v6ToV7(out);
+  if (version < 8) v7ToV8(out);
   out.version = LATEST_REPORT_VERSION;
   return out;
 }

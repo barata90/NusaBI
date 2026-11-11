@@ -166,3 +166,43 @@ describe('sumber yang diparse di JavaScript', () => {
     expect(parquetColumnType({ name: 'a', type: 'INT64' })).toBe('integer');
   });
 });
+
+describe('tafsir titik ribuan saat impor CSV (T02)', () => {
+  const a7 = 'kode;harga;stok;omzet\nA1;12.500;4.500;2.825.000\nA2;999.900;12;1.000\nA3;7.250;300;45.000\n';
+
+  it('berkas titik koma tanpa angka desimal bertitik: titik dibaca sebagai pemisah ribuan, dengan pilihan eksplisit', async () => {
+    const p = await previewCsv(engine, csvFile('a7.csv', a7), {});
+    expect(p.csvDetected?.decimalSeparator).toBe(',');
+    expect(p.numberAmbiguity).toEqual({ columns: ['harga', 'stok', 'omzet'], examples: ['1.000', '12.500', '4.500'], decimalSeparator: ',', auto: true });
+    const harga = p.columns.findIndex((c) => c.name === 'harga');
+    expect(p.rows.map((r) => r[harga])).toEqual([12500, 999900, 7250]);
+    // Impor dengan opsi yang dibekukan dari pratinjau memberi nilai yang sama.
+    await importCsv(engine, csvFile('a7.csv', a7), 't_a7', { ...p.csvDetected });
+    expect(db.run('SELECT sum(harga), sum(stok), sum(omzet) FROM t_a7').rows[0]).toEqual([1019650, 4812, 2871000]);
+  });
+
+  it('pilihan titik desimal tetap tersedia dan tetap ditandai', async () => {
+    const p = await previewCsv(engine, csvFile('a7.csv', a7), { decimalSeparator: '.' });
+    expect(p.numberAmbiguity).toMatchObject({ columns: ['harga', 'stok', 'omzet'], decimalSeparator: '.', auto: false });
+    const harga = p.columns.findIndex((c) => c.name === 'harga');
+    expect(p.rows.map((r) => r[harga])).toEqual([12.5, 999.9, 7.25]);
+  });
+
+  it('angka desimal bertitik lain di berkas memastikan titik sebagai desimal; kolom bermakna ganda tetap ditandai', async () => {
+    const p = await previewCsv(engine, csvFile('b.csv', 'kode;berat;harga\nA;1.5;12.500\nB;0.25;4.500\n'), {});
+    expect(p.csvDetected?.decimalSeparator).toBe('.');
+    expect(p.numberAmbiguity).toMatchObject({ columns: ['harga'], decimalSeparator: '.', auto: true });
+  });
+
+  it('berkas berpemisah koma: titik desimal dipertahankan dan kolom bermakna ganda ditandai', async () => {
+    const p = await previewCsv(engine, csvFile('c.csv', 'kode,harga\nA,12.500\nB,4.500\n'), {});
+    expect(p.csvDetected?.decimalSeparator).toBe('.');
+    expect(p.numberAmbiguity).toMatchObject({ columns: ['harga'], decimalSeparator: '.', auto: true });
+  });
+
+  it('tanpa nilai bermakna ganda tidak ada peringatan; desimal koma yang terdeteksi tidak berubah', async () => {
+    expect((await previewCsv(engine, csvFile('d.csv', 'id;nilai\n1;1.234,56\n2;7,5\n'), {})).numberAmbiguity).toBeUndefined();
+    expect((await previewCsv(engine, csvFile('e.csv', 'id,nilai\n1,1234.5\n2,7\n'), {})).numberAmbiguity).toBeUndefined();
+    expect((await previewCsv(engine, csvFile('f.csv', 'id;kode\n1;0.125\n2;0.500\n'), {})).numberAmbiguity).toBeUndefined();
+  });
+});

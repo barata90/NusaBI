@@ -21,7 +21,7 @@ export const MAX_TRANSPOSE_ROWS = 200;
 /** Nama kolom pivot untuk nilai kunci BLANK. */
 export const PIVOT_NULL_NAME = '(null)';
 
-export type DiagnosticKey = 'conversionFailures' | 'joinUnmatched' | 'splitNotFound' | 'unpivotNullsSkipped';
+export type DiagnosticKey = 'conversionFailures' | 'ambiguousNumbers' | 'roundedNumbers' | 'joinUnmatched' | 'splitNotFound' | 'unpivotNullsSkipped';
 
 export interface DiagnosticQuery {
   key: DiagnosticKey;
@@ -243,13 +243,38 @@ export async function compileStep(step: TransformStep, ctx: CompileContext): Pro
         seen.add(c.name);
         // Format tanggal hanya berlaku untuk masukan teks; kolom yang sudah bertipe tanggal/waktu
         // (mis. terdeteksi otomatis saat impor) cukup di-cast agar nilainya tidak menjadi BLANK.
-        const expr = castExpr(c.name, change.to, c.dataType === 'text' ? change.dateFormat : undefined);
+        if (change.number && !['plain', 'id', 'en'].includes(change.number.format)) {
+          throw new TransformError('invalidValue', { column: c.name, value: String(change.number.format) });
+        }
+        const fromText = c.dataType === 'text';
+        const numeric = change.to === 'integer' || change.to === 'decimal';
+        const expr = castExpr(c.name, change.to, fromText ? change.dateFormat : undefined, fromText ? change.number : undefined);
         replaces.push(`${expr} AS ${q(c.name)}`);
         diagnostics.push({
           key: 'conversionFailures',
           sql: `(SELECT COUNT(*) FROM ${P} WHERE ${q(c.name)} IS NOT NULL AND trim(CAST(${q(c.name)} AS VARCHAR)) <> '' AND (${expr}) IS NULL)`,
           params: { column: c.name },
         });
+        if (fromText && numeric) {
+          // Nilai yang maknanya bergantung pada tafsir pemisah (mis. "2.300" dibaca 2,3) dan, untuk CAST
+          // lama ke bilangan bulat, pecahan yang dibulatkan: dilaporkan, bukan diubah diam-diam (T03).
+          const raw = `trim(CAST(${q(c.name)} AS VARCHAR))`;
+          const format = change.number?.format ?? 'plain';
+          if (format !== 'id') {
+            diagnostics.push({
+              key: 'ambiguousNumbers',
+              sql: `(SELECT COUNT(*) FROM ${P} WHERE regexp_full_match(${raw}, '[+-]?[1-9][0-9]{0,2}\\.[0-9]{3}') AND (${expr}) IS NOT NULL)`,
+              params: { column: c.name },
+            });
+          }
+          if (!change.number && change.to === 'integer') {
+            diagnostics.push({
+              key: 'roundedNumbers',
+              sql: `(SELECT COUNT(*) FROM ${P} WHERE regexp_full_match(${raw}, '[+-]?[0-9]*\\.[0-9]*[1-9][0-9]*') AND (${expr}) IS NOT NULL)`,
+              params: { column: c.name },
+            });
+          }
+        }
       }
       return ok(`SELECT * REPLACE (${replaces.join(', ')}) FROM ${P}`, diagnostics);
     }
