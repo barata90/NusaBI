@@ -26,10 +26,10 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T14](#t14) | A | kecil | Sheet tersembunyi tampil tanpa tanda | terbuka |
 | [T15](#t15) | A | kecil | Profil kolom: nilai unik meleset pada tabel kecil, format angka tidak seragam | terbuka |
 | [T16](#t16) | A | kecil | Nama kolom otomatis tidak seragam antara CSV dan Excel | terbuka |
-| [T17](#t17) | B | sedang | Deteksi relasi otomatis membuat relasi yang seluruh barisnya yatim | terbuka |
-| [T18](#t18) | B | kecil | Kunci berbeda huruf besar/kecil atau berspasi tidak diberi petunjuk | terbuka |
+| [T17](#t17) | B | sedang | Deteksi relasi otomatis membuat relasi yang seluruh barisnya yatim | diperbaiki (`895937f`) |
+| [T18](#t18) | B | kecil | Kunci berbeda huruf besar/kecil atau berspasi tidak diberi petunjuk | diperbaiki (`895937f`) |
 | [T19](#t19) | B | sedang | Mengganti nama kolom kunci lewat transformasi memutus relasi tanpa pemberitahuan | terbuka |
-| [T20](#t20) | B | kecil | Deteksi relasi otomatis tidak menyebut baris yatim | terbuka |
+| [T20](#t20) | B | kecil | Deteksi relasi otomatis tidak menyebut baris yatim | diperbaiki (`895937f`) |
 | [T21](#t21) | B | menghalangi | ID di atas 2^53 sebagai kunci visual dan slicer: label salah, filter tidak cocok | diperbaiki (`6cc6d4f`) |
 | [T22](#t22) | C | sedang | Ekspresi yang gagal saat dijalankan tampil "valid" tanpa nilai; visual menampilkan galat mentah | terbuka |
 | [T23](#t23) | C | kecil | Ekspresi kosong tanpa pesan; nilai sangat kecil tampil "0" | terbuka |
@@ -250,6 +250,7 @@ Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transak
 - **Apa yang diharapkan:** kandidat yang tingkat kecocokan nilainya nol (atau sangat rendah) tidak dibuat, atau ditawarkan lebih dulu beserta jumlah baris yatim.
 - **Tingkat:** sedang (angka pindah ke "(Kosong)" sehingga terlihat, tetapi penyebabnya tidak diberitahukan).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `895937f`. Kandidat relasi otomatis kini diperiksa kecocokan nilainya: bila kurang dari separuh baris sisi many punya pasangan, relasi tidak dibuat dan notifikasi menyebut jumlah yang cocok; kolom bernama sama berikutnya tetap dicoba (asumsi 152). Regresi: `relationships.test.ts`.
 - **Dugaan akar masalah:** `suggestRelationships` hanya memeriksa nama kolom, kecocokan tipe, dan keunikan satu sisi; `createRelationshipQuiet` membuang peringatan hasil `checkRelationship`.
 - **Bukti:** ![T17](uji-lapangan/img/T17.jpg)
 
@@ -262,6 +263,7 @@ Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transak
 - **Apa yang diharapkan:** peringatan menyebut berapa baris yatim yang cocok bila spasi dan huruf besar/kecil diabaikan, dengan tautan ke langkah "Format teks".
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `895937f`. Pemeriksaan relasi menyebut berapa baris yatim yang akan cocok bila spasi di tepi dan huruf besar/kecil diabaikan, dengan petunjuk langkah Format teks; contoh nilai berspasi tampil bertanda kutip. Pencocokan tetap persis.
 
 <a id="t19"></a>
 
@@ -283,6 +285,7 @@ Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transak
 - **Apa yang diharapkan:** ringkasan deteksi menyebut relasi yang memiliki baris yatim.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `895937f`. Ringkasan deteksi otomatis menyebut setiap relasi yang punya baris tanpa pasangan beserta jumlah dan contohnya (mis. 7 baris P999).
 
 <a id="t21"></a>
 
