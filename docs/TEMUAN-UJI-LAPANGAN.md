@@ -277,7 +277,30 @@ Test ada di `e2e/uji-lapangan/e-simpan.uji.ts`. Yang lolos: simpan dengan dan ta
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
 
-<!-- AREA-F -->
+### Area F: skala dan performa
+
+Data dibuat oleh `scripts/uji-lapangan/bangkit_besar.py` (10 kolom: bilangan bulat, tanggal, kode, teks, desimal). Test `e2e/uji-lapangan/f-skala.uji.ts` mengukur setiap ukuran pada halaman baru dan tetap membandingkan total dan nilai per pulau dengan oracle. Hasil lengkap ada di [Tabel performa](#tabel-performa). Ringkasnya: CSV sampai 20 juta baris (1,35 GB) terimpor tanpa galat, thread utama tetap merespons selama impor (jeda terpanjang 0,3 detik), dan seluruh angka cocok. Batas memori tidak tercapai pada mesin uji, sehingga pesan saat memori habis belum teramati.
+
+#### T28. Grid data tidak dapat digulir melewati baris ke-1.198.394
+
+- **Apa yang dilakukan:** mengimpor CSV 3 juta, 6 juta, dan 20 juta baris, lalu di tampilan Data menggulir grid sampai paling bawah.
+- **Apa yang terjadi:** baris terbawah yang tampil selalu nomor 1.198.394; baris sesudahnya tidak dapat dilihat dan tidak ada keterangan. Pada 200 ribu dan 1 juta baris, baris terakhir tercapai dalam 0,1 detik. Angka visual tidak terpengaruh.
+- **Apa yang diharapkan:** semua baris dapat dijangkau (misalnya lewat "lompat ke baris" atau pengguliran berskala), atau keterangan bahwa pratinjau dibatasi.
+- **Tingkat:** sedang.
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** tinggi elemen gulir = jumlah baris × 28 px melampaui tinggi maksimum elemen di Chromium (33.554.428 px ≈ 1.198.372 baris).
+
+#### T29. Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik
+
+- **Apa yang dilakukan:** mengimpor 3 juta baris, membuka dialog Simpan (kotak "Sertakan data di dalam file" bawaannya mati di atas 2 juta baris), mencentangnya, lalu menyimpan.
+- **Apa yang terjadi:** berkas 89 MB tersimpan dalam 10,1 detik, dengan satu tugas panjang 6,0 detik di thread utama; selama itu animasi indikator proses berhenti. Untuk 1 juta baris: 4 detik, berkas 29,6 MB. Dialog tidak memperkirakan ukuran berkas.
+- **Apa yang diharapkan:** serialisasi (base64 dan `JSON.stringify`) dipecah atau dipindah ke *worker*, dan dialog menampilkan perkiraan ukuran.
+- **Tingkat:** kecil.
+- **Jenis:** kinerja.
+
+Catatan lain tanpa nomor temuan: Parquet 1 juta baris (CSP dilewati) dibaca seluruhnya di thread utama, dua kali (pratinjau lalu impor), dengan tugas panjang 1,1 sampai 1,2 detik dan *heap* JavaScript 290 MB; ini sesuai batasan yang sudah dicatat di asumsi 8.
+
+<!-- AREA-G -->
 
 ## Yang lolos dan diuji
 
@@ -285,7 +308,19 @@ Test ada di `e2e/uji-lapangan/e-simpan.uji.ts`. Yang lolos: simpan dengan dan ta
 
 ## Tabel performa
 
-<!-- PERFORMA -->
+Chromium 153 *headless*, mesin Linux 4 vCPU dan 15 GB RAM, *build* produksi dengan CSP. Satu kali jalan per ukuran; urutan besarnya stabil antarjalan. Memori adalah RSS seluruh proses browser (awal sekitar 665 MB sebelum data dimuat); *heap* JavaScript thread utama hanya 28 sampai 391 MB karena data berada di *worker* DuckDB.
+
+| Data | Ukuran berkas | Pratinjau | Impor | RSS setelah impor | Kartu pertama | Klik slicer sampai 5 visual siap | Tugas terpanjang thread utama (impor) | Simpan | Ukuran laporan |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| CSV 200 ribu baris | 13 MB | 0,4 s | 0,6 s | 793 MB | 0,3 s | 0,16 s dan 0,20 s | 53 ms | 1 s (dengan data) | 5,9 MB |
+| CSV 1 juta baris | 66 MB | 0,9 s | 2,4 s | 898 MB | 0,3 s | 0,32 s dan 0,47 s | 59 ms | 4 s (dengan data) | 29,6 MB |
+| CSV 3 juta baris | 200 MB | 0,9 s | 6,6 s | 1.094 MB | 0,3 s | 0,53 s dan 0,89 s | 110 ms | 10,1 s (dengan data, T29) | 89 MB |
+| CSV 6 juta baris | 400 MB | 0,9 s | 13,1 s | 1.517 MB | 0,4 s | 0,91 s dan 1,76 s | 157 ms | 0,2 s (tanpa data) | 0,01 MB |
+| CSV 20 juta baris | 1.347 MB | 0,9 s | 43,3 s | 3.274 MB | 0,4 s | 2,46 s dan 4,73 s | 327 ms | 0,2 s (tanpa data) | 0,01 MB |
+| Parquet 200 ribu baris (CSP dilewati) | 2,3 MB | 0,6 s | 1,6 s | 1.024 MB | tidak diukur | tidak diukur | 535 ms | tidak diukur | tidak diukur |
+| Parquet 1 juta baris (CSP dilewati) | 10,6 MB | 1,5 s | 7,0 s | 2.100 MB | tidak diukur | tidak diukur | 1.099 ms | tidak diukur | tidak diukur |
+
+Klik slicer diukur dua kali (pilihan pertama, lalu pilihan kedua ditambahkan) pada halaman berisi kartu, grafik kolom, grafik garis, tabel 50 kota, dan slicer. Tidak ada tugas panjang di thread utama saat slicer diklik. Batas praktis pada mesin uji: CSV sampai 6 juta baris terasa seketika (slicer di bawah 2 detik); 20 juta baris masih dapat dipakai dengan slicer 2,5 sampai 5 detik dan memori 3,3 GB. Grid pratinjau terbatas pada 1,2 juta baris pertama (T28). Parquet praktis sampai sekitar 1 juta baris karena dibaca di thread utama.
 
 ## Usulan isi Sub-fase 2E
 
