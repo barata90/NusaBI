@@ -23,7 +23,7 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T11](#t11) | A | sedang | Angka berformat lokal di kolom teks tidak dapat dikonversi lewat Ubah tipe | diperbaiki (`2177930`) |
 | [T12](#t12) | A | kecil | Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat dd/mm/yyyy | terbuka |
 | [T13](#t13) | A | kecil | Tanggal berbahasa Indonesia dan serial Excel tidak punya jalur konversi | terbuka |
-| [T14](#t14) | A | kecil | Sheet tersembunyi tampil tanpa tanda | terbuka |
+| [T14](#t14) | A | kecil | Sheet tersembunyi tampil tanpa tanda | diperbaiki (`22482cc`) |
 | [T15](#t15) | A | kecil | Profil kolom: nilai unik meleset pada tabel kecil, format angka tidak seragam | terbuka |
 | [T16](#t16) | A | kecil | Nama kolom otomatis tidak seragam antara CSV dan Excel | terbuka |
 | [T17](#t17) | B | sedang | Deteksi relasi otomatis membuat relasi yang seluruh barisnya yatim | diperbaiki (`895937f`) |
@@ -34,10 +34,10 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T22](#t22) | C | sedang | Ekspresi yang gagal saat dijalankan tampil "valid" tanpa nilai; visual menampilkan galat mentah | diperbaiki (`2f56d64`) |
 | [T23](#t23) | C | kecil | Ekspresi kosong tanpa pesan; nilai sangat kecil tampil "0" | diperbaiki (`2f56d64`) |
 | [T24](#t24) | D | menghalangi | Menggeser visual dengan tombol panah beberapa kali membuat layar putih (Chromium) | diperbaiki (`5511c62`) |
-| [T25](#t25) | E | sedang | Perubahan tipe kolom pada berkas sumber tidak diberitahukan | terbuka |
+| [T25](#t25) | E | sedang | Perubahan tipe kolom pada berkas sumber tidak diberitahukan | diperbaiki (`22482cc`) |
 | [T26](#t26) | E | sedang | PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari | diperbaiki (`e0a8cb0`) |
 | [T27](#t27) | E | kecil | Angka tabel terpotong elipsis; bingkai pilihan ikut terekspor | terbuka |
-| [T28](#t28) | F | sedang | Grid data tidak dapat digulir melewati baris ke-1.198.394 | terbuka |
+| [T28](#t28) | F | sedang | Grid data tidak dapat digulir melewati baris ke-1.198.394 | diperbaiki (`6ab46ca`) |
 | [T29](#t29) | F | kecil | Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik | terbuka |
 | [T30](#t30) | H | menghalangi | Memilih berkas yang tidak didukung (termasuk `.xls`) lewat pemilih berkas membuat layar putih | diperbaiki (`91cfe84`) |
 | [T31](#t31) | H | kecil | Pesan galat mentah berbahasa Inggris pada berkas rusak | diperbaiki (`2f56d64`) |
@@ -216,6 +216,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** sheet tersembunyi diberi tanda, misalnya "Rahasia (tersembunyi)".
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `22482cc`. Daftar sheet menandai sheet tersembunyi, mis. "Rahasia (tersembunyi)", berdasarkan atribut `state` di `xl/workbook.xml`.
 
 <a id="t15"></a>
 
@@ -363,6 +364,7 @@ Test ada di `e2e/uji-lapangan/e-simpan.uji.ts`. Yang lolos: simpan dengan dan ta
 - **Apa yang diharapkan:** notifikasi "Tipe kolom qty berubah dari Bilangan bulat menjadi Teks", seperti notifikasi kolom hilang.
 - **Tingkat:** sedang.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `22482cc`. Hubungkan ulang data dan Ganti file sumber melaporkan kolom yang tipenya berubah ("Tipe kolom di m_transaksi.csv berubah: qty dari Bilangan bulat menjadi Teks"), dan visual yang terdampak berpesan tanpa galat mentah.
 - **Dugaan akar masalah:** `reloadTableFromFile` hanya membandingkan nama kolom dengan skema tersimpan.
 - **Bukti:** ![T25](uji-lapangan/img/T25.jpg)
 
@@ -401,6 +403,7 @@ Data dibuat oleh `scripts/uji-lapangan/bangkit_besar.py` (10 kolom: bilangan bul
 - **Apa yang diharapkan:** semua baris dapat dijangkau (misalnya lewat "lompat ke baris" atau pengguliran berskala), atau keterangan bahwa pratinjau dibatasi.
 - **Tingkat:** sedang.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `6ab46ca`. Untuk tabel yang tinggi gulirnya melampaui 8 juta piksel (sekitar 285 ribu baris), area gulir dibatasi dan posisi gulir dipetakan proporsional ke indeks baris; uji 3 juta baris kini mencapai baris terakhir (asumsi 156).
 - **Dugaan akar masalah:** tinggi elemen gulir = jumlah baris × 28 px melampaui tinggi maksimum elemen di Chromium (33.554.428 px ≈ 1.198.372 baris).
 
 <a id="t29"></a>
