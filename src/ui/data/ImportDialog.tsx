@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatOf, importFile, previewFile, rejectUnsupported, suggestTableName, type ImportSettings } from '../../app/actions';
 import { useUiStore } from '../../app/uiStore';
 import { DATE_FORMATS } from '../../engine/import/csv';
-import type { ImportPreview, NumberAmbiguity } from '../../engine/import/importer';
+import type { ImportPreview, NumberAmbiguity, SheetLayout } from '../../engine/import/importer';
 import { useLocale, useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
 import type { CsvOptions, SourceFormat } from '../../model/types';
@@ -49,6 +49,7 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   // Kotak tafsir angka tetap tampil selama pratinjau dimuat ulang setelah pengguna memilih (T02).
   const [ambiguity, setAmbiguity] = useState<NumberAmbiguity | null>(null);
+  const [layout, setLayout] = useState<SheetLayout | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const optionsKey = JSON.stringify([settings.format, settings.csv, settings.excel]);
@@ -62,6 +63,7 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
         if (cancelled) return;
         setPreview(p);
         setAmbiguity(p.numberAmbiguity ?? null);
+        setLayout(p.layout ?? null);
       })
       .catch((e: unknown) => !cancelled && setError(describeError(e, t)));
     return () => {
@@ -84,11 +86,19 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
     // Opsi CSV yang terdeteksi dibekukan agar impor ulang memberi hasil identik.
     const explicit = Object.fromEntries(Object.entries(settings.csv ?? {}).filter(([, v]) => v !== undefined)) as CsvOptions;
     const csv = settings.format === 'csv' && preview?.csvDetected ? { ...preview.csvDetected, ...explicit } : settings.csv;
+    // Tata letak hasil deteksi (baris header, baris total) dibekukan agar impor ulang memberi hasil sama.
+    const lay = preview?.layout;
+    const excel =
+      settings.format === 'excel' && lay
+        ? { ...settings.excel, headerRow: settings.excel?.headerRow ?? lay.headerRow, ...(lay.totalRow ? { skipTotalRow: settings.excel?.skipTotalRow ?? lay.totalRow.skipped } : {}) }
+        : settings.excel;
     const amb = preview?.numberAmbiguity;
-    const notices = amb
-      ? [t(amb.decimalSeparator === ',' ? 'import.ambiguous.doneThousands' : 'import.ambiguous.doneDecimal', { columns: amb.columns.join(', ') })]
-      : undefined;
-    const result = await importFile(file, { ...settings, name: settings.name.trim(), csv, notices });
+    const notices: string[] = [];
+    if (amb) notices.push(t(amb.decimalSeparator === ',' ? 'import.ambiguous.doneThousands' : 'import.ambiguous.doneDecimal', { columns: amb.columns.join(', ') }));
+    if (lay && lay.headerRow > 1) notices.push(t('import.headerRowSkipped', { row: lay.headerRow }));
+    if (lay?.droppedColumns.length) notices.push(t('import.emptyColumnsDropped', { columns: lay.droppedColumns.join(', ') }));
+    if (settings.format === 'excel' && lay?.totalRow?.skipped) notices.push(t('import.totalRowSkipped', { label: lay.totalRow.label }));
+    const result = await importFile(file, { ...settings, name: settings.name.trim(), csv, excel, notices: notices.length ? notices : undefined });
     setBusy(false);
     if (result) shift();
   };
@@ -229,6 +239,54 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
                 {t('import.header')}
               </label>
             </>
+          )}
+          {layout && (settings.format === 'csv' ? (settings.csv?.header ?? detected?.header ?? true) : (settings.excel?.header ?? true)) && (
+            <div className="space-y-1">
+              <label className="label" htmlFor="imp-header-row">
+                {t('import.headerRow')}
+              </label>
+              <input
+                id="imp-header-row"
+                type="number"
+                min={1}
+                max={1000}
+                className="input h-9"
+                value={settings.format === 'csv' ? (settings.csv?.skipRows ?? layout.headerRow - 1) + 1 : (settings.excel?.headerRow ?? layout.headerRow)}
+                onChange={(e) => {
+                  const row = Math.max(1, Math.min(1000, Math.floor(Number(e.target.value) || 1)));
+                  if (settings.format === 'csv') setCsv({ skipRows: row - 1, header: true });
+                  else setSettings((s) => ({ ...s, excel: { ...s.excel, headerRow: row } }));
+                }}
+                data-testid="import-header-row"
+              />
+              {layout.headerRow > 1 && (
+                <p className="text-xs text-[var(--text-muted)]">
+                  {layout.detectedHeader && `${t('import.headerRowDetected', { row: layout.headerRow })} `}
+                  {t('import.headerRowHint', { n: layout.headerRow - 1 })} {t('import.transformHint')}
+                </p>
+              )}
+            </div>
+          )}
+          {layout?.totalRow && (
+            <div className="space-y-1">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={(settings.format === 'csv' ? settings.csv?.skipTotalRow : settings.excel?.skipTotalRow) ?? layout.totalRow.skipped}
+                  onChange={(e) => {
+                    if (settings.format === 'csv') setCsv({ skipTotalRow: e.target.checked });
+                    else setSettings((s) => ({ ...s, excel: { ...s.excel, skipTotalRow: e.target.checked } }));
+                  }}
+                  data-testid="import-skip-total"
+                />
+                {t('import.skipTotal', { label: layout.totalRow.label })}
+              </label>
+              <p className="text-xs text-[var(--text-muted)]">{t('import.skipTotalHint', { columns: layout.totalRow.columns.join(', ') })}</p>
+            </div>
+          )}
+          {layout && layout.droppedColumns.length > 0 && (
+            <p className="text-xs text-[var(--text-muted)]">{t('import.emptyColumnsDropped', { columns: layout.droppedColumns.join(', ') })}</p>
           )}
           {ambiguity && settings.format === 'csv' && (
             <fieldset className="space-y-1 rounded-md border border-[var(--warning-text)] bg-[var(--warning-soft)] p-2 text-xs text-[var(--warning-text)]" data-testid="number-ambiguity">

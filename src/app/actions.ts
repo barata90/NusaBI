@@ -101,7 +101,7 @@ export async function previewFile(file: File, settings: ImportSettings): Promise
     case 'csv':
       return previewCsv(engine, file, settings.csv ?? {}, IMPORT_RULES);
     case 'excel':
-      return previewParsed(await parseExcel(file, settings.excel?.sheet, settings.excel?.header ?? true, IMPORT_RULES));
+      return previewParsed(await parseExcel(file, settings.excel?.sheet, settings.excel?.header ?? true, IMPORT_RULES, settings.excel ?? {}));
     case 'parquet':
       return previewParsed(await parseParquet(file));
     case 'json':
@@ -124,7 +124,7 @@ async function loadIntoTable(file: File, sqlName: string, format: SourceFormat, 
       warnings = (await importCsv(engine, file, sqlName, csv ?? {}, rules)).warnings;
       break;
     case 'excel':
-      await parsed(await parseExcel(file, excel?.sheet, excel?.header ?? true, rules));
+      await parsed(await parseExcel(file, excel?.sheet, excel?.header ?? true, rules, excel ?? {}));
       break;
     case 'parquet':
       await parsed(await parseParquet(file));
@@ -140,6 +140,8 @@ async function loadIntoTable(file: File, sqlName: string, format: SourceFormat, 
 function announceImportWarnings(warnings: string[]): void {
   for (const w of warnings) {
     if (w === 'csvAllVarchar') toast('warning', t('import.csvAllVarchar'));
+    else if (w.startsWith('totalRowSkipped:')) toast('warning', t('import.totalRowSkipped', { label: w.slice('totalRowSkipped:'.length) }));
+    else if (w === 'totalRowKept') toast('warning', t('import.totalRowKept'));
     else if (w.startsWith('bigIntText:')) toast('warning', t('import.bigIntText', { columns: w.slice('bigIntText:'.length) }));
   }
 }

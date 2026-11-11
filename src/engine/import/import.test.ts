@@ -239,3 +239,28 @@ describe('encoding CSV (T07, T08)', () => {
     expect(encodingError(new Error('Could not convert string "x" to INT64'), 'utf-8')).toBeNull();
   });
 });
+
+describe('CSV ekspor Excel dengan judul dan baris total (T09)', () => {
+  const a8 = ['LAPORAN STOK GUDANG;;;;', 'Per 31 Desember 2024;;;;', ';;;;', 'Kode;Nama Barang;Qty;Nilai;', '0001;Barang 1;856;84744000;', '0002;Barang 2;692;8650000;', 'TOTAL;;1548;93394000;', ''].join('\r\n');
+  const file = () => new File([a8], 'a8.csv', { type: 'text/csv' });
+
+  it('header di baris 4 terdeteksi; baris TOTAL terverifikasi ditawarkan untuk dilewati', async () => {
+    const p = await previewCsv(engine, file(), {}, 2);
+    expect(p.columns.map((c) => c.name).slice(0, 4)).toEqual(['Kode', 'Nama Barang', 'Qty', 'Nilai']);
+    expect(p.csvDetected).toMatchObject({ skipRows: 3, header: true, skipTotalRow: true });
+    expect(p.layout).toMatchObject({ headerRow: 4, detectedHeader: true, totalRow: { label: 'TOTAL', columns: ['Qty', 'Nilai'], skipped: true } });
+    const { warnings } = await importCsv(engine, file(), 't_a8', { ...p.csvDetected }, 2);
+    expect(warnings).toContain('totalRowSkipped:TOTAL');
+    expect(db.run('SELECT count(*), sum(Qty), sum(Nilai) FROM t_a8').rows[0]).toEqual([2, 1548, 93394000]);
+  });
+
+  it('baris total disertakan bila pengguna memilihnya; aturan 1 tidak mengubah apa pun', async () => {
+    const p = await previewCsv(engine, file(), { skipTotalRow: false }, 2);
+    expect(p.layout?.totalRow?.skipped).toBe(false);
+    await importCsv(engine, file(), 't_a8b', { ...p.csvDetected, skipTotalRow: false }, 2);
+    expect(db.run('SELECT count(*) FROM t_a8b').rows[0]).toEqual([3]);
+    const lama = await previewCsv(engine, file(), {});
+    expect(lama.layout).toBeUndefined();
+    expect(lama.csvDetected?.skipRows).toBeUndefined();
+  });
+});

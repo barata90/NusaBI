@@ -12,6 +12,7 @@ import { exactInteger, type QueryEngine } from '../result';
 import { quoteIdent, quoteString } from '../sql';
 import { csvReadSql, guessDecimalSeparator, guessDelimiter } from './csv';
 import { buildArrowTable, cleanColumnNames, inferColumns, type InferredColumn } from './infer';
+import { detectHeaderRow, detectTotalRow, TOTAL_LABEL } from './layout';
 import { emptyStats, numberParseExpr, numberStatsSql, statsFromRow, type NumberParse, type NumberStats } from './numbers';
 
 /** Kemampuan engine yang dibutuhkan proses impor (diimplementasikan browser & test). */
@@ -61,12 +62,25 @@ export interface NumberAmbiguity {
   auto: boolean;
 }
 
+/** Tata letak lembar yang dipakai pratinjau (T09). */
+export interface SheetLayout {
+  /** Nomor baris header (mulai 1). */
+  headerRow: number;
+  /** true bila nomor baris header hasil deteksi (pengguna belum memilih). */
+  detectedHeader: boolean;
+  /** Baris total terakhir yang terverifikasi, beserta apakah dilewati. */
+  totalRow: { label: string; columns: string[]; skipped: boolean } | null;
+  /** Kolom tanpa nama yang seluruhnya kosong dan tidak diimpor. */
+  droppedColumns: string[];
+}
+
 export interface ImportPreview {
   columns: ColumnMeta[];
   rows: Scalar[][];
   numberAmbiguity?: NumberAmbiguity;
+  layout?: SheetLayout;
   /** Opsi CSV hasil deteksi (untuk ditampilkan dan dapat diubah pengguna). */
-  csvDetected?: Required<Pick<CsvOptions, 'delimiter' | 'header' | 'decimalSeparator'>> & { dateFormat?: string; encoding?: CsvOptions['encoding'] };
+  csvDetected?: Required<Pick<CsvOptions, 'delimiter' | 'header' | 'decimalSeparator'>> & Pick<CsvOptions, 'dateFormat' | 'encoding' | 'skipRows' | 'skipTotalRow'>;
   sheets?: string[];
   warnings: string[];
 }
@@ -76,6 +90,7 @@ export interface ParsedTable {
   columns: InferredColumn[];
   rows: unknown[][];
   sheets?: string[];
+  layout?: SheetLayout;
   /** Kode peringatan untuk pengguna (mis. `bigIntText:kolom`). */
   warnings?: string[];
 }
@@ -174,12 +189,61 @@ async function hugeIntegerColumns(engine: QueryEngine, relationSql: string, colu
   return candidates.filter((_, i) => Number(row[i * 2] ?? 1) === 0 && Number(row[i * 2 + 1] ?? 0) >= BIGINT_LIMIT).map((c) => c.name);
 }
 
+/** 50 baris pertama CSV sebagai teks mentah (tanpa header) untuk deteksi baris header (T09). */
+async function rawHead(engine: QueryEngine, name: string, opts: CsvOptions): Promise<unknown[][]> {
+  const args = [quoteString(name), 'header = false', 'all_varchar = true', 'null_padding = true', 'auto_detect = true'];
+  if (opts.delimiter) args.push(`delim = ${quoteString(opts.delimiter)}`);
+  if (opts.encoding && opts.encoding !== 'utf-8') args.push(`encoding = ${quoteString(opts.encoding)}`);
+  try {
+    return (await engine.query(`SELECT * FROM read_csv(${args.join(', ')}) LIMIT 50`)).rows;
+  } catch {
+    return [];
+  }
+}
+
+/** Sel pertama yang tidak kosong pada baris terakhir berkas teks (pemeriksaan murah sebelum verifikasi SQL). */
+async function lastLineLabel(file: Blob, delimiter: string, encoding?: CsvOptions['encoding']): Promise<string | null> {
+  const tail = file.slice(Math.max(0, file.size - 16 * 1024));
+  const buf = new Uint8Array(await tail.arrayBuffer());
+  const text = new TextDecoder(encoding === 'windows-1252' || encoding === 'latin-1' ? 'windows-1252' : encoding === 'utf-16' ? 'utf-16le' : 'utf-8').decode(buf);
+  const line = text.split(/\r?\n/).filter((l) => l.trim()).pop();
+  if (!line) return null;
+  const cell = line.split(delimiter).map((c) => c.trim().replace(/^"(.*)"$/, '$1')).find((c) => c !== '');
+  return cell ?? null;
+}
+
+/**
+ * Baris terakhir tabel adalah baris total bila sel pertamanya diawali kata total/jumlah dan setiap angka
+ * di baris itu sama dengan jumlah kolomnya pada baris-baris sebelumnya (urutan = urutan berkas).
+ */
+export async function verifyTotalRow(engine: QueryEngine, sqlName: string): Promise<{ label: string; columns: string[] } | null> {
+  const t = quoteIdent(sqlName);
+  const cols = await tableColumns(engine, sqlName);
+  const last = (await engine.query(`SELECT * FROM ${t} WHERE rowid = (SELECT max(rowid) FROM ${t})`)).rows[0];
+  if (!last) return null;
+  const first = last.find((v) => v !== null && v !== '');
+  if (typeof first !== 'string' || !TOTAL_LABEL.test(first.trim())) return null;
+  const numeric = cols.map((c, i) => ({ c, i })).filter(({ c, i }) => (c.dataType === 'integer' || c.dataType === 'decimal') && last[i] !== null);
+  if (!numeric.length) return null;
+  const sums = (
+    await engine.query(
+      `SELECT ${numeric.map(({ c }) => `sum(${quoteIdent(c.name)}) FILTER (WHERE rowid < (SELECT max(rowid) FROM ${t}))`).join(', ')} FROM ${t}`,
+    )
+  ).rows[0]!;
+  const ok = numeric.every(({ i }, k) => {
+    const a = Number(sums[k]);
+    const b = Number(last[i]);
+    return Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+  });
+  return ok ? { label: first.trim(), columns: numeric.map(({ c }) => c.name) } : null;
+}
+
 export async function previewCsv(engine: ImportEngine, file: File, requested: CsvOptions, rules = 1): Promise<ImportPreview> {
   const name = virtualName(file.name);
   // Aturan impor 2: encoding ditebak bila pengguna belum memilih, lalu dibekukan di opsi impor.
   const detectedEncoding = rules >= 2 && requested.encoding === undefined ? await detectEncoding(file) : undefined;
   const chosenEncoding = requested.encoding ?? detectedEncoding;
-  const opts = await registerCsv(engine, name, file, { ...requested, encoding: chosenEncoding === 'utf-8' ? undefined : chosenEncoding });
+  let opts = await registerCsv(engine, name, file, { ...requested, encoding: chosenEncoding === 'utf-8' ? undefined : chosenEncoding });
   try {
     const sample = await readTextSample(file, undefined, chosenEncoding);
     if (!sample.trim()) throw new ImportError('emptyFile');
@@ -203,6 +267,24 @@ export async function previewCsv(engine: ImportEngine, file: File, requested: Cs
         header ??= true;
       }
     }
+    // T09: judul laporan di atas baris header (ekspor Excel) dilewati bila terdeteksi.
+    let skipRows = opts.skipRows;
+    let detectedHeaderRow = false;
+    if (rules >= 2 && skipRows === undefined && opts.header !== false) {
+      const h = detectHeaderRow(await rawHead(engine, name, { ...opts, delimiter }));
+      if (h > 0) {
+        skipRows = h;
+        header = true;
+        detectedHeaderRow = true;
+        try {
+          const df = (await engine.query(`SELECT DateFormat FROM sniff_csv(${quoteString(name)}, delim = ${quoteString(delimiter!)}, skip = ${h}, header = true)`)).rows[0]?.[0];
+          dateFormat = typeof df === 'string' && df ? df : undefined;
+        } catch {
+          // Format tanggal tetap dari deteksi awal.
+        }
+      }
+    }
+    opts = { ...opts, ...(skipRows !== undefined ? { skipRows } : {}) };
     let decimalSeparator = opts.decimalSeparator ?? guessDecimalSeparator(sample, delimiter);
     // T02: kolom yang hanya berisi angka seperti "12.500" bermakna ganda. Bila tidak ada angka lain di
     // berkas yang memastikan titik sebagai desimal, berkas berpemisah titik koma (kebiasaan ekspor Excel
@@ -237,10 +319,42 @@ export async function previewCsv(engine: ImportEngine, file: File, requested: Cs
     } catch (e) {
       throw encodingError(e, chosenEncoding ?? 'utf-8') ?? e;
     }
+    // T09: baris total terakhir yang terverifikasi ditawarkan untuk dilewati (bawaan aturan impor 2).
+    let layout: SheetLayout | undefined;
+    let skipTotalRow = opts.skipTotalRow;
+    if (rules >= 2 || skipTotalRow !== undefined) {
+      let total: { label: string; columns: string[] } | null = null;
+      const label = await lastLineLabel(file, delimiter!, chosenEncoding);
+      if (label && TOTAL_LABEL.test(label)) {
+        const tmp = `__nusabi_pratinjau_${fileCounter}`;
+        try {
+          await engine.exec(`CREATE OR REPLACE TEMP TABLE ${quoteIdent(tmp)} AS SELECT * FROM ${rel}`);
+          total = await verifyTotalRow(engine, tmp);
+        } finally {
+          await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(tmp)}`).catch(() => undefined);
+        }
+      }
+      if (rules >= 2 && skipTotalRow === undefined && total) skipTotalRow = true;
+      layout = {
+        headerRow: (opts.skipRows ?? 0) + 1,
+        detectedHeader: detectedHeaderRow,
+        totalRow: total ? { ...total, skipped: !!skipTotalRow } : null,
+        droppedColumns: [],
+      };
+    }
     return {
       columns,
       rows: res.rows,
-      csvDetected: { delimiter: delimiter!, header: header!, decimalSeparator, dateFormat, ...(detectedEncoding && detectedEncoding !== 'utf-8' ? { encoding: detectedEncoding } : {}) },
+      layout,
+      csvDetected: {
+        delimiter: delimiter!,
+        header: header!,
+        decimalSeparator,
+        dateFormat,
+        ...(detectedEncoding && detectedEncoding !== 'utf-8' ? { encoding: detectedEncoding } : {}),
+        ...(detectedHeaderRow ? { skipRows: opts.skipRows } : {}),
+        ...(layout?.totalRow && skipTotalRow !== undefined ? { skipTotalRow } : {}),
+      },
       numberAmbiguity,
       warnings,
     };
@@ -343,6 +457,14 @@ export async function importCsv(
             if (kept.length) warnings.push(`bigIntText:${kept.join(', ')}`);
           }
         }
+        if (requested.skipTotalRow) {
+          // Baris total hanya dibuang bila tetap terverifikasi pada data yang dibaca sekarang (T09).
+          const total = await verifyTotalRow(engine, sqlName);
+          if (total) {
+            await engine.exec(`DELETE FROM ${target} WHERE rowid = (SELECT max(rowid) FROM ${target})`);
+            warnings.push(`totalRowSkipped:${total.label}`);
+          } else warnings.push('totalRowKept');
+        }
         return { warnings };
       } catch (e) {
         lastError = e;
@@ -370,6 +492,7 @@ export function previewParsed(parsed: ParsedTable): ImportPreview {
       }),
     ),
     sheets: parsed.sheets,
+    layout: parsed.layout,
     warnings: parsed.warnings ?? [],
   };
 }
@@ -389,14 +512,49 @@ export async function importParsed(engine: ImportEngine, parsed: ParsedTable, sq
   }
 }
 
-/** Mengubah baris mentah (baris pertama = header bila `header`) menjadi ParsedTable. */
-export function rowsToParsed(raw: unknown[][], header: boolean): ParsedTable {
-  const width = raw.reduce((w, r) => Math.max(w, r.length), 0);
-  const headerRow = header ? (raw[0] ?? []) : [];
-  const names = cleanColumnNames(Array.from({ length: width }, (_, i) => (header ? headerRow[i] : `Kolom ${i + 1}`)));
-  const body = (header ? raw.slice(1) : raw).filter((r) => r.some((v) => v !== null && v !== undefined && v !== ''));
-  const rows = body.map((r) => Array.from({ length: width }, (_, i) => r[i] ?? null));
-  return { columns: inferColumns(names, rows), rows };
+export interface LayoutOptions {
+  /** Nomor baris header (mulai 1) yang dipilih/dibekukan. */
+  headerRow?: number;
+  skipTotalRow?: boolean;
+  /** Aturan impor 2: deteksi baris header, baris total, dan kolom kosong tanpa nama. */
+  detect?: boolean;
+}
+
+/**
+ * Mengubah baris mentah menjadi ParsedTable. Tanpa `opts` (aturan impor 1) baris pertama adalah header
+ * bila `header`, seperti versi sebelumnya. Dengan `detect`, judul di atas header, baris total yang
+ * terverifikasi, dan kolom kosong tanpa nama dikenali (T09) dan dilaporkan di `layout`.
+ */
+export function rowsToParsed(raw: unknown[][], header: boolean, opts: LayoutOptions = {}): ParsedTable {
+  const empty = (v: unknown) => v === null || v === undefined || v === '';
+  const start = header ? (opts.headerRow !== undefined ? Math.max(0, Math.floor(opts.headerRow) - 1) : opts.detect ? detectHeaderRow(raw) : 0) : 0;
+  const from = raw.slice(start);
+  const width = from.reduce((w, r) => Math.max(w, r.length), 0);
+  const headerCells = header ? (from[0] ?? []) : [];
+  let names = cleanColumnNames(Array.from({ length: width }, (_, i) => (header ? headerCells[i] : `Kolom ${i + 1}`)));
+  const body = (header ? from.slice(1) : from).filter((r) => r.some((v) => !empty(v)));
+  let rows = body.map((r) => Array.from({ length: width }, (_, i) => r[i] ?? null));
+  if (!opts.detect && opts.headerRow === undefined && opts.skipTotalRow === undefined) return { columns: inferColumns(names, rows), rows };
+
+  const total = detectTotalRow(names, rows);
+  const skipTotal = !!total && (opts.skipTotalRow ?? !!opts.detect);
+  if (total && skipTotal) rows = rows.filter((_, i) => i !== total.index);
+  const dropped: string[] = [];
+  if (opts.detect && header) {
+    const keep = names.map((_, i) => !empty(headerCells[i]) || rows.some((r) => !empty(r[i])));
+    names.forEach((n, i) => !keep[i] && dropped.push(n));
+    if (dropped.length) {
+      names = names.filter((_, i) => keep[i]);
+      rows = rows.map((r) => r.filter((_, i) => keep[i]));
+    }
+  }
+  const layout: SheetLayout = {
+    headerRow: start + 1,
+    detectedHeader: opts.headerRow === undefined,
+    totalRow: total ? { label: total.label, columns: total.columns, skipped: skipTotal } : null,
+    droppedColumns: dropped,
+  };
+  return { columns: inferColumns(names, rows), rows, layout };
 }
 
 // -----------------------------------------------------------------------------

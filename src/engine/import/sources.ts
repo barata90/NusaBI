@@ -1,4 +1,4 @@
-import type { DataType } from '../../model/types';
+import type { DataType, ExcelOptions } from '../../model/types';
 import { cleanColumnNames, inferColumnType, type InferredColumn } from './infer';
 import { ImportError, rowsToParsed, type ParsedTable } from './importer';
 
@@ -47,14 +47,14 @@ export function fixExcelTimes(rows: unknown[][]): number {
   return fixed;
 }
 
-export async function parseExcel(file: Blob, sheet?: string, header = true, rules = 1): Promise<ParsedTable> {
+export async function parseExcel(file: Blob, sheet?: string, header = true, rules = 1, layout: Pick<ExcelOptions, 'headerRow' | 'skipTotalRow'> = {}): Promise<ParsedTable> {
   const sheets = await readSheets(file);
   if (!sheets.length) throw new ImportError('noSheets');
   const chosen = sheets.find((s) => s.sheet === sheet) ?? sheets[0]!;
   // Hasil baca disimpan di cache per berkas; salin baris sebelum dikoreksi agar aturan lama tetap utuh.
   const data = rules >= 2 ? chosen.data.map((r) => [...r]) : chosen.data;
   if (rules >= 2) fixExcelTimes(data);
-  return { ...rowsToParsed(data, header), sheets: sheets.map((s) => s.sheet) };
+  return { ...rowsToParsed(data, header, { ...layout, detect: rules >= 2 }), sheets: sheets.map((s) => s.sheet) };
 }
 
 // -----------------------------------------------------------------------------

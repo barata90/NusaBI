@@ -33,7 +33,10 @@ export interface CsvOptions {
   dateFormat?: string; // format strptime DuckDB, mis. %d/%m/%Y
   /** `windows-1252` didekode di JavaScript (DuckDB hanya mengenal UTF-8, UTF-16, dan Latin-1). */
   encoding?: 'utf-8' | 'utf-16' | 'latin-1' | 'windows-1252';
+  /** Jumlah baris sebelum baris header (judul laporan, baris kosong); header di baris `skipRows + 1`. */
   skipRows?: number;
+  /** Lewati baris total terakhir bila angkanya sama dengan jumlah kolom di atasnya (format laporan 8). */
+  skipTotalRow?: boolean;
 }
 
 /** Aturan impor untuk impor baru (lihat `DataSource.importRules`). */
@@ -42,6 +45,10 @@ export const IMPORT_RULES = 2;
 export interface ExcelOptions {
   sheet?: string;
   header?: boolean;
+  /** Nomor baris header (mulai 1); baris di atasnya dilewati (format laporan 8). */
+  headerRow?: number;
+  /** Lewati baris total terakhir bila angkanya sama dengan jumlah kolom di atasnya (format laporan 8). */
+  skipTotalRow?: boolean;
 }
 
 /** Tabel tanggal yang dibangkitkan dari rentang kolom tanggal tabel lain. */
