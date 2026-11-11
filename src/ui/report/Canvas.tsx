@@ -4,6 +4,8 @@ import { withoutHistory } from '../../app/history';
 import { useUiStore } from '../../app/uiStore';
 import { useT } from '../../i18n';
 import { GRID_COLS, useActivePage, useReportStore } from '../../report/store';
+import { ErrorBoundary } from '../common/ErrorBoundary';
+import { layoutToWrite } from './canvasLayout';
 import { VisualFrame } from './VisualFrame';
 
 export const ROW_HEIGHT = 30;
@@ -17,8 +19,9 @@ export function Canvas() {
   const setLayouts = useReportStore((s) => s.setLayouts);
   const reading = useUiStore((s) => s.reportMode === 'read');
   const { width, containerRef, mounted } = useContainerWidth();
-  // Perubahan tata letak dari geser/ubah ukuran dicatat di riwayat undo; pemadatan otomatis oleh
-  // grid (mis. sesudah laporan dimuat atau visual dihapus) tidak dicatat sebagai langkah sendiri.
+  // Perubahan tata letak dari geser/ubah ukuran dicatat di riwayat undo; pemadatan otomatis (mis.
+  // sesudah laporan dimuat, visual dihapus, atau visual digeser dengan panah) tidak dicatat sebagai
+  // langkah sendiri. Di luar seret/ubah ukuran, store adalah sumber kebenaran (lihat layoutToWrite, T24).
   const interactingUntil = useRef(0);
   const begin = () => {
     interactingUntil.current = Number.POSITIVE_INFINITY;
@@ -60,14 +63,21 @@ export function Canvas() {
           onDragStop={end}
           onResizeStop={end}
           onLayoutChange={(next) => {
-            const apply = () => setLayouts(page.id, next.map((l) => ({ i: l.i, x: l.x, y: l.y, w: l.w, h: l.h })));
-            if (Date.now() <= interactingUntil.current) apply();
-            else withoutHistory(apply);
+            const interacting = Date.now() <= interactingUntil.current;
+            const current = useReportStore.getState().pages.find((p) => p.id === page.id);
+            if (!current) return;
+            const stored = current.visuals.map((v) => ({ i: v.id, ...v.layout }));
+            const write = layoutToWrite(stored, next, interacting);
+            if (!write) return;
+            if (interacting) setLayouts(page.id, write);
+            else withoutHistory(() => setLayouts(page.id, write));
           }}
         >
           {page.visuals.map((v) => (
             <div key={v.id}>
-              <VisualFrame visual={v} pageId={page.id} selected={selectedId === v.id} />
+              <ErrorBoundary scope="visual" label={v.title} resetKeys={[v]}>
+                <VisualFrame visual={v} pageId={page.id} selected={selectedId === v.id} />
+              </ErrorBoundary>
             </div>
           ))}
         </ReactGridLayout>
