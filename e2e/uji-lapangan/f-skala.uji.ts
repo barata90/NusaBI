@@ -190,6 +190,8 @@ for (const kunci of UKURAN) {
 
 test.describe('Parquet (CSP dilewati karena T01)', () => {
   test.use({ bypassCSP: true });
+  // Playwright tidak dapat melonggarkan larangan eval CSP di WebKit, jadi bagian ini hanya berjalan di Chromium.
+  test.skip(({ browserName }) => browserName !== 'chromium', 'pelonggaran CSP untuk eval hanya tersedia di Chromium');
   for (const kunci of ['200k', '1jt']) {
     const pq = join(BESAR, `penjualan_${kunci}.parquet`);
     test(`Parquet ${kunci} baris: impor dan total`, async ({ page }) => {

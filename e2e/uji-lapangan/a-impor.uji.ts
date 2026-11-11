@@ -254,6 +254,8 @@ test.describe('A. Impor Excel dan JSON di bawah CSP produksi', () => {
 
 test.describe('A. Perilaku parser Excel (CSP dilewati agar parser dapat diamati walau T01 belum diperbaiki)', () => {
   test.use({ bypassCSP: true });
+  // Playwright tidak dapat melonggarkan larangan eval CSP di WebKit, jadi bagian ini hanya berjalan di Chromium.
+  test.skip(({ browserName }) => browserName !== 'chromium', 'pelonggaran CSP untuk eval hanya tersedia di Chromium');
 
   async function imporSheet(page: Page, sheet: string, nama: string) {
     let daftar: string[] = [];
