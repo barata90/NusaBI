@@ -561,3 +561,44 @@ export function cocokAngka(tampil: string, oracle: number | null): boolean {
   const tol = 0.5 * 10 ** -desimal + Math.abs(oracle) * 1e-9 + 1e-9;
   return Math.abs(v - oracle) <= tol * 1.02;
 }
+
+/** Nilai lengkap kartu (atribut title; teks kartu memakai satuan ringkas). */
+export async function nilaiKartu(visual: Locator): Promise<string> {
+  await visualSiap(visual);
+  return (await visual.locator('div[title]').first().getAttribute('title')) ?? '';
+}
+
+/** Membaca "Lihat sebagai tabel" pada grafik lalu mengembalikan grafik ke tampilan semula. */
+export async function dataGrafik(visual: Locator): Promise<{ kepala: string[]; baris: string[][] }> {
+  await visualSiap(visual);
+  await visual.getByRole('button', { name: 'Lihat sebagai tabel' }).click();
+  const t = visual.locator('table');
+  await expect(t).toBeVisible();
+  const kepala = (await t.locator('thead th').allTextContents()).map((s) => s.trim());
+  const baris = await t.locator('tbody tr').evaluateAll((trs) => trs.map((tr) => Array.from(tr.querySelectorAll('td')).map((td) => td.textContent!.trim())));
+  await visual.getByRole('button', { name: 'Lihat sebagai grafik' }).click();
+  return { kepala, baris };
+}
+
+export async function tambahHalaman(page: Page, nama: string): Promise<void> {
+  const tab = page.getByRole('tab');
+  const n = await tab.count();
+  await page.getByRole('button', { name: 'Tambah halaman' }).click();
+  await expect(tab).toHaveCount(n + 1);
+  await tab.nth(n).dblclick();
+  const input = page.getByLabel('Ganti nama halaman');
+  await input.fill(nama);
+  await input.press('Enter');
+  await expect(page.getByRole('tab', { name: nama, exact: true })).toHaveAttribute('aria-selected', 'true');
+}
+
+export async function gantiNamaHalaman(page: Page, lama: string, baru: string): Promise<void> {
+  await page.getByRole('tab', { name: lama, exact: true }).dblclick();
+  const input = page.getByLabel('Ganti nama halaman');
+  await input.fill(baru);
+  await input.press('Enter');
+}
+
+export async function pilihSlicer(visual: Locator, nilai: string, pilih = true): Promise<void> {
+  await visual.getByRole('option', { name: nilai, exact: true }).locator('input').setChecked(pilih);
+}

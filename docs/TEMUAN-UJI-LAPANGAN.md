@@ -232,7 +232,21 @@ Hasil utama: 917 sel (matriks Tahun > Bulan dengan 20 measure termasuk subtotal 
 
 Pesan galat lain yang diuji sudah jelas, berbahasa Indonesia, dan menandai posisi: kurung tidak seimbang ("Ekspresi belum lengkap. Diharapkan )."), kurung berlebih, kolom, tabel, measure, dan fungsi tidak dikenal, kolom tanpa agregasi, jumlah argumen, teks dijumlahkan dan `"abc" + 1` ("Nilai di sini harus berupa angka."), *string* tidak ditutup, referensi melingkar, operator menggantung, dan *context transition* yang belum didukung (batasan terdokumentasi, berpesan jelas). Tidak satu pun dapat disimpan.
 
-<!-- AREA-D -->
+### Area D: dashboard
+
+Test `e2e/uji-lapangan/d-dashboard.uji.ts` membangun tiga halaman lewat antarmuka (menu "+" di panel Data, panel Visualisasi, panel Filter, panel Bookmark) di atas model area C: halaman Ringkasan (kartu, KPI dengan target, slicer pulau, grafik kolom per pulau, grafik garis bulanan, tabel kategori), halaman Detail (matriks divisi > kategori × tahun, grafik batang berhierarki Tahun > Bulan, tabel pulau, filter halaman), dan halaman Navigasi (dua tombol, kartu). Setelah setiap interaksi, angka setiap visual dibaca dari tampilan (tabel, matriks, "Lihat sebagai tabel" pada grafik, nilai lengkap kartu) dan dibandingkan dengan oracle. Empat belas langkah verifikasi tidak menemukan selisih angka.
+
+#### T24. Menggeser visual dengan tombol panah beberapa kali membuat layar putih
+
+- **Apa yang dilakukan:** pada halaman berisi kartu dan slicer yang bersebelahan (dua visual pertama yang ditambahkan), memfokuskan kartu, menekan Enter untuk memilihnya, lalu menekan Panah Kanan tiga kali berturut-turut, sesuai petunjuk "Visual terpilih: panah untuk memindah".
+- **Apa yang terjadi:** seluruh antarmuka hilang (isi `body` kosong) dengan galat "Minified React error #185" (*maximum update depth exceeded*). Laporan yang belum disimpan hilang; pengguna harus memuat ulang halaman. Satu kali tekan, atau menggeser visual yang tidak bertabrakan dengan visual lain, berjalan normal.
+- **Apa yang diharapkan:** visual bergeser dan visual lain menyesuaikan, tanpa galat.
+- **Tingkat:** menghalangi (layar putih dan kehilangan pekerjaan pada alur keyboard yang dianjurkan antarmuka).
+- **Jenis:** *bug*.
+- **Dugaan akar masalah:** perubahan tata letak beruntun saat visual bertabrakan memicu pemadatan `react-grid-layout` dan penulisan ulang tata letak ke store secara berulang. Aplikasi juga tidak memiliki *error boundary*, sehingga galat render apa pun berakhir dengan layar kosong.
+- **Bukti:** layar kosong (gambar tidak disertakan karena seluruhnya putih).
+
+<!-- AREA-E -->
 
 ## Yang lolos dan diuji
 
