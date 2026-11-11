@@ -11,16 +11,16 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | ID | Area | Tingkat | Judul | Status |
 |---|---|---|---|---|
 | [T01](#t01) | A | menghalangi | Impor Excel, JSON, dan Parquet gagal total di *build* produksi (CSP) | diperbaiki (`2b37012`) |
-| [T02](#t02) | A | menghalangi | Titik pemisah ribuan tanpa desimal dibaca sebagai desimal (`12.500` menjadi 12,5) | terbuka |
-| [T03](#t03) | A | menghalangi | Ubah tipe teks ke desimal mengubah `2.300` menjadi 2,3 tanpa masuk laporan konversi | terbuka |
+| [T02](#t02) | A | menghalangi | Titik pemisah ribuan tanpa desimal dibaca sebagai desimal (`12.500` menjadi 12,5) | diperbaiki (`2177930`) |
+| [T03](#t03) | A | menghalangi | Ubah tipe teks ke desimal mengubah `2.300` menjadi 2,3 tanpa masuk laporan konversi | diperbaiki (`2177930`) |
 | [T04](#t04) | A | menghalangi | ID di atas 2^53 tampil dengan digit yang salah di grid | terbuka |
 | [T05](#t05) | A | menghalangi | ID 20 digit diimpor sebagai DOUBLE sehingga nilainya rusak | terbuka |
-| [T06](#t06) | A | sedang | Grid data menampilkan nilai lama setelah tipe kolom diubah | terbuka |
+| [T06](#t06) | A | sedang | Grid data menampilkan nilai lama setelah tipe kolom diubah | diperbaiki (`a5d4d9d`) |
 | [T07](#t07) | A | sedang | CSV Windows-1252 tidak dapat diimpor | terbuka |
 | [T08](#t08) | A | sedang | Galat encoding menampilkan pesan mentah DuckDB | terbuka |
 | [T09](#t09) | A | sedang | Tidak ada cara menentukan baris *header* saat impor (judul laporan, sel gabungan, baris total) | terbuka |
 | [T10](#t10) | A | sedang | Waktu dari Excel meleset satu milidetik | terbuka |
-| [T11](#t11) | A | sedang | Angka berformat lokal di kolom teks tidak dapat dikonversi lewat Ubah tipe | terbuka |
+| [T11](#t11) | A | sedang | Angka berformat lokal di kolom teks tidak dapat dikonversi lewat Ubah tipe | diperbaiki (`2177930`) |
 | [T12](#t12) | A | kecil | Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat dd/mm/yyyy | terbuka |
 | [T13](#t13) | A | kecil | Tanggal berbahasa Indonesia dan serial Excel tidak punya jalur konversi | terbuka |
 | [T14](#t14) | A | kecil | Sheet tersembunyi tampil tanpa tanda | terbuka |
@@ -73,6 +73,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** nilai dibaca 12.500, atau kolom dibiarkan teks, atau pengguna diberi peringatan bahwa titik ditafsirkan sebagai desimal.
 - **Tingkat:** menghalangi (angka salah seribu kali tanpa peringatan; pola ini lazim pada harga dan stok).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `2177930`. Dialog impor menandai kolom yang angkanya hanya berbentuk `12.500` dan meminta kepastian tafsir titik dengan contoh; bawaannya pemisah ribuan untuk berkas titik koma tanpa angka desimal bertitik lain (asumsi 138), dan tafsir yang dipakai diumumkan setelah impor (DECISIONS.md butir 60). `a7_ribuan_tanpa_desimal.csv` kini terimpor dengan `harga` dan `stok` sama dengan oracle. Regresi: `import.test.ts` dan `e2e/impor.spec.ts`.
 - **Dugaan akar masalah:** `guessDecimalSeparator` (`src/engine/import/csv.ts`) baru memilih koma bila menemukan angka dengan koma desimal. Kolom yang seluruh nilainya di bawah satu juta dan tanpa desimal cocok dengan pola angka bertitik biasa.
 - **Bukti:** ![T02](uji-lapangan/img/T02.jpg)
 
@@ -85,6 +86,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** `2.300` ikut dilaporkan sebagai nilai bermasalah, atau dialog menyediakan pilihan format angka (desimal koma, ribuan titik) seperti dialog impor.
 - **Tingkat:** menghalangi (angka salah tanpa peringatan, justru pada langkah yang dimaksudkan untuk membersihkan data).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `2177930`. Ubah tipe teks ke angka menampilkan nilai bertafsir ganda yang dibaca menurut format terpilih (`25 nilai seperti "2.300" dibaca dengan titik sebagai desimal`) dan menyediakan format Indonesia dengan kurung sebagai negatif (DECISIONS.md butir 60). Langkah lama tetap memakai CAST DuckDB dan editor transformasi kini memperingatkan nilai yang sama. Regresi: `numbers.test.ts`, `transform.test.ts`, `e2e/impor.spec.ts`.
 - **Dugaan akar masalah:** `castExpr` memakai `TRY_CAST(... AS DOUBLE)`, yang menerima `2.300` sebagai 2.3; laporan hanya menghitung nilai yang hasil konversinya NULL.
 - **Bukti:** ![T03 dan T06](uji-lapangan/img/T03-T06.jpg)
 
@@ -120,6 +122,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** grid langsung memperlihatkan nilai hasil konversi.
 - **Tingkat:** sedang (tampilan menyesatkan: konversi tampak berhasil).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `a5d4d9d`. Grid membuang halaman yang sudah dimuat setiap kali metadata tabel berubah dan mengabaikan jawaban query lama yang terlambat (asumsi 143). Regresi: `e2e/impor.spec.ts` (nilai berkurung tampil -1500 sesudah ubah tipe).
 - **Dugaan akar masalah:** kunci *cache* halaman `DataGrid` terdiri atas nama tabel, jumlah baris, dan daftar kolom, yang semuanya tidak berubah saat tipe diganti.
 - **Bukti:** gambar T03.
 
@@ -176,6 +179,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** opsi format angka pada Ubah tipe: desimal koma, ribuan titik, awalan mata uang, akhiran persen, dan kurung sebagai negatif.
 - **Tingkat:** sedang.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `2177930`. Ubah tipe memiliki pilihan format angka (otomatis, titik desimal, Indonesia, internasional) dengan mata uang, persen, dan kurung sebagai negatif; `12,5%` dan `Rp 1.234.567` terbaca otomatis, `(1.500)` lewat pilihan kurung atau tombol saran (asumsi 139 dan 140).
 
 <a id="t12"></a>
 
