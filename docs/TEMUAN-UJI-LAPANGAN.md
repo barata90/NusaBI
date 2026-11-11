@@ -8,40 +8,40 @@ Cara menjalankan ulang ada di bagian [Cara menjalankan ulang](#cara-menjalankan-
 
 Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ada selisih angka pada measure, agregasi lintas relasi, interaksi dashboard, maupun simpan dan buka ulang; temuan yang menghalangi berada di impor, tampilan ID panjang, dan dua jalur yang berakhir dengan layar putih.
 
-| ID | Area | Tingkat | Judul |
-|---|---|---|---|
-| [T01](#t01) | A | menghalangi | Impor Excel, JSON, dan Parquet gagal total di *build* produksi (CSP) |
-| [T02](#t02) | A | menghalangi | Titik pemisah ribuan tanpa desimal dibaca sebagai desimal (`12.500` menjadi 12,5) |
-| [T03](#t03) | A | menghalangi | Ubah tipe teks ke desimal mengubah `2.300` menjadi 2,3 tanpa masuk laporan konversi |
-| [T04](#t04) | A | menghalangi | ID di atas 2^53 tampil dengan digit yang salah di grid |
-| [T05](#t05) | A | menghalangi | ID 20 digit diimpor sebagai DOUBLE sehingga nilainya rusak |
-| [T06](#t06) | A | sedang | Grid data menampilkan nilai lama setelah tipe kolom diubah |
-| [T07](#t07) | A | sedang | CSV Windows-1252 tidak dapat diimpor |
-| [T08](#t08) | A | sedang | Galat encoding menampilkan pesan mentah DuckDB |
-| [T09](#t09) | A | sedang | Tidak ada cara menentukan baris *header* saat impor (judul laporan, sel gabungan, baris total) |
-| [T10](#t10) | A | sedang | Waktu dari Excel meleset satu milidetik |
-| [T11](#t11) | A | sedang | Angka berformat lokal di kolom teks tidak dapat dikonversi lewat Ubah tipe |
-| [T12](#t12) | A | kecil | Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat dd/mm/yyyy |
-| [T13](#t13) | A | kecil | Tanggal berbahasa Indonesia dan serial Excel tidak punya jalur konversi |
-| [T14](#t14) | A | kecil | Sheet tersembunyi tampil tanpa tanda |
-| [T15](#t15) | A | kecil | Profil kolom: nilai unik meleset pada tabel kecil, format angka tidak seragam |
-| [T16](#t16) | A | kecil | Nama kolom otomatis tidak seragam antara CSV dan Excel |
-| [T17](#t17) | B | sedang | Deteksi relasi otomatis membuat relasi yang seluruh barisnya yatim |
-| [T18](#t18) | B | kecil | Kunci berbeda huruf besar/kecil atau berspasi tidak diberi petunjuk |
-| [T19](#t19) | B | sedang | Mengganti nama kolom kunci lewat transformasi memutus relasi tanpa pemberitahuan |
-| [T20](#t20) | B | kecil | Deteksi relasi otomatis tidak menyebut baris yatim |
-| [T21](#t21) | B | menghalangi | ID di atas 2^53 sebagai kunci visual dan slicer: label salah, filter tidak cocok |
-| [T22](#t22) | C | sedang | Ekspresi yang gagal saat dijalankan tampil "valid" tanpa nilai; visual menampilkan galat mentah |
-| [T23](#t23) | C | kecil | Ekspresi kosong tanpa pesan; nilai sangat kecil tampil "0" |
-| [T24](#t24) | D | menghalangi | Menggeser visual dengan tombol panah beberapa kali membuat layar putih (Chromium) |
-| [T25](#t25) | E | sedang | Perubahan tipe kolom pada berkas sumber tidak diberitahukan |
-| [T26](#t26) | E | sedang | PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari |
-| [T27](#t27) | E | kecil | Angka tabel terpotong elipsis; bingkai pilihan ikut terekspor |
-| [T28](#t28) | F | sedang | Grid data tidak dapat digulir melewati baris ke-1.198.394 |
-| [T29](#t29) | F | kecil | Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik |
-| [T30](#t30) | H | menghalangi | Memilih berkas yang tidak didukung (termasuk `.xls`) lewat pemilih berkas membuat layar putih |
-| [T31](#t31) | H | kecil | Pesan galat mentah berbahasa Inggris pada berkas rusak |
-| [T32](#t32) | H | kecil | Impor yang sedang berjalan tidak dapat dibatalkan |
+| ID | Area | Tingkat | Judul | Status |
+|---|---|---|---|---|
+| [T01](#t01) | A | menghalangi | Impor Excel, JSON, dan Parquet gagal total di *build* produksi (CSP) | diperbaiki (`2b37012`) |
+| [T02](#t02) | A | menghalangi | Titik pemisah ribuan tanpa desimal dibaca sebagai desimal (`12.500` menjadi 12,5) | terbuka |
+| [T03](#t03) | A | menghalangi | Ubah tipe teks ke desimal mengubah `2.300` menjadi 2,3 tanpa masuk laporan konversi | terbuka |
+| [T04](#t04) | A | menghalangi | ID di atas 2^53 tampil dengan digit yang salah di grid | terbuka |
+| [T05](#t05) | A | menghalangi | ID 20 digit diimpor sebagai DOUBLE sehingga nilainya rusak | terbuka |
+| [T06](#t06) | A | sedang | Grid data menampilkan nilai lama setelah tipe kolom diubah | terbuka |
+| [T07](#t07) | A | sedang | CSV Windows-1252 tidak dapat diimpor | terbuka |
+| [T08](#t08) | A | sedang | Galat encoding menampilkan pesan mentah DuckDB | terbuka |
+| [T09](#t09) | A | sedang | Tidak ada cara menentukan baris *header* saat impor (judul laporan, sel gabungan, baris total) | terbuka |
+| [T10](#t10) | A | sedang | Waktu dari Excel meleset satu milidetik | terbuka |
+| [T11](#t11) | A | sedang | Angka berformat lokal di kolom teks tidak dapat dikonversi lewat Ubah tipe | terbuka |
+| [T12](#t12) | A | kecil | Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat dd/mm/yyyy | terbuka |
+| [T13](#t13) | A | kecil | Tanggal berbahasa Indonesia dan serial Excel tidak punya jalur konversi | terbuka |
+| [T14](#t14) | A | kecil | Sheet tersembunyi tampil tanpa tanda | terbuka |
+| [T15](#t15) | A | kecil | Profil kolom: nilai unik meleset pada tabel kecil, format angka tidak seragam | terbuka |
+| [T16](#t16) | A | kecil | Nama kolom otomatis tidak seragam antara CSV dan Excel | terbuka |
+| [T17](#t17) | B | sedang | Deteksi relasi otomatis membuat relasi yang seluruh barisnya yatim | terbuka |
+| [T18](#t18) | B | kecil | Kunci berbeda huruf besar/kecil atau berspasi tidak diberi petunjuk | terbuka |
+| [T19](#t19) | B | sedang | Mengganti nama kolom kunci lewat transformasi memutus relasi tanpa pemberitahuan | terbuka |
+| [T20](#t20) | B | kecil | Deteksi relasi otomatis tidak menyebut baris yatim | terbuka |
+| [T21](#t21) | B | menghalangi | ID di atas 2^53 sebagai kunci visual dan slicer: label salah, filter tidak cocok | terbuka |
+| [T22](#t22) | C | sedang | Ekspresi yang gagal saat dijalankan tampil "valid" tanpa nilai; visual menampilkan galat mentah | terbuka |
+| [T23](#t23) | C | kecil | Ekspresi kosong tanpa pesan; nilai sangat kecil tampil "0" | terbuka |
+| [T24](#t24) | D | menghalangi | Menggeser visual dengan tombol panah beberapa kali membuat layar putih (Chromium) | diperbaiki (`5511c62`) |
+| [T25](#t25) | E | sedang | Perubahan tipe kolom pada berkas sumber tidak diberitahukan | terbuka |
+| [T26](#t26) | E | sedang | PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari | terbuka |
+| [T27](#t27) | E | kecil | Angka tabel terpotong elipsis; bingkai pilihan ikut terekspor | terbuka |
+| [T28](#t28) | F | sedang | Grid data tidak dapat digulir melewati baris ke-1.198.394 | terbuka |
+| [T29](#t29) | F | kecil | Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik | terbuka |
+| [T30](#t30) | H | menghalangi | Memilih berkas yang tidak didukung (termasuk `.xls`) lewat pemilih berkas membuat layar putih | diperbaiki (`91cfe84`) |
+| [T31](#t31) | H | kecil | Pesan galat mentah berbahasa Inggris pada berkas rusak | terbuka |
+| [T32](#t32) | H | kecil | Impor yang sedang berjalan tidak dapat dibatalkan | terbuka |
 
 Perilaku yang sudah tercatat di bagian "Ditunda dari Fase 2" README dan terkena selama uji (misalnya *context transition* atas tabel fakta, `.xls` lama lewat seret-lepas) menghasilkan pesan yang jelas, jadi dicatat di bagian "Yang lolos dan diuji" sebagai batasan terdokumentasi, tanpa nomor temuan.
 
@@ -60,6 +60,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** tabel terimpor seperti pada server pengembangan.
 - **Tingkat:** menghalangi (tiga dari empat format sumber tidak dapat dipakai di *deployment*).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `2b37012`. Build mengganti `apache-arrow/builder/valid.mjs` dengan versi tanpa `new Function`; build gagal bila kode baru yang membutuhkan `eval` masuk ke hasil build; semua e2e bawaan gagal bila terjadi pelanggaran CSP; `e2e/impor.spec.ts` mengimpor Excel, JSON, dan Parquet di bawah CSP produksi (DECISIONS.md butir 57).
 - **Dugaan akar masalah:** `importParsed` membangun tabel Arrow dengan `vectorFromArray` (`src/engine/import/infer.ts`). *Builder* `apache-arrow` membuat fungsi pemeriksa nilai kosong dengan `new Function` (`apache-arrow/builder/valid.mjs`), yang ditolak CSP tanpa `'unsafe-eval'`. Server pengembangan dan test Node tidak memakai CSP, dan e2e bawaan tidak mengimpor Excel, JSON, atau Parquet, sehingga tidak tertangkap.
 - **Bukti:** ![T01](uji-lapangan/img/T01.jpg)
 
@@ -328,6 +329,7 @@ Test `e2e/uji-lapangan/d-dashboard.uji.ts` membangun tiga halaman lewat antarmuk
 - **Apa yang diharapkan:** visual bergeser dan visual lain menyesuaikan, tanpa galat.
 - **Tingkat:** menghalangi (layar putih dan kehilangan pekerjaan pada alur keyboard yang dianjurkan antarmuka).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `5511c62`. Akar masalah: grid melaporkan tata letak yang tertinggal satu langkah dari store, Canvas menuliskannya kembali, dan keduanya saling menimpa tanpa akhir (DECISIONS.md butir 59). Enam tekan panah tanpa jeda memicunya dengan andal; uji lapangan semula kadang lolos karena tekanannya berjeda. Regresi: `canvasLayout.test.ts` dan `e2e/ketahanan.spec.ts`; *error boundary* (butir 58) menjadi lapis terakhir.
 - **Dugaan akar masalah:** perubahan tata letak beruntun saat visual bertabrakan memicu pemadatan `react-grid-layout` dan penulisan ulang tata letak ke store secara berulang. Aplikasi juga tidak memiliki *error boundary*, sehingga galat render apa pun berakhir dengan layar kosong.
 - **Bukti:** layar kosong (gambar tidak disertakan karena seluruhnya putih).
 
@@ -424,6 +426,7 @@ Test ada di `e2e/uji-lapangan/h-ketahanan.uji.ts`. Yang lolos: berkas yang tidak
 - **Apa yang diharapkan:** notifikasi yang sama dengan jalur seret-lepas.
 - **Tingkat:** menghalangi (layar putih dan kehilangan pekerjaan).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `91cfe84`. Pemilih berkas memakai pemeriksaan format yang sama dengan seret-lepas, dialog impor tidak lagi melempar galat saat render, dan *error boundary* bertingkat menangkap galat render dengan pilihan pemulihan (DECISIONS.md butir 58). Regresi: `e2e/ketahanan.spec.ts`.
 - **Dugaan akar masalah:** input berkas di `Header` memasukkan berkas ke antrean tanpa pemeriksaan format; `ImportDialogInner` memanggil `formatOf(file)` di dalam inisialisasi *state*, sehingga `ImportError` terlempar saat render. `handleDroppedFiles` sudah menyaringnya. Bersama T24, ini menunjukkan perlunya *error boundary* di tingkat aplikasi.
 
 <a id="t31"></a>
