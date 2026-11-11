@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { exportPage, loadSample, newReport, openReportFile } from '../app/actions';
+import { exportPage, handleDroppedFiles, loadSample, newReport, openReportFile } from '../app/actions';
 import { redo, undo, useHistoryStore } from '../app/history';
 import { useUiStore, type ReportMode } from '../app/uiStore';
 import { getEngineStatus, subscribeEngineStatus, type EngineStatus } from '../engine/duckdb';
@@ -23,8 +23,6 @@ export function Header() {
   const theme = useReportStore((s) => s.theme);
   const setTheme = useReportStore((s) => s.setTheme);
   const setSaveOpen = useUiStore((s) => s.setSaveOpen);
-  const enqueue = useUiStore((s) => s.enqueueImports);
-  const setView = useUiStore((s) => s.setView);
   const status = useEngineStatus();
   const openInput = useRef<HTMLInputElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
@@ -74,11 +72,10 @@ export function Header() {
         className="hidden"
         data-testid="import-input"
         onChange={(e) => {
+          // Jalur yang sama dengan seret-lepas: berkas yang tidak didukung (mis. .xls lama, gambar) ditolak
+          // dengan notifikasi sebelum masuk antrean impor (T30). Pemilih berkas dapat beralih ke "Semua berkas".
           const files = Array.from(e.target.files ?? []);
-          if (files.length) {
-            enqueue(files);
-            setView('data');
-          }
+          if (files.length) handleDroppedFiles(files);
           e.target.value = '';
         }}
       />

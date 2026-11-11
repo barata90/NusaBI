@@ -770,7 +770,21 @@ export async function exportPage(kind: 'png' | 'pdf'): Promise<void> {
   }
 }
 
-/** Memilah file yang dijatuhkan: laporan dibuka, data dimasukkan antrean impor. */
+/** Notifikasi untuk berkas yang formatnya tidak dapat diimpor (termasuk .xls lama). */
+export function rejectUnsupported(file: File): void {
+  let legacy = false;
+  try {
+    detectFormat(file.name);
+  } catch (e) {
+    legacy = e instanceof ImportError && e.code === 'legacyExcel';
+  }
+  toast('error', legacy ? t('import.legacyExcel') : t('import.unsupported', { file: file.name }));
+}
+
+/**
+ * Memilah file yang dijatuhkan atau dipilih lewat "Impor data": laporan dibuka, GeoJSON menjadi aset peta,
+ * data yang didukung dimasukkan antrean impor, dan sisanya ditolak dengan notifikasi.
+ */
 export function handleDroppedFiles(files: File[]): void {
   const reports = files.filter((f) => f.name.toLowerCase().endsWith('.nusabi.json'));
   // Berkas .geojson menjadi aset peta (dipilih di panel Format visual peta), bukan tabel data.
@@ -782,8 +796,8 @@ export function handleDroppedFiles(files: File[]): void {
     try {
       formatOf(f);
       supported.push(f);
-    } catch (e) {
-      toast('error', e instanceof ImportError && e.code === 'legacyExcel' ? t('import.legacyExcel') : t('import.unsupported', { file: f.name }));
+    } catch {
+      rejectUnsupported(f);
     }
   }
   if (supported.length) {

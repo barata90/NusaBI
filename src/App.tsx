@@ -5,6 +5,7 @@ import { useUiStore, type View } from './app/uiStore';
 import { getDuckDB } from './engine/duckdb';
 import { useLangStore, useT, type MessageKey } from './i18n';
 import { useReportStore } from './report/store';
+import { ErrorBoundary } from './ui/common/ErrorBoundary';
 import { Icon, type IconName } from './ui/common/Icon';
 import { Overlays } from './ui/common/Overlays';
 import { DataView } from './ui/data/DataView';
@@ -133,9 +134,11 @@ export default function App() {
           ))}
         </nav>
         <main id="main" className="min-w-0 flex-1">
-          {view === 'report' && <ReportView />}
-          {view === 'data' && <DataView />}
-          {view === 'model' && <ModelView />}
+          <ErrorBoundary scope="panel" resetKeys={[view]}>
+            {view === 'report' && <ReportView />}
+            {view === 'data' && <DataView />}
+            {view === 'model' && <ModelView />}
+          </ErrorBoundary>
         </main>
       </div>
       {dragging && (
@@ -146,9 +149,15 @@ export default function App() {
           </div>
         </div>
       )}
-      <ImportDialog />
-      <SaveDialog />
-      <RelinkDialog />
+      <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().shiftImport()}>
+        <ImportDialog />
+      </ErrorBoundary>
+      <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setSaveOpen(false)}>
+        <SaveDialog />
+      </ErrorBoundary>
+      <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setRelink(null)}>
+        <RelinkDialog />
+      </ErrorBoundary>
       <Overlays />
     </div>
   );

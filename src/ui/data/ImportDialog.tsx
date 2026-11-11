@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { formatOf, importFile, previewFile, suggestTableName, type ImportSettings } from '../../app/actions';
+import { formatOf, importFile, previewFile, rejectUnsupported, suggestTableName, type ImportSettings } from '../../app/actions';
 import { useUiStore } from '../../app/uiStore';
 import { DATE_FORMATS } from '../../engine/import/csv';
 import type { ImportPreview } from '../../engine/import/importer';
 import { useLocale, useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
-import type { CsvOptions } from '../../model/types';
+import type { CsvOptions, SourceFormat } from '../../model/types';
 import { formatValue } from '../../visuals/format';
 import { Dialog } from '../common/Dialog';
 import { Icon } from '../common/Icon';
@@ -16,17 +16,34 @@ import { TYPE_ICON } from './DataGrid';
 export function ImportDialog() {
   const queue = useUiStore((s) => s.importQueue);
   const file = queue[0];
-  if (!file) return null;
-  return <ImportDialogInner key={`${file.name}-${file.size}-${file.lastModified}-${queue.length}`} file={file} remaining={queue.length - 1} />;
+  const format = file ? safeFormatOf(file) : null;
+  // Pertahanan kedua (T30): berkas tak didukung yang lolos ke antrean dilewati dengan notifikasi,
+  // bukan dilempar saat render.
+  useEffect(() => {
+    if (file && !format) {
+      rejectUnsupported(file);
+      useUiStore.getState().shiftImport();
+    }
+  }, [file, format]);
+  if (!file || !format) return null;
+  return <ImportDialogInner key={`${file.name}-${file.size}-${file.lastModified}-${queue.length}`} file={file} format={format} remaining={queue.length - 1} />;
 }
 
-function ImportDialogInner({ file, remaining }: { file: File; remaining: number }) {
+function safeFormatOf(file: File): SourceFormat | null {
+  try {
+    return formatOf(file);
+  } catch {
+    return null;
+  }
+}
+
+function ImportDialogInner({ file, format: initialFormat, remaining }: { file: File; format: SourceFormat; remaining: number }) {
   const t = useT();
   const locale = useLocale();
   const shift = useUiStore((s) => s.shiftImport);
   const tables = useModelStore((s) => s.tables);
   const [settings, setSettings] = useState<ImportSettings>(() => {
-    const format = formatOf(file);
+    const format = initialFormat;
     return { name: suggestTableName(file.name), format, csv: format === 'csv' ? {} : undefined, excel: format === 'excel' ? { header: true } : undefined };
   });
   const [preview, setPreview] = useState<ImportPreview | null>(null);
