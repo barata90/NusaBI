@@ -64,6 +64,7 @@ export { geoTooLargeToEmbed };
 import { describeError, describeTransformIssue } from '../ui/errors';
 import { confirmAction, toast, useUiStore } from './uiStore';
 import { clearHistory } from './history';
+import { collectTextRuns } from './pdfText';
 import { queryCache } from './services';
 
 const engine: ImportEngine = browserEngine;
@@ -781,7 +782,15 @@ export async function exportPage(kind: 'png' | 'pdf'): Promise<void> {
       const w = el.scrollWidth;
       const h = el.scrollHeight;
       const pdf = new jsPDF({ orientation: w >= h ? 'landscape' : 'portrait', unit: 'px', format: [w, h], hotfixes: ['px_scaling'] });
-      pdf.addImage(dataUrl, 'PNG', 0, 0, w, h);
+      pdf.setProperties({ title: page.name, creator: 'NusaBI' });
+      // T26: gambar dikompresi (sebelumnya piksel mentah, ±37 kali ukuran PNG) dan teks kanvas ditulis
+      // ulang sebagai lapisan tak terlihat agar angka dapat dicari dan dipilih.
+      pdf.addImage(dataUrl, 'PNG', 0, 0, w, h, undefined, 'FAST');
+      pdf.setFont('helvetica', 'normal');
+      for (const run of collectTextRuns(el, (node) => !!node.closest('[data-export-ignore="true"]'))) {
+        pdf.setFontSize(run.size * 0.75);
+        pdf.text(run.text, run.x, run.y, { renderingMode: 'invisible', baseline: 'alphabetic' });
+      }
       pdf.save(`${base}.pdf`);
       toast('success', t('export.done', { name: `${base}.pdf` }));
     }
