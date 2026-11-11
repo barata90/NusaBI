@@ -23,6 +23,7 @@ Status fase ada di `README.md`. Asumsi di `docs/ASSUMPTIONS.md`, keputusan tekni
 | Lint | `npm run lint` |
 | Uji performa 1 juta baris (fitur Fase 2) | `npm run perf` |
 | Buat ulang dataset contoh | `npm run samples` |
+| Uji lapangan (terpisah dari suite bawaan; lihat `docs/TEMUAN-UJI-LAPANGAN.md`) | `npm run uji:lapangan` |
 | Sajikan `dist/` dengan header produksi | `node scripts/serve-dist.mjs 4173` |
 
 Test wajib hijau (unit + lint + typecheck) sebelum commit. Untuk perubahan UI, jalankan juga `npm run test:e2e`.
@@ -48,8 +49,11 @@ src/
   i18n/              kamus id (sumber kunci) dan en
   test/              harness DuckDB untuk Node, pemuat laporan (loadReport.ts), fixture, dan uji performa (perf.test.ts)
 e2e/                 test Playwright
+  uji-lapangan/      uji lapangan (*.uji.ts, konfigurasi playwright.uji-lapangan.config.ts), data kecil, dan oracle
 samples/             dataset sintetis kecil (< 1 MB) dan laporan contoh
 scripts/             generator sampel, server statis ber-header
+  uji-lapangan/      pembangkit data uji dan oracle (Python), runner uji lapangan
+uji-data/            berkas asli pengguna, data bangkitan besar, dan hasil jalan uji lapangan (tidak di-commit)
 public/_headers      CSP dan header keamanan Cloudflare Pages
 docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 ```

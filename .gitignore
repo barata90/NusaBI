@@ -159,3 +159,7 @@ playwright/.cache/
 # Tangkapan layar sementara di root (gambar dokumentasi disimpan di docs/screenshots)
 /*.png
 /*.jpg
+
+# Uji lapangan: berkas asli pengguna, data bangkitan besar, dan hasil jalan (tidak di-commit)
+uji-data/*
+!uji-data/BACA-DULU.md

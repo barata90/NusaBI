@@ -245,6 +245,7 @@ Halaman **Fungsi Lanjutan**: kartu dengan *context transition*, VAR, USERELATION
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): asumsi yang diambil.
 - [docs/DECISIONS.md](docs/DECISIONS.md): keputusan teknis dan alasannya.
 - [docs/DEPLOY.md](docs/DEPLOY.md): deploy ke Cloudflare Pages dengan Cloudflare Access.
+- [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md): hasil uji lapangan otomatis (impor, model, *measure*, dashboard, simpan dan ekspor, skala, lintas browser, ketahanan), dijalankan ulang dengan `npm run uji:lapangan`.
 
 ## Dataset contoh
 

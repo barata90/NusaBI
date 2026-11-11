@@ -1,0 +1,301 @@
+id,tanggal,pelanggan,kota,qty,harga,total
+1,2024-01-22,"Toko ""Berkah"" Abadi",,30,23378.95,701368.50
+2,2023-07-07,"Warung Bu Sri, Pasar Baru",Makassar,38,237907.16,9040472.08
+3,2024-01-29,CV Sumber Rejeki,Medan,15,89062.95,1335944.25
+4,2023-07-28,CV Sumber Rejeki,,15,117893.29,1768399.35
+5,2024-09-01,"Warung Bu Sri, Pasar Baru",Medan,8,163459.68,1307677.44
+6,2024-01-29,"Warung Bu Sri, Pasar Baru",Jakarta,6,130667.82,784006.92
+7,2023-12-03,Ibu Ani (grosir),Medan,6,217086.76,1302520.56
+8,2024-09-24,"Warung Bu Sri, Pasar Baru",Medan,7,30828.39,215798.73
+9,2023-08-23,"Toko ""Berkah"" Abadi",Jakarta,37,142310.39,5265484.43
+10,2024-02-04,"Warung Bu Sri, Pasar Baru",Jakarta,19,221911.21,4216312.99
+11,2024-08-09,UD Tani Makmur,Medan,45,128756.62,5794047.90
+12,2023-09-20,"Toko ""Berkah"" Abadi",,49,88104.02,4317096.98
+13,2024-10-18,"Toko ""Berkah"" Abadi",Surabaya,9,211156.20,1900405.80
+14,2023-04-11,"Warung Bu Sri, Pasar Baru",Surabaya,48,129073.24,6195515.52
+15,2024-06-24,"Koperasi ""Sejahtera""; Cab. Bogor","Bandung, Jawa Barat",29,148352.27,4302215.83
+16,2023-12-25,"Warung Bu Sri, Pasar Baru",Jakarta,14,2106.84,29495.76
+17,2023-03-24,"Koperasi ""Sejahtera""; Cab. Bogor",Surabaya,36,236586.51,8517114.36
+18,2024-12-01,"Toko ""Berkah"" Abadi",,1,40905.46,40905.46
+19,2023-08-26,"Koperasi ""Sejahtera""; Cab. Bogor",Jakarta,46,227648.01,10471808.46
+20,2024-11-08,UD Tani Makmur,Medan,8,158550.05,1268400.40
+21,2023-03-05,UD Tani Makmur,,32,65237.55,2087601.60
+22,2024-09-26,Ibu Ani (grosir),Jakarta,26,138718.57,3606682.82
+23,2024-09-08,"Koperasi ""Sejahtera""; Cab. Bogor",Makassar,44,166251.94,7315085.36
+24,2024-09-17,"Toko ""Berkah"" Abadi",Makassar,4,249000.62,996002.48
+25,2023-04-13,Bengkel 'Mandiri' Motor,Makassar,29,49066.69,1422934.01
+26,2023-10-29,Apotek K-24,Makassar,2,239432.90,478865.80
+27,2024-06-11,Bengkel 'Mandiri' Motor,,24,94111.37,2258672.88
+28,2023-10-31,Bengkel 'Mandiri' Motor,,12,160950.44,1931405.28
+29,2023-12-26,UD Tani Makmur,"Bandung, Jawa Barat",15,199577.57,2993663.55
+30,2023-04-07,CV Sumber Rejeki,,28,149745.06,4192861.68
+31,2024-01-30,"Koperasi ""Sejahtera""; Cab. Bogor",Jakarta,20,45629.25,912585.00
+32,2023-10-05,Apotek K-24,Medan,47,58919.04,2769194.88
+33,2024-06-05,UD Tani Makmur,,15,54960.36,824405.40
+34,2023-06-09,"Koperasi ""Sejahtera""; Cab. Bogor",Makassar,10,219949.71,2199497.10
+35,2024-06-07,"Toko ""Berkah"" Abadi",Surabaya,20,145130.90,2902618.00
+36,2024-06-07,"Koperasi ""Sejahtera""; Cab. Bogor",Medan,38,161468.85,6135816.30
+37,2023-03-15,UD Tani Makmur,"Bandung, Jawa Barat",6,155835.78,935014.68
+38,2023-07-31,CV Sumber Rejeki,Surabaya,12,249224.64,2990695.68
+39,2023-06-23,Bengkel 'Mandiri' Motor,Medan,37,237856.08,8800674.96
+40,2023-01-09,PT Sinar Mas Tbk.,,44,36211.57,1593309.08
+41,2023-03-09,Bengkel 'Mandiri' Motor,Surabaya,18,160728.28,2893109.04
+42,2023-02-13,"Warung Bu Sri, Pasar Baru",Surabaya,29,134447.11,3898966.19
+43,2023-05-10,"Toko ""Berkah"" Abadi",Jakarta,4,171372.74,685490.96
+44,2023-07-09,Bengkel 'Mandiri' Motor,"Bandung, Jawa Barat",11,32036.16,352397.76
+45,2023-07-30,PT Sinar Mas Tbk.,,10,183886.65,1838866.50
+46,2023-06-14,"Toko ""Berkah"" Abadi",,30,233859.49,7015784.70
+47,2024-03-08,"Warung Bu Sri, Pasar Baru",Surabaya,47,158630.98,7455656.06
+48,2023-04-27,PT Sinar Mas Tbk.,Makassar,50,191602.47,9580123.50
+49,2024-08-02,"Toko ""Berkah"" Abadi",Surabaya,43,56655.34,2436179.62
+50,2023-12-31,"Toko ""Berkah"" Abadi",Makassar,34,131802.00,4481268.00
+51,2024-06-10,"Warung Bu Sri, Pasar Baru",,28,249296.50,6980302.00
+52,2023-07-30,"Warung Bu Sri, Pasar Baru",Surabaya,8,37826.58,302612.64
+53,2023-12-04,PT Maju Jaya,Surabaya,13,228279.43,2967632.59
+54,2023-05-10,CV Sumber Rejeki,Jakarta,42,71974.51,3022929.42
+55,2023-12-15,PT Sinar Mas Tbk.,,10,171560.04,1715600.40
+56,2023-03-30,PT Maju Jaya,"Bandung, Jawa Barat",32,25266.81,808537.92
+57,2024-12-15,PT Maju Jaya,Medan,15,149293.37,2239400.55
+58,2023-07-08,"Warung Bu Sri, Pasar Baru",Medan,9,166504.83,1498543.47
+59,2023-04-11,Apotek K-24,"Bandung, Jawa Barat",2,228015.56,456031.12
+60,2023-02-15,Apotek K-24,,44,37752.54,1661111.76
+61,2024-02-06,Bengkel 'Mandiri' Motor,,44,74651.28,3284656.32
+62,2023-04-08,Ibu Ani (grosir),Medan,10,135427.52,1354275.20
+63,2024-10-19,CV Sumber Rejeki,Medan,4,39306.43,157225.72
+64,2023-12-12,PT Sinar Mas Tbk.,Makassar,26,28827.19,749506.94
+65,2024-09-01,PT Maju Jaya,"Bandung, Jawa Barat",32,13950.58,446418.56
+66,2024-03-11,Apotek K-24,Surabaya,5,12747.10,63735.50
+67,2023-09-29,CV Sumber Rejeki,,25,46549.04,1163726.00
+68,2023-01-07,"Warung Bu Sri, Pasar Baru","Bandung, Jawa Barat",43,117975.21,5072934.03
+69,2023-11-04,PT Sinar Mas Tbk.,"Bandung, Jawa Barat",25,76456.59,1911414.75
+70,2024-06-28,"Warung Bu Sri, Pasar Baru",Makassar,41,148719.22,6097488.02
+71,2024-07-20,Bengkel 'Mandiri' Motor,Medan,26,214929.82,5588175.32
+72,2023-08-14,"Toko ""Berkah"" Abadi",Medan,3,195965.15,587895.45
+73,2023-01-03,PT Sinar Mas Tbk.,Jakarta,30,32179.28,965378.40
+74,2024-04-09,CV Sumber Rejeki,"Bandung, Jawa Barat",34,199352.49,6777984.66
+75,2023-06-20,UD Tani Makmur,Makassar,10,104241.65,1042416.50
+76,2024-07-26,PT Maju Jaya,Medan,34,160996.36,5473876.24
+77,2024-08-04,PT Sinar Mas Tbk.,,6,185917.64,1115505.84
+78,2023-09-24,Bengkel 'Mandiri' Motor,Makassar,33,207290.39,6840582.87
+79,2024-05-13,CV Sumber Rejeki,Makassar,39,49378.21,1925750.19
+80,2024-03-10,"Warung Bu Sri, Pasar Baru",,43,127745.04,5493036.72
+81,2023-08-13,Bengkel 'Mandiri' Motor,,12,186257.85,2235094.20
+82,2023-03-05,Ibu Ani (grosir),Makassar,31,151313.83,4690728.73
+83,2024-02-08,"Warung Bu Sri, Pasar Baru",Makassar,30,47620.16,1428604.80
+84,2024-06-12,"Koperasi ""Sejahtera""; Cab. Bogor",Makassar,49,65932.69,3230701.81
+85,2023-02-24,Ibu Ani (grosir),Surabaya,23,205787.27,4733107.21
+86,2024-04-17,UD Tani Makmur,Medan,18,194473.38,3500520.84
+87,2024-06-30,Ibu Ani (grosir),Makassar,2,114926.92,229853.84
+88,2023-10-12,UD Tani Makmur,Makassar,2,94000.21,188000.42
+89,2023-06-14,UD Tani Makmur,Surabaya,9,11902.87,107125.83
+90,2024-11-30,Apotek K-24,Makassar,32,6392.88,204572.16
+91,2024-07-05,"Koperasi ""Sejahtera""; Cab. Bogor","Bandung, Jawa Barat",5,157420.49,787102.45
+92,2023-03-23,PT Sinar Mas Tbk.,,30,185904.76,5577142.80
+93,2024-12-14,Bengkel 'Mandiri' Motor,Surabaya,18,201152.52,3620745.36
+94,2023-11-27,Apotek K-24,Jakarta,16,88960.88,1423374.08
+95,2023-07-06,Bengkel 'Mandiri' Motor,Makassar,36,15804.92,568977.12
+96,2023-03-13,PT Sinar Mas Tbk.,Jakarta,1,68592.49,68592.49
+97,2024-09-07,Bengkel 'Mandiri' Motor,Medan,34,95793.75,3256987.50
+98,2023-06-09,"Warung Bu Sri, Pasar Baru",Surabaya,10,82723.09,827230.90
+99,2024-12-20,UD Tani Makmur,"Bandung, Jawa Barat",4,25630.61,102522.44
+100,2023-04-04,PT Maju Jaya,"Bandung, Jawa Barat",17,232202.62,3947444.54
+101,2023-09-09,"Koperasi ""Sejahtera""; Cab. Bogor",,9,208245.13,1874206.17
+102,2024-04-13,Bengkel 'Mandiri' Motor,Surabaya,22,46468.88,1022315.36
+103,2023-10-14,"Koperasi ""Sejahtera""; Cab. Bogor","Bandung, Jawa Barat",16,92220.41,1475526.56
+104,2023-08-17,Apotek K-24,"Bandung, Jawa Barat",7,33310.94,233176.58
+105,2024-11-26,PT Maju Jaya,Makassar,29,47545.76,1378827.04
+106,2024-12-28,PT Sinar Mas Tbk.,Jakarta,39,215801.01,8416239.39
+107,2023-03-01,"Toko ""Berkah"" Abadi","Bandung, Jawa Barat",50,109140.29,5457014.50
+108,2023-11-21,"Koperasi ""Sejahtera""; Cab. Bogor",,31,178470.46,5532584.26
+109,2023-05-06,PT Sinar Mas Tbk.,Jakarta,36,127303.68,4582932.48
+110,2024-09-04,"Warung Bu Sri, Pasar Baru",,25,64156.33,1603908.25
+111,2024-02-21,"Warung Bu Sri, Pasar Baru","Bandung, Jawa Barat",24,227028.18,5448676.32
+112,2023-05-07,"Warung Bu Sri, Pasar Baru",Medan,6,206292.89,1237757.34
+113,2024-03-07,"Koperasi ""Sejahtera""; Cab. Bogor",Surabaya,40,239196.27,9567850.80
+114,2023-05-12,UD Tani Makmur,Medan,18,192411.01,3463398.18
+115,2023-07-05,PT Maju Jaya,,12,66272.43,795269.16
+116,2023-06-12,PT Sinar Mas Tbk.,"Bandung, Jawa Barat",47,205552.46,9660965.62
+117,2024-10-29,"Toko ""Berkah"" Abadi",Jakarta,16,188951.08,3023217.28
+118,2024-01-29,Bengkel 'Mandiri' Motor,Surabaya,11,221251.08,2433761.88
+119,2024-09-09,PT Maju Jaya,"Bandung, Jawa Barat",7,183398.75,1283791.25
+120,2023-05-12,Ibu Ani (grosir),"Bandung, Jawa Barat",4,60858.62,243434.48
+121,2024-09-25,PT Sinar Mas Tbk.,Makassar,36,244015.81,8784569.16
+122,2023-11-23,"Warung Bu Sri, Pasar Baru",,23,97760.28,2248486.44
+123,2024-01-24,Ibu Ani (grosir),Surabaya,7,167268.99,1170882.93
+124,2024-10-18,Ibu Ani (grosir),"Bandung, Jawa Barat",29,101296.78,2937606.62
+125,2023-12-24,Bengkel 'Mandiri' Motor,"Bandung, Jawa Barat",7,71791.52,502540.64
+126,2024-10-11,"Warung Bu Sri, Pasar Baru",Medan,49,242323.38,11873845.62
+127,2023-07-08,UD Tani Makmur,Jakarta,12,248694.63,2984335.56
+128,2024-08-28,PT Maju Jaya,,30,192197.19,5765915.70
+129,2023-12-19,Ibu Ani (grosir),Surabaya,2,112524.05,225048.10
+130,2024-03-10,Bengkel 'Mandiri' Motor,"Bandung, Jawa Barat",49,35694.68,1749039.32
+131,2023-12-23,Ibu Ani (grosir),Makassar,16,105624.97,1689999.52
+132,2023-10-14,Apotek K-24,Surabaya,44,74526.41,3279162.04
+133,2023-03-11,CV Sumber Rejeki,Makassar,41,24775.03,1015776.23
+134,2023-09-06,"Toko ""Berkah"" Abadi",Makassar,9,217731.52,1959583.68
+135,2024-06-27,Ibu Ani (grosir),Surabaya,4,98817.06,395268.24
+136,2023-11-29,Bengkel 'Mandiri' Motor,"Bandung, Jawa Barat",45,127470.19,5736158.55
+137,2023-07-15,UD Tani Makmur,,31,248159.80,7692953.80
+138,2024-11-07,CV Sumber Rejeki,Medan,42,206157.25,8658604.50
+139,2023-09-29,"Koperasi ""Sejahtera""; Cab. Bogor",Makassar,14,109667.34,1535342.76
+140,2024-08-25,PT Sinar Mas Tbk.,Makassar,25,96886.78,2422169.50
+141,2024-04-12,PT Sinar Mas Tbk.,Surabaya,13,244080.44,3173045.72
+142,2024-08-13,Apotek K-24,Medan,18,120857.71,2175438.78
+143,2023-09-28,Bengkel 'Mandiri' Motor,Jakarta,47,246327.51,11577392.97
+144,2024-12-16,Ibu Ani (grosir),,33,198148.48,6538899.84
+145,2024-10-27,Ibu Ani (grosir),,32,142346.05,4555073.60
+146,2024-10-18,UD Tani Makmur,Jakarta,40,198861.29,7954451.60
+147,2023-01-02,PT Sinar Mas Tbk.,"Bandung, Jawa Barat",39,242309.95,9450088.05
+148,2024-03-02,Ibu Ani (grosir),Jakarta,30,210352.41,6310572.30
+149,2024-03-07,Apotek K-24,Surabaya,43,230429.72,9908477.96
+150,2023-01-02,"Toko ""Berkah"" Abadi",Makassar,14,240537.96,3367531.44
+151,2023-07-02,Bengkel 'Mandiri' Motor,,10,44128.22,441282.20
+152,2024-07-23,"Warung Bu Sri, Pasar Baru",Makassar,15,55364.99,830474.85
+153,2024-05-22,UD Tani Makmur,Medan,8,238461.64,1907693.12
+154,2024-12-29,PT Sinar Mas Tbk.,Jakarta,43,180379.89,7756335.27
+155,2023-11-22,Apotek K-24,Medan,36,163235.10,5876463.60
+156,2023-10-15,PT Maju Jaya,Medan,47,57106.26,2683994.22
+157,2024-07-12,Bengkel 'Mandiri' Motor,,39,103861.89,4050613.71
+158,2024-10-11,PT Sinar Mas Tbk.,"Bandung, Jawa Barat",17,45318.85,770420.45
+159,2023-11-12,"Koperasi ""Sejahtera""; Cab. Bogor",Medan,8,166081.43,1328651.44
+160,2023-08-03,Apotek K-24,Medan,41,145732.35,5975026.35
+161,2023-02-06,"Koperasi ""Sejahtera""; Cab. Bogor","Bandung, Jawa Barat",21,94869.33,1992255.93
+162,2023-07-04,PT Sinar Mas Tbk.,Makassar,25,207492.42,5187310.50
+163,2023-11-13,Apotek K-24,Surabaya,27,162510.12,4387773.24
+164,2024-04-01,Apotek K-24,Makassar,17,246093.88,4183595.96
+165,2023-11-30,"Toko ""Berkah"" Abadi",Jakarta,8,190808.00,1526464.00
+166,2023-07-28,Bengkel 'Mandiri' Motor,"Bandung, Jawa Barat",8,242208.04,1937664.32
+167,2024-04-10,CV Sumber Rejeki,Surabaya,35,246835.37,8639237.95
+168,2024-04-30,Ibu Ani (grosir),Medan,44,11225.08,493903.52
+169,2023-11-23,"Warung Bu Sri, Pasar Baru",,26,2665.99,69315.74
+170,2024-03-25,Bengkel 'Mandiri' Motor,"Bandung, Jawa Barat",50,103130.66,5156533.00
+171,2024-09-04,PT Maju Jaya,Jakarta,46,116802.50,5372915.00
+172,2023-12-28,UD Tani Makmur,,13,156092.24,2029199.12
+173,2023-05-30,PT Sinar Mas Tbk.,"Bandung, Jawa Barat",21,127612.74,2679867.54
+174,2024-08-07,Bengkel 'Mandiri' Motor,"Bandung, Jawa Barat",18,84004.18,1512075.24
+175,2023-11-06,UD Tani Makmur,,37,168406.21,6231029.77
+176,2024-10-01,Apotek K-24,Surabaya,5,36654.17,183270.85
+177,2023-07-26,Ibu Ani (grosir),Makassar,35,180142.60,6304991.00
+178,2023-07-13,PT Maju Jaya,,35,112364.26,3932749.10
+179,2023-03-29,PT Sinar Mas Tbk.,,21,89983.18,1889646.78
+180,2023-07-08,Ibu Ani (grosir),Makassar,20,227314.33,4546286.60
+181,2024-03-01,"Warung Bu Sri, Pasar Baru",Jakarta,37,225710.92,8351304.04
+182,2024-06-10,Ibu Ani (grosir),,31,235673.56,7305880.36
+183,2023-03-04,Bengkel 'Mandiri' Motor,,40,112680.89,4507235.60
+184,2023-05-02,PT Sinar Mas Tbk.,Makassar,16,226933.33,3630933.28
+185,2024-07-08,Ibu Ani (grosir),Medan,13,136965.53,1780551.89
+186,2023-09-16,CV Sumber Rejeki,Surabaya,38,193815.68,7364995.84
+187,2023-02-19,"Warung Bu Sri, Pasar Baru",,45,181644.22,8173989.90
+188,2024-01-29,UD Tani Makmur,Medan,41,34716.22,1423365.02
+189,2023-09-19,PT Sinar Mas Tbk.,,41,151710.83,6220144.03
+190,2024-03-04,Apotek K-24,"Bandung, Jawa Barat",23,43688.63,1004838.49
+191,2024-05-16,PT Sinar Mas Tbk.,Surabaya,2,139287.71,278575.42
+192,2024-11-03,Apotek K-24,,15,212846.68,3192700.20
+193,2024-12-06,PT Sinar Mas Tbk.,Jakarta,44,190472.33,8380782.52
+194,2024-08-31,CV Sumber Rejeki,Surabaya,32,79044.90,2529436.80
+195,2023-11-12,Bengkel 'Mandiri' Motor,"Bandung, Jawa Barat",40,86221.40,3448856.00
+196,2023-07-20,CV Sumber Rejeki,Makassar,50,141505.80,7075290.00
+197,2023-02-24,PT Maju Jaya,Makassar,28,154853.14,4335887.92
+198,2024-11-01,"Warung Bu Sri, Pasar Baru",,20,88142.42,1762848.40
+199,2023-12-19,Ibu Ani (grosir),Makassar,29,235618.83,6832946.07
+200,2023-08-10,CV Sumber Rejeki,Jakarta,2,4074.13,8148.26
+201,2023-12-23,UD Tani Makmur,Makassar,15,205273.98,3079109.70
+202,2024-11-13,UD Tani Makmur,Medan,40,189725.60,7589024.00
+203,2023-03-27,"Koperasi ""Sejahtera""; Cab. Bogor",Makassar,27,35273.46,952383.42
+204,2023-09-29,Ibu Ani (grosir),Jakarta,6,201144.35,1206866.10
+205,2023-01-26,PT Sinar Mas Tbk.,Surabaya,38,123963.03,4710595.14
+206,2023-06-10,"Toko ""Berkah"" Abadi","Bandung, Jawa Barat",30,39199.63,1175988.90
+207,2023-02-13,CV Sumber Rejeki,,37,181061.19,6699264.03
+208,2023-10-12,"Toko ""Berkah"" Abadi",Makassar,11,81744.86,899193.46
+209,2024-01-29,Apotek K-24,"Bandung, Jawa Barat",44,72336.63,3182811.72
+210,2024-09-17,CV Sumber Rejeki,Jakarta,6,160573.42,963440.52
+211,2024-11-19,UD Tani Makmur,Surabaya,32,171974.26,5503176.32
+212,2024-11-06,PT Maju Jaya,Medan,10,59916.08,599160.80
+213,2023-01-24,CV Sumber Rejeki,,18,185395.48,3337118.64
+214,2023-10-06,PT Sinar Mas Tbk.,"Bandung, Jawa Barat",47,193950.89,9115691.83
+215,2023-08-27,"Warung Bu Sri, Pasar Baru",Medan,29,197533.01,5728457.29
+216,2023-06-08,UD Tani Makmur,Medan,40,28807.16,1152286.40
+217,2024-05-17,UD Tani Makmur,Surabaya,45,67309.79,3028940.55
+218,2024-06-06,Ibu Ani (grosir),"Bandung, Jawa Barat",11,69949.49,769444.39
+219,2024-05-06,Bengkel 'Mandiri' Motor,Medan,2,39939.14,79878.28
+220,2023-02-17,"Koperasi ""Sejahtera""; Cab. Bogor",Jakarta,31,32400.15,1004404.65
+221,2024-06-21,PT Sinar Mas Tbk.,Surabaya,44,51525.77,2267133.88
+222,2024-05-02,PT Sinar Mas Tbk.,Surabaya,15,59981.16,899717.40
+223,2023-04-10,Apotek K-24,Makassar,1,178859.26,178859.26
+224,2024-05-25,"Toko ""Berkah"" Abadi","Bandung, Jawa Barat",40,10937.76,437510.40
+225,2023-01-07,PT Sinar Mas Tbk.,,29,22562.27,654305.83
+226,2024-10-19,PT Maju Jaya,Jakarta,38,1789.45,67999.10
+227,2024-01-04,Ibu Ani (grosir),,44,176838.34,7780886.96
+228,2023-08-01,"Toko ""Berkah"" Abadi",Medan,47,57588.31,2706650.57
+229,2023-12-14,"Warung Bu Sri, Pasar Baru",,10,169433.06,1694330.60
+230,2024-12-17,"Koperasi ""Sejahtera""; Cab. Bogor",Jakarta,8,241042.78,1928342.24
+231,2023-03-16,Bengkel 'Mandiri' Motor,"Bandung, Jawa Barat",12,207222.78,2486673.36
+232,2024-02-11,CV Sumber Rejeki,Jakarta,23,110154.95,2533563.85
+233,2023-09-24,"Warung Bu Sri, Pasar Baru","Bandung, Jawa Barat",2,168054.30,336108.60
+234,2023-06-14,Bengkel 'Mandiri' Motor,,39,13532.19,527755.41
+235,2024-11-25,UD Tani Makmur,Medan,49,88849.28,4353614.72
+236,2023-01-23,"Toko ""Berkah"" Abadi","Bandung, Jawa Barat",39,186382.86,7268931.54
+237,2024-12-17,"Toko ""Berkah"" Abadi",,25,42400.94,1060023.50
+238,2023-07-19,"Koperasi ""Sejahtera""; Cab. Bogor",,15,168515.50,2527732.50
+239,2024-04-19,UD Tani Makmur,Jakarta,20,148759.97,2975199.40
+240,2024-12-13,PT Maju Jaya,Surabaya,35,51242.14,1793474.90
+241,2024-03-29,UD Tani Makmur,Surabaya,35,176932.86,6192650.10
+242,2023-10-27,Ibu Ani (grosir),"Bandung, Jawa Barat",36,238481.31,8585327.16
+243,2023-12-10,"Toko ""Berkah"" Abadi",,26,156636.70,4072554.20
+244,2024-05-17,UD Tani Makmur,Jakarta,15,173620.44,2604306.60
+245,2024-11-06,PT Maju Jaya,Makassar,29,122558.08,3554184.32
+246,2024-12-19,"Koperasi ""Sejahtera""; Cab. Bogor",Makassar,16,32259.03,516144.48
+247,2023-05-20,"Warung Bu Sri, Pasar Baru",,50,86056.14,4302807.00
+248,2024-04-26,PT Sinar Mas Tbk.,"Bandung, Jawa Barat",13,37207.62,483699.06
+249,2023-01-03,Ibu Ani (grosir),Medan,11,121695.70,1338652.70
+250,2023-08-17,"Warung Bu Sri, Pasar Baru",Medan,19,49156.00,933964.00
+251,2024-03-14,Bengkel 'Mandiri' Motor,Surabaya,47,244762.94,11503858.18
+252,2024-03-07,PT Maju Jaya,,48,135548.51,6506328.48
+253,2024-12-15,"Toko ""Berkah"" Abadi",Makassar,15,202728.85,3040932.75
+254,2024-07-20,Bengkel 'Mandiri' Motor,Surabaya,18,3437.22,61869.96
+255,2024-01-13,PT Maju Jaya,Jakarta,8,110363.00,882904.00
+256,2024-05-14,"Warung Bu Sri, Pasar Baru",Jakarta,19,123700.75,2350314.25
+257,2024-12-15,UD Tani Makmur,Surabaya,33,148056.06,4885849.98
+258,2024-10-02,Apotek K-24,Surabaya,37,155203.00,5742511.00
+259,2024-03-08,PT Sinar Mas Tbk.,Jakarta,18,212217.52,3819915.36
+260,2024-06-04,"Toko ""Berkah"" Abadi",Surabaya,26,8412.44,218723.44
+261,2024-06-28,Bengkel 'Mandiri' Motor,Medan,43,13288.25,571394.75
+262,2024-10-08,"Warung Bu Sri, Pasar Baru",Medan,2,183427.41,366854.82
+263,2024-02-06,Apotek K-24,"Bandung, Jawa Barat",18,203497.99,3662963.82
+264,2024-04-22,Ibu Ani (grosir),Surabaya,28,244660.60,6850496.80
+265,2023-03-15,"Toko ""Berkah"" Abadi",Makassar,41,232536.85,9534010.85
+266,2024-03-19,CV Sumber Rejeki,,47,30527.92,1434812.24
+267,2024-06-29,Ibu Ani (grosir),,28,112124.12,3139475.36
+268,2024-05-27,PT Sinar Mas Tbk.,,16,185660.68,2970570.88
+269,2024-09-24,Ibu Ani (grosir),Makassar,9,78941.90,710477.10
+270,2024-05-12,Ibu Ani (grosir),Jakarta,45,181134.53,8151053.85
+271,2024-03-20,PT Maju Jaya,,44,87915.80,3868295.20
+272,2023-07-05,CV Sumber Rejeki,"Bandung, Jawa Barat",22,199345.48,4385600.56
+273,2024-04-14,PT Sinar Mas Tbk.,Surabaya,38,53123.23,2018682.74
+274,2024-08-22,UD Tani Makmur,"Bandung, Jawa Barat",39,67223.08,2621700.12
+275,2023-12-20,Bengkel 'Mandiri' Motor,Jakarta,30,168283.44,5048503.20
+276,2024-03-04,Apotek K-24,Jakarta,24,93470.76,2243298.24
+277,2024-11-14,"Warung Bu Sri, Pasar Baru",Jakarta,33,139080.54,4589657.82
+278,2024-08-01,"Warung Bu Sri, Pasar Baru",Medan,42,30671.00,1288182.00
+279,2024-07-18,UD Tani Makmur,Jakarta,8,9106.32,72850.56
+280,2023-09-21,"Toko ""Berkah"" Abadi",,33,163272.17,5387981.61
+281,2023-06-20,"Koperasi ""Sejahtera""; Cab. Bogor",Jakarta,28,166279.44,4655824.32
+282,2024-09-07,UD Tani Makmur,Makassar,28,62745.35,1756869.80
+283,2023-03-03,Bengkel 'Mandiri' Motor,Jakarta,11,20538.08,225918.88
+284,2023-11-09,"Warung Bu Sri, Pasar Baru",Jakarta,50,198908.74,9945437.00
+285,2024-01-25,PT Maju Jaya,Jakarta,49,6919.97,339078.53
+286,2024-12-23,"Koperasi ""Sejahtera""; Cab. Bogor",Jakarta,19,110280.54,2095330.26
+287,2023-02-10,Ibu Ani (grosir),Jakarta,7,109511.02,766577.14
+288,2023-09-09,Bengkel 'Mandiri' Motor,"Bandung, Jawa Barat",9,229655.95,2066903.55
+289,2023-12-09,Apotek K-24,Jakarta,34,171197.92,5820729.28
+290,2023-01-23,Ibu Ani (grosir),Medan,19,227172.58,4316279.02
+291,2024-06-06,Apotek K-24,,14,114470.33,1602584.62
+292,2023-09-15,Ibu Ani (grosir),Makassar,43,128347.13,5518926.59
+293,2024-08-24,UD Tani Makmur,Makassar,33,238585.83,7873332.39
+294,2024-07-15,Apotek K-24,Medan,6,219884.83,1319308.98
+295,2023-04-15,UD Tani Makmur,Medan,23,172257.04,3961911.92
+296,2023-02-25,"Toko ""Berkah"" Abadi",Surabaya,4,169116.15,676464.60
+297,2023-08-05,PT Sinar Mas Tbk.,Makassar,12,206224.53,2474694.36
+298,2024-10-01,PT Sinar Mas Tbk.,Makassar,3,66781.28,200343.84
+299,2024-09-19,UD Tani Makmur,Jakarta,9,43203.32,388829.88
+300,2024-05-31,"Koperasi ""Sejahtera""; Cab. Bogor",Surabaya,25,180321.09,4508027.25

@@ -1,0 +1,12 @@
+kode_produk,nama_produk,id_kategori,harga_katalog
+P001,Produk 01,1,67500
+P002,Produk 02,2,12500
+P003,Produk 03,3,12500
+P004,Produk 04,4,12500
+P005,Produk 05,5,1250000
+P006,Produk 06,6,125000
+P007,Produk 07,1,1250000
+P008,Produk 08,2,12500
+P009,Produk 09,3,125000
+P010,Produk 10,4,480000
+P005,Produk 05 (ganda),5,1250000
