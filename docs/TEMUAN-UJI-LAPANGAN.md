@@ -19,7 +19,7 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T07](#t07) | A | sedang | CSV Windows-1252 tidak dapat diimpor | terbuka |
 | [T08](#t08) | A | sedang | Galat encoding menampilkan pesan mentah DuckDB | terbuka |
 | [T09](#t09) | A | sedang | Tidak ada cara menentukan baris *header* saat impor (judul laporan, sel gabungan, baris total) | terbuka |
-| [T10](#t10) | A | sedang | Waktu dari Excel meleset satu milidetik | terbuka |
+| [T10](#t10) | A | sedang | Waktu dari Excel meleset satu milidetik | diperbaiki (`66a6158`) |
 | [T11](#t11) | A | sedang | Angka berformat lokal di kolom teks tidak dapat dikonversi lewat Ubah tipe | diperbaiki (`2177930`) |
 | [T12](#t12) | A | kecil | Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat dd/mm/yyyy | terbuka |
 | [T13](#t13) | A | kecil | Tanggal berbahasa Indonesia dan serial Excel tidak punya jalur konversi | terbuka |
@@ -35,7 +35,7 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T23](#t23) | C | kecil | Ekspresi kosong tanpa pesan; nilai sangat kecil tampil "0" | terbuka |
 | [T24](#t24) | D | menghalangi | Menggeser visual dengan tombol panah beberapa kali membuat layar putih (Chromium) | diperbaiki (`5511c62`) |
 | [T25](#t25) | E | sedang | Perubahan tipe kolom pada berkas sumber tidak diberitahukan | terbuka |
-| [T26](#t26) | E | sedang | PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari | terbuka |
+| [T26](#t26) | E | sedang | PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari | diperbaiki (`e0a8cb0`) |
 | [T27](#t27) | E | kecil | Angka tabel terpotong elipsis; bingkai pilihan ikut terekspor | terbuka |
 | [T28](#t28) | F | sedang | Grid data tidak dapat digulir melewati baris ke-1.198.394 | terbuka |
 | [T29](#t29) | F | kecil | Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik | terbuka |
@@ -169,6 +169,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** waktu dibulatkan ke milidetik terdekat.
 - **Tingkat:** sedang.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `66a6158`. Akar masalah: `read-excel-file` memakai `Math.floor` saat mengubah serial Excel ke milidetik. Dengan aturan impor 2, waktu berakhiran ,999 dinaikkan ke detik utuh berikutnya (asumsi 147); laporan lama dibaca seperti sebelumnya. Regresi: `bigIds.test.ts` dan `e2e/impor.spec.ts` (kolom waktu Excel 14.30).
 - **Dugaan akar masalah:** pecahan hari Excel bersifat *floating point*; konversi ke milidetik memotong, tidak membulatkan.
 - **Bukti:** ![T10](uji-lapangan/img/T10.jpg)
 
@@ -365,6 +366,7 @@ Test ada di `e2e/uji-lapangan/e-simpan.uji.ts`. Yang lolos: simpan dengan dan ta
 - **Apa yang diharapkan:** ukuran setara PNG, dan idealnya teks yang dapat dipilih.
 - **Tingkat:** sedang (lampiran surel 8,6 MB per halaman).
 - **Jenis:** kinerja.
+- **Status:** diperbaiki di commit `e0a8cb0`. Gambar halaman dikompresi dan teks yang tampil di kanvas ditulis ulang sebagai lapisan teks tak terlihat. Pada uji lapangan PDF berukuran 180 kB (PNG 232 kB, sebelumnya 8,6 MB) dan `extract_text()` mengembalikan judul, kategori, dan angka tabel. Isi grafik yang digambar di kanvas tetap berupa gambar (asumsi 148).
 - **Dugaan akar masalah:** `pdf.addImage(dataUrl, 'PNG', ...)` di `exportPage` menyimpan piksel tanpa kompresi (jsPDF dibuat tanpa `compress: true`).
 
 <a id="t27"></a>
