@@ -30,7 +30,7 @@ import type { TransformStep, TypeChange } from '../engine/transform/types';
 import type { NumberParse } from '../engine/import/numbers';
 import { localeOf, t, useLangStore } from '../i18n';
 import { findAmbiguity } from '../model/graph';
-import { checkRelationship, judgeRelationship, suggestRelationships, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
+import { checkRelationship, judgeRelationship, suggestRelationshipsChecked, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
 import { modelSnapshot, newId, useModelStore } from '../model/store';
 import {
   IMPORT_RULES,
@@ -452,13 +452,27 @@ export async function autoDetectRelationships(): Promise<void> {
   ui.setBusy(t('common.loading'));
   try {
     const { tables, relationships } = modelSnapshot();
-    const suggestions = await suggestRelationships(engine, tables, relationships);
+    const { suggestions, rejected } = await suggestRelationshipsChecked(engine, tables, relationships);
     let created = 0;
+    const orphanNotes: string[] = [];
+    const label = (r: Omit<Relationship, 'id' | 'active'>) => {
+      const name = (id: string) => tables.find((x) => x.id === id)?.name ?? id;
+      return `${name(r.fromTableId)}[${r.fromColumn}] → ${name(r.toTableId)}[${r.toColumn}]`;
+    };
     for (const s of suggestions) {
-      const verdict = await createRelationshipQuiet(s);
-      if (verdict) created++;
+      const result = await createRelationshipQuiet(s);
+      if (!result) continue;
+      created++;
+      // T20: relasi yang dibuat tetapi punya baris tanpa pasangan disebut di ringkasan.
+      if (result.orphanRows > 0) {
+        orphanNotes.push(t('rel.autoOrphans', { rel: label(s), n: result.orphanRows.toLocaleString(localeOf(useLangStore.getState().lang)), sample: result.orphanSample.map(String).join(', ') }));
+      }
     }
-    toast(created ? 'success' : 'info', created ? t('rel.suggestions', { n: created }) : t('rel.noSuggestions'));
+    if (created || !rejected.length) toast(created ? 'success' : 'info', created ? t('rel.suggestions', { n: created }) : t('rel.noSuggestions'));
+    for (const note of orphanNotes) toast('warning', note);
+    for (const r of rejected) {
+      toast('warning', t('rel.autoRejected', { rel: label(r), matched: r.matchedRows.toLocaleString(localeOf(useLangStore.getState().lang)), n: r.manyRows.toLocaleString(localeOf(useLangStore.getState().lang)) }));
+    }
   } catch (e) {
     toast('error', tr(e));
   } finally {
@@ -466,11 +480,11 @@ export async function autoDetectRelationships(): Promise<void> {
   }
 }
 
-async function createRelationshipQuiet(candidate: Omit<Relationship, 'id' | 'active'>): Promise<boolean> {
-  const { verdict } = await evaluateRelationship(candidate);
-  if (!verdict.ok) return false;
+async function createRelationshipQuiet(candidate: Omit<Relationship, 'id' | 'active'>): Promise<RelationshipCheck | null> {
+  const { verdict, check } = await evaluateRelationship(candidate);
+  if (!verdict.ok) return null;
   useModelStore.getState().addRelationship({ ...candidate, id: newId('rel'), active: verdict.active });
-  return true;
+  return check;
 }
 
 export function toggleRelationship(id: string): void {

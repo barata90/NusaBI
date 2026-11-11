@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../test/duckdbNode';
 import { FIXTURE_SQL, RELATIONSHIPS, TABLES } from '../test/fixtures';
 import { findAmbiguity, ModelGraph } from './graph';
-import { checkRelationship, judgeRelationship, suggestRelationships } from './relationships';
+import { checkRelationship, judgeRelationship, suggestRelationships, suggestRelationshipsChecked } from './relationships';
 import type { Relationship, TableMeta } from './types';
 
 let db: TestDb;
@@ -121,4 +121,36 @@ describe('pemeriksaan kualitas relasi', () => {
       ]),
     );
   });
+
+  it('deteksi otomatis menolak kandidat yang nilainya tidak cocok dan mencoba kolom berikutnya (T17)', async () => {
+    db.run(`CREATE TABLE auto_jual (id INTEGER, kode VARCHAR, nama VARCHAR, qty INTEGER)`);
+    db.run(`INSERT INTO auto_jual VALUES (1, 'B1', 'Ani', 2), (2, 'B2', 'Budi', 3), (3, 'B1', 'Ani', 1), (4, 'B9', 'Cici', 5)`);
+    db.run(`CREATE TABLE auto_barang (kode VARCHAR, nama VARCHAR)`);
+    db.run(`INSERT INTO auto_barang VALUES ('B1', 'Barang A'), ('B2', 'Barang B')`);
+    const col = (name: string, dataType: 'integer' | 'text') => ({ name, sqlType: dataType === 'integer' ? 'INTEGER' : 'VARCHAR', dataType });
+    const tables: TableMeta[] = [
+      { id: 'j', name: 'Jual', sqlName: 'auto_jual', rowCount: 4, source: { format: 'csv', fileName: 'j.csv' }, columns: [col('id', 'integer'), col('nama', 'text'), col('kode', 'text'), col('qty', 'integer')] },
+      { id: 'b', name: 'Barang', sqlName: 'auto_barang', rowCount: 2, source: { format: 'csv', fileName: 'b.csv' }, columns: [col('nama', 'text'), col('kode', 'text')] },
+    ];
+    // "nama" (pelanggan vs barang) tidak cocok sama sekali; "kode" cocok 3 dari 4 baris.
+    const { suggestions, rejected } = await suggestRelationshipsChecked(db, tables, []);
+    expect(rejected).toEqual([{ fromTableId: 'j', fromColumn: 'nama', toTableId: 'b', toColumn: 'nama', manyRows: 4, matchedRows: 0 }]);
+    expect(suggestions).toEqual([{ fromTableId: 'j', fromColumn: 'kode', toTableId: 'b', toColumn: 'kode' }]);
+    // Tanpa pemeriksaan (perilaku lama) kandidat pertama yang lolos nama/tipe/keunikan diambil.
+    expect(await suggestRelationships(db, tables, [])).toEqual([{ fromTableId: 'j', fromColumn: 'nama', toTableId: 'b', toColumn: 'nama' }]);
+  });
+
+  it('baris yatim yang hanya berbeda huruf besar/kecil atau spasi di tepi dihitung sebagai petunjuk (T18)', async () => {
+    db.run(`CREATE TABLE kotor_trx (kode VARCHAR, n INTEGER)`);
+    db.run(`INSERT INTO kotor_trx VALUES ('P001', 1), ('p001', 1), (' P002', 1), ('P003 ', 1), ('P999', 1), (NULL, 1)`);
+    db.run(`CREATE TABLE kotor_produk (kode VARCHAR)`);
+    db.run(`INSERT INTO kotor_produk VALUES ('P001'), ('P002'), ('P003')`);
+    const t = (id: string, sqlName: string, columns: TableMeta['columns']): TableMeta => ({ id, name: id, sqlName, rowCount: 0, source: { format: 'csv', fileName: 'x.csv' }, columns });
+    const tables = [t('trx', 'kotor_trx', [{ name: 'kode', sqlType: 'VARCHAR', dataType: 'text' }]), t('prd', 'kotor_produk', [{ name: 'kode', sqlType: 'VARCHAR', dataType: 'text' }])];
+    const check = await checkRelationship(db, tables, { fromTableId: 'trx', fromColumn: 'kode', toTableId: 'prd', toColumn: 'kode' });
+    // Pencocokan tetap persis: 4 baris yatim, 3 di antaranya cocok bila dirapikan.
+    expect(check.orphanRows).toBe(4);
+    expect(check.orphanLooseMatches).toBe(3);
+  });
 });
+
