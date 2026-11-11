@@ -49,6 +49,8 @@ for (const [file, table] of [
     expect(rows.map((r) => r[1])).toEqual(['3', '7', '(kosong)', '12']);
     expect(rows.map((r) => r[2])).toEqual(['12,5', '0,25', '100', '-4,75']);
     expect(rows.map((r) => r[3])).toEqual(['15 Jan 2024', '29 Feb 2024', '31 Des 2024', '(kosong)']);
+    // T10: waktu Excel tidak lagi meleset satu milidetik (14.30, bukan 14.29).
+    expect(rows.map((r) => r[4])).toEqual(['15 Jan 2024, 14.30', '29 Feb 2024, 08.15', '31 Des 2024, 23.45', '(kosong)']);
   });
 }
 

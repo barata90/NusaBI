@@ -153,3 +153,19 @@ describe('JSON dengan bilangan bulat besar (aturan impor 2)', () => {
     expect(parseJsonText(text).columns[0]!.dataType).toBe('decimal');
   });
 });
+
+describe('waktu dari Excel (T10)', () => {
+  it('nilai yang terpotong ke ,999 dipulihkan ke detik utuh; nilai lain tidak berubah', async () => {
+    const { fixExcelTimes } = await import('./sources');
+    const rows: unknown[][] = [
+      [new Date(Date.UTC(2023, 0, 12, 14, 29, 59, 999)), 'x'],
+      [new Date(Date.UTC(2023, 0, 12, 16, 0, 0, 0)), new Date(Date.UTC(1960, 0, 1, 7, 59, 59, 999))],
+      [new Date(Date.UTC(2023, 0, 12, 8, 15, 30, 250)), null],
+    ];
+    expect(fixExcelTimes(rows)).toBe(2);
+    expect((rows[0]![0] as Date).toISOString()).toBe('2023-01-12T14:30:00.000Z');
+    expect((rows[1]![0] as Date).toISOString()).toBe('2023-01-12T16:00:00.000Z');
+    expect((rows[1]![1] as Date).toISOString()).toBe('1960-01-01T08:00:00.000Z');
+    expect((rows[2]![0] as Date).toISOString()).toBe('2023-01-12T08:15:30.250Z');
+  });
+});

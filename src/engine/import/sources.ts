@@ -27,12 +27,34 @@ async function readSheets(file: Blob): Promise<Sheet[]> {
   return cached;
 }
 
+/**
+ * `read-excel-file` mengubah serial tanggal Excel ke milidetik dengan `Math.floor`, sehingga galat
+ * *floating point* sekecil apa pun di bawah nilai sebenarnya memotong satu milidetik (14:30:00 menjadi
+ * 14:29:59,999; T10). Nilai sebenarnya berada dalam 1 ms di atas hasil itu; waktu yang tepat pada detik
+ * utuh dipulihkan dengan menaikkan nilai berakhiran ,999 ke detik berikutnya.
+ */
+export function fixExcelTimes(rows: unknown[][]): number {
+  let fixed = 0;
+  for (const row of rows) {
+    for (let i = 0; i < row.length; i++) {
+      const v = row[i];
+      if (v instanceof Date && ((v.getTime() % 1000) + 1000) % 1000 === 999) {
+        row[i] = new Date(v.getTime() + 1);
+        fixed++;
+      }
+    }
+  }
+  return fixed;
+}
+
 export async function parseExcel(file: Blob, sheet?: string, header = true, rules = 1): Promise<ParsedTable> {
-  void rules;
   const sheets = await readSheets(file);
   if (!sheets.length) throw new ImportError('noSheets');
   const chosen = sheets.find((s) => s.sheet === sheet) ?? sheets[0]!;
-  return { ...rowsToParsed(chosen.data, header), sheets: sheets.map((s) => s.sheet) };
+  // Hasil baca disimpan di cache per berkas; salin baris sebelum dikoreksi agar aturan lama tetap utuh.
+  const data = rules >= 2 ? chosen.data.map((r) => [...r]) : chosen.data;
+  if (rules >= 2) fixExcelTimes(data);
+  return { ...rowsToParsed(data, header), sheets: sheets.map((s) => s.sheet) };
 }
 
 // -----------------------------------------------------------------------------
