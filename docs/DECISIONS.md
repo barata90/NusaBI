@@ -1,6 +1,6 @@
 # Keputusan teknis
 
-Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, Sub-fase 2C-2, Sub-fase 2D-1, dan Sub-fase 2D-2 beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
+Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, Sub-fase 2C-2, Sub-fase 2D-1, Sub-fase 2D-2, dan Sub-fase 2E (perbaikan temuan uji lapangan) beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
 
 ## 1. Versi stack
 
@@ -324,6 +324,27 @@ Satu-satunya hambatan yang menonjol adalah YTD harian: setiap baris fakta di-*jo
 ## 56. Format kondisional grafik memakai mesin format yang sama
 
 Grafik memakai aturan, gradasi, rentang otomatis, dan query dasar `cf:main` yang sama dengan tabel (butir 26–28): `chartCf` mengikat format ke vektor nilai setiap baris hasil query utama, lalu renderer ECharts memberi warna per item data (`itemStyle.color`). Warna aturan memakai varian `scale` palet format kondisional (jenuh, diuji kontrasnya untuk tema terang/gelap), bukan varian `soft` yang dirancang untuk latar sel. Pengenal non-warna: pola `decal` ECharts berbentuk penanda aturan pada batang dan simbol titik berbentuk penanda pada garis/sebar, ditambah keterangan HTML di bawah grafik (dapat dibaca pembaca layar) dan baris tooltip. Pembentukan ini murni dan diuji dengan angka manual (`chartCf.test.ts`); query dasar hanya ditambahkan bila ada format dengan dasar measure lain, sehingga SQL grafik tanpa format tidak berubah. Alternatif `visualMap` ECharts ditolak karena warnanya dihitung ECharts dari nilai seri (tidak dapat memakai measure lain atau aturan berurutan) dan tidak memberi penanda bentuk.
+
+## 57. Impor Excel, JSON, dan Parquet tanpa `eval` di bawah CSP produksi (T01)
+
+**Akar masalah.** Data hasil parse JavaScript (Excel, JSON, Parquet) dimasukkan ke DuckDB sebagai tabel Arrow yang dibangun dengan `vectorFromArray`. Semua *builder* `apache-arrow` membuat fungsi pemeriksa nilai kosong dengan `new Function` (`builder/valid.mjs`), yang ditolak CSP `script-src 'self' 'wasm-unsafe-eval'`. Server pengembangan dan test Node tidak memakai CSP, dan e2e bawaan tidak mengimpor ketiga format itu.
+
+**Opsi yang dipertimbangkan.**
+
+| Opsi | Keputusan | Alasan |
+|---|---|---|
+| Menambah `'unsafe-eval'` ke CSP | ditolak | Melemahkan perlindungan XSS untuk seluruh aplikasi; dilarang aturan proyek. |
+| Naik versi `apache-arrow` | ditolak | Versi terbaru (21.2.0, diperiksa dari *tarball* npm) masih memakai `new Function` di berkas yang sama. |
+| Membangun vektor Arrow sendiri dengan `makeData` (tanpa *builder*) | tidak dipilih | Memperbaiki jalur impor, tetapi `Table` sendiri mengimpor `vectorFromArray`, sehingga kode `new Function` tetap ada di bundel dan jalur lain yang memakai *builder* tetap rapuh; pemeriksaan statis juga tidak dapat membedakannya. |
+| Memasukkan data lewat teks CSV ke `read_csv` | ditolak | Tipe (tanggal, boolean, bilangan bulat besar) harus ditebak ulang dan membuka lagi masalah tafsir angka. |
+| Penambalan build: modul `builder/valid.mjs` diganti versi tanpa `eval` | **dipilih** | Satu modul kecil (`src/engine/import/arrowValid.ts`) dengan semantik sama (kesamaan `===` seperti `case` pada `switch`, termasuk NaN dan *bigint*; diuji di `src/test/cspTanpaEval.test.ts`). Semua jalur *builder* Arrow menjadi aman, kode impor tidak berubah, dan ukuran bundel tidak bertambah (bundel utama 1.047,05 kB sebelum dan 1.046,95 kB sesudah). |
+
+Plugin `nusabi:arrow-tanpa-eval` (`scripts/cspTanpaEval.ts`) mengganti modul itu saat build dan pada pra-bundel server pengembangan. Test Node tetap memakai modul asli karena dependensi tidak ditransformasi Vitest dan Node tidak menerapkan CSP.
+
+**Pemeriksaan otomatis.** Dua lapis agar kebutuhan `eval` tidak masuk lagi diam-diam:
+
+1. Plugin `nusabi:pemeriksa-eval` memindai setiap berkas JavaScript hasil build (termasuk worker DuckDB) untuk `eval(…)`, `(0, eval)`, `Function(…)`/`new Function(…)`, dan `setTimeout`/`setInterval` bertipe teks. Setiap kemunculan harus cocok dengan entri `IZIN` yang terikat pada nama berkas dan potongan kode di sekitarnya; selain itu build gagal dengan lokasi dan potongan kodenya. Izin saat ini hanya untuk kode pihak ketiga yang tidak berjalan di browser modern: cadangan `JSON.parse` di ECharts (peta), cadangan objek global core-js (dibawa canvg milik jsPDF), glue emscripten DuckDB (EM_ASM, `emscripten_run_script`, cabang Node.js), dan salinan *builder* Arrow di dalam worker DuckDB (berkas pihak ketiga yang disalin apa adanya; NusaBI tidak memakai jalur *builder* di worker).
+2. Semua spec e2e memakai `test` dari `e2e/csp.ts`, yang menggagalkan test bila terjadi pelanggaran CSP (event `securitypolicyviolation` atau pesan konsol "Refused to …" dari halaman maupun worker). Spec `e2e/impor.spec.ts` mengimpor berkas Excel, JSON, dan Parquet kecil (`e2e/data/`, dibangkitkan `e2e/data/bangkit.py`) pada build produksi dengan CSP asli dan memeriksa nilainya di grid.
 
 ## Penyimpangan dan tambahan
 

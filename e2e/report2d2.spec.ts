@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './csp';
 
 /** Sub-fase 2D-2: halaman Fungsi Lanjutan, sort by column (dialog, undo), dan editor measure dengan fungsi baru. */
 

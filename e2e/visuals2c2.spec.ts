@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './csp';
 
 /** Sub-fase 2C-2: peta choropleth dari GeoJSON contoh dan visual baru lain, termasuk ekspor. */
 

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './csp';
 
 /** Sub-fase 2C-1: format kondisional, bookmark, dan tombol navigasi. */
 

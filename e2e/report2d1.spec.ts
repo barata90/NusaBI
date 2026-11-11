@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './csp';
 
 /** Sub-fase 2D-1: undo/redo, panel Filter, slicer yang disinkronkan, mode edit/baca, dan "Lainnya". */
 
