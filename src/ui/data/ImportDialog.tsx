@@ -9,7 +9,7 @@ import type { CsvOptions, SourceFormat } from '../../model/types';
 import { formatValue } from '../../visuals/format';
 import { Dialog } from '../common/Dialog';
 import { Icon } from '../common/Icon';
-import { describeError } from '../errors';
+import { describeError, ENCODING_LABEL } from '../errors';
 import { TYPE_ICON } from './DataGrid';
 
 /** Dialog impor untuk file terdepan di antrean: opsi format, pratinjau, dan nama tabel. */
@@ -179,10 +179,18 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
                 <label className="label" htmlFor="imp-enc">
                   {t('import.encoding')}
                 </label>
-                <select id="imp-enc" className="input h-9" value={settings.csv?.encoding ?? 'utf-8'} onChange={(e) => setCsv({ encoding: e.target.value as CsvOptions['encoding'] })}>
-                  <option value="utf-8">UTF-8</option>
-                  <option value="latin-1">Latin-1 (ISO-8859-1)</option>
-                  <option value="utf-16">UTF-16</option>
+                <select
+                  id="imp-enc"
+                  className="input h-9"
+                  value={settings.csv?.encoding ?? ''}
+                  onChange={(e) => setCsv({ encoding: (e.target.value || undefined) as CsvOptions['encoding'] })}
+                >
+                  <option value="">{t('import.encodingAuto')}</option>
+                  {(['utf-8', 'windows-1252', 'latin-1', 'utf-16'] as const).map((enc) => (
+                    <option key={enc} value={enc}>
+                      {ENCODING_LABEL[enc]}
+                    </option>
+                  ))}
                 </select>
               </div>
               <label className="flex items-center gap-2 text-sm">
@@ -260,6 +268,7 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
                 decimal: detected.decimalSeparator,
                 date: detected.dateFormat ? t('import.detectedDate', { format: detected.dateFormat }) : '',
               })}
+              {detected.encoding && t('import.detectedEncoding', { encoding: ENCODING_LABEL[detected.encoding] ?? detected.encoding })}
             </p>
           )}
         </div>

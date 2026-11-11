@@ -31,7 +31,8 @@ export interface CsvOptions {
   header?: boolean;
   decimalSeparator?: '.' | ',';
   dateFormat?: string; // format strptime DuckDB, mis. %d/%m/%Y
-  encoding?: 'utf-8' | 'utf-16' | 'latin-1';
+  /** `windows-1252` didekode di JavaScript (DuckDB hanya mengenal UTF-8, UTF-16, dan Latin-1). */
+  encoding?: 'utf-8' | 'utf-16' | 'latin-1' | 'windows-1252';
   skipRows?: number;
 }
 

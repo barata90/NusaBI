@@ -25,7 +25,7 @@ export interface ImportEngine extends QueryEngine {
 
 export class ImportError extends Error {
   constructor(
-    readonly code: 'unsupportedFormat' | 'legacyExcel' | 'emptyFile' | 'parseFailed' | 'noSheets',
+    readonly code: 'unsupportedFormat' | 'legacyExcel' | 'emptyFile' | 'parseFailed' | 'noSheets' | 'encoding',
     readonly detail = '',
   ) {
     super(`${code}${detail ? `: ${detail}` : ''}`);
@@ -66,7 +66,7 @@ export interface ImportPreview {
   rows: Scalar[][];
   numberAmbiguity?: NumberAmbiguity;
   /** Opsi CSV hasil deteksi (untuk ditampilkan dan dapat diubah pengguna). */
-  csvDetected?: Required<Pick<CsvOptions, 'delimiter' | 'header' | 'decimalSeparator'>> & { dateFormat?: string };
+  csvDetected?: Required<Pick<CsvOptions, 'delimiter' | 'header' | 'decimalSeparator'>> & { dateFormat?: string; encoding?: CsvOptions['encoding'] };
   sheets?: string[];
   warnings: string[];
 }
@@ -88,8 +88,45 @@ function virtualName(fileName: string): string {
   return `nusabi_${Date.now().toString(36)}_${fileCounter}_${fileName.replace(/[^\w.]+/g, '_')}`;
 }
 
-async function readTextSample(file: Blob, bytes = 64 * 1024): Promise<string> {
-  return file.slice(0, bytes).text();
+async function readTextSample(file: Blob, bytes = 64 * 1024, encoding?: CsvOptions['encoding']): Promise<string> {
+  const buf = new Uint8Array(await file.slice(0, bytes).arrayBuffer());
+  return new TextDecoder(encoding === 'windows-1252' || encoding === 'latin-1' ? 'windows-1252' : encoding === 'utf-16' ? 'utf-16le' : 'utf-8').decode(buf, { stream: true });
+}
+
+/**
+ * Menebak encoding berkas teks dari awal berkas (T07): BOM UTF-16, lalu UTF-8 yang sah, selain itu
+ * Windows-1252 (ekspor CSV khas Excel Windows; himpunan bagian Latin-1 untuk huruf beraksen).
+ */
+export async function detectEncoding(file: Blob): Promise<'utf-8' | 'utf-16' | 'windows-1252'> {
+  const bytes = new Uint8Array(await file.slice(0, 256 * 1024).arrayBuffer());
+  if ((bytes[0] === 0xff && bytes[1] === 0xfe) || (bytes[0] === 0xfe && bytes[1] === 0xff)) return 'utf-16';
+  try {
+    // `stream: true` agar karakter multibita yang terpotong di akhir potongan tidak dianggap rusak.
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: true });
+    return 'utf-8';
+  } catch {
+    return 'windows-1252';
+  }
+}
+
+/**
+ * Mendaftarkan berkas CSV ke engine. Windows-1252 didekode di JavaScript lalu didaftarkan sebagai
+ * teks UTF-8; opsi yang dikembalikan dipakai untuk `read_csv`.
+ */
+async function registerCsv(engine: ImportEngine, name: string, file: File, opts: CsvOptions): Promise<CsvOptions> {
+  if (opts.encoding !== 'windows-1252') {
+    await engine.registerFile(name, file);
+    return opts;
+  }
+  await engine.registerText(name, new TextDecoder('windows-1252').decode(await file.arrayBuffer()));
+  return { ...opts, encoding: undefined };
+}
+
+/** Galat DuckDB karena byte yang tidak sesuai encoding menjadi pesan yang menuntun ke opsi Encoding (T08). */
+export function encodingError(e: unknown, encoding: string): ImportError | null {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/not (utf-8|utf-16|latin-1) encoded|invalid unicode|byte sequence mismatch|unicode \(byte sequence/i.test(msg)) return new ImportError('encoding', encoding);
+  return null;
 }
 
 export async function describeRelation(engine: QueryEngine, relationSql: string): Promise<ColumnMeta[]> {
@@ -137,11 +174,14 @@ async function hugeIntegerColumns(engine: QueryEngine, relationSql: string, colu
   return candidates.filter((_, i) => Number(row[i * 2] ?? 1) === 0 && Number(row[i * 2 + 1] ?? 0) >= BIGINT_LIMIT).map((c) => c.name);
 }
 
-export async function previewCsv(engine: ImportEngine, file: File, opts: CsvOptions, rules = 1): Promise<ImportPreview> {
+export async function previewCsv(engine: ImportEngine, file: File, requested: CsvOptions, rules = 1): Promise<ImportPreview> {
   const name = virtualName(file.name);
-  await engine.registerFile(name, file);
+  // Aturan impor 2: encoding ditebak bila pengguna belum memilih, lalu dibekukan di opsi impor.
+  const detectedEncoding = rules >= 2 && requested.encoding === undefined ? await detectEncoding(file) : undefined;
+  const chosenEncoding = requested.encoding ?? detectedEncoding;
+  const opts = await registerCsv(engine, name, file, { ...requested, encoding: chosenEncoding === 'utf-8' ? undefined : chosenEncoding });
   try {
-    const sample = await readTextSample(file);
+    const sample = await readTextSample(file, undefined, chosenEncoding);
     if (!sample.trim()) throw new ImportError('emptyFile');
     const warnings: string[] = [];
     let delimiter = opts.delimiter;
@@ -189,13 +229,18 @@ export async function previewCsv(engine: ImportEngine, file: File, opts: CsvOpti
         }
       }
     } catch (e) {
-      throw new ImportError('parseFailed', e instanceof Error ? e.message : String(e));
+      throw encodingError(e, chosenEncoding ?? 'utf-8') ?? new ImportError('parseFailed', e instanceof Error ? e.message : String(e));
     }
-    const res = await engine.query(`SELECT ${selectListForPreview(columns)} FROM ${rel} LIMIT ${PREVIEW_ROWS}`);
+    let res;
+    try {
+      res = await engine.query(`SELECT ${selectListForPreview(columns)} FROM ${rel} LIMIT ${PREVIEW_ROWS}`);
+    } catch (e) {
+      throw encodingError(e, chosenEncoding ?? 'utf-8') ?? e;
+    }
     return {
       columns,
       rows: res.rows,
-      csvDetected: { delimiter: delimiter!, header: header!, decimalSeparator, dateFormat },
+      csvDetected: { delimiter: delimiter!, header: header!, decimalSeparator, dateFormat, ...(detectedEncoding && detectedEncoding !== 'utf-8' ? { encoding: detectedEncoding } : {}) },
       numberAmbiguity,
       warnings,
     };
@@ -270,7 +315,8 @@ export async function importCsv(
   rules = 1,
 ): Promise<{ warnings: string[] }> {
   const name = virtualName(file.name);
-  await engine.registerFile(name, file);
+  const requested = opts;
+  opts = await registerCsv(engine, name, file, opts);
   const warnings: string[] = [];
   try {
     const target = quoteIdent(sqlName);
@@ -302,7 +348,7 @@ export async function importCsv(
         lastError = e;
       }
     }
-    throw new ImportError('parseFailed', lastError instanceof Error ? lastError.message : String(lastError));
+    throw encodingError(lastError, requested.encoding ?? 'utf-8') ?? new ImportError('parseFailed', lastError instanceof Error ? lastError.message : String(lastError));
   } finally {
     await engine.dropFile(name).catch(() => undefined);
   }

@@ -29,6 +29,13 @@ export function describeTransformIssue(issue: { code: string; params: Record<str
   return isMessageKey(key) ? t(key, issue.params) : t('transformError.sqlError', { message: issue.code });
 }
 
+export const ENCODING_LABEL: Record<string, string> = {
+  'utf-8': 'UTF-8',
+  'utf-16': 'UTF-16',
+  'latin-1': 'Latin-1 (ISO-8859-1)',
+  'windows-1252': 'Windows-1252',
+};
+
 /** Pesan galat yang dapat dibaca pengguna untuk semua jenis galat aplikasi. */
 export function describeError(e: unknown, t: TFunction): string {
   if (e instanceof MeasureError) return describeMeasureError(e, t);
@@ -55,6 +62,8 @@ export function describeError(e: unknown, t: TFunction): string {
         return t('import.noSheets');
       case 'parseFailed':
         return t('import.parseFailed', { detail: e.detail });
+      case 'encoding':
+        return t('import.encodingFailed', { encoding: ENCODING_LABEL[e.detail] ?? e.detail });
       default:
         return t('import.unsupported', { file: e.detail });
     }

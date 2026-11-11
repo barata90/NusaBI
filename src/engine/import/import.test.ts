@@ -206,3 +206,36 @@ describe('tafsir titik ribuan saat impor CSV (T02)', () => {
     expect((await previewCsv(engine, csvFile('f.csv', 'id;kode\n1;0.125\n2;0.500\n'), {})).numberAmbiguity).toBeUndefined();
   });
 });
+
+describe('encoding CSV (T07, T08)', () => {
+  // "Café “kutip” – 5€" dalam Windows-1252: “ = 0x93, ” = 0x94, – = 0x96, € = 0x80, é = 0xE9.
+  const win1252 = new Uint8Array([
+    ...new TextEncoder().encode('nama;nilai\n'),
+    0x43, 0x61, 0x66, 0xe9, 0x20, 0x93, 0x6b, 0x75, 0x74, 0x69, 0x70, 0x94, 0x20, 0x96, 0x20, 0x35, 0x80,
+    ...new TextEncoder().encode(';10\n'),
+  ]);
+  const file = () => new File([win1252], 'win.csv', { type: 'text/csv' });
+
+  it('menebak encoding: UTF-8 sah, BOM UTF-16, selain itu Windows-1252', async () => {
+    const { detectEncoding } = await import('./importer');
+    expect(await detectEncoding(new File(['a;b\n1;Café\n'], 'u.csv'))).toBe('utf-8');
+    expect(await detectEncoding(new File([new Uint8Array([0xff, 0xfe, 0x61, 0x00])], 'w.csv'))).toBe('utf-16');
+    expect(await detectEncoding(file())).toBe('windows-1252');
+  });
+
+  it('berkas Windows-1252 terbaca otomatis (aturan impor 2) dan encoding dibekukan di opsi', async () => {
+    const p = await previewCsv(engine, file(), {}, 2);
+    expect(p.csvDetected?.encoding).toBe('windows-1252');
+    expect(p.rows).toEqual([['Café “kutip” – 5€', 10]]);
+    await importCsv(engine, file(), 't_win', { ...p.csvDetected });
+    expect(db.run('SELECT nama FROM t_win').rows[0]![0]).toBe('Café “kutip” – 5€');
+  });
+
+  it('galat encoding DuckDB menjadi pesan yang menuntun ke opsi Encoding, galat lain tidak', async () => {
+    const { encodingError } = await import('./importer');
+    expect(encodingError(new Error('Invalid Input Error: CSV Error on Line: 2 ... File is not utf-8 encoded'), 'utf-8')).toMatchObject({ code: 'encoding', detail: 'utf-8' });
+    expect(encodingError(new Error('Invalid Input Error: File is not latin-1 encoded'), 'latin-1')).toMatchObject({ code: 'encoding' });
+    expect(encodingError(new Error('Invalid unicode (byte sequence mismatch) detected'), 'utf-8')).toMatchObject({ code: 'encoding' });
+    expect(encodingError(new Error('Could not convert string "x" to INT64'), 'utf-8')).toBeNull();
+  });
+});
