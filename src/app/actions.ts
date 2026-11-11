@@ -30,6 +30,7 @@ import type { TransformStep, TypeChange } from '../engine/transform/types';
 import type { NumberParse } from '../engine/import/numbers';
 import { localeOf, t, useLangStore } from '../i18n';
 import { findAmbiguity } from '../model/graph';
+import { renamedColumns } from '../model/columnRename';
 import { checkRelationship, judgeRelationship, suggestRelationshipsChecked, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
 import { modelSnapshot, newId, useModelStore } from '../model/store';
 import {
@@ -243,18 +244,47 @@ export async function applySteps(tableId: string, steps: TransformStep[]): Promi
   const ui = useUiStore.getState();
   ui.setBusy(t('transform.applying'));
   try {
+    const before = meta.columns.map((c) => c.name);
     const patch = steps.length ? await separateRaw(engine, meta, getTables()) : {};
     updateTable(tableId, { ...patch, steps });
     const outcomes = await materializeWithDependents(engine, tableId, getTables, updateTable);
     const own = outcomes[0] ?? null;
     if (own?.patch.stepIssues?.length) reportIssues(tableId, own.patch.stepIssues);
     else toast('success', t('transform.applied', { name: meta.name }));
+    followColumnRenames(tableId, before, steps);
     return own;
   } catch (e) {
     toast('error', tr(e));
     return null;
   } finally {
     ui.setBusy(null);
+  }
+}
+
+/**
+ * T19: kolom yang diganti nama lewat langkah transformasi diikuti oleh relasi, measure, visual, dan
+ * kartu filter. Relasi yang kolom kuncinya hilang tanpa jejak ganti nama dilaporkan.
+ */
+function followColumnRenames(tableId: string, before: string[], steps: TransformStep[]): void {
+  const table = getTables().find((x) => x.id === tableId);
+  if (!table) return;
+  const after = table.columns.map((c) => c.name);
+  const map = renamedColumns(before, after, steps);
+  if (map.size) {
+    useModelStore.getState().renameColumnRefs(tableId, map);
+    useReportStore.getState().renameColumnRefs(tableId, map);
+    const list = [...map].map(([a, b]) => `${a} → ${b}`).join(', ');
+    toast('info', t('transform.renameFollowed', { table: table.name, columns: list }));
+  }
+  const { tables, relationships } = modelSnapshot();
+  const name = (id: string) => tables.find((x) => x.id === id)?.name ?? id;
+  const has = (id: string, col: string) => tables.find((x) => x.id === id)?.columns.some((c) => c.name === col) ?? false;
+  for (const r of relationships) {
+    if (r.fromTableId !== tableId && r.toTableId !== tableId) continue;
+    const missing = !has(r.fromTableId, r.fromColumn) ? [name(r.fromTableId), r.fromColumn] : !has(r.toTableId, r.toColumn) ? [name(r.toTableId), r.toColumn] : null;
+    if (missing) {
+      toast('warning', t('rel.broken', { rel: `${name(r.fromTableId)}[${r.fromColumn}] → ${name(r.toTableId)}[${r.toColumn}]`, table: missing[0]!, column: missing[1]! }));
+    }
   }
 }
 

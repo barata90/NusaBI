@@ -217,6 +217,8 @@ export const id = {
   'rel.autoOrphans': '{rel}: {n} baris tanpa pasangan di sisi satu (contoh: {sample}); baris itu tampil sebagai (kosong) pada kolom dimensi.',
   'rel.autoRejected': 'Tidak dibuat: {rel}. Hanya {matched} dari {n} baris yang nilainya cocok, sehingga nama kolom yang sama kemungkinan berarti hal berbeda. Buat relasinya lewat formulir bila memang benar.',
   'rel.orphansLoose': '{n} di antaranya akan cocok bila huruf besar/kecil dan spasi di tepi diabaikan: rapikan kolom kunci dengan langkah Format teks (trim dan huruf besar) di editor transformasi.',
+  'rel.broken': 'Relasi {rel} rusak: kolom {column} tidak ada lagi di tabel {table}. Visual yang memakai relasi ini menampilkan pesan galat sampai relasinya diperbaiki atau dihapus di tampilan Model.',
+  'transform.renameFollowed': 'Kolom tabel {table} diganti nama ({columns}); relasi, measure, visual, dan filter yang memakainya ikut diperbarui.',
   'rel.cannotActivate': 'Relasi tidak dapat diaktifkan karena menimbulkan jalur filter ganda.',
   'rel.ok': 'Relasi valid, tanpa peringatan kualitas data.',
   'rel.stats': 'Sisi satu: {distinct} kunci unik dari {rows} baris. Sisi banyak: {manyRows} baris.',
@@ -387,6 +389,7 @@ export const id = {
 
   'plan.noCommonTable': 'Tidak ada tabel yang menghubungkan {tables}. Tambahkan measure atau relasi.',
   'plan.unknownTable': 'Tabel yang dipakai visual ini tidak ditemukan.',
+  'plan.brokenRelationship': 'Relasi {from} → {to} tidak dapat dipakai karena kolom {column} tidak ada lagi di tabel {table}. Perbaiki atau hapus relasinya di tampilan Model.',
   'plan.unknownColumn': 'Kolom {column} tidak ada di tabel {table}.',
 
   'report.page': 'Halaman {n}',

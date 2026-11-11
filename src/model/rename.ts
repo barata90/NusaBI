@@ -42,3 +42,29 @@ export function renameInExpression(
   }
   return out + expression.slice(cursor);
 }
+
+/**
+ * Mengganti `Tabel[kolom lama]` menjadi `Tabel[kolom baru]` di teks ekspresi (berbasis token; nama tabel
+ * dan kolom tidak peka huruf besar/kecil). Kolom tanpa tabel di depannya tidak diubah.
+ */
+export function renameColumnInExpression(expression: string, tableName: string, oldColumn: string, newColumn: string): string {
+  let tokens;
+  try {
+    tokens = tokenize(expression);
+  } catch {
+    return expression;
+  }
+  const table = tableName.toLowerCase();
+  const column = oldColumn.toLowerCase();
+  let out = '';
+  let cursor = 0;
+  for (let i = 1; i < tokens.length; i++) {
+    const tok = tokens[i]!;
+    const prev = tokens[i - 1]!;
+    if (tok.type !== 'bracket' || tok.value.toLowerCase() !== column) continue;
+    if (!((prev.type === 'ident' || prev.type === 'quoted') && prev.value.toLowerCase() === table && prev.span.end === tok.span.start)) continue;
+    out += expression.slice(cursor, tok.span.start) + `[${newColumn.replace(/]/g, ']]')}]`;
+    cursor = tok.span.end;
+  }
+  return out + expression.slice(cursor);
+}

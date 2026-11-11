@@ -218,6 +218,8 @@ export const en: Dictionary = {
   'rel.autoOrphans': '{rel}: {n} rows without a match on the one side (e.g. {sample}); those rows show as (blank) in dimension columns.',
   'rel.autoRejected': 'Not created: {rel}. Only {matched} of {n} rows have a matching value, so the shared column name probably means different things. Create it with the form if it is correct.',
   'rel.orphansLoose': '{n} of them would match if letter case and leading/trailing spaces were ignored: clean the key column with the Format text step (trim and upper case) in the transform editor.',
+  'rel.broken': 'Relationship {rel} is broken: column {column} no longer exists in table {table}. Visuals that use it show an error until the relationship is fixed or deleted in the Model view.',
+  'transform.renameFollowed': 'Columns of table {table} were renamed ({columns}); relationships, measures, visuals, and filters that use them were updated.',
   'rel.cannotActivate': 'The relationship cannot be activated because it creates ambiguous filter paths.',
   'rel.ok': 'Relationship is valid with no data quality warnings.',
   'rel.stats': 'One side: {distinct} distinct keys in {rows} rows. Many side: {manyRows} rows.',
@@ -388,6 +390,7 @@ export const en: Dictionary = {
 
   'plan.noCommonTable': 'No table connects {tables}. Add a measure or a relationship.',
   'plan.unknownTable': 'A table used by this visual was not found.',
+  'plan.brokenRelationship': 'Relationship {from} → {to} cannot be used because column {column} no longer exists in table {table}. Fix or delete it in the Model view.',
   'plan.unknownColumn': 'Column {column} does not exist in table {table}.',
 
   'report.page': 'Page {n}',
