@@ -102,6 +102,7 @@ export const id = {
   'import.ambiguous.defaultDot': 'Pilihan bawaan: titik desimal, karena berkas tidak memakai pemisah titik koma atau ada angka lain yang memakai titik desimal.',
   'import.ambiguous.doneThousands': 'Kolom {columns}: titik dibaca sebagai pemisah ribuan ("12.500" = 12.500).',
   'import.ambiguous.doneDecimal': 'Kolom {columns}: titik dibaca sebagai desimal ("12.500" = 12,5).',
+  'import.bigIntText': 'Kolom {columns} berisi bilangan bulat yang terlalu panjang untuk disimpan persis sebagai angka (di atas 19 digit untuk CSV, di atas 2^53 untuk JSON), sehingga diimpor sebagai teks agar semua digitnya tetap.',
   'import.unsupported': 'Format file tidak didukung: {file}',
   'import.legacyExcel': 'Format .xls lama tidak didukung. Simpan ulang file sebagai .xlsx.',
   'import.emptyFile': 'File kosong.',

@@ -246,6 +246,13 @@ function ImportDialogInner({ file, format: initialFormat, remaining }: { file: F
               {ambiguity.auto && <p>{t(ambiguity.decimalSeparator === ',' ? 'import.ambiguous.defaultSemicolon' : 'import.ambiguous.defaultDot')}</p>}
             </fieldset>
           )}
+          {preview?.warnings
+            .filter((w) => w.startsWith('bigIntText:'))
+            .map((w) => (
+              <p key={w} className="rounded-md bg-[var(--warning-soft)] p-2 text-xs text-[var(--warning-text)]" data-testid="import-bigint">
+                {t('import.bigIntText', { columns: w.slice('bigIntText:'.length) })}
+              </p>
+            ))}
           {detected && (
             <p className="text-xs text-[var(--text-muted)]">
               {t('import.detected', {

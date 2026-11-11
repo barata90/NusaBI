@@ -8,7 +8,7 @@ import {
   type DataType,
   type SourceFormat,
 } from '../../model/types';
-import type { QueryEngine } from '../result';
+import { exactInteger, type QueryEngine } from '../result';
 import { quoteIdent, quoteString } from '../sql';
 import { csvReadSql, guessDecimalSeparator, guessDelimiter } from './csv';
 import { buildArrowTable, cleanColumnNames, inferColumns, type InferredColumn } from './infer';
@@ -76,6 +76,8 @@ export interface ParsedTable {
   columns: InferredColumn[];
   rows: unknown[][];
   sheets?: string[];
+  /** Kode peringatan untuk pengguna (mis. `bigIntText:kolom`). */
+  warnings?: string[];
 }
 
 const PREVIEW_ROWS = 50;
@@ -117,7 +119,25 @@ export function selectListForPreview(columns: ColumnMeta[], alias = ''): string 
 // -----------------------------------------------------------------------------
 // CSV
 
-export async function previewCsv(engine: ImportEngine, file: File, opts: CsvOptions): Promise<ImportPreview> {
+/** Batas atas BIGINT (2^63, sebagai DOUBLE); kolom DOUBLE yang seluruh nilainya bulat dan melampaui ini berasal dari ID panjang. */
+const BIGINT_LIMIT = 2 ** 63;
+
+/**
+ * Kolom DOUBLE yang semua nilainya bilangan bulat dan ada yang di luar rentang BIGINT: DuckDB memilih
+ * DOUBLE untuk bilangan bulat yang terlalu besar, sehingga digit di luar 15–17 angka penting hilang (T05).
+ */
+async function hugeIntegerColumns(engine: QueryEngine, relationSql: string, columns: ColumnMeta[]): Promise<string[]> {
+  const candidates = columns.filter((c) => /^(DOUBLE|FLOAT|REAL)$/i.test(c.sqlType));
+  if (!candidates.length) return [];
+  const exprs = candidates.flatMap((c) => {
+    const q = quoteIdent(c.name);
+    return [`count(*) FILTER (WHERE ${q} IS NOT NULL AND ${q} <> trunc(${q}))`, `max(abs(${q}))`];
+  });
+  const row = (await engine.query(`SELECT ${exprs.join(', ')} FROM ${relationSql}`)).rows[0] ?? [];
+  return candidates.filter((_, i) => Number(row[i * 2] ?? 1) === 0 && Number(row[i * 2 + 1] ?? 0) >= BIGINT_LIMIT).map((c) => c.name);
+}
+
+export async function previewCsv(engine: ImportEngine, file: File, opts: CsvOptions, rules = 1): Promise<ImportPreview> {
   const name = virtualName(file.name);
   await engine.registerFile(name, file);
   try {
@@ -155,10 +175,19 @@ export async function previewCsv(engine: ImportEngine, file: File, opts: CsvOpti
       numberAmbiguity = { columns: amb.columns, examples: amb.examples, decimalSeparator, auto };
     }
     const effective: CsvOptions = { ...opts, delimiter, header, decimalSeparator };
-    const rel = csvReadSql(name, effective);
+    let rel = csvReadSql(name, effective);
     let columns: ColumnMeta[];
     try {
       columns = await describeRelation(engine, `SELECT * FROM ${rel}`);
+      if (rules >= 2) {
+        // Pratinjau memeriksa 100 ribu baris pertama; impor memeriksa seluruh berkas.
+        const huge = await hugeIntegerColumns(engine, `(SELECT * FROM ${rel} LIMIT 100000)`, columns);
+        if (huge.length) {
+          rel = csvReadSql(name, effective, { types: Object.fromEntries(huge.map((c) => [c, 'VARCHAR'])) });
+          columns = await describeRelation(engine, `SELECT * FROM ${rel}`);
+          warnings.push(`bigIntText:${huge.join(', ')}`);
+        }
+      }
     } catch (e) {
       throw new ImportError('parseFailed', e instanceof Error ? e.message : String(e));
     }
@@ -238,6 +267,7 @@ export async function importCsv(
   file: File,
   sqlName: string,
   opts: CsvOptions,
+  rules = 1,
 ): Promise<{ warnings: string[] }> {
   const name = virtualName(file.name);
   await engine.registerFile(name, file);
@@ -250,6 +280,23 @@ export async function importCsv(
       try {
         await engine.exec(`CREATE OR REPLACE TABLE ${target} AS SELECT * FROM ${csvReadSql(name, opts, extra)}`);
         if (extra.allVarchar) warnings.push('csvAllVarchar');
+        else if (rules >= 2) {
+          // Aturan impor 2 (T05): bilangan bulat di luar BIGINT dibaca ulang sebagai teks agar digitnya tetap.
+          const huge = await hugeIntegerColumns(engine, target, await tableColumns(engine, sqlName));
+          if (huge.length) {
+            const types = Object.fromEntries(huge.map((c) => [c, 'VARCHAR']));
+            await engine.exec(`CREATE OR REPLACE TABLE ${target} AS SELECT * FROM ${csvReadSql(name, opts, { ...extra, types })}`);
+            // Hanya kolom yang teksnya memang digit bilangan bulat (bukan mis. notasi ilmiah "1e20") tetap teks.
+            const kept: string[] = [];
+            for (const c of huge) {
+              const q = quoteIdent(c);
+              const bad = await engine.query(`SELECT count(*) FROM ${target} WHERE trim(${q}) <> '' AND NOT regexp_full_match(trim(${q}), '[+-]?[0-9]+')`);
+              if (Number(bad.rows[0]?.[0] ?? 0) > 0) await engine.exec(`ALTER TABLE ${target} ALTER ${q} SET DATA TYPE DOUBLE USING TRY_CAST(${q} AS DOUBLE)`);
+              else kept.push(c);
+            }
+            if (kept.length) warnings.push(`bigIntText:${kept.join(', ')}`);
+          }
+        }
         return { warnings };
       } catch (e) {
         lastError = e;
@@ -271,13 +318,13 @@ export function previewParsed(parsed: ParsedTable): ImportPreview {
       r.map((v) => {
         if (v === undefined || v === null || v === '') return null;
         if (v instanceof Date) return v.toISOString().slice(0, v.getUTCHours() || v.getUTCMinutes() ? 19 : 10).replace('T', ' ');
-        if (typeof v === 'bigint') return Number(v);
+        if (typeof v === 'bigint') return exactInteger(v);
         if (typeof v === 'object') return JSON.stringify(v);
         return v as Scalar;
       }),
     ),
     sheets: parsed.sheets,
-    warnings: [],
+    warnings: parsed.warnings ?? [],
   };
 }
 

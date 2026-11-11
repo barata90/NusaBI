@@ -9,6 +9,8 @@ export interface CsvReadExtra {
   sampleAll?: boolean;
   /** Baca semua kolom sebagai teks (jalan terakhir bila deteksi gagal). */
   allVarchar?: boolean;
+  /** Tipe paksa per kolom (mis. VARCHAR untuk bilangan bulat di luar BIGINT). */
+  types?: Record<string, string>;
 }
 
 /** Ekspresi read_csv DuckDB untuk file terdaftar `path` dengan opsi impor. */
@@ -27,6 +29,9 @@ export function csvReadSql(path: string, opts: CsvOptions, extra: CsvReadExtra =
   if (opts.skipRows) args.push(`skip = ${Math.max(0, Math.floor(opts.skipRows))}`);
   if (extra.sampleAll) args.push('sample_size = -1');
   if (extra.allVarchar) args.push('all_varchar = true');
+  else if (extra.types && Object.keys(extra.types).length) {
+    args.push(`types = {${Object.entries(extra.types).map(([k, v]) => `${quoteString(k)}: ${quoteString(v)}`).join(', ')}}`);
+  }
   return `read_csv(${args.join(', ')})`;
 }
 

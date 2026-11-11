@@ -35,6 +35,9 @@ export interface CsvOptions {
   skipRows?: number;
 }
 
+/** Aturan impor untuk impor baru (lihat `DataSource.importRules`). */
+export const IMPORT_RULES = 2;
+
 export interface ExcelOptions {
   sheet?: string;
   header?: boolean;
@@ -62,6 +65,12 @@ export interface DataSource {
   fileSize?: number;
   csv?: CsvOptions;
   excel?: ExcelOptions;
+  /**
+   * Versi aturan impor (format laporan 8). Tanpa nilai ini (laporan lama) berkas dibaca dengan aturan
+   * versi 1 agar angka tidak berubah saat laporan dibuka ulang. Versi 2 (Sub-fase 2E): bilangan bulat di
+   * luar rentang BIGINT di CSV/JSON menjadi teks (T05), dan waktu Excel dibulatkan ke milidetik (T10).
+   */
+  importRules?: number;
   /** @deprecated Format v1; dimigrasikan menjadi langkah `changeType` (lihat report/migrate.ts). */
   typeOverrides?: Record<string, DataType>;
   /** @deprecated Format v1, lihat `typeOverrides`. */

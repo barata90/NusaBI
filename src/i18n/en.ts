@@ -103,6 +103,7 @@ export const en: Dictionary = {
   'import.ambiguous.defaultDot': 'Default: decimal point, because the file does not use semicolons or another number uses a decimal point.',
   'import.ambiguous.doneThousands': 'Columns {columns}: the dot was read as a thousands separator ("12.500" = 12,500).',
   'import.ambiguous.doneDecimal': 'Columns {columns}: the dot was read as the decimal separator ("12.500" = 12.5).',
+  'import.bigIntText': 'Columns {columns} contain whole numbers too long to store exactly as numbers (over 19 digits in CSV, over 2^53 in JSON), so they were imported as text to keep every digit.',
   'import.unsupported': 'Unsupported file format: {file}',
   'import.legacyExcel': 'Legacy .xls files are not supported. Save the file as .xlsx.',
   'import.emptyFile': 'The file is empty.',

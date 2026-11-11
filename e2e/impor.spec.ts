@@ -92,3 +92,44 @@ test('angka "12.500" bermakna ganda: dialog impor meminta kepastian, bawaannya t
   await page.getByRole('dialog').getByRole('button', { name: 'Ubah tipe' }).click();
   await expect(grid.getByRole('row').nth(1)).toContainText('0,125');
 });
+
+test('ID di atas 2^53: grid, slicer, filter, dan nomor resi 20 digit persis (T04, T05, T21)', async ({ page }) => {
+  const csv = [
+    'nik;no_resi;nilai',
+    '9171172360065937;45878176075302564877;10',
+    '9171172360065931;18570391634283007542;20',
+    '9171172360065937;46995553104442055914;1',
+  ].join('\n');
+  await page.getByTestId('import-input').setInputFiles({ name: 'penduduk.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByTestId('import-bigint')).toContainText('Kolom no_resi berisi bilangan bulat yang terlalu panjang');
+  await expect(dialog.locator('tbody tr').first()).toContainText('9171172360065937');
+  await expect(dialog.locator('tbody tr').first()).toContainText('45878176075302564877');
+  await page.getByTestId('import-confirm').click();
+  await expect(page.getByText('Tabel Penduduk diimpor: 3 baris, 3 kolom')).toBeVisible();
+  const grid = page.getByTestId('data-grid');
+  await expect(grid.getByRole('row').nth(1)).toContainText('917117236006593745878176075302564877');
+  await expect(grid.getByRole('row').nth(2)).toContainText('917117236006593118570391634283007542');
+
+  await page.getByRole('navigation').getByRole('button', { name: 'Laporan' }).click();
+  const addTo = async (field: string, well: string) => {
+    const row = page.getByTestId(`field-${field}`).locator('..');
+    await row.hover();
+    await row.getByRole('button', { name: new RegExp(`Tambahkan ${field} ke`) }).click();
+    await page.getByRole('menuitem', { name: well, exact: true }).click();
+  };
+  await page.getByTestId('add-card').click();
+  await addTo('nilai', 'Nilai');
+  const card = page.getByTestId('visual-card');
+  await expect(card).toContainText('31');
+  await page.getByTestId('add-slicer').click();
+  await addTo('nik', 'Field');
+  const slicer = page.getByTestId('visual-slicer');
+  await expect(slicer.getByRole('option', { name: '9171172360065931' })).toBeVisible();
+  await expect(slicer.getByRole('option', { name: '9171172360065937' })).toBeVisible();
+  await slicer.getByRole('option', { name: '9171172360065931' }).locator('input').check();
+  await expect(card).toContainText('20');
+  await slicer.getByRole('option', { name: '9171172360065931' }).locator('input').uncheck();
+  await slicer.getByRole('option', { name: '9171172360065937' }).locator('input').check();
+  await expect(card).toContainText('11');
+});

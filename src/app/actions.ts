@@ -11,6 +11,7 @@ import {
   tableRowCount,
   type ImportEngine,
   type ImportPreview,
+  type ParsedTable,
 } from '../engine/import/importer';
 import { parseExcel, parseJson, parseParquet } from '../engine/import/sources';
 import { makeSqlTableName, quoteIdent } from '../engine/sql';
@@ -32,6 +33,7 @@ import { findAmbiguity } from '../model/graph';
 import { checkRelationship, judgeRelationship, suggestRelationships, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
 import { modelSnapshot, newId, useModelStore } from '../model/store';
 import {
+  IMPORT_RULES,
   isGeneratedTable,
   sqlTypeForDataType,
   type CalendarSpec,
@@ -92,37 +94,53 @@ export function suggestTableName(fileName: string): string {
   for (let i = 2; ; i++) if (!names.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
 }
 
+/** Pratinjau impor baru selalu memakai aturan impor terbaru (`IMPORT_RULES`). */
 export async function previewFile(file: File, settings: ImportSettings): Promise<ImportPreview> {
   switch (settings.format) {
     case 'csv':
-      return previewCsv(engine, file, settings.csv ?? {});
+      return previewCsv(engine, file, settings.csv ?? {}, IMPORT_RULES);
     case 'excel':
-      return previewParsed(await parseExcel(file, settings.excel?.sheet, settings.excel?.header ?? true));
+      return previewParsed(await parseExcel(file, settings.excel?.sheet, settings.excel?.header ?? true, IMPORT_RULES));
     case 'parquet':
       return previewParsed(await parseParquet(file));
     case 'json':
-      return previewParsed(await parseJson(file));
+      return previewParsed(await parseJson(file, IMPORT_RULES));
   }
 }
 
-/** Memuat file ke tabel fisik `sqlName` sesuai opsi sumber, lalu menerapkan ulang penggantian tipe. */
-async function loadIntoTable(file: File, sqlName: string, format: SourceFormat, csv?: CsvOptions, excel?: ExcelOptions): Promise<string[]> {
+/**
+ * Memuat file ke tabel fisik `sqlName` sesuai opsi sumber. `rules` adalah versi aturan impor sumber
+ * (laporan lama tanpa nilai ini memakai aturan 1, sehingga angkanya tidak berubah).
+ */
+async function loadIntoTable(file: File, sqlName: string, format: SourceFormat, csv: CsvOptions | undefined, excel: ExcelOptions | undefined, rules: number): Promise<string[]> {
   let warnings: string[] = [];
+  const parsed = async (p: ParsedTable) => {
+    warnings = p.warnings ?? [];
+    await importParsed(engine, p, sqlName);
+  };
   switch (format) {
     case 'csv':
-      warnings = (await importCsv(engine, file, sqlName, csv ?? {})).warnings;
+      warnings = (await importCsv(engine, file, sqlName, csv ?? {}, rules)).warnings;
       break;
     case 'excel':
-      await importParsed(engine, await parseExcel(file, excel?.sheet, excel?.header ?? true), sqlName);
+      await parsed(await parseExcel(file, excel?.sheet, excel?.header ?? true, rules));
       break;
     case 'parquet':
-      await importParsed(engine, await parseParquet(file), sqlName);
+      await parsed(await parseParquet(file));
       break;
     case 'json':
-      await importParsed(engine, await parseJson(file), sqlName);
+      await parsed(await parseJson(file, rules));
       break;
   }
   return warnings;
+}
+
+/** Notifikasi untuk kode peringatan impor. */
+function announceImportWarnings(warnings: string[]): void {
+  for (const w of warnings) {
+    if (w === 'csvAllVarchar') toast('warning', t('import.csvAllVarchar'));
+    else if (w.startsWith('bigIntText:')) toast('warning', t('import.bigIntText', { columns: w.slice('bigIntText:'.length) }));
+  }
 }
 
 export async function importFile(file: File, settings: ImportSettings): Promise<TableMeta | null> {
@@ -131,7 +149,7 @@ export async function importFile(file: File, settings: ImportSettings): Promise<
   try {
     const model = useModelStore.getState();
     const sqlName = makeSqlTableName(settings.name, model.tables.map((x) => x.sqlName));
-    const warnings = await loadIntoTable(file, sqlName, settings.format, settings.csv, settings.excel);
+    const warnings = await loadIntoTable(file, sqlName, settings.format, settings.csv, settings.excel, IMPORT_RULES);
     const columns = await tableColumns(engine, sqlName);
     const rowCount = await tableRowCount(engine, sqlName);
     const meta: TableMeta = {
@@ -140,12 +158,12 @@ export async function importFile(file: File, settings: ImportSettings): Promise<
       sqlName,
       columns,
       rowCount,
-      source: { format: settings.format, fileName: file.name, fileSize: file.size, csv: settings.csv, excel: settings.excel },
+      source: { format: settings.format, fileName: file.name, fileSize: file.size, csv: settings.csv, excel: settings.excel, importRules: IMPORT_RULES },
     };
     model.addTable(meta);
     ui.selectTable(meta.id);
     toast('success', t('import.done', { name: meta.name, rows: rowCount.toLocaleString(localeOf(useLangStore.getState().lang)), cols: columns.length }));
-    for (const w of warnings) if (w === 'csvAllVarchar') toast('warning', t('import.csvAllVarchar'));
+    announceImportWarnings(warnings);
     for (const n of settings.notices ?? []) toast('warning', n);
     return meta;
   } catch (e) {
@@ -169,7 +187,7 @@ export async function reloadTableFromFile(meta: TableMeta, file: File): Promise<
   if (isGeneratedTable(meta)) return { missing: [], issues: [] };
   const format = meta.source.format as SourceFormat;
   const tmp = makeSqlTableName(`${meta.name} tmp`, physicalNames(getTables()));
-  await loadIntoTable(file, tmp, format, meta.source.csv, meta.source.excel);
+  await loadIntoTable(file, tmp, format, meta.source.csv, meta.source.excel, meta.source.importRules ?? 1);
   const cols = await tableColumns(engine, tmp);
   const expected = meta.rawColumns ?? meta.columns;
   const missing = expected.filter((c) => !cols.some((x) => x.name === c.name)).map((c) => c.name);

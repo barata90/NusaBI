@@ -35,6 +35,18 @@ function timeFromMicros(us: bigint | number): string {
 
 type Converter = (v: unknown) => Scalar;
 
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+const MIN_SAFE = BigInt(Number.MIN_SAFE_INTEGER);
+
+/**
+ * Bilangan bulat 64-bit: angka JavaScript bila dapat diwakili persis (|n| ≤ 2^53 − 1), selain itu
+ * teks digit yang persis (T04, T21). `Number(9171172360065937n)` menjadi 9171172360065936, sehingga
+ * ID panjang tampil salah dan literal filternya tidak cocok lagi dengan data.
+ */
+export function exactInteger(v: bigint): number | string {
+  return v >= MIN_SAFE && v <= MAX_SAFE ? Number(v) : v.toString();
+}
+
 function converterFor(typeId: Type, type: { scale?: number; unit?: number }): Converter {
   switch (typeId) {
     case Type.Int:
@@ -46,7 +58,7 @@ function converterFor(typeId: Type, type: { scale?: number; unit?: number }): Co
     case Type.Uint16:
     case Type.Uint32:
     case Type.Uint64:
-      return (v) => (typeof v === 'bigint' ? Number(v) : (v as number));
+      return (v) => (typeof v === 'bigint' ? exactInteger(v) : (v as number));
     case Type.Float:
     case Type.Float16:
     case Type.Float32:
