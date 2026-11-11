@@ -114,15 +114,24 @@ export async function previewFile(file: File, settings: ImportSettings): Promise
  * Memuat file ke tabel fisik `sqlName` sesuai opsi sumber. `rules` adalah versi aturan impor sumber
  * (laporan lama tanpa nilai ini memakai aturan 1, sehingga angkanya tidak berubah).
  */
-async function loadIntoTable(file: File, sqlName: string, format: SourceFormat, csv: CsvOptions | undefined, excel: ExcelOptions | undefined, rules: number): Promise<string[]> {
+async function loadIntoTable(
+  file: File,
+  sqlName: string,
+  format: SourceFormat,
+  csv: CsvOptions | undefined,
+  excel: ExcelOptions | undefined,
+  rules: number,
+  signal?: AbortSignal,
+): Promise<string[]> {
   let warnings: string[] = [];
   const parsed = async (p: ParsedTable) => {
+    if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
     warnings = p.warnings ?? [];
-    await importParsed(engine, p, sqlName);
+    await importParsed(engine, p, sqlName, signal);
   };
   switch (format) {
     case 'csv':
-      warnings = (await importCsv(engine, file, sqlName, csv ?? {}, rules)).warnings;
+      warnings = (await importCsv(engine, file, sqlName, csv ?? {}, rules, signal)).warnings;
       break;
     case 'excel':
       await parsed(await parseExcel(file, excel?.sheet, excel?.header ?? true, rules, excel ?? {}));
@@ -149,11 +158,19 @@ function announceImportWarnings(warnings: string[]): void {
 
 export async function importFile(file: File, settings: ImportSettings): Promise<TableMeta | null> {
   const ui = useUiStore.getState();
-  ui.setBusy(t('import.importing'));
+  // T32: impor yang berjalan dapat dibatalkan (tombol di indikator proses atau Escape).
+  const controller = new AbortController();
+  ui.setBusy(t('import.importing'), () => {
+    controller.abort();
+    // Mesin menghentikan perintah yang sedang berjalan pada titik aman berikutnya; sampai saat itu
+    // indikator menyatakan pembatalan sedang berlangsung.
+    useUiStore.getState().setBusy(t('import.cancelling'));
+  });
+  const model = useModelStore.getState();
+  const sqlName = makeSqlTableName(settings.name, model.tables.map((x) => x.sqlName));
   try {
-    const model = useModelStore.getState();
-    const sqlName = makeSqlTableName(settings.name, model.tables.map((x) => x.sqlName));
-    const warnings = await loadIntoTable(file, sqlName, settings.format, settings.csv, settings.excel, IMPORT_RULES);
+    const warnings = await loadIntoTable(file, sqlName, settings.format, settings.csv, settings.excel, IMPORT_RULES, controller.signal);
+    if (controller.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
     const columns = await tableColumns(engine, sqlName);
     const rowCount = await tableRowCount(engine, sqlName);
     const meta: TableMeta = {
@@ -171,6 +188,12 @@ export async function importFile(file: File, settings: ImportSettings): Promise<
     for (const n of settings.notices ?? []) toast('warning', n);
     return meta;
   } catch (e) {
+    if (controller.signal.aborted) {
+      // Tabel yang mungkin sudah sebagian dibuat dibuang; model tidak berubah.
+      await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(sqlName)}`).catch(() => undefined);
+      toast('info', t('import.cancelled', { file: file.name }));
+      return null;
+    }
     toast('error', t('import.failed', { message: tr(e) }));
     return null;
   } finally {

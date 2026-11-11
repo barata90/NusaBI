@@ -18,6 +18,8 @@ import { emptyStats, numberParseExpr, numberStatsSql, statsFromRow, type NumberP
 /** Kemampuan engine yang dibutuhkan proses impor (diimplementasikan browser & test). */
 export interface ImportEngine extends QueryEngine {
   exec(sql: string): Promise<void>;
+  /** Opsional: perintah yang dapat dibatalkan (browser). Tanpa ini, `exec` dipakai. */
+  execCancellable?(sql: string, signal: AbortSignal): Promise<void>;
   registerFile(name: string, file: File): Promise<void>;
   registerText(name: string, text: string): Promise<void>;
   dropFile(name: string): Promise<void>;
@@ -430,9 +432,11 @@ export async function importCsv(
   sqlName: string,
   opts: CsvOptions,
   rules = 1,
+  signal?: AbortSignal,
 ): Promise<{ warnings: string[] }> {
   const name = virtualName(file.name);
   const requested = opts;
+  const run = (sql: string) => (signal && engine.execCancellable ? engine.execCancellable(sql, signal) : engine.exec(sql));
   opts = await registerCsv(engine, name, file, opts);
   const warnings: string[] = [];
   try {
@@ -441,14 +445,14 @@ export async function importCsv(
     let lastError: unknown = null;
     for (const extra of attempts) {
       try {
-        await engine.exec(`CREATE OR REPLACE TABLE ${target} AS SELECT * FROM ${csvReadSql(name, opts, extra)}`);
+        await run(`CREATE OR REPLACE TABLE ${target} AS SELECT * FROM ${csvReadSql(name, opts, extra)}`);
         if (extra.allVarchar) warnings.push('csvAllVarchar');
         else if (rules >= 2) {
           // Aturan impor 2 (T05): bilangan bulat di luar BIGINT dibaca ulang sebagai teks agar digitnya tetap.
           const huge = await hugeIntegerColumns(engine, target, await tableColumns(engine, sqlName));
           if (huge.length) {
             const types = Object.fromEntries(huge.map((c) => [c, 'VARCHAR']));
-            await engine.exec(`CREATE OR REPLACE TABLE ${target} AS SELECT * FROM ${csvReadSql(name, opts, { ...extra, types })}`);
+            await run(`CREATE OR REPLACE TABLE ${target} AS SELECT * FROM ${csvReadSql(name, opts, { ...extra, types })}`);
             // Hanya kolom yang teksnya memang digit bilangan bulat (bukan mis. notasi ilmiah "1e20") tetap teks.
             const kept: string[] = [];
             for (const c of huge) {
@@ -470,6 +474,7 @@ export async function importCsv(
         }
         return { warnings };
       } catch (e) {
+        if (signal?.aborted) throw e;
         lastError = e;
       }
     }
@@ -503,7 +508,7 @@ export function previewParsed(parsed: ParsedTable): ImportPreview {
 
 const INSERT_BATCH = 100_000;
 
-export async function importParsed(engine: ImportEngine, parsed: ParsedTable, sqlName: string): Promise<void> {
+export async function importParsed(engine: ImportEngine, parsed: ParsedTable, sqlName: string, signal?: AbortSignal): Promise<void> {
   await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(sqlName)}`);
   if (parsed.rows.length === 0) {
     const cols = parsed.columns.map((c) => `${quoteIdent(c.name)} ${sqlTypeForDataType(c.dataType)}`).join(', ');
@@ -511,6 +516,7 @@ export async function importParsed(engine: ImportEngine, parsed: ParsedTable, sq
     return;
   }
   for (let start = 0; start < parsed.rows.length; start += INSERT_BATCH) {
+    if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
     const chunk = parsed.rows.slice(start, start + INSERT_BATCH);
     await engine.insertArrow(buildArrowTable(parsed.columns, chunk), sqlName, start === 0);
   }
