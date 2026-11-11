@@ -16,9 +16,9 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T04](#t04) | A | menghalangi | ID di atas 2^53 tampil dengan digit yang salah di grid | diperbaiki (`6cc6d4f`) |
 | [T05](#t05) | A | menghalangi | ID 20 digit diimpor sebagai DOUBLE sehingga nilainya rusak | diperbaiki (`6cc6d4f`) |
 | [T06](#t06) | A | sedang | Grid data menampilkan nilai lama setelah tipe kolom diubah | diperbaiki (`a5d4d9d`) |
-| [T07](#t07) | A | sedang | CSV Windows-1252 tidak dapat diimpor | terbuka |
-| [T08](#t08) | A | sedang | Galat encoding menampilkan pesan mentah DuckDB | terbuka |
-| [T09](#t09) | A | sedang | Tidak ada cara menentukan baris *header* saat impor (judul laporan, sel gabungan, baris total) | terbuka |
+| [T07](#t07) | A | sedang | CSV Windows-1252 tidak dapat diimpor | diperbaiki (`0e226b7`) |
+| [T08](#t08) | A | sedang | Galat encoding menampilkan pesan mentah DuckDB | diperbaiki (`0e226b7`) |
+| [T09](#t09) | A | sedang | Tidak ada cara menentukan baris *header* saat impor (judul laporan, sel gabungan, baris total) | diperbaiki (`29dafec`) |
 | [T10](#t10) | A | sedang | Waktu dari Excel meleset satu milidetik | diperbaiki (`66a6158`) |
 | [T11](#t11) | A | sedang | Angka berformat lokal di kolom teks tidak dapat dikonversi lewat Ubah tipe | diperbaiki (`2177930`) |
 | [T12](#t12) | A | kecil | Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat dd/mm/yyyy | terbuka |
@@ -137,6 +137,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** pilihan Windows-1252, idealnya dengan deteksi otomatis bila berkas bukan UTF-8.
 - **Tingkat:** sedang.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `0e226b7`. Pilihan Encoding kini memuat Otomatis (bawaan) dan Windows-1252; Windows-1252 didekode di JavaScript lalu diberikan ke DuckDB sebagai UTF-8, dan impor baru menebak encoding dari awal berkas (asumsi 149). `a3_win1252.csv` terimpor dengan jumlah baris sama dengan oracle.
 - **Dugaan akar masalah:** opsi `encoding` DuckDB hanya mengenal `latin-1` dan `utf-16`; byte 0x80 sampai 0x9F ditolak. Berkas dapat didekode di JavaScript (`TextDecoder('windows-1252')`) sebelum didaftarkan ke DuckDB.
 
 <a id="t08"></a>
@@ -148,6 +149,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** pesan singkat berbahasa antarmuka yang menyarankan mengganti Encoding, tanpa potongan SQL.
 - **Tingkat:** sedang.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `0e226b7`. Galat byte yang tidak sesuai encoding menjadi pesan singkat yang menyebut encoding yang dicoba dan menyarankan opsi Encoding, tanpa potongan SQL; dengan opsi bawaan berkas Windows-1252 kini terbaca tanpa galat.
 
 <a id="t09"></a>
 
@@ -158,6 +160,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** opsi "header di baris ke-N" atau "lewati N baris" di dialog impor (`CsvOptions.skipRows` sudah ada tetapi tidak tampil di dialog), dan petunjuk ke langkah transformasi yang relevan (hapus baris teratas, gunakan baris pertama sebagai *header*, isi ke bawah, hapus baris terbawah).
 - **Tingkat:** sedang.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `29dafec`. Dialog impor CSV dan Excel memiliki opsi "Baris header" dengan deteksi judul laporan, opsi melewati baris total yang terverifikasi (angkanya sama dengan jumlah kolom di atasnya), dan petunjuk langkah Isi ke bawah untuk sel gabungan; kolom Excel tanpa nama yang kosong tidak diimpor (asumsi 150 dan 151). Sheet `Laporan` kini terimpor 36 baris dengan jumlah Penjualan sama dengan oracle.
 - **Bukti:** ![T09](uji-lapangan/img/T09.jpg)
 
 <a id="t10"></a>
