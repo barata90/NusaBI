@@ -246,7 +246,38 @@ Test `e2e/uji-lapangan/d-dashboard.uji.ts` membangun tiga halaman lewat antarmuk
 - **Dugaan akar masalah:** perubahan tata letak beruntun saat visual bertabrakan memicu pemadatan `react-grid-layout` dan penulisan ulang tata letak ke store secara berulang. Aplikasi juga tidak memiliki *error boundary*, sehingga galat render apa pun berakhir dengan layar kosong.
 - **Bukti:** layar kosong (gambar tidak disertakan karena seluruhnya putih).
 
-<!-- AREA-E -->
+### Area E: simpan, buka ulang, dan ekspor
+
+Test ada di `e2e/uji-lapangan/e-simpan.uji.ts`. Yang lolos: simpan dengan dan tanpa data tertanam, buka ulang dengan angka, pilihan slicer, dan susunan yang sama; data tertanam identik setelah simpan, buka, simpan; pencocokan otomatis berkas bernama sama; pemilihan manual untuk berkas bernama lain; kolom hilang dilaporkan ("Kolom berikut tidak ditemukan di m_transaksi.csv: diskon") dan visual yang terdampak menyebut measure serta kolomnya; **Ganti file sumber** memberi angka yang sama dengan oracle berkas baru (1.500 baris). Laporan dengan data tertanam untuk model uji (2.556 baris) berukuran 77,6 kB, yaitu 0,53 kali ukuran CSV sumbernya (146 kB); tanpa data 8,8 kB. Ukuran untuk data besar ada di tabel performa.
+
+#### T25. Perubahan tipe kolom pada berkas sumber tidak diberitahukan
+
+- **Apa yang dilakukan:** menyimpan laporan tanpa data, membukanya lagi, lalu di dialog "Hubungkan ulang data" memberi `e_transaksi_qty_teks.csv` (kolom `qty` berisi teks seperti `12 pcs`) sebagai `m_transaksi.csv`.
+- **Apa yang terjadi:** dialog menutup tanpa notifikasi. Tabel yang memakai measure `Nilai per Unit` menampilkan "Measure Nilai per Unit: Nilai di sini harus berupa angka." tanpa menyebut bahwa kolom `qty` kini bertipe teks. Kartu Total Nilai tetap benar. Berkas yang kehilangan kolom, sebaliknya, dilaporkan dengan jelas.
+- **Apa yang diharapkan:** notifikasi "Tipe kolom qty berubah dari Bilangan bulat menjadi Teks", seperti notifikasi kolom hilang.
+- **Tingkat:** sedang.
+- **Jenis:** saran UX.
+- **Dugaan akar masalah:** `reloadTableFromFile` hanya membandingkan nama kolom dengan skema tersimpan.
+- **Bukti:** ![T25](uji-lapangan/img/T25.jpg)
+
+#### T26. PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari
+
+- **Apa yang dilakukan:** **File → Ekspor halaman ke PDF** untuk halaman berisi kartu, slicer, tabel, dan grafik kolom, pada tema terang dan gelap. Berkas diperiksa dengan pypdf dan Pillow.
+- **Apa yang terjadi:** PDF valid, satu halaman 624 × 645 pt, memuat satu gambar 1.664 × 1.720 piksel, dengan latar mengikuti tema. Ukurannya 8.589.481 byte pada kedua tema, 37 kali PNG halaman yang sama (232 kB). Halaman tidak memuat teks (`extract_text()` kosong), jadi angka tidak dapat dicari, dipilih, atau dibaca pembaca layar. PNG valid dan terbaca.
+- **Apa yang diharapkan:** ukuran setara PNG, dan idealnya teks yang dapat dipilih.
+- **Tingkat:** sedang (lampiran surel 8,6 MB per halaman).
+- **Jenis:** kinerja.
+- **Dugaan akar masalah:** `pdf.addImage(dataUrl, 'PNG', ...)` di `exportPage` menyimpan piksel tanpa kompresi (jsPDF dibuat tanpa `compress: true`).
+
+#### T27. Hal kecil pada tampilan tabel dan ekspor
+
+- **Apa yang dilakukan:** melihat tabel empat measure pada ukuran bawaan, di layar dan di hasil ekspor.
+- **Apa yang terjadi:** angka dipotong dengan elipsis ("411.838....", "5.663.51…") dan judul kolom terpotong ("Jumlah T…"); nilai lengkap hanya ada di *tooltip*, yang tidak ikut ke PNG atau PDF. Bingkai visual yang sedang terpilih dan batang gulir tabel ikut terekspor.
+- **Apa yang diharapkan:** kolom angka tidak dipotong (lebar minimum mengikuti isi, atau teks mengecil), dan ekspor tanpa bingkai pilihan.
+- **Tingkat:** kecil.
+- **Jenis:** saran UX.
+
+<!-- AREA-F -->
 
 ## Yang lolos dan diuji
 
