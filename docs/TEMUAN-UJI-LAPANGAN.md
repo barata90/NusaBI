@@ -1,8 +1,8 @@
 # Temuan uji lapangan NusaBI
 
-Dokumen ini mencatat hasil uji lapangan otomatis atas hasil *build* produksi NusaBI (commit `d1810b9`, Fase 1 dan Fase 2 selesai). Uji meniru pekerjaan analis dengan data yang menyerupai data nyata, lalu membandingkan setiap angka dengan hitungan independen (*oracle*) yang dibuat di luar kode NusaBI. Kode aplikasi di `src/` tidak diubah; perbaikan dikerjakan di Sub-fase 2E.
+Dokumen ini mencatat hasil uji lapangan otomatis atas hasil *build* produksi NusaBI (commit `d1810b9`, Fase 1 dan Fase 2 selesai). Uji meniru pekerjaan analis dengan data yang menyerupai data nyata, lalu membandingkan setiap angka dengan hitungan independen (*oracle*) yang dibuat di luar kode NusaBI. Selama uji, kode aplikasi di `src/` tidak diubah; perbaikannya dikerjakan di Sub-fase 2E, dengan hasil di bagian [Status perbaikan Sub-fase 2E](#status-perbaikan-sub-fase-2e).
 
-Cara menjalankan ulang ada di bagian [Cara menjalankan ulang](#cara-menjalankan-ulang). Judul test atau pesan pemeriksaannya memuat ID temuan (`[Txx]`), sehingga test yang sekarang gagal akan lolos setelah temuannya diperbaiki. Pada jalan terakhir di Chromium: 28 test lolos, 29 gagal (seluruhnya ber-ID temuan), dan 1 dilewati (uji asap, karena folder `uji-data/` kosong). T15, T16, dan T27 dicatat dari pengamatan tanpa pemeriksaan otomatis.
+Cara menjalankan ulang ada di bagian [Cara menjalankan ulang](#cara-menjalankan-ulang). Judul test atau pesan pemeriksaannya memuat ID temuan (`[Txx]`), sehingga test yang sekarang gagal akan lolos setelah temuannya diperbaiki. Pada jalan uji asli di Chromium: 28 test lolos, 29 gagal (seluruhnya ber-ID temuan), dan 1 dilewati (uji asap, karena folder `uji-data/` kosong). T15, T16, dan T27 dicatat dari pengamatan tanpa pemeriksaan otomatis; perbaikan T15 dan T27 kemudian diperiksa di e2e bawaan. Sesudah Sub-fase 2E seluruh test lolos di Chromium dan WebKit (31 temuan diperbaiki, T16 ditunda).
 
 ## Ringkasan temuan
 
@@ -44,6 +44,47 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T32](#t32) | H | kecil | Impor yang sedang berjalan tidak dapat dibatalkan | diperbaiki (`724a374`) |
 
 Perilaku yang sudah tercatat di bagian "Ditunda dari Fase 2" README dan terkena selama uji (misalnya *context transition* atas tabel fakta, `.xls` lama lewat seret-lepas) menghasilkan pesan yang jelas, jadi dicatat di bagian "Yang lolos dan diuji" sebagai batasan terdokumentasi, tanpa nomor temuan.
+
+## Status perbaikan Sub-fase 2E
+
+Sub-fase 2E memperbaiki 31 dari 32 temuan: kedelapan temuan menghalangi, kedua belas temuan sedang, dan 11 dari 12 temuan kecil. Status per temuan ada di kolom Status tabel di atas dan di baris **Status** rincian masing-masing; runner uji lapangan membaca kolom itu untuk membedakan regresi dari temuan yang masih terbuka.
+
+Setiap temuan menghalangi punya test regresi di suite bawaan (`npm test` dan `npm run test:e2e`, yang berjalan pada *build* produksi dengan CSP asli):
+
+| Temuan | Test regresi di suite bawaan |
+|---|---|
+| T01 | `e2e/impor.spec.ts` (impor Excel, JSON, dan Parquet di bawah CSP); `e2e/csp.ts` (setiap pelanggaran CSP menggagalkan semua e2e); `src/test/cspTanpaEval.test.ts` dan plugin build `nusabi:pemeriksa-eval` (build gagal bila `eval`/`new Function` baru masuk ke hasil build) |
+| T02, T03 | `e2e/impor.spec.ts`; `src/engine/import/import.test.ts`; `src/engine/import/numbers.test.ts` |
+| T04, T05, T21 | `e2e/impor.spec.ts`; `src/engine/import/bigIds.test.ts` |
+| T24 | `e2e/ketahanan.spec.ts`; `src/ui/report/canvasLayout.test.ts` |
+| T30 | `e2e/ketahanan.spec.ts` |
+
+Hasil `UJI_BROWSER=chromium,webkit npm run uji:lapangan` (mesin yang sama dengan uji asli):
+
+| Jalan | Browser | Lolos | Gagal | Dilewati |
+|---|---|---:|---:|---:|
+| Uji asli (commit `d1810b9`) | Chromium | 28 | 29 | 1 |
+| Sesudah Sub-fase 2E | Chromium | 57 | 0 | 1 |
+| Sesudah Sub-fase 2E | WebKit | 51 | 0 | 7 |
+
+Tidak ada regresi: tidak ada temuan berstatus diperbaiki yang gagal dan tidak ada test gagal tanpa ID temuan. Test yang dilewati adalah uji asap (folder `uji-data/` kosong) di kedua browser, ditambah enam test di WebKit yang mengamati parser Excel dan Parquet dengan CSP dilewati; Playwright tidak dapat melewati CSP di WebKit, dan impor Excel, JSON, dan Parquet di bawah CSP produksi sudah diuji di WebKit oleh test `[T01]`.
+
+Temuan yang masih terbuka:
+
+- **T16** (kecil, ditunda): menyeragamkan nama kolom otomatis CSV dengan pola Excel mengubah nama kolom pada impor baru dan oracle uji T11 yang memakai `Nilai_1` dan `column14`. Perubahan ini perlu dirancang bersama migrasi nama kolom; lihat rincian T16.
+
+Angka performa sesudah Sub-fase 2E (Chromium, satu kali jalan) dibandingkan dengan [tabel performa](#tabel-performa) uji asli:
+
+| Ukuran | Uji asli | Sesudah Sub-fase 2E |
+|---|---|---|
+| Pratinjau CSV 200 ribu, 1 juta, dan 3 juta baris | 0,4 s, 0,9 s, 0,9 s | 1,4 s, 2,4 s, 4,4 s |
+| Impor CSV 200 ribu, 1 juta, dan 3 juta baris | 0,6 s, 2,4 s, 6,6 s | 0,9 s, 2,6 s, 7,6 s |
+| Klik slicer sampai 5 visual siap, 3 juta baris | 0,53 s dan 0,89 s | 0,56 s dan 1,31 s |
+| Grid data digulir ke baris terakhir, 3 juta baris | berhenti di baris ke-1.198.394 (T28) | baris terakhir tercapai |
+| Simpan 3 juta baris dengan data tertanam | 10,1 s, antarmuka beku sekitar 6 s (T29) | 10,4 s, tugas terpanjang thread utama 0,54 s |
+| Ekspor PDF satu halaman (alur ringkas area G) | 8,6 MB (T26) | 172 kB (PNG halaman yang sama 223 kB) |
+
+Pratinjau CSV kini lebih lambat karena pemeriksaan tafsir `12.500` (T02) memindai kolom bilangan bulat sampai akhir berkas; sebelumnya pratinjau hanya membaca sampel *sniffer*. Pemeriksaan itu dihitung bertahap (100 ribu baris pertama, lalu hanya kolom kandidat sampai akhir berkas), sehingga pada CSV 3 juta baris waktunya turun dari 10 detik (pemindaian penuh semua kolom) menjadi 4,4 detik dengan hasil yang tetap persis (keputusan 60). Pada tiga jalan sesudah Sub-fase 2E, impor CSV 3 juta baris memakan 7,3 sampai 7,6 detik (uji asli 6,6 detik); impor kini juga memeriksa bilangan bulat di luar rentang BIGINT dan tanggal tanpa jam di seluruh berkas. Klik slicer kedua pada 3 juta baris memakan 0,92 sampai 1,31 detik pada tiga jalan itu. Di WebKit angka sejenisnya: pratinjau 2,0 s, 2,4 s, dan 5,0 s; impor 0,9 s, 3,0 s, dan 8,0 s; simpan 3 juta baris dengan data tertanam 8,2 s tanpa tugas panjang.
 
 ## Rincian temuan
 
