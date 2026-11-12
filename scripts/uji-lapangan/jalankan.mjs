@@ -9,8 +9,10 @@
  *   UJI_TANPA_BUILD=1 npm run uji:lapangan   memakai dist/ yang sudah ada
  *   UJI_BARIS=200000,1000000 npm run uji:lapangan -- f-skala   ukuran data uji skala
  *
- * Test yang judulnya memuat [Txx] memeriksa harapan yang, saat laporan temuan ditulis, belum
- * terpenuhi; test itu gagal sampai temuannya diperbaiki. Kode keluar mengikuti Playwright.
+ * Test yang judulnya atau pesan pemeriksaannya memuat [Txx] memeriksa harapan temuan itu. Status
+ * setiap temuan dibaca dari kolom Status tabel ringkasan docs/TEMUAN-UJI-LAPANGAN.md: kegagalan pada
+ * temuan "diperbaiki" dilaporkan sebagai REGRESI, kegagalan pada temuan "terbuka" atau "ditunda"
+ * sebagai harapan yang belum terpenuhi. Kode keluar mengikuti Playwright, dan bukan nol bila ada regresi.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -47,7 +49,23 @@ rmSync(join(hasil, 'catatan.jsonl'), { force: true });
 const args = ['playwright', 'test', '-c', 'playwright.uji-lapangan.config.ts', ...process.argv.slice(2)];
 const uji = jalan('npx', args);
 
-// Ringkasan: test lolos/gagal dan ID temuan ([Txx]) yang harapannya masih belum terpenuhi.
+/** Status temuan dari tabel ringkasan dokumen temuan: ID → 'diperbaiki' | 'ditunda' | 'terbuka'. */
+function statusTemuan() {
+  const status = new Map();
+  try {
+    const doc = readFileSync(join(akar, 'docs', 'TEMUAN-UJI-LAPANGAN.md'), 'utf8');
+    for (const m of doc.matchAll(/^\| \[(T\d+)\]\(#t\d+\) \|[^\n]*\| ([^|\n]+) \|$/gm)) {
+      const s = m[2].trim().toLowerCase();
+      status.set(m[1], s.startsWith('diperbaiki') ? 'diperbaiki' : s.startsWith('ditunda') ? 'ditunda' : 'terbuka');
+    }
+  } catch {
+    /* tanpa dokumen: semua dianggap terbuka */
+  }
+  return status;
+}
+
+// Ringkasan: test lolos/gagal, dan ID temuan ([Txx]) yang gagal dipilah menurut statusnya.
+let regresi = false;
 try {
   const laporan = JSON.parse(readFileSync(join(hasil, 'playwright.json'), 'utf8'));
   const hitung = { lolos: 0, gagal: 0, dilewati: 0 };
@@ -72,11 +90,18 @@ try {
   };
   for (const s of laporan.suites ?? []) telusur(s);
   const urut = [...temuan].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  const status = statusTemuan();
+  const rusak = urut.filter((id) => status.get(id) === 'diperbaiki');
+  const belum = urut.filter((id) => status.get(id) !== 'diperbaiki');
+  regresi = rusak.length > 0 || tanpaId.length > 0;
   console.log(`\nUji lapangan: ${hitung.lolos} test lolos, ${hitung.gagal} gagal, ${hitung.dilewati} dilewati.`);
-  console.log(`Temuan yang harapannya belum terpenuhi (${urut.length}): ${urut.join(', ') || '-'}`);
+  console.log(`REGRESI: temuan berstatus diperbaiki yang gagal (${rusak.length}): ${rusak.join(', ') || '-'}`);
+  console.log(`Temuan terbuka/ditunda yang harapannya belum terpenuhi (${belum.length}): ${belum.map((id) => `${id} (${status.get(id) ?? 'terbuka'})`).join(', ') || '-'}`);
+  const terbuka = [...status].filter(([, s]) => s !== 'diperbaiki').map(([id]) => id);
+  console.log(`Status di dokumen: ${[...status.values()].filter((s) => s === 'diperbaiki').length} diperbaiki, ${terbuka.length} terbuka/ditunda (${terbuka.join(', ') || '-'}).`);
   if (tanpaId.length) console.log(`Test gagal tanpa ID temuan (periksa, mungkin regresi baru):\n  ${tanpaId.join('\n  ')}`);
 } catch {
   /* ringkasan bersifat tambahan */
 }
 console.log(`Catatan pengamatan: ${join('uji-data', 'hasil', 'catatan.jsonl')}; rincian temuan: docs/TEMUAN-UJI-LAPANGAN.md`);
-process.exit(uji.status ?? 1);
+process.exit(regresi ? 1 : (uji.status ?? 1));

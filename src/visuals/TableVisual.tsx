@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { SortSpec } from '../model/planner';
 import { isNumericType } from '../model/types';
@@ -22,23 +22,57 @@ function alignRight(f: ResolvedField): boolean {
 export function TableVisual({ visual, queries, results, env, selectedKeys, onPoint, sort, onSort }: Props) {
   const keys = queries.mainKeys;
   const measures = queries.mainMeasures;
-  const columns: Array<{ field: ResolvedField; kind: 'key' | 'measure'; index: number }> = [
-    ...keys.map((field, index) => ({ field, kind: 'key' as const, index })),
-    ...measures.map((field, index) => ({ field, kind: 'measure' as const, index })),
-  ];
+  const columns: Array<{ field: ResolvedField; kind: 'key' | 'measure'; index: number }> = useMemo(
+    () => [...keys.map((field, index) => ({ field, kind: 'key' as const, index })), ...measures.map((field, index) => ({ field, kind: 'measure' as const, index }))],
+    [keys, measures],
+  );
   const limit = queries.limit ?? 5000;
-  const rows = results.main!.rows.slice(0, limit);
+  const rows = useMemo(() => results.main!.rows.slice(0, limit), [results, limit]);
   const truncated = results.main!.rows.length > limit;
   const total = results.total?.rows[0];
   const cf = useMemo(() => tableCf(visual, queries, results, env.mode, limit), [visual, queries, results, env.mode, limit]);
   const parentRef = useRef<HTMLDivElement>(null);
+  const totalRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 12,
   });
-  const template = `repeat(${columns.length}, minmax(96px, 1fr))`;
+  // T27: kolom measure selebar teks angka terpanjang (baris dan total), agar angka tidak terpotong elipsis;
+  // bila tidak muat, tabel digulir mendatar. Kolom kunci tetap minimal 96 px (teks panjang punya tooltip).
+  const widths = useMemo(
+    () =>
+      columns.map((c) => {
+        if (c.kind !== 'measure') return 96;
+        const col = keys.length + c.index;
+        let longest = c.kind === 'measure' && total ? env.valueText(c.field, total[c.index] ?? null).length : 0;
+        for (let i = 0; i < Math.min(rows.length, 2000); i++) longest = Math.max(longest, env.valueText(c.field, rows[i]![col] ?? null).length);
+        return Math.max(96, Math.min(320, Math.ceil(longest * 8 + 24)));
+      }),
+    [columns, keys.length, rows, total, env],
+  );
+  // Bila kolom tidak muat, teks tabel mengecil (sampai 72%) sebelum memakai gulir mendatar, agar angka
+  // tetap utuh dan kolom tidak terpotong di tepi visual (juga di hasil ekspor).
+  const [avail, setAvail] = useState(0);
+  // Lebar batang gulir tegak badan tabel, agar kolom baris total (di luar area gulir) tetap sejajar.
+  const [gutter, setGutter] = useState(0);
+  useEffect(() => {
+    const el = parentRef.current;
+    if (!el) return;
+    const measure = () => {
+      setAvail(el.clientWidth);
+      setGutter(el.offsetWidth - el.clientWidth);
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    measure();
+    return () => ro.disconnect();
+  }, []);
+  const natural = widths.reduce((a, b) => a + b, 0);
+  const scale = avail > 0 && natural > avail ? Math.max(0.72, avail / natural) : 1;
+  const template = widths.map((w) => `minmax(${Math.floor(w * scale)}px, 1fr)`).join(' ');
+  const minWidth = Math.floor(natural * scale);
 
   const toggleSort = (kind: 'key' | 'measure', index: number) => {
     if (sort && sort.kind === kind && sort.index === index) {
@@ -48,9 +82,21 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
   const hasSelection = selectedKeys && selectedKeys.size > 0;
 
   return (
-    <div className="flex h-full flex-col text-sm" role="table" aria-label={visual.title ?? env.t('vt.table')} aria-rowcount={rows.length + 1}>
-      <div ref={parentRef} className="min-h-0 flex-1 overflow-auto">
-        <div style={{ minWidth: columns.length * 96 }}>
+    <div
+      className="flex h-full flex-col text-sm"
+      role="table"
+      aria-label={visual.title ?? env.t('vt.table')}
+      aria-rowcount={rows.length + 1}
+      style={scale < 1 ? { fontSize: `${(14 * scale).toFixed(1)}px` } : undefined}
+    >
+      <div
+        ref={parentRef}
+        className="min-h-0 flex-1 overflow-auto"
+        onScroll={(e) => {
+          if (totalRef.current) totalRef.current.scrollLeft = e.currentTarget.scrollLeft;
+        }}
+      >
+        <div style={{ minWidth }}>
           <div
             role="row"
             className="sticky top-0 z-10 grid border-b border-[var(--border-strong)] bg-[var(--surface)] font-medium text-[var(--text-secondary)]"
@@ -66,7 +112,7 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
                     onClick={() => toggleSort(c.kind, c.index)}
                     title={env.fieldLabel(c.field)}
                   >
-                    <span className="truncate">{env.fieldLabel(c.field)}</span>
+                    <span className="line-clamp-2 break-words">{env.fieldLabel(c.field)}</span>
                     <span aria-hidden="true" className="text-xs">
                       {active ? (sort.dir === 'asc' ? '▲' : '▼') : ''}
                     </span>
@@ -116,25 +162,33 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
           </div>
         </div>
       </div>
+      {/* Baris total tetap anak langsung tabel; gulir mendatarnya mengikuti badan tabel (scrollLeft). */}
       {total && (
-        <div role="row" className="grid border-t-2 border-[var(--border-strong)] bg-[var(--surface)] font-semibold" style={{ gridTemplateColumns: template }}>
-          {columns.map((c, i) => {
-            const text = c.kind === 'measure' ? env.valueText(c.field, total[c.index] ?? null) : i === 0 ? env.t('table.total') : '';
-            const fmt = cf && c.kind === 'measure' ? renderCf(cf.total(keys.length + c.index), cf.runtime.fields, env) : null;
-            const right = alignRight(c.field);
-            return (
-              <div
-                role="cell"
-                key={`${c.kind}${c.index}`}
-                className={`relative truncate px-2 py-1.5 ${right ? 'text-right tabular-nums' : ''}`}
-                title={fmt?.labels.length ? `${text} (${fmt.labels.join('; ')})` : undefined}
-                style={fmt?.style}
-                {...fmt?.data}
-              >
-                {fmt ? fmt.inner(text, right ? 'right' : 'left') : text}
-              </div>
-            );
-          })}
+        <div
+          role="row"
+          ref={totalRef}
+          className="overflow-hidden border-t-2 border-[var(--border-strong)] bg-[var(--surface)] font-semibold"
+          style={gutter > 0 ? { paddingRight: gutter } : undefined}
+        >
+          <div className="grid" style={{ gridTemplateColumns: template, minWidth }}>
+            {columns.map((c, i) => {
+              const text = c.kind === 'measure' ? env.valueText(c.field, total[c.index] ?? null) : i === 0 ? env.t('table.total') : '';
+              const fmt = cf && c.kind === 'measure' ? renderCf(cf.total(keys.length + c.index), cf.runtime.fields, env) : null;
+              const right = alignRight(c.field);
+              return (
+                <div
+                  role="cell"
+                  key={`${c.kind}${c.index}`}
+                  className={`relative truncate px-2 py-1.5 ${right ? 'text-right tabular-nums' : ''}`}
+                  title={fmt?.labels.length ? `${text} (${fmt.labels.join('; ')})` : undefined}
+                  style={fmt?.style}
+                  {...fmt?.data}
+                >
+                  {fmt ? fmt.inner(text, right ? 'right' : 'left') : text}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
       {truncated && <p className="px-2 py-1 text-xs text-[var(--text-muted)]">{env.t('visual.rowsTruncated', { n: limit })}</p>}

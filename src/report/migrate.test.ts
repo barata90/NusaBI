@@ -21,6 +21,8 @@ const FASE2C1 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-
 const FASE2C2 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2c2.nusabi.json'), 'utf8');
 /** Laporan contoh Sub-fase 2D-1 (format v6), disimpan apa adanya sebelum format v7. */
 const FASE2D1 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2d1.nusabi.json'), 'utf8');
+/** Laporan contoh Sub-fase 2D-2 (format v7), disimpan apa adanya sebelum format v8. */
+const FASE2D2 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2d2.nusabi.json'), 'utf8');
 
 let db: TestDb;
 beforeAll(async () => {
@@ -381,12 +383,11 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(reason((r) => (r.report.bookmarks![0]!.filters!.pages = [] as never))).toMatch(/bookmarks\[0\]\.filters\.pages/);
   });
 
-  it('laporan Sub-fase 2D-1 (v6) terbuka sebagai v7: isi identik, SQL dan angka setiap visual sama', async () => {
+  it('laporan Sub-fase 2D-1 (v6) terbuka sebagai format terbaru: isi identik, SQL dan angka setiap visual sama', async () => {
     const v6 = JSON.parse(FASE2D1) as ReportFile;
     expect(v6.version).toBe(6);
     const report = parseReportText(FASE2D1);
-    expect(report.version).toBe(7);
-    expect(LATEST_REPORT_VERSION).toBe(7);
+    expect(report.version).toBe(LATEST_REPORT_VERSION);
     // Tidak ada bagian v7 yang ditambahkan: tanpa kolom pengurut atau format kondisional grafik.
     expect(report.model).toEqual(v6.model);
     expect(report.report).toEqual(v6.report);
@@ -421,6 +422,40 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(() => parseReportText(JSON.stringify(v7))).toThrow(/tables\[0\]\.sortBy\.nama/);
     v7.model.tables[0]!.sortBy = ['x'] as never;
     expect(() => parseReportText(JSON.stringify(v7))).toThrow(/tables\[0\]\.sortBy/);
+  });
+
+  it('laporan Sub-fase 2D-2 (v7) terbuka sebagai v8: isi identik, langkah Ubah tipe lama tanpa tafsir angka, SQL dan angka sama', async () => {
+    const v7 = JSON.parse(FASE2D2) as ReportFile;
+    expect(v7.version).toBe(7);
+    const report = parseReportText(FASE2D2);
+    expect(report.version).toBe(8);
+    expect(LATEST_REPORT_VERSION).toBe(8);
+    expect(report.model).toEqual(v7.model);
+    expect(report.report).toEqual(v7.report);
+    // Tidak ada langkah Ubah tipe yang mendapat tafsir angka baru, dan opsi impor CSV tidak bertambah.
+    const changes = report.model.tables.flatMap((t) => (t.steps ?? []).flatMap((s) => (s.kind === 'changeType' ? s.changes : [])));
+    expect(changes.every((c) => c.number === undefined)).toBe(true);
+    expect(report.model.tables.map((t) => t.source.csv)).toEqual(v7.model.tables.map((t) => t.source.csv));
+    const tables = await loadReportIntoDb(db, report);
+    expect(tables.flatMap((t) => t.stepIssues ?? [])).toEqual([]);
+    const builderNew = new VisualQueryBuilder({ ...report.model, tables });
+    const builderOld = new VisualQueryBuilder({ ...v7.model, tables });
+    let compared = 0;
+    report.report.pages.forEach((page, pi) => {
+      page.visuals.forEach((visual, vi) => {
+        if (visual.type === 'button') return;
+        const oldPage = v7.report.pages[pi]!;
+        const a = builderNew.build(visual, filtersForVisual(page, visual, null, undefined, { reportFilters: report.report.filters }), undefined);
+        const b = builderOld.build(oldPage.visuals[vi]!, filtersForVisual(oldPage, oldPage.visuals[vi]!, null, undefined, { reportFilters: v7.report.filters }), undefined);
+        expect(Object.keys(a.plans), visual.id).toEqual(Object.keys(b.plans));
+        for (const [name, plan] of Object.entries(a.plans)) {
+          expect(plan.sql, `${visual.id}.${name}`).toBe(b.plans[name]!.sql);
+          expect(db.run(plan.sql).rows).toEqual(db.run(b.plans[name]!.sql).rows);
+          compared++;
+        }
+      });
+    });
+    expect(compared).toBeGreaterThanOrEqual(85);
   });
 
   it('berkas tanpa versi atau bukan laporan tetap ditolak oleh validasi', () => {

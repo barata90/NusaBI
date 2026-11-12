@@ -224,8 +224,9 @@ function AddRelationship({ tables }: { tables: TableMeta[] }) {
                   ? t('rel.orphans', {
                       n: result.check.orphanRows.toLocaleString(locale),
                       table: fromTable.name,
-                      sample: result.check.orphanSample.map(String).join(', '),
-                    })
+                      // Tanda kutip memperlihatkan spasi di tepi nilai (mis. " P002").
+                      sample: result.check.orphanSample.map((v) => (typeof v === 'string' && v !== v.trim() ? `"${v}"` : String(v))).join(', '),
+                    }) + (result.check.orphanLooseMatches > 0 ? ` ${t('rel.orphansLoose', { n: result.check.orphanLooseMatches.toLocaleString(locale) })}` : '')
                   : w === 'oneSideNulls'
                     ? t('rel.oneSideNulls', { n: result.check.oneSideNulls })
                     : w === 'oneToOne'

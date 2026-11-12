@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
+import { arrowTanpaEval, pemeriksaEval } from './scripts/cspTanpaEval.ts';
 
 const require = createRequire(import.meta.url);
 
@@ -39,13 +40,16 @@ function splitDuckdbWasm(): Plugin {
 }
 
 export default defineConfig(({ command }) => ({
-  plugins: [react(), tailwindcss(), splitDuckdbWasm()],
+  // arrowTanpaEval dan pemeriksaEval: kode produksi tidak boleh membutuhkan 'unsafe-eval' (T01, DECISIONS.md butir 57).
+  plugins: [arrowTanpaEval(), react(), tailwindcss(), splitDuckdbWasm(), pemeriksaEval()],
   define: {
     __DUCKDB_WASM_PARTS__: JSON.stringify(command === 'build' ? wasmParts : 0),
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.0'),
   },
   optimizeDeps: {
     exclude: ['@duckdb/duckdb-wasm'],
+    // Server pengembangan memakai pengganti yang sama agar perilakunya sama dengan build produksi.
+    rolldownOptions: { plugins: [arrowTanpaEval()] },
   },
   build: {
     target: 'es2022',

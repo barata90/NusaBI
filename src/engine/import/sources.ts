@@ -1,4 +1,4 @@
-import type { DataType } from '../../model/types';
+import type { DataType, ExcelOptions } from '../../model/types';
 import { cleanColumnNames, inferColumnType, type InferredColumn } from './infer';
 import { ImportError, rowsToParsed, type ParsedTable } from './importer';
 
@@ -27,11 +27,66 @@ async function readSheets(file: Blob): Promise<Sheet[]> {
   return cached;
 }
 
-export async function parseExcel(file: Blob, sheet?: string, header = true): Promise<ParsedTable> {
+/**
+ * `read-excel-file` mengubah serial tanggal Excel ke milidetik dengan `Math.floor`, sehingga galat
+ * *floating point* sekecil apa pun di bawah nilai sebenarnya memotong satu milidetik (14:30:00 menjadi
+ * 14:29:59,999; T10). Nilai sebenarnya berada dalam 1 ms di atas hasil itu; waktu yang tepat pada detik
+ * utuh dipulihkan dengan menaikkan nilai berakhiran ,999 ke detik berikutnya.
+ */
+export function fixExcelTimes(rows: unknown[][]): number {
+  let fixed = 0;
+  for (const row of rows) {
+    for (let i = 0; i < row.length; i++) {
+      const v = row[i];
+      if (v instanceof Date && ((v.getTime() % 1000) + 1000) % 1000 === 999) {
+        row[i] = new Date(v.getTime() + 1);
+        fixed++;
+      }
+    }
+  }
+  return fixed;
+}
+
+const XML_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+function decodeXml(s: string): string {
+  return s.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
+    e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : (XML_ENTITIES[e.toLowerCase()] ?? _),
+  );
+}
+
+/** Nama sheet yang tersembunyi (`state="hidden"` atau `"veryHidden"`) dari `xl/workbook.xml` (T14). */
+export function hiddenSheetsFromWorkbookXml(xml: string): string[] {
+  const out: string[] = [];
+  for (const m of xml.matchAll(/<(?:\w+:)?sheet\s([^>]*?)\/?>/g)) {
+    const attrs = m[1]!;
+    const name = /\bname="([^"]*)"/.exec(attrs)?.[1];
+    const state = /\bstate="([^"]*)"/.exec(attrs)?.[1];
+    if (name !== undefined && (state === 'hidden' || state === 'veryHidden')) out.push(decodeXml(name));
+  }
+  return out;
+}
+
+async function hiddenSheets(file: Blob): Promise<string[]> {
+  try {
+    const { unzipSync, strFromU8 } = await import('fflate');
+    const files = unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (f) => f.name === 'xl/workbook.xml' });
+    const xml = files['xl/workbook.xml'];
+    return xml ? hiddenSheetsFromWorkbookXml(strFromU8(xml)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function parseExcel(file: Blob, sheet?: string, header = true, rules = 1, layout: Pick<ExcelOptions, 'headerRow' | 'skipTotalRow'> = {}): Promise<ParsedTable> {
   const sheets = await readSheets(file);
   if (!sheets.length) throw new ImportError('noSheets');
   const chosen = sheets.find((s) => s.sheet === sheet) ?? sheets[0]!;
-  return { ...rowsToParsed(chosen.data, header), sheets: sheets.map((s) => s.sheet) };
+  // Hasil baca disimpan di cache per berkas; salin baris sebelum dikoreksi agar aturan lama tetap utuh.
+  const data = rules >= 2 ? chosen.data.map((r) => [...r]) : chosen.data;
+  if (rules >= 2) fixExcelTimes(data);
+  const hidden = await hiddenSheets(file);
+  return { ...rowsToParsed(data, header, { ...layout, detect: rules >= 2 }), sheets: sheets.map((s) => s.sheet), ...(hidden.length ? { hiddenSheets: hidden } : {}) };
 }
 
 // -----------------------------------------------------------------------------
@@ -49,6 +104,49 @@ function flatten(record: unknown, prefix = '', out: Record<string, unknown> = {}
     else out[key] = v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
   }
   return out;
+}
+
+/**
+ * Membungkus literal bilangan bulat JSON yang tidak dapat diwakili persis oleh angka JavaScript
+ * (|n| > 2^53 − 1, mis. NIK atau nomor resi) dengan tanda kutip sebelum `JSON.parse`, agar digitnya
+ * tetap (T05). Mengembalikan teks baru dan nama kunci tempat literal itu ditemukan.
+ */
+const NUMBER_TOKEN = /-?\d+(\.\d+)?([eE][+-]?\d+)?/y;
+
+export function quoteBigIntegers(text: string): { text: string; keys: string[] } {
+  const keys = new Set<string>();
+  let out = '';
+  let last = 0;
+  let lastKey = '';
+  let lastString = '';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]!;
+    if (ch === '"') {
+      // Lewati string utuh (dengan escape) dan ingat isinya; string yang diikuti ":" adalah nama kunci.
+      let j = i + 1;
+      while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+      lastString = text.slice(i + 1, j);
+      i = j;
+      continue;
+    }
+    if (ch === ':') {
+      lastKey = lastString;
+      continue;
+    }
+    if (ch === '-' || (ch >= '0' && ch <= '9')) {
+      NUMBER_TOKEN.lastIndex = i;
+      const m = NUMBER_TOKEN.exec(text);
+      if (!m) continue;
+      const token = m[0];
+      if (!m[1] && !m[2] && !Number.isSafeInteger(Number(token))) {
+        out += `${text.slice(last, i)}"${token}"`;
+        last = i + token.length;
+        keys.add(lastKey);
+      }
+      i += token.length - 1;
+    }
+  }
+  return { text: last === 0 ? text : out + text.slice(last), keys: [...keys] };
 }
 
 function recordsFromJson(text: string): unknown[] {
@@ -85,8 +183,9 @@ function recordsFromJson(text: string): unknown[] {
   }
 }
 
-export function parseJsonText(text: string): ParsedTable {
-  const records = recordsFromJson(text).map((r) => flatten(r));
+export function parseJsonText(text: string, rules = 1): ParsedTable {
+  const quoted = rules >= 2 ? quoteBigIntegers(text) : { text, keys: [] };
+  const records = recordsFromJson(quoted.text).map((r) => flatten(r));
   const keys: string[] = [];
   const seen = new Set<string>();
   for (const r of records) {
@@ -100,11 +199,14 @@ export function parseJsonText(text: string): ParsedTable {
   const names = cleanColumnNames(keys);
   const rows = records.map((r) => keys.map((k) => r[k] ?? null));
   const columns: InferredColumn[] = names.map((name, i) => ({ name, dataType: inferColumnType(rows.map((r) => r[i])) }));
-  return { columns, rows };
+  // Kolom yang memuat bilangan bulat besar menjadi teks agar semua nilainya (besar maupun kecil) persis.
+  const big = new Set(quoted.keys.flatMap((k) => keys.map((key, i) => (key === k || key.endsWith(`.${k}`) ? names[i]! : ''))).filter(Boolean));
+  for (const c of columns) if (big.has(c.name)) c.dataType = 'text';
+  return { columns, rows, warnings: big.size ? [`bigIntText:${[...big].join(', ')}`] : undefined };
 }
 
-export async function parseJson(file: Blob): Promise<ParsedTable> {
-  return parseJsonText(await file.text());
+export async function parseJson(file: Blob, rules = 1): Promise<ParsedTable> {
+  return parseJsonText(await file.text(), rules);
 }
 
 // -----------------------------------------------------------------------------

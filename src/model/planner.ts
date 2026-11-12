@@ -24,7 +24,7 @@ import {
 import { renderSet } from './dateSets';
 import { sortColumnFor, sortMapSql } from './sortBy';
 import { ModelGraph } from './graph';
-import type { DataType, TableMeta } from './types';
+import type { DataType, TableMeta, Relationship } from './types';
 
 /**
  * Query planner: menerjemahkan permintaan visual (kunci pengelompokan + measure + filter)
@@ -64,7 +64,7 @@ export interface PlannedQuery {
   keyTypes: DataType[];
 }
 
-export type PlanErrorCode = 'noCommonTable' | 'unknownTable' | 'unknownColumn';
+export type PlanErrorCode = 'noCommonTable' | 'unknownTable' | 'unknownColumn' | 'brokenRelationship';
 
 export class PlanError extends Error {
   constructor(
@@ -173,6 +173,20 @@ export class QueryPlanner {
       this.variants.set(key, variant);
     }
     return variant;
+  }
+
+  /**
+   * T19: relasi yang kolom kuncinya sudah tidak ada (mis. dihapus atau diganti nama lewat langkah
+   * transformasi) menghasilkan galat yang menyebut relasinya, bukan galat SQL mentah.
+   */
+  private checkRelationshipColumns(rel: Relationship): void {
+    const source = this.table(rel.fromTableId);
+    const target = this.table(rel.toTableId);
+    for (const [t, column] of [[source, rel.fromColumn], [target, rel.toColumn]] as const) {
+      if (!t.columns.some((c) => c.name === column)) {
+        throw new PlanError('brokenRelationship', { from: `${source.name}[${rel.fromColumn}]`, to: `${target.name}[${rel.toColumn}]`, table: t.name, column });
+      }
+    }
   }
 
   private table(id: string): TableMeta {
@@ -317,6 +331,7 @@ export class QueryPlanner {
     for (const r of this.graph.relationships) {
       if (!r.active || r.toTableId !== tableId) continue;
       const from = this.table(r.fromTableId);
+      this.checkRelationshipColumns(r);
       const direct = `EXISTS (SELECT 1 FROM ${quoteIdent(from.sqlName)} AS f WHERE NOT EXISTS (SELECT 1 FROM ${quoteIdent(target.sqlName)} AS d WHERE d.${quoteIdent(r.toColumn)} = f.${quoteIdent(r.fromColumn)}))`;
       const via = this.blankRowSql(r.fromTableId, depth + 1);
       parts.push(via ? `(${direct} OR ${via})` : direct);
@@ -381,6 +396,7 @@ export class QueryPlanner {
         alias.set(rel.toTableId, a);
         const parent = alias.get(rel.fromTableId)!;
         const target = this.table(rel.toTableId);
+        this.checkRelationshipColumns(rel);
         joins.push(
           `LEFT JOIN ${quoteIdent(target.sqlName)} AS ${a} ON ${parent}.${quoteIdent(rel.fromColumn)} = ${a}.${quoteIdent(rel.toColumn)}`,
         );

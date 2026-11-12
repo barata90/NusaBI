@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './csp';
 
 async function ready(page: Page) {
   await page.goto('/');
@@ -42,6 +42,24 @@ test('laporan contoh dimuat dengan angka yang benar', async ({ page }) => {
   await page.getByRole('tab', { name: 'Produk' }).click();
   await expect(page.locator('[data-visual-id="mx_produk"]')).toContainText('Elektronik');
   await expect(page.locator('[data-visual-id="tb_produk"]')).toContainText('Total');
+  // T27: angka tabel tidak terpotong elipsis, dan kolom baris total sejajar dengan kolom judul.
+  const tabel = page.locator('[data-visual-id="tb_produk"] [role="table"]');
+  const tata = await tabel.evaluate((t) => {
+    const rows = t.querySelectorAll<HTMLElement>('[role="row"]');
+    const header = rows[0]!;
+    const total = t.querySelector<HTMLElement>(':scope > [role="row"]')!;
+    const left = (row: HTMLElement) => Array.from(row.querySelectorAll<HTMLElement>('[role="columnheader"], [role="cell"]'), (c) => Math.round(c.getBoundingClientRect().left));
+    const numeric = Array.from(t.querySelectorAll<HTMLElement>('[role="cell"].tabular-nums'));
+    return {
+      header: left(header),
+      total: left(total),
+      terpotong: numeric.filter((c) => c.scrollWidth > c.clientWidth + 1).map((c) => c.textContent),
+      angka: numeric.length,
+    };
+  });
+  expect(tata.angka).toBeGreaterThan(0);
+  expect(tata.terpotong).toEqual([]);
+  expect(tata.total).toEqual(tata.header);
 });
 
 test('slicer dan cross-filter memfilter visual lain', async ({ page }) => {

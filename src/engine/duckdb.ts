@@ -3,6 +3,7 @@ import ehWasmUrl from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import ehWorkerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 import { tableToIPC, type Table } from 'apache-arrow';
 import { arrowToResult, type QueryEngine, type QueryResult } from './result';
+import { arrowFileToStreamParts } from './arrowIpc';
 
 /**
  * DuckDB-WASM di browser. Semua query berjalan di Web Worker; data tidak pernah dikirim
@@ -109,6 +110,7 @@ function serial<T>(fn: () => Promise<T>): Promise<T> {
 
 export const browserEngine: QueryEngine & {
   exec(sql: string): Promise<void>;
+  execCancellable(sql: string, signal: AbortSignal): Promise<void>;
   arrow(sql: string): Promise<Table>;
   registerFile(name: string, file: File): Promise<void>;
   registerBuffer(name: string, data: Uint8Array): Promise<void>;
@@ -116,7 +118,7 @@ export const browserEngine: QueryEngine & {
   dropFile(name: string): Promise<void>;
   insertArrow(table: Table, name: string, create: boolean): Promise<void>;
   insertJSON(path: string, name: string): Promise<void>;
-  exportIPC(sql: string): Promise<Uint8Array>;
+  exportIPC(sql: string): Promise<Uint8Array[]>;
   importIPC(buffer: Uint8Array, name: string): Promise<void>;
 } = {
   async query(sql: string): Promise<QueryResult> {
@@ -130,6 +132,29 @@ export const browserEngine: QueryEngine & {
   async exec(sql: string): Promise<void> {
     const { conn } = await getDuckDB();
     await serial(() => conn.query(sql));
+  },
+  /**
+   * Menjalankan perintah lewat *pending query* DuckDB; saat `signal` dibatalkan, `cancelSent` meminta
+   * mesin berhenti pada titik aman berikutnya (T32). Pada uji 3 juta baris CSV titik itu baru tercapai
+   * sesudah berkas selesai dibaca; pemanggil membuang tabel yang terbentuk.
+   */
+  async execCancellable(sql: string, signal: AbortSignal): Promise<void> {
+    const { conn } = await getDuckDB();
+    await serial(async () => {
+      if (signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+      const onAbort = () => void conn.cancelSent().catch(() => undefined);
+      signal.addEventListener('abort', onAbort);
+      try {
+        const reader = await conn.send(sql, true);
+        for await (const batch of reader) void batch;
+      } catch (e) {
+        if (signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+        throw e;
+      } finally {
+        signal.removeEventListener('abort', onAbort);
+      }
+      if (signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+    });
   },
   async registerFile(name, file) {
     const { db } = await getDuckDB();
@@ -158,8 +183,10 @@ export const browserEngine: QueryEngine & {
   },
   async exportIPC(sql) {
     const { conn } = await getDuckDB();
-    const table = await serial(() => conn.query(sql));
-    return tableToIPC(table, 'stream');
+    // T29: byte Arrow IPC (format file) diambil langsung dari worker dan diubah menjadi format stream
+    // tanpa salinan, tanpa membangun tabel Arrow di thread utama lalu menyerialkannya ulang.
+    const file = await serial(() => conn.useUnsafe((bindings, id) => bindings.runQuery(id, sql)));
+    return arrowFileToStreamParts(file);
   },
   async importIPC(buffer, name) {
     const { conn } = await getDuckDB();

@@ -421,6 +421,8 @@ function inputType(dataType: DataType): 'number' | 'date' | 'text' {
 
 function parseInput(raw: string, type: 'number' | 'date' | 'text'): string | number | null {
   if (raw.trim() === '') return null;
+  // Bilangan bulat di luar 2^53 (mis. NIK) disimpan sebagai teks digit agar literal filternya persis.
+  if (type === 'number' && /^-?\d+$/.test(raw.trim()) && !Number.isSafeInteger(Number(raw))) return raw.trim();
   if (type === 'number') return Number.isFinite(Number(raw)) ? Number(raw) : raw;
   return raw;
 }

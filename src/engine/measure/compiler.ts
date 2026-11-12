@@ -33,7 +33,12 @@ export interface Frag {
   cols: ColRef[];
   /** true bila nilai pasti tidak BLANK (literal). */
   nonNull?: boolean;
+  /** Isi literal teks (untuk memeriksa perbandingan dengan tanggal saat validasi, T22). */
+  textLiteral?: string;
 }
+
+/** Teks yang dapat dibaca DuckDB sebagai tanggal/waktu: yyyy-mm-dd, opsional dengan jam. */
+const DATE_TEXT = /^\s*\d{4}-\d{1,2}-\d{1,2}([ T]\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?)?\s*$/;
 
 export type AggKind =
   | 'sum'
@@ -672,7 +677,7 @@ export class MeasureCompiler {
       case 'number':
         return constFrag(sqlNumber(node.value), 'number');
       case 'string':
-        return constFrag(quoteString(node.value), 'text');
+        return { ...constFrag(quoteString(node.value), 'text'), textLiteral: node.value };
       case 'boolean':
         return constFrag(node.value ? 'TRUE' : 'FALSE', 'boolean');
       case 'column':
@@ -916,6 +921,13 @@ export class MeasureCompiler {
       ((lt === 'boolean' || lt === 'number') && (rt === 'boolean' || rt === 'number'));
     if (!compatible) {
       throw new MeasureError('incompatibleTypes', node.span, { left: lt, right: rt });
+    }
+    // T22: teks yang dibandingkan dengan tanggal harus berupa tanggal yang sah (yyyy-mm-dd); selain itu
+    // DuckDB baru menolaknya saat query dijalankan dengan galat mentah.
+    for (const [d, x] of [[left, right], [right, left]] as const) {
+      if (d.type === 'date' && x.type === 'text' && x.textLiteral !== undefined && !DATE_TEXT.test(x.textLiteral)) {
+        throw new MeasureError('invalidDateText', node.span, { value: x.textLiteral });
+      }
     }
     const castBool = (f: Frag, other: Frag): Frag =>
       f.type === 'boolean' && other.type === 'number'

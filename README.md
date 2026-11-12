@@ -2,7 +2,7 @@
 
 NusaBI adalah aplikasi *Business Intelligence* yang berjalan penuh di browser, sebagai alternatif Power BI untuk analis data. Semua pengolahan data dilakukan oleh DuckDB-WASM di perangkat pengguna; data tidak pernah dikirim ke server. Aplikasi bersifat statis, sehingga cukup di-deploy ke hosting statis seperti Cloudflare Pages dan dibatasi aksesnya dengan Cloudflare Access.
 
-Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai. Rencana Fase 3 ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
+Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Rencana Fase 3 ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
 
 ![Laporan contoh NusaBI](docs/screenshots/laporan.jpg)
 
@@ -89,7 +89,7 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 atas 1 juta bar
 - Antarmuka bahasa Indonesia dan Inggris.
 
 **Mutu**
-- Test unit/integrasi (kompilator measure, planner, relasi, filter, impor, format, serialisasi) yang menjalankan SQL hasil kompilasi langsung di DuckDB-WASM dan membandingkan angka dengan hitungan manual; test e2e Playwright di bawah CSP produksi.
+- Test unit/integrasi (kompilator measure, planner, relasi, filter, impor, format, serialisasi) yang menjalankan SQL hasil kompilasi langsung di DuckDB-WASM dan membandingkan angka dengan hitungan manual; test e2e Playwright di bawah CSP produksi (setiap pelanggaran CSP menggagalkan test).
 - CSP ketat tanpa CDN pihak ketiga (`public/_headers`).
 
 ### Fase 2A: transformasi data ala Power Query (selesai)
@@ -205,9 +205,41 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 atas 1 juta bar
 
 **Penyimpanan**: format laporan versi 7; laporan versi 1–6 tetap dapat dibuka dengan tampilan dan angka yang sama.
 
+### Sub-fase 2E: perbaikan temuan uji lapangan (selesai)
+
+**Impor di *build* produksi**
+- Excel, JSON, dan Parquet kini terimpor di bawah CSP produksi (tanpa `'unsafe-eval'`). Build gagal bila kode yang membutuhkan `eval`/`new Function` masuk ke hasil build, dan semua e2e gagal bila terjadi pelanggaran CSP.
+- Berkas yang tidak didukung (termasuk `.xls` lama) lewat pemilih berkas ditolak dengan notifikasi, sama dengan seret-lepas.
+
+**Angka dan tanggal tanpa salah tafsir diam-diam**
+- Angka seperti `12.500` yang dapat berarti 12.500 atau 12,5 ditandai di dialog impor dengan pilihan eksplisit. Bawaan: pemisah ribuan untuk berkas berpemisah titik koma tanpa angka desimal bertitik lain; tafsir yang dipakai diumumkan sesudah impor.
+- **Ubah tipe** teks ke angka memiliki format angka (otomatis, titik desimal, Indonesia `1.234,5`, internasional `1,234.5`) yang membaca mata uang, persen, dan, bila dipilih, kurung sebagai negatif. Nilai bertafsir ganda seperti `2.300` disebut di laporan konversi; bilangan bulat tidak lagi membulatkan pecahan diam-diam.
+- **Ubah tipe** ke tanggal mengenal nama bulan Indonesia/Inggris dan serial tanggal Excel; Otomatis memilih format yang membaca semua nilai. Tanggal ISO tanpa jam diimpor sebagai Tanggal, dan waktu dari Excel tidak lagi meleset satu milidetik.
+- ID di atas 2^53 (NIK, nomor rekening) tampil, difilter, dan dicocokkan dengan digit yang tepat; bilangan bulat di luar rentang BIGINT (nomor resi 20 digit) diimpor sebagai teks dengan peringatan.
+- Encoding CSV ditebak otomatis (termasuk Windows-1252 dari Excel Windows); baris judul di atas *header* dan baris total yang terverifikasi pada ekspor laporan dapat dilewati saat impor.
+
+**Ketahanan dan kejelasan**
+- *Error boundary* di akar aplikasi, setiap tampilan, dialog, dan visual: galat render menampilkan pilihan coba lagi, urungkan, atau simpan laporan, tanpa layar putih. Menggeser visual dengan panah beruntun tidak lagi membuat aplikasi macet.
+- Galat mesin dan berkas rusak tampil sebagai kalimat berbahasa antarmuka tanpa potongan SQL; ekspresi *measure* yang gagal saat dihitung ditolak di editor.
+- Deteksi relasi otomatis memeriksa kecocokan nilai dan menyebut baris tanpa pasangan; mengganti nama kolom kunci lewat transformasi ikut memperbarui relasi, *measure*, dan visual; perubahan tipe kolom pada berkas sumber yang dihubungkan ulang diberitahukan.
+- Grid data menjangkau baris terakhir pada jutaan baris dan selalu menampilkan nilai terbaru; impor yang berjalan dapat dibatalkan; menyimpan jutaan baris dengan data tertanam tidak lagi membekukan antarmuka (pengodean di Web Worker).
+- PDF halaman dikompresi (sekitar ukuran PNG) dan memuat lapisan teks yang dapat dicari; angka tabel tidak terpotong elipsis.
+
+**Penyimpanan**: format laporan versi 8; laporan versi 1 sampai 7 tetap terbuka dengan tampilan dan angka yang sama. Perilaku impor baru hanya berlaku untuk impor baru (`importRules`), sehingga laporan lama yang membuka berkas sumbernya dengan opsi tersimpan memberi angka yang sama.
+
+### Batasan yang diketahui
+
+- Diuji di Chromium dan WebKit (*build* Playwright untuk Linux). Safari macOS asli dan Firefox belum diuji.
+- Nama kolom otomatis CSV (`column14`, `Nilai_1`) masih berbeda polanya dari Excel (`Kolom 4`, `Nama (2)`) (T16, ditunda).
+- Pratinjau impor CSV besar lebih lambat daripada sebelum Sub-fase 2E (sekitar 5 detik untuk 3 juta baris, sebelumnya kurang dari 1 detik), karena pemeriksaan tafsir `12.500` memindai kolom bilangan bulat sampai akhir berkas agar tidak ada nilai di akhir berkas yang bergeser tanpa peringatan.
+- Membatalkan impor CSV besar baru berlaku sesudah DuckDB selesai membaca berkas (sekitar 5 detik untuk 3 juta baris); tidak ada tabel yang dibuat.
+- Hasil agregasi angka di atas 2^53 ditampilkan sebagai angka pendekatan (15 sampai 17 digit penting), seperti Excel; Excel sendiri hanya menyimpan 15 digit penting untuk sel angka, jadi ID panjang di Excel harus berupa teks.
+- Berkas CSV Windows-1252 didekode di thread utama (memori sekitar tiga kali ukuran berkas); membuka laporan dengan data tertanam sangat besar masih mendekode base64 di thread utama.
+- Lapisan teks PDF hanya memuat teks yang tampil sebagai teks di kanvas (judul, kartu, tabel, matriks, slicer); label di dalam grafik tetap berupa gambar.
+
 ### Ditunda dari Fase 2
 
-- **Model**: relasi dua arah, *many-to-many*, dan CROSSFILTER; USERELATIONSHIP yang menimbulkan jalur filter ganda (ditolak dengan galat); Excel .xls lama.
+- **Model**: relasi dua arah, *many-to-many*, dan CROSSFILTER; USERELATIONSHIP yang menimbulkan jalur filter ganda (ditolak dengan galat); Excel .xls lama (ditolak dengan pesan yang meminta menyimpan ulang sebagai .xlsx).
 - **Bahasa *measure***: *context transition* atas baris tabel fakta (mis. `SUMX(Penjualan, [M])`), FILTER dengan *measure* sebagai filter CALCULATE, iterasi atas fungsi tabel tanggal atau ALLSELECTED, dan iterasi bertingkat; variabel yang bergantung pada konteks di dalam ekspresi baris dan variabel tabel di konteks lain; CALCULATETABLE atas tabel utuh sebagai filter; parameter *Extension*/*Truncation* DATEADD terbaru; kalender fiskal berbasis minggu. Semua bentuk ini menghasilkan galat yang jelas, bukan angka yang berbeda.
 - **Transformasi**: *merge* dengan pencocokan kabur (*fuzzy*) dan ekspansi kolom bersarang; pisah kolom menjadi baris; kolom kondisional berbasis formulir (sudah dapat ditulis dengan IF); *undo* di dalam editor transformasi.
 - **Format kondisional**: warna dari nilai field dan aturan berbasis persentil; format pada kolom/baris kunci matriks; format pada pai, waterfall, funnel, treemap, heatmap, peta, dan bidang area (kini titik area yang diformat).

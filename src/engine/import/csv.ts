@@ -4,11 +4,24 @@ import { quoteString } from '../sql';
 /** Pilihan format tanggal umum (strptime DuckDB). */
 export const DATE_FORMATS = ['%d/%m/%Y', '%m/%d/%Y', '%Y-%m-%d', '%d-%m-%Y', '%d.%m.%Y', '%Y/%m/%d'] as const;
 
+/**
+ * Format tanggal khusus untuk Ubah tipe (T13): tanggal dengan nama bulan Indonesia atau Inggris
+ * ("12 Januari 2024", "12-Jan-2024") dan serial tanggal Excel ("45303" = 12 Januari 2024).
+ */
+export const MONTH_NAME_FORMAT = 'nama-bulan';
+export const EXCEL_SERIAL_FORMAT = 'serial-excel';
+export const SPECIAL_DATE_FORMATS = [MONTH_NAME_FORMAT, EXCEL_SERIAL_FORMAT] as const;
+
+/** Format yang dicoba "Otomatis" pada Ubah tipe teks ke tanggal, berurutan (undefined = CAST ISO). */
+export const AUTO_DATE_CANDIDATES: ReadonlyArray<string | undefined> = [undefined, '%d/%m/%Y', '%d-%m-%Y', '%d.%m.%Y', '%Y/%m/%d', MONTH_NAME_FORMAT, EXCEL_SERIAL_FORMAT];
+
 export interface CsvReadExtra {
   /** Pindai seluruh file untuk deteksi tipe (lebih akurat, lebih lambat). */
   sampleAll?: boolean;
   /** Baca semua kolom sebagai teks (jalan terakhir bila deteksi gagal). */
   allVarchar?: boolean;
+  /** Tipe paksa per kolom (mis. VARCHAR untuk bilangan bulat di luar BIGINT). */
+  types?: Record<string, string>;
 }
 
 /** Ekspresi read_csv DuckDB untuk file terdaftar `path` dengan opsi impor. */
@@ -27,6 +40,9 @@ export function csvReadSql(path: string, opts: CsvOptions, extra: CsvReadExtra =
   if (opts.skipRows) args.push(`skip = ${Math.max(0, Math.floor(opts.skipRows))}`);
   if (extra.sampleAll) args.push('sample_size = -1');
   if (extra.allVarchar) args.push('all_varchar = true');
+  else if (extra.types && Object.keys(extra.types).length) {
+    args.push(`types = {${Object.entries(extra.types).map(([k, v]) => `${quoteString(k)}: ${quoteString(v)}`).join(', ')}}`);
+  }
   return `read_csv(${args.join(', ')})`;
 }
 

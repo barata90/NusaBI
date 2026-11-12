@@ -42,6 +42,7 @@ export type MeasureErrorCode =
   | 'listOutsideIn'
   | 'switchArgs'
   | 'incompatibleTypes'
+  | 'invalidDateText'
   | 'referencedMeasureInvalid'
   // Sub-fase 2B: time intelligence dan fungsi konteks filter
   | 'tiNeedsDateColumn'

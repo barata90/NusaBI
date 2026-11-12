@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { renameInExpression } from './rename';
+import { renameInMeasures, renameInRelationships, renameInTable } from './columnRename';
 import type { Measure, ModelSnapshot, Relationship, TableMeta } from './types';
 
 export function newId(prefix: string): string {
@@ -33,6 +34,8 @@ interface ModelState extends ModelSnapshot {
   setSortBy(tableId: string, column: string, sortColumn: string | null): void;
 
   bumpData(): void;
+  /** Mengikutkan relasi, measure, dan metadata tabel saat kolom diganti nama lewat transformasi (T19). */
+  renameColumnRefs(tableId: string, map: ReadonlyMap<string, string>): void;
   replaceAll(snapshot: ModelSnapshot): void;
   reset(): void;
 }
@@ -162,6 +165,19 @@ export const useModelStore = create<ModelState>((set) => ({
     })),
 
   bumpData: () => set((s) => ({ dataVersion: s.dataVersion + 1 })),
+
+  renameColumnRefs: (tableId, map) =>
+    set((s) => {
+      const table = s.tables.find((t) => t.id === tableId);
+      if (!table || !map.size) return s;
+      return {
+        tables: s.tables.map((t) => (t.id === tableId ? { ...t, ...renameInTable(t, map) } : t)),
+        relationships: renameInRelationships(s.relationships, tableId, map),
+        measures: renameInMeasures(s.measures, table.name, map),
+        dataVersion: s.dataVersion + 1,
+        revision: s.revision + 1,
+      };
+    }),
 
   replaceAll: (snapshot) =>
     set((s) => ({ ...snapshot, dataVersion: s.dataVersion + 1, revision: 0 })),

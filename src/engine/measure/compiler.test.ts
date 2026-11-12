@@ -132,3 +132,12 @@ describe('teks referensi', () => {
     expect(() => compile(`SUM(${columnRefText('Target Toko', 'target')})`)).not.toThrow();
   });
 });
+
+describe('perbandingan tanggal dengan teks (T22)', () => {
+  it('teks yang bukan tanggal ditolak saat validasi; tanggal ISO tetap diterima', () => {
+    expect(errorOf('CALCULATE([Total Penjualan], Penjualan[tanggal] > "kemarin")')).toMatchObject({ code: 'invalidDateText', params: { value: 'kemarin' } });
+    expect(errorOf('IF(MAX(Penjualan[tanggal]) > "31/01/2024", 1, 0)')).toMatchObject({ code: 'invalidDateText' });
+    expect(() => compile('CALCULATE([Total Penjualan], Penjualan[tanggal] >= "2024-01-31")')).not.toThrow();
+    expect(() => compile('IF(MAX(Penjualan[tanggal]) > "2024-01-31 08:00", 1, 0)')).not.toThrow();
+  });
+});

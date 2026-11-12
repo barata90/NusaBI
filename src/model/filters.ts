@@ -95,6 +95,12 @@ export function sqlLiteral(value: Scalar, dataType: DataType): string | null {
   switch (dataType) {
     case 'integer':
     case 'decimal': {
+      // Bilangan bulat di luar 2^53 dibawa sebagai teks digit (lihat engine/result.ts) dan ditulis apa
+      // adanya agar literalnya persis sama dengan nilai BIGINT di data (T21).
+      if (typeof value === 'string' && /^-?\d+$/.test(value.trim())) {
+        const digits = value.trim().replace(/^(-?)0+(?=\d)/, '$1');
+        if (!Number.isSafeInteger(Number(digits))) return digits;
+      }
       const n = typeof value === 'number' ? value : typeof value === 'boolean' ? Number(value) : Number(value);
       return Number.isFinite(n) ? sqlNumber(n) : null;
     }

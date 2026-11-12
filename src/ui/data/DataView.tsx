@@ -8,6 +8,8 @@ import type { Scalar } from '../../model/filters';
 import { useModelStore } from '../../model/store';
 import { isGeneratedTable, type ColumnMeta, type TableMeta } from '../../model/types';
 import { Icon } from '../common/Icon';
+import { describeError } from '../errors';
+import { formatValue } from '../../visuals/format';
 import { DerivedTableDialog } from '../transform/DerivedTableDialog';
 import { TransformEditor } from '../transform/TransformEditor';
 import { CalendarDialog } from './CalendarDialog';
@@ -239,31 +241,47 @@ interface ProfileRow {
   nullPct: Scalar;
 }
 
+const EXACT_LIMIT = 1_000_000;
+
 /** Profil kolom dari SUMMARIZE DuckDB: min, maks, perkiraan nilai unik, rata-rata, dan % kosong. */
 function ColumnProfile({ table }: { table: TableMeta }) {
   const t = useT();
   const locale = useLocale();
   const [rows, setRows] = useState<ProfileRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // T15: sampai EXACT_LIMIT baris jumlah nilai unik dihitung persis; di atasnya perkiraan SUMMARIZE.
+  const exact = table.rowCount <= EXACT_LIMIT;
   useEffect(() => {
     let cancelled = false;
     setRows(null);
-    runQuery(
-      `SELECT column_name, column_type, CAST(min AS VARCHAR), CAST(max AS VARCHAR), approx_unique, CAST(avg AS VARCHAR), null_percentage FROM (SUMMARIZE ${quoteIdent(table.sqlName)})`,
-    )
-      .then((res) => {
-        if (cancelled) return;
-        setRows(res.rows.map(([name, type, min, max, distinct, avg, nullPct]) => ({ name: String(name), type: String(type), min: min!, max: max!, distinct: distinct!, avg: avg!, nullPct: nullPct! })));
-      })
-      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    (async () => {
+      const res = await runQuery(
+        `SELECT column_name, column_type, CAST(min AS VARCHAR), CAST(max AS VARCHAR), approx_unique, CAST(avg AS VARCHAR), null_percentage FROM (SUMMARIZE ${quoteIdent(table.sqlName)})`,
+      );
+      const out: ProfileRow[] = res.rows.map(([name, type, min, max, distinct, avg, nullPct]) => ({ name: String(name), type: String(type), min: min!, max: max!, distinct: distinct!, avg: avg!, nullPct: nullPct! }));
+      if (exact && out.length) {
+        const counts = await runQuery(`SELECT ${out.map((r) => `count(DISTINCT ${quoteIdent(r.name)})`).join(', ')} FROM ${quoteIdent(table.sqlName)}`);
+        out.forEach((r, i) => (r.distinct = counts.rows[0]?.[i] ?? r.distinct));
+      }
+      if (!cancelled) setRows(out);
+    })().catch((e: unknown) => !cancelled && setError(describeError(e, t)));
     return () => {
       cancelled = true;
     };
-  }, [table.sqlName, table.rowCount, table.columns]);
+  }, [table.sqlName, table.rowCount, table.columns, exact, t]);
 
   const fmtAvg = (v: Scalar) => {
     const n = typeof v === 'string' ? Number(v) : NaN;
     return Number.isFinite(n) ? n.toLocaleString(locale, { maximumFractionDigits: 2 }) : '';
+  };
+  /** Min/maks dengan format yang sama dengan rata-rata; bilangan bulat tetap persis (BigInt). */
+  const fmtRange = (v: Scalar, col: ColumnMeta | undefined) => {
+    if (v === null || v === undefined) return '';
+    const sv = String(v);
+    if (col?.dataType === 'integer' && /^-?\d+$/.test(sv)) return BigInt(sv).toLocaleString(locale);
+    if (col?.dataType === 'decimal' && Number.isFinite(Number(sv))) return Number(sv).toLocaleString(locale, { maximumFractionDigits: 6 });
+    if (col?.dataType === 'date' || col?.dataType === 'datetime') return formatValue(sv, col.dataType, locale);
+    return sv;
   };
 
   return (
@@ -278,7 +296,7 @@ function ColumnProfile({ table }: { table: TableMeta }) {
               <th className="py-1 pr-2 font-medium">{t('profile.column')}</th>
               <th className="py-1 pr-2 font-medium">{t('profile.min')}</th>
               <th className="py-1 pr-2 font-medium">{t('profile.max')}</th>
-              <th className="py-1 pr-2 text-right font-medium">{t('profile.distinct')}</th>
+              <th className="py-1 pr-2 text-right font-medium">{t(exact ? 'profile.distinctExact' : 'profile.distinct')}</th>
               <th className="py-1 pr-2 text-right font-medium">{t('profile.avg')}</th>
               <th className="py-1 text-right font-medium">{t('profile.nullPct')}</th>
             </tr>
@@ -295,8 +313,8 @@ function ColumnProfile({ table }: { table: TableMeta }) {
                       {r.name}
                     </span>
                   </td>
-                  <td className="max-w-24 truncate py-1 pr-2" title={String(r.min ?? '')}>{String(r.min ?? '')}</td>
-                  <td className="max-w-24 truncate py-1 pr-2" title={String(r.max ?? '')}>{String(r.max ?? '')}</td>
+                  <td className="max-w-24 truncate py-1 pr-2" title={fmtRange(r.min, col)}>{fmtRange(r.min, col)}</td>
+                  <td className="max-w-24 truncate py-1 pr-2" title={fmtRange(r.max, col)}>{fmtRange(r.max, col)}</td>
                   <td className="py-1 pr-2 text-right tabular-nums">{Number(r.distinct ?? 0).toLocaleString(locale)}</td>
                   <td className="py-1 pr-2 text-right tabular-nums">{fmtAvg(r.avg)}</td>
                   <td className={`py-1 text-right tabular-nums ${nullPct > 0 ? 'font-semibold text-[var(--warning-text)]' : ''}`}>

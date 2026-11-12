@@ -1,6 +1,6 @@
 # Keputusan teknis
 
-Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, Sub-fase 2C-2, Sub-fase 2D-1, dan Sub-fase 2D-2 beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
+Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, Sub-fase 2C-2, Sub-fase 2D-1, Sub-fase 2D-2, dan Sub-fase 2E (perbaikan temuan uji lapangan) beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
 
 ## 1. Versi stack
 
@@ -324,6 +324,85 @@ Satu-satunya hambatan yang menonjol adalah YTD harian: setiap baris fakta di-*jo
 ## 56. Format kondisional grafik memakai mesin format yang sama
 
 Grafik memakai aturan, gradasi, rentang otomatis, dan query dasar `cf:main` yang sama dengan tabel (butir 26–28): `chartCf` mengikat format ke vektor nilai setiap baris hasil query utama, lalu renderer ECharts memberi warna per item data (`itemStyle.color`). Warna aturan memakai varian `scale` palet format kondisional (jenuh, diuji kontrasnya untuk tema terang/gelap), bukan varian `soft` yang dirancang untuk latar sel. Pengenal non-warna: pola `decal` ECharts berbentuk penanda aturan pada batang dan simbol titik berbentuk penanda pada garis/sebar, ditambah keterangan HTML di bawah grafik (dapat dibaca pembaca layar) dan baris tooltip. Pembentukan ini murni dan diuji dengan angka manual (`chartCf.test.ts`); query dasar hanya ditambahkan bila ada format dengan dasar measure lain, sehingga SQL grafik tanpa format tidak berubah. Alternatif `visualMap` ECharts ditolak karena warnanya dihitung ECharts dari nilai seri (tidak dapat memakai measure lain atau aturan berurutan) dan tidak memberi penanda bentuk.
+
+## 57. Impor Excel, JSON, dan Parquet tanpa `eval` di bawah CSP produksi (T01)
+
+**Akar masalah.** Data hasil parse JavaScript (Excel, JSON, Parquet) dimasukkan ke DuckDB sebagai tabel Arrow yang dibangun dengan `vectorFromArray`. Semua *builder* `apache-arrow` membuat fungsi pemeriksa nilai kosong dengan `new Function` (`builder/valid.mjs`), yang ditolak CSP `script-src 'self' 'wasm-unsafe-eval'`. Server pengembangan dan test Node tidak memakai CSP, dan e2e bawaan tidak mengimpor ketiga format itu.
+
+**Opsi yang dipertimbangkan.**
+
+| Opsi | Keputusan | Alasan |
+|---|---|---|
+| Menambah `'unsafe-eval'` ke CSP | ditolak | Melemahkan perlindungan XSS untuk seluruh aplikasi; dilarang aturan proyek. |
+| Naik versi `apache-arrow` | ditolak | Versi terbaru (21.2.0, diperiksa dari *tarball* npm) masih memakai `new Function` di berkas yang sama. |
+| Membangun vektor Arrow sendiri dengan `makeData` (tanpa *builder*) | tidak dipilih | Memperbaiki jalur impor, tetapi `Table` sendiri mengimpor `vectorFromArray`, sehingga kode `new Function` tetap ada di bundel dan jalur lain yang memakai *builder* tetap rapuh; pemeriksaan statis juga tidak dapat membedakannya. |
+| Memasukkan data lewat teks CSV ke `read_csv` | ditolak | Tipe (tanggal, boolean, bilangan bulat besar) harus ditebak ulang dan membuka lagi masalah tafsir angka. |
+| Penambalan build: modul `builder/valid.mjs` diganti versi tanpa `eval` | **dipilih** | Satu modul kecil (`src/engine/import/arrowValid.ts`) dengan semantik sama (kesamaan `===` seperti `case` pada `switch`, termasuk NaN dan *bigint*; diuji di `src/test/cspTanpaEval.test.ts`). Semua jalur *builder* Arrow menjadi aman, kode impor tidak berubah, dan ukuran bundel tidak bertambah (bundel utama 1.047,05 kB sebelum dan 1.046,95 kB sesudah). |
+
+Plugin `nusabi:arrow-tanpa-eval` (`scripts/cspTanpaEval.ts`) mengganti modul itu saat build dan pada pra-bundel server pengembangan. Test Node tetap memakai modul asli karena dependensi tidak ditransformasi Vitest dan Node tidak menerapkan CSP.
+
+**Pemeriksaan otomatis.** Dua lapis agar kebutuhan `eval` tidak masuk lagi diam-diam:
+
+1. Plugin `nusabi:pemeriksa-eval` memindai setiap berkas JavaScript hasil build (termasuk worker DuckDB) untuk `eval(…)`, `(0, eval)`, `Function(…)`/`new Function(…)`, dan `setTimeout`/`setInterval` bertipe teks. Setiap kemunculan harus cocok dengan entri `IZIN` yang terikat pada nama berkas dan potongan kode di sekitarnya; selain itu build gagal dengan lokasi dan potongan kodenya. Izin saat ini hanya untuk kode pihak ketiga yang tidak berjalan di browser modern: cadangan `JSON.parse` di ECharts (peta), cadangan objek global core-js (dibawa canvg milik jsPDF), glue emscripten DuckDB (EM_ASM, `emscripten_run_script`, cabang Node.js), dan salinan *builder* Arrow di dalam worker DuckDB (berkas pihak ketiga yang disalin apa adanya; NusaBI tidak memakai jalur *builder* di worker).
+2. Semua spec e2e memakai `test` dari `e2e/csp.ts`, yang menggagalkan test bila terjadi pelanggaran CSP (event `securitypolicyviolation` atau pesan konsol "Refused to …" dari halaman maupun worker). Spec `e2e/impor.spec.ts` mengimpor berkas Excel, JSON, dan Parquet kecil (`e2e/data/`, dibangkitkan `e2e/data/bangkit.py`) pada build produksi dengan CSP asli dan memeriksa nilainya di grid.
+
+## 58. Error boundary bertingkat dengan pemulihan (T24, T30)
+
+Galat render apa pun sebelumnya mengosongkan seluruh aplikasi karena tidak ada *error boundary*. Kini ada empat lapis (`src/ui/common/ErrorBoundary.tsx`): akar aplikasi (`main.tsx`), isi tampilan Laporan/Data/Model, setiap dialog (impor, simpan, hubungkan ulang), dan setiap visual (seluruh bingkai di `Canvas`, serta isi visual di dalam bingkai sehingga judul dan menu hapus tetap tersedia). Lapis yang lebih dalam menangkap lebih dulu, sehingga satu visual yang rusak tidak memengaruhi visual lain.
+
+Store model dan laporan tidak ikut rusak oleh galat render, sehingga pemulihan tidak membutuhkan cadangan terpisah: fallback tampilan menawarkan **Coba lagi**, **Urungkan perubahan terakhir** (bila ada riwayat), dan **Simpan laporan…**; fallback akar menawarkan **Simpan laporan (dengan data)** langsung, **Coba lagi**, dan **Muat ulang** (peringatan `beforeunload` tetap berlaku bila ada perubahan belum disimpan). Boundary pulih sendiri saat kuncinya berubah: tampilan saat pengguna berpindah tampilan, visual saat konfigurasi atau data visual berubah. Galat tetap dicatat di konsol. Boundary bukan pengganti perbaikan akar masalah: T24 dan T30 diperbaiki di sumbernya (butir 59 dan asumsi 136), boundary adalah lapis terakhir.
+
+E2E `e2e/ketahanan.spec.ts` menyuntikkan galat dari luar aplikasi (format nomor baris grid melempar galat saat dirender), memeriksa fallback tampilan Data muncul dengan header dan tombol simpan tetap tersedia, lalu **Coba lagi** memulihkan grid dengan laporan yang utuh.
+
+## 59. Tata letak kanvas: store sebagai sumber kebenaran di luar seret/ubah ukuran (T24)
+
+**Akar masalah.** `react-grid-layout` 2 menyimpan tata letak internal yang disinkronkan dari props di dalam efek, lalu memanggil `onLayoutChange` setiap kali tata letak internal itu berubah, termasuk saat perubahan itu hanya hasil sinkronisasi props. Canvas menulis setiap laporan itu kembali ke store. Saat visual digeser dengan panah beruntun, props berubah lebih cepat daripada grid menyinkronkan diri: grid melaporkan posisi lama (x = 2) sesudah store sudah di posisi baru (x = 3), Canvas menulis x = 2, grid menyinkronkan ke props x = 2 sementara tata letak internalnya baru saja menjadi x = 3 dan melaporkannya, dan seterusnya. Ping-pong ini terekam dengan log sementara (x bergantian 2 dan 3 tanpa akhir) dan berakhir dengan React #185 (*maximum update depth exceeded*) karena pembaruan store bersifat sinkron. Satu tekan, atau tekan berjeda, tidak memicunya, sehingga uji lapangan kadang lolos; enam tekan tanpa jeda memicunya dengan andal di Chromium.
+
+**Perbaikan.** Di luar seret dan ubah ukuran dengan tetikus, laporan grid tidak lagi ditulis ke store. Canvas menghitung pemadatan vertikal tata letak store saat ini dengan fungsi yang sama dengan grid (`correctBounds` dan `verticalCompactor` dari `react-grid-layout/core`, di `src/ui/report/canvasLayout.ts`) dan hanya menulis bila hasilnya berbeda. Pemadatan bersifat idempoten, sehingga store konvergen dalam satu penulisan berapa pun lag grid. Saat diseret atau diubah ukurannya, laporan grid tetap ditulis apa adanya karena itu keputusan pengguna. Perilaku yang terlihat tidak berubah: visual yang tertimpa tetap didorong ke bawah dan geser beruntun tetap satu langkah undo. Alternatif yang ditolak: membandingkan laporan grid dengan props sebelumnya (masih rapuh terhadap lag lebih dari satu langkah) dan mematikan pemadatan grid (mengubah tata letak laporan lama).
+
+Test: `canvasLayout.test.ts` (gema yang tertinggal tidak ditulis, tekan beruntun konvergen) dan `e2e/ketahanan.spec.ts` (enam panah kanan beruntun, lalu bawah dan atas, tanpa fallback boundary; slicer berada di bawah kartu; satu undo memulihkan posisi awal).
+
+## 60. Tafsir angka teks: format eksplisit, otomatis yang konservatif, dan laporan nilai bertafsir ganda (T02, T03, T11)
+
+Nilai seperti `12.500` bermakna 12.500 menurut format Indonesia dan 12,5 menurut format internasional. Sebelumnya impor CSV dan Ubah tipe memakai CAST DuckDB (titik desimal) tanpa peringatan, sehingga harga dan stok dapat bergeser seribu kali (T02) dan `2.300` menjadi 2,3 tanpa masuk laporan (T03).
+
+**Impor CSV (T02).** Pratinjau memeriksa teks mentah setiap kolom (`all_varchar`). Kolom bermakna ganda bila ada nilai berbentuk `d.ddd` dan semua nilai tidak kosong berbentuk ribuan bertitik atau bilangan bulat polos. Bila ada, dialog menampilkan kotak "Tafsir angka perlu dipastikan" dengan dua pilihan berlabel contoh (`"12.500" = 12.500` atau `= 12,5`), pratinjau langsung mengikuti pilihan, dan setelah impor muncul notifikasi tafsir yang dipakai. Pilihan dibekukan sebagai `decimalSeparator` di opsi impor, sehingga membuka ulang laporan memberi angka yang sama. Bawaan saat pengguna belum memilih: pemisah ribuan bila berkas berpemisah titik koma dan tidak ada angka lain di berkas yang memastikan titik desimal (mis. `1.5`, `0.125`); selain itu titik desimal (asumsi 138). Laporan lama selalu menyimpan pemisah desimal yang terdeteksi saat diimpor, dan jalur buka ulang tidak menjalankan deteksi, jadi angka laporan lama tidak berubah.
+
+**Biaya pemeriksaan pada berkas besar.** Hasil pemeriksaan berlaku untuk seluruh berkas, karena satu nilai `12.500` di baris mana pun mengubah tafsir kolomnya. Pemeriksaan dihitung bertahap: 100 ribu baris pertama menyingkirkan kolom yang sudah memuat nilai lain (kolom itu pasti tidak bermakna ganda) dan sering sudah menemukan bukti desimal bertitik; hanya kolom sisanya yang dipindai sampai akhir berkas, dan bukti desimal di kolom lain dicari sampai akhir hanya bila menentukan bawaan (berkas titik koma tanpa bukti di sampel). Pada CSV 3 juta baris (200 MB, empat kolom bilangan bulat) pratinjau di Chromium turun dari 10 detik (pemindaian penuh semua kolom) menjadi 4,9 detik; sebelum Sub-fase 2E pratinjau 0,9 detik karena tidak memeriksa apa pun di luar sampel *sniffer*. Pemeriksaan sampel saja ditolak karena dapat melewatkan `12.500` di akhir berkas dan membuat nilainya bergeser seribu kali tanpa peringatan.
+
+**Ubah tipe (T03, T11).** Konversi teks ke angka kini memakai tafsir eksplisit (`src/engine/import/numbers.ts`): titik desimal (`1234.5`), Indonesia (`1.234,5`), atau internasional (`1,234.5`). Format lokal juga membaca mata uang (Rp, IDR, US$, $, USD, €, EUR) di depan atau belakang, persen (`12,5%` = 0,125), tanda plus/minus, dan, bila dicentang, kurung sebagai negatif. Dialog menyediakan "Otomatis" yang menghitung bukti dari seluruh kolom: format lokal hanya dipilih bila membaca **semua** nilai dan tidak ada nilai bertafsir ganda yang tidak dipastikan nilai lain (mis. `Rp 246.908` dipastikan oleh `Rp 9.013.922` di kolom yang sama). Kurung tidak pernah dipilih otomatis karena dapat berarti hal lain; bila kurung membuat semua nilai terbaca, dialog menampilkan saran dengan tombol **Pakai saran**. Selain itu dipakai titik desimal. Laporan konversi tetap menyebut nilai yang menjadi kosong dan kini juga nilai bertafsir ganda yang dibaca menurut format terpilih (mis. `25 nilai seperti "2.300" dibaca dengan titik sebagai desimal`). Bilangan bulat menolak pecahan (CAST DuckDB membulatkan `12.5` menjadi 13 tanpa galat).
+
+**Kompatibilitas.** Tafsir yang dipilih disimpan di langkah "Ubah tipe" (`changes[].number`, format laporan 8). Langkah tanpa `number` (semua laporan lama dan langkah hasil migrasi v1) tetap memakai CAST DuckDB, sehingga angka laporan lama tidak berubah (diuji dengan fixture laporan contoh v7: isi, SQL, dan angka 86 query visual identik). Editor transformasi menampilkan dua peringatan baru untuk langkah lama: pecahan yang dibulatkan dan nilai `d.ddd` yang dibaca desimal; peringatan hanya tampil bila ada nilai yang terdampak. Baris Ubah tipe baru di editor memakai titik desimal yang ketat. Alternatif yang ditolak: mengubah CAST bawaan untuk semua langkah (mengubah angka laporan lama) dan memilih format Indonesia untuk semua kolom bertitik (menebak diam-diam).
+
+## 61. ID panjang: BIGINT di DuckDB, teks digit di JavaScript bila melampaui 2^53 (T04, T05, T21)
+
+**Akar masalah.** DuckDB menyimpan NIK 16 digit dan nomor rekening 18 digit sebagai BIGINT dengan persis, tetapi `arrowToResult` mengubah setiap `Int64` menjadi `Number`. Bilangan di atas 2^53 − 1 (9.007.199.254.740.991) tidak dapat diwakili persis oleh angka JavaScript, sehingga `9171172360065937` tampil `9171172360065936`, dua nomor rekening berbeda tampil sama, dan literal filter yang disusun dari label itu tidak lagi cocok dengan data (slicer memberi BLANK). Bilangan bulat di luar BIGINT (nomor resi 20 digit) dipilih DuckDB sebagai DOUBLE sehingga digit belakangnya hilang sejak impor.
+
+**Representasi.** Di DuckDB kolom tetap BIGINT (urutan, perbandingan, dan relasi numerik tidak berubah). Di JavaScript, `exactInteger` mengembalikan angka bila nilainya aman dan teks digit bila tidak; `sqlLiteral` menulis teks digit apa adanya untuk kolom bilangan bulat, dan panel Filter menyimpan masukan digit panjang sebagai teks. Dengan begitu label sumbu, tabel, matriks, slicer, *cross-filter*, filter halaman, pilihan slicer yang tersimpan di laporan, dan data tertanam (Arrow IPC dari DuckDB) memakai digit yang tepat. Bilangan bulat yang aman tetap angka, sehingga laporan lama tidak berubah.
+
+Alternatif yang ditolak: `bigint` di tipe `Scalar` (tidak dapat diserialkan JSON tanpa penanganan khusus di laporan, bookmark, dan riwayat, dan banyak jalur numerik perlu diubah), selalu teks untuk semua `Int64` (hitungan, tahun, dan kunci kecil kehilangan format angka), dan mengimpor semua kolom ID sebagai teks (mengubah tipe kolom laporan lama dan urutan numerik).
+
+**Di luar BIGINT.** Dengan aturan impor 2 (`source.importRules`, format laporan 8), kolom CSV yang dibaca DuckDB sebagai DOUBLE tetapi seluruh nilainya bilangan bulat dan ada yang melampaui 2^63 dibaca ulang sebagai teks (kolom bernotasi ilmiah seperti `1e20` tetap angka), dan literal JSON bilangan bulat di atas 2^53 dibungkus kutip sebelum `JSON.parse` sehingga kolomnya menjadi teks. Dialog impor dan notifikasi sesudah impor menyebut kolomnya. Teks dipilih karena nilai seperti nomor resi adalah pengenal, bukan besaran; HUGEINT ditolak karena jalur pratinjau dan hasil query mengubahnya menjadi DOUBLE. Laporan lama (tanpa `importRules`) membaca berkas dengan aturan lama agar angka dan tipe tidak berubah.
+
+**Batas yang tetap.** Hasil agregasi angka (SUM, AVERAGE) di atas 2^53 ditampilkan sebagai angka pendekatan 15 sampai 17 digit penting, sama dengan Excel. MIN/MAX atas kolom ID memberi digit persis sebagai teks (tanpa format angka). Slicer rentang angka tidak berguna untuk kolom ID panjang. Excel sendiri hanya menyimpan 15 digit penting untuk sel angka, jadi ID panjang di Excel harus berupa teks; Parquet INT64 dibaca persis.
+
+## 62. Data tertanam dikodekan di Web Worker (T29)
+
+Pengukuran pada 3 juta baris (260 MB Arrow IPC) di Chromium menunjukkan bahwa tugas panjang 6,5 detik berasal dari gzip lewat `CompressionStream` di thread utama: walau data diberikan per 1 MB, kompresi tetap dijalankan sebagai satu tugas. Base64 sekaligus (2,3 detik) dan `JSON.stringify` atas payload (0,5 detik) menambah jeda.
+
+Perubahan: `exportIPC` mengambil byte Arrow IPC langsung dari worker DuckDB (`runQuery` lewat `useUnsafe`) dan mengubah format file menjadi format stream tanpa salinan (`src/engine/arrowIpc.ts`: potong magic dan footer, tambah penanda akhir bila belum ada), sehingga tabel Arrow tidak dibangun lalu diserialkan ulang di thread utama. Gzip dan base64 dikerjakan di Web Worker modul (`src/report/encodeWorker.ts`, dimuat dari origin yang sama sehingga lolos `worker-src 'self'` dan pemeriksa `eval`), dengan buffer dipindahkan tanpa salinan. Berkas laporan disusun sebagai bagian-bagian Blob (`reportFileBlob`), sehingga payload base64 tidak disalin oleh `JSON.stringify`; hasilnya identik byte demi byte dengan `JSON.stringify(file)` (diuji). Di lingkungan tanpa Worker (test Node) jalur lama dipakai.
+
+Hasil: tugas terpanjang thread utama saat menyimpan 3 juta baris turun dari 6,0 sampai 6,8 detik menjadi 0,54 detik; waktu total tidak berubah berarti. Membuka laporan dengan data tertanam besar (base64 ke byte di thread utama) belum dipindahkan ke worker. Alternatif yang ditolak: kompresi JavaScript murni di thread utama dengan jeda per potongan (lebih lambat dan menambah dependensi) dan menyimpan tanpa kompresi (berkas tiga kali lebih besar).
+
+## 63. Ukuran build Sub-fase 2E
+
+| Berkas build | Sebelum 2E (commit `36d5ce3`) | Sesudah 2E |
+|---|---|---|
+| Bundel utama `index-*.js` | 1.047,04 kB (292,49 kB gzip) | 1.109,12 kB (311,84 kB gzip) |
+| Worker pengodean `encodeWorker-*.js` | (tidak ada) | 0,5 kB, dimuat saat menyimpan dengan data |
+| Seluruh `dist/` | 40,07 MB (38,2 MiB) dalam 47 berkas | 40,13 MB (38,3 MiB) dalam 48 berkas; berkas terbesar 20 MiB (potongan WASM), tidak ada yang di atas 25 MiB |
+
+Angka diambil dari keluaran `vite build`. Perbaikan T01 sendiri tidak menambah ukuran (modul pengganti Arrow lebih kecil dari aslinya). Kenaikan bundel utama 62 kB (19 kB gzip, sekitar 6%) berasal dari fitur Sub-fase 2E yang dimuat bersama tampilan Data dan dialog impor: tafsir angka dan tanggal, deteksi tata letak lembar, *error boundary*, penerjemah galat, lapisan teks PDF, dan teks antarmuka baru dalam dua bahasa. Tidak ada dependensi besar baru: `fflate` (pembaca sheet tersembunyi) sudah menjadi dependensi `read-excel-file` dan dimuat malas bersama pembaca Excel.
 
 ## Penyimpangan dan tambahan
 

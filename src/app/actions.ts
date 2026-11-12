@@ -11,6 +11,7 @@ import {
   tableRowCount,
   type ImportEngine,
   type ImportPreview,
+  type ParsedTable,
 } from '../engine/import/importer';
 import { parseExcel, parseJson, parseParquet } from '../engine/import/sources';
 import { makeSqlTableName, quoteIdent } from '../engine/sql';
@@ -25,12 +26,15 @@ import {
   separateRaw,
   type MaterializeOutcome,
 } from '../engine/transform/materialize';
-import type { TransformStep } from '../engine/transform/types';
+import type { TransformStep, TypeChange } from '../engine/transform/types';
+import type { NumberParse } from '../engine/import/numbers';
 import { localeOf, t, useLangStore } from '../i18n';
 import { findAmbiguity } from '../model/graph';
-import { checkRelationship, judgeRelationship, suggestRelationships, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
+import { renamedColumns } from '../model/columnRename';
+import { checkRelationship, judgeRelationship, suggestRelationshipsChecked, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
 import { modelSnapshot, newId, useModelStore } from '../model/store';
 import {
+  IMPORT_RULES,
   isGeneratedTable,
   sqlTypeForDataType,
   type CalendarSpec,
@@ -47,8 +51,8 @@ import {
   REPORT_VERSION,
   ReportFormatError,
   decodeTableData,
-  encodeTableData,
   parseReportText,
+  reportFileBlob,
   safeFileName,
   type ReportFile,
 } from '../report/serialize';
@@ -58,9 +62,11 @@ import { formatBytes } from '../visuals/format';
 import { GEO_EMBED_LIMIT, GeoError, geoForFile, geoTooLargeToEmbed, parseGeoJson } from '../visuals/geo';
 
 export { geoTooLargeToEmbed };
-import { describeError, describeTransformIssue } from '../ui/errors';
+import { describeError, describeReportReason, describeTransformIssue } from '../ui/errors';
 import { confirmAction, toast, useUiStore } from './uiStore';
 import { clearHistory } from './history';
+import { encodeEmbedded } from '../report/embedEncode';
+import { collectTextRuns } from './pdfText';
 import { queryCache } from './services';
 
 const engine: ImportEngine = browserEngine;
@@ -70,6 +76,8 @@ export interface ImportSettings {
   format: SourceFormat;
   csv?: CsvOptions;
   excel?: ExcelOptions;
+  /** Peringatan yang ditampilkan setelah impor berhasil (mis. tafsir angka yang dipilih, T02). */
+  notices?: string[];
 }
 
 function tr(e: unknown): string {
@@ -89,46 +97,81 @@ export function suggestTableName(fileName: string): string {
   for (let i = 2; ; i++) if (!names.has(`${base} ${i}`.toLowerCase())) return `${base} ${i}`;
 }
 
+/** Pratinjau impor baru selalu memakai aturan impor terbaru (`IMPORT_RULES`). */
 export async function previewFile(file: File, settings: ImportSettings): Promise<ImportPreview> {
   switch (settings.format) {
     case 'csv':
-      return previewCsv(engine, file, settings.csv ?? {});
+      return previewCsv(engine, file, settings.csv ?? {}, IMPORT_RULES);
     case 'excel':
-      return previewParsed(await parseExcel(file, settings.excel?.sheet, settings.excel?.header ?? true));
+      return previewParsed(await parseExcel(file, settings.excel?.sheet, settings.excel?.header ?? true, IMPORT_RULES, settings.excel ?? {}));
     case 'parquet':
       return previewParsed(await parseParquet(file));
     case 'json':
-      return previewParsed(await parseJson(file));
+      return previewParsed(await parseJson(file, IMPORT_RULES));
   }
 }
 
-/** Memuat file ke tabel fisik `sqlName` sesuai opsi sumber, lalu menerapkan ulang penggantian tipe. */
-async function loadIntoTable(file: File, sqlName: string, format: SourceFormat, csv?: CsvOptions, excel?: ExcelOptions): Promise<string[]> {
+/**
+ * Memuat file ke tabel fisik `sqlName` sesuai opsi sumber. `rules` adalah versi aturan impor sumber
+ * (laporan lama tanpa nilai ini memakai aturan 1, sehingga angkanya tidak berubah).
+ */
+async function loadIntoTable(
+  file: File,
+  sqlName: string,
+  format: SourceFormat,
+  csv: CsvOptions | undefined,
+  excel: ExcelOptions | undefined,
+  rules: number,
+  signal?: AbortSignal,
+): Promise<string[]> {
   let warnings: string[] = [];
+  const parsed = async (p: ParsedTable) => {
+    if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
+    warnings = p.warnings ?? [];
+    await importParsed(engine, p, sqlName, signal);
+  };
   switch (format) {
     case 'csv':
-      warnings = (await importCsv(engine, file, sqlName, csv ?? {})).warnings;
+      warnings = (await importCsv(engine, file, sqlName, csv ?? {}, rules, signal)).warnings;
       break;
     case 'excel':
-      await importParsed(engine, await parseExcel(file, excel?.sheet, excel?.header ?? true), sqlName);
+      await parsed(await parseExcel(file, excel?.sheet, excel?.header ?? true, rules, excel ?? {}));
       break;
     case 'parquet':
-      await importParsed(engine, await parseParquet(file), sqlName);
+      await parsed(await parseParquet(file));
       break;
     case 'json':
-      await importParsed(engine, await parseJson(file), sqlName);
+      await parsed(await parseJson(file, rules));
       break;
   }
   return warnings;
 }
 
+/** Notifikasi untuk kode peringatan impor. */
+function announceImportWarnings(warnings: string[]): void {
+  for (const w of warnings) {
+    if (w === 'csvAllVarchar') toast('warning', t('import.csvAllVarchar'));
+    else if (w.startsWith('totalRowSkipped:')) toast('warning', t('import.totalRowSkipped', { label: w.slice('totalRowSkipped:'.length) }));
+    else if (w === 'totalRowKept') toast('warning', t('import.totalRowKept'));
+    else if (w.startsWith('bigIntText:')) toast('warning', t('import.bigIntText', { columns: w.slice('bigIntText:'.length) }));
+  }
+}
+
 export async function importFile(file: File, settings: ImportSettings): Promise<TableMeta | null> {
   const ui = useUiStore.getState();
-  ui.setBusy(t('import.importing'));
+  // T32: impor yang berjalan dapat dibatalkan (tombol di indikator proses atau Escape).
+  const controller = new AbortController();
+  ui.setBusy(t('import.importing'), () => {
+    controller.abort();
+    // Mesin menghentikan perintah yang sedang berjalan pada titik aman berikutnya; sampai saat itu
+    // indikator menyatakan pembatalan sedang berlangsung.
+    useUiStore.getState().setBusy(t('import.cancelling'));
+  });
+  const model = useModelStore.getState();
+  const sqlName = makeSqlTableName(settings.name, model.tables.map((x) => x.sqlName));
   try {
-    const model = useModelStore.getState();
-    const sqlName = makeSqlTableName(settings.name, model.tables.map((x) => x.sqlName));
-    const warnings = await loadIntoTable(file, sqlName, settings.format, settings.csv, settings.excel);
+    const warnings = await loadIntoTable(file, sqlName, settings.format, settings.csv, settings.excel, IMPORT_RULES, controller.signal);
+    if (controller.signal.aborted) throw new DOMException('Dibatalkan', 'AbortError');
     const columns = await tableColumns(engine, sqlName);
     const rowCount = await tableRowCount(engine, sqlName);
     const meta: TableMeta = {
@@ -137,14 +180,21 @@ export async function importFile(file: File, settings: ImportSettings): Promise<
       sqlName,
       columns,
       rowCount,
-      source: { format: settings.format, fileName: file.name, fileSize: file.size, csv: settings.csv, excel: settings.excel },
+      source: { format: settings.format, fileName: file.name, fileSize: file.size, csv: settings.csv, excel: settings.excel, importRules: IMPORT_RULES },
     };
     model.addTable(meta);
     ui.selectTable(meta.id);
     toast('success', t('import.done', { name: meta.name, rows: rowCount.toLocaleString(localeOf(useLangStore.getState().lang)), cols: columns.length }));
-    for (const w of warnings) if (w === 'csvAllVarchar') toast('warning', t('import.csvAllVarchar'));
+    announceImportWarnings(warnings);
+    for (const n of settings.notices ?? []) toast('warning', n);
     return meta;
   } catch (e) {
+    if (controller.signal.aborted) {
+      // Tabel yang mungkin sudah sebagian dibuat dibuang; model tidak berubah.
+      await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(sqlName)}`).catch(() => undefined);
+      toast('info', t('import.cancelled', { file: file.name }));
+      return null;
+    }
     toast('error', t('import.failed', { message: tr(e) }));
     return null;
   } finally {
@@ -161,20 +211,35 @@ const updateTable = (id: string, patch: Partial<TableMeta>) => useModelStore.get
  * tabel yang bergantung padanya. Kolom yang hilang dilaporkan; langkah yang merujuknya
  * ditandai galat tanpa merusak aplikasi.
  */
-export async function reloadTableFromFile(meta: TableMeta, file: File): Promise<{ missing: string[]; issues: StepIssue[] }> {
-  if (isGeneratedTable(meta)) return { missing: [], issues: [] };
+export async function reloadTableFromFile(
+  meta: TableMeta,
+  file: File,
+): Promise<{ missing: string[]; issues: StepIssue[]; typeChanges: Array<{ column: string; from: DataType; to: DataType }> }> {
+  if (isGeneratedTable(meta)) return { missing: [], issues: [], typeChanges: [] };
   const format = meta.source.format as SourceFormat;
   const tmp = makeSqlTableName(`${meta.name} tmp`, physicalNames(getTables()));
-  await loadIntoTable(file, tmp, format, meta.source.csv, meta.source.excel);
+  await loadIntoTable(file, tmp, format, meta.source.csv, meta.source.excel, meta.source.importRules ?? 1);
   const cols = await tableColumns(engine, tmp);
   const expected = meta.rawColumns ?? meta.columns;
   const missing = expected.filter((c) => !cols.some((x) => x.name === c.name)).map((c) => c.name);
+  // T25: kolom yang tetap ada tetapi tipenya berubah (mis. qty menjadi teks "12 pcs") dilaporkan.
+  const typeChanges = expected.flatMap((c) => {
+    const now = cols.find((x) => x.name === c.name);
+    return now && now.dataType !== c.dataType ? [{ column: c.name, from: c.dataType, to: now.dataType }] : [];
+  });
   const raw = rawTableName(meta);
   await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(raw)}`);
   await engine.exec(`ALTER TABLE ${quoteIdent(tmp)} RENAME TO ${quoteIdent(raw)}`);
   updateTable(meta.id, { source: { ...meta.source, fileName: file.name, fileSize: file.size } });
   const outcomes = await materializeWithDependents(engine, meta.id, getTables, updateTable);
-  return { missing, issues: outcomes[0]?.patch.stepIssues ?? [] };
+  return { missing, issues: outcomes[0]?.patch.stepIssues ?? [], typeChanges };
+}
+
+function typeChangeText(fileName: string, changes: Array<{ column: string; from: DataType; to: DataType }>): string {
+  return t('relink.typeChanged', {
+    file: fileName,
+    changes: changes.map((c) => t('relink.typeChange', { column: c.column, from: t(`type.${c.from}`), to: t(`type.${c.to}`) })).join('; '),
+  });
 }
 
 /** Mengganti file sumber sebuah tabel; langkah transformasi diterapkan ulang. */
@@ -184,10 +249,11 @@ export async function replaceTableSource(tableId: string, file: File): Promise<v
   const ui = useUiStore.getState();
   ui.setBusy(t('import.importing'));
   try {
-    const { missing, issues } = await reloadTableFromFile(meta, file);
+    const { missing, issues, typeChanges } = await reloadTableFromFile(meta, file);
     if (missing.length) toast('warning', t('relink.columnsMissing', { file: file.name, columns: missing.join(', ') }));
+    if (typeChanges.length) toast('warning', typeChangeText(file.name, typeChanges));
     reportIssues(meta.id, issues);
-    if (!missing.length && !issues.length) toast('success', t('transform.sourceReplaced', { name: meta.name, file: file.name }));
+    if (!missing.length && !issues.length && !typeChanges.length) toast('success', t('transform.sourceReplaced', { name: meta.name, file: file.name }));
   } catch (e) {
     toast('error', t('import.failed', { message: tr(e) }));
   } finally {
@@ -218,18 +284,47 @@ export async function applySteps(tableId: string, steps: TransformStep[]): Promi
   const ui = useUiStore.getState();
   ui.setBusy(t('transform.applying'));
   try {
+    const before = meta.columns.map((c) => c.name);
     const patch = steps.length ? await separateRaw(engine, meta, getTables()) : {};
     updateTable(tableId, { ...patch, steps });
     const outcomes = await materializeWithDependents(engine, tableId, getTables, updateTable);
     const own = outcomes[0] ?? null;
     if (own?.patch.stepIssues?.length) reportIssues(tableId, own.patch.stepIssues);
     else toast('success', t('transform.applied', { name: meta.name }));
+    followColumnRenames(tableId, before, steps);
     return own;
   } catch (e) {
     toast('error', tr(e));
     return null;
   } finally {
     ui.setBusy(null);
+  }
+}
+
+/**
+ * T19: kolom yang diganti nama lewat langkah transformasi diikuti oleh relasi, measure, visual, dan
+ * kartu filter. Relasi yang kolom kuncinya hilang tanpa jejak ganti nama dilaporkan.
+ */
+function followColumnRenames(tableId: string, before: string[], steps: TransformStep[]): void {
+  const table = getTables().find((x) => x.id === tableId);
+  if (!table) return;
+  const after = table.columns.map((c) => c.name);
+  const map = renamedColumns(before, after, steps);
+  if (map.size) {
+    useModelStore.getState().renameColumnRefs(tableId, map);
+    useReportStore.getState().renameColumnRefs(tableId, map);
+    const list = [...map].map(([a, b]) => `${a} → ${b}`).join(', ');
+    toast('info', t('transform.renameFollowed', { table: table.name, columns: list }));
+  }
+  const { tables, relationships } = modelSnapshot();
+  const name = (id: string) => tables.find((x) => x.id === id)?.name ?? id;
+  const has = (id: string, col: string) => tables.find((x) => x.id === id)?.columns.some((c) => c.name === col) ?? false;
+  for (const r of relationships) {
+    if (r.fromTableId !== tableId && r.toTableId !== tableId) continue;
+    const missing = !has(r.fromTableId, r.fromColumn) ? [name(r.fromTableId), r.fromColumn] : !has(r.toTableId, r.toColumn) ? [name(r.toTableId), r.toColumn] : null;
+    if (missing) {
+      toast('warning', t('rel.broken', { rel: `${name(r.fromTableId)}[${r.fromColumn}] → ${name(r.toTableId)}[${r.toColumn}]`, table: missing[0]!, column: missing[1]! }));
+    }
   }
 }
 
@@ -387,11 +482,11 @@ export function renameTable(id: string, name: string): boolean {
  * Mengubah tipe kolom hasil akhir sebagai langkah transformasi "Ubah tipe". Bila langkah
  * terakhir sudah berupa ubah tipe, perubahan digabung ke langkah itu (seperti Power Query).
  */
-export async function changeType(tableId: string, column: string, to: DataType, dateFormat?: string): Promise<void> {
+export async function changeType(tableId: string, column: string, to: DataType, dateFormat?: string, number?: NumberParse): Promise<void> {
   const table = getTables().find((x) => x.id === tableId);
   if (!table) return;
   const steps = [...(table.steps ?? [])];
-  const change = { column, to, ...(dateFormat ? { dateFormat } : {}) };
+  const change: TypeChange = { column, to, ...(dateFormat ? { dateFormat } : {}), ...(number ? { number } : {}) };
   const last = steps[steps.length - 1];
   if (last && last.kind === 'changeType' && last.enabled) {
     steps[steps.length - 1] = { ...last, changes: [...last.changes.filter((c) => c.column !== column), change] };
@@ -427,13 +522,27 @@ export async function autoDetectRelationships(): Promise<void> {
   ui.setBusy(t('common.loading'));
   try {
     const { tables, relationships } = modelSnapshot();
-    const suggestions = await suggestRelationships(engine, tables, relationships);
+    const { suggestions, rejected } = await suggestRelationshipsChecked(engine, tables, relationships);
     let created = 0;
+    const orphanNotes: string[] = [];
+    const label = (r: Omit<Relationship, 'id' | 'active'>) => {
+      const name = (id: string) => tables.find((x) => x.id === id)?.name ?? id;
+      return `${name(r.fromTableId)}[${r.fromColumn}] → ${name(r.toTableId)}[${r.toColumn}]`;
+    };
     for (const s of suggestions) {
-      const verdict = await createRelationshipQuiet(s);
-      if (verdict) created++;
+      const result = await createRelationshipQuiet(s);
+      if (!result) continue;
+      created++;
+      // T20: relasi yang dibuat tetapi punya baris tanpa pasangan disebut di ringkasan.
+      if (result.orphanRows > 0) {
+        orphanNotes.push(t('rel.autoOrphans', { rel: label(s), n: result.orphanRows.toLocaleString(localeOf(useLangStore.getState().lang)), sample: result.orphanSample.map(String).join(', ') }));
+      }
     }
-    toast(created ? 'success' : 'info', created ? t('rel.suggestions', { n: created }) : t('rel.noSuggestions'));
+    if (created || !rejected.length) toast(created ? 'success' : 'info', created ? t('rel.suggestions', { n: created }) : t('rel.noSuggestions'));
+    for (const note of orphanNotes) toast('warning', note);
+    for (const r of rejected) {
+      toast('warning', t('rel.autoRejected', { rel: label(r), matched: r.matchedRows.toLocaleString(localeOf(useLangStore.getState().lang)), n: r.manyRows.toLocaleString(localeOf(useLangStore.getState().lang)) }));
+    }
   } catch (e) {
     toast('error', tr(e));
   } finally {
@@ -441,11 +550,11 @@ export async function autoDetectRelationships(): Promise<void> {
   }
 }
 
-async function createRelationshipQuiet(candidate: Omit<Relationship, 'id' | 'active'>): Promise<boolean> {
-  const { verdict } = await evaluateRelationship(candidate);
-  if (!verdict.ok) return false;
+async function createRelationshipQuiet(candidate: Omit<Relationship, 'id' | 'active'>): Promise<RelationshipCheck | null> {
+  const { verdict, check } = await evaluateRelationship(candidate);
+  if (!verdict.ok) return null;
   useModelStore.getState().addRelationship({ ...candidate, id: newId('rel'), active: verdict.active });
-  return true;
+  return check;
 }
 
 export function toggleRelationship(id: string): void {
@@ -535,7 +644,7 @@ export async function buildReportFile(name: string, embed: boolean, embedGeo = t
       if (isGeneratedTable(table)) continue;
       const raw = rawTableName(table);
       const ipc = await browserEngine.exportIPC(`SELECT * FROM ${quoteIdent(raw)}`);
-      file.data[table.id] = await encodeTableData(ipc, await tableRowCount(engine, raw));
+      file.data[table.id] = await encodeEmbedded(ipc, await tableRowCount(engine, raw));
     }
   }
   return file;
@@ -547,7 +656,7 @@ export async function saveReport(name: string, embed: boolean, embedGeo = true):
   try {
     const file = await buildReportFile(name, embed, embedGeo);
     const fileName = safeFileName(name);
-    download(new Blob([JSON.stringify(file)], { type: 'application/json' }), fileName);
+    download(reportFileBlob(file), fileName);
     markSaved();
     toast('success', t('save.done', { name: fileName }));
     const skipped = embedGeo ? geoTooLargeToEmbed(useReportStore.getState().geo) : [];
@@ -615,8 +724,8 @@ export async function openReportFile(fileOrText: File | { name: string; text: st
     }
   } catch (e) {
     if (e instanceof ReportFormatError) {
-      toast('error', e.newerVersion ? t('open.newerVersion', { version: e.newerVersion }) : t('open.invalid', { reason: e.reason }));
-    } else toast('error', t('open.invalid', { reason: tr(e) }));
+      toast('error', e.newerVersion ? t('open.newerVersion', { version: e.newerVersion }) : t('open.invalid', { reason: describeReportReason(e.reason, t) }));
+    } else toast('error', t('open.invalid', { reason: describeReportReason(e instanceof Error ? e.message : String(e), t) }));
   } finally {
     ui.setBusy(null);
   }
@@ -632,8 +741,9 @@ export async function relinkTables(assignments: Array<{ tableId: string; file: F
       const meta = useModelStore.getState().tables.find((x) => x.id === tableId);
       if (!meta) continue;
       try {
-        const { missing, issues } = await reloadTableFromFile(meta, file);
+        const { missing, issues, typeChanges } = await reloadTableFromFile(meta, file);
         if (missing.length) problems.push(t('relink.columnsMissing', { file: file.name, columns: missing.join(', ') }));
+        if (typeChanges.length) problems.push(typeChangeText(file.name, typeChanges));
         for (const issue of issues) problems.push(`${meta.name}: ${describeIssue(issue)}`);
       } catch (e) {
         problems.push(`${file.name}: ${tr(e)}`);
@@ -741,7 +851,12 @@ export async function exportPage(kind: 'png' | 'pdf'): Promise<void> {
   }
   const ui = useUiStore.getState();
   ui.setBusy(t('common.loading'));
+  // T27: bingkai visual terpilih dan batang gulir tidak ikut terekspor.
+  const selected = useReportStore.getState().selectedVisualId;
+  if (selected) useReportStore.getState().select(null);
+  el.classList.add('exporting');
   try {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const { toPng } = await import('html-to-image');
     const background = getComputedStyle(el).backgroundColor || (theme.mode === 'dark' ? '#0b0c0d' : '#ecebe6');
     const dataUrl = await toPng(el, {
@@ -759,18 +874,42 @@ export async function exportPage(kind: 'png' | 'pdf'): Promise<void> {
       const w = el.scrollWidth;
       const h = el.scrollHeight;
       const pdf = new jsPDF({ orientation: w >= h ? 'landscape' : 'portrait', unit: 'px', format: [w, h], hotfixes: ['px_scaling'] });
-      pdf.addImage(dataUrl, 'PNG', 0, 0, w, h);
+      pdf.setProperties({ title: page.name, creator: 'NusaBI' });
+      // T26: gambar dikompresi (sebelumnya piksel mentah, ±37 kali ukuran PNG) dan teks kanvas ditulis
+      // ulang sebagai lapisan tak terlihat agar angka dapat dicari dan dipilih.
+      pdf.addImage(dataUrl, 'PNG', 0, 0, w, h, undefined, 'FAST');
+      pdf.setFont('helvetica', 'normal');
+      for (const run of collectTextRuns(el, (node) => !!node.closest('[data-export-ignore="true"]'))) {
+        pdf.setFontSize(run.size * 0.75);
+        pdf.text(run.text, run.x, run.y, { renderingMode: 'invisible', baseline: 'alphabetic' });
+      }
       pdf.save(`${base}.pdf`);
       toast('success', t('export.done', { name: `${base}.pdf` }));
     }
   } catch (e) {
     toast('error', t('export.failed', { message: tr(e) }));
   } finally {
+    el.classList.remove('exporting');
+    if (selected && !useReportStore.getState().selectedVisualId) useReportStore.getState().select(selected);
     ui.setBusy(null);
   }
 }
 
-/** Memilah file yang dijatuhkan: laporan dibuka, data dimasukkan antrean impor. */
+/** Notifikasi untuk berkas yang formatnya tidak dapat diimpor (termasuk .xls lama). */
+export function rejectUnsupported(file: File): void {
+  let legacy = false;
+  try {
+    detectFormat(file.name);
+  } catch (e) {
+    legacy = e instanceof ImportError && e.code === 'legacyExcel';
+  }
+  toast('error', legacy ? t('import.legacyExcel') : t('import.unsupported', { file: file.name }));
+}
+
+/**
+ * Memilah file yang dijatuhkan atau dipilih lewat "Impor data": laporan dibuka, GeoJSON menjadi aset peta,
+ * data yang didukung dimasukkan antrean impor, dan sisanya ditolak dengan notifikasi.
+ */
 export function handleDroppedFiles(files: File[]): void {
   const reports = files.filter((f) => f.name.toLowerCase().endsWith('.nusabi.json'));
   // Berkas .geojson menjadi aset peta (dipilih di panel Format visual peta), bukan tabel data.
@@ -782,8 +921,8 @@ export function handleDroppedFiles(files: File[]): void {
     try {
       formatOf(f);
       supported.push(f);
-    } catch (e) {
-      toast('error', e instanceof ImportError && e.code === 'legacyExcel' ? t('import.legacyExcel') : t('import.unsupported', { file: f.name }));
+    } catch {
+      rejectUnsupported(f);
     }
   }
   if (supported.length) {

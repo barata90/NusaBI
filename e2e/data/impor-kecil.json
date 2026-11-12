@@ -1,0 +1,38 @@
+[
+ {
+  "kota": "Medan",
+  "jumlah": 3,
+  "nilai": 12.5,
+  "tanggal": "2024-01-15",
+  "waktu": "2024-01-15T14:30:00",
+  "aktif": true,
+  "nik": "9171172360065937"
+ },
+ {
+  "kota": "Palu",
+  "jumlah": 7,
+  "nilai": 0.25,
+  "tanggal": "2024-02-29",
+  "waktu": "2024-02-29T08:15:00",
+  "aktif": false,
+  "nik": "9171172360065931"
+ },
+ {
+  "kota": "Ambon",
+  "jumlah": null,
+  "nilai": 100.0,
+  "tanggal": "2024-12-31",
+  "waktu": "2024-12-31T23:45:00",
+  "aktif": true,
+  "nik": "1234567890123"
+ },
+ {
+  "kota": "Kupang",
+  "jumlah": 12,
+  "nilai": -4.75,
+  "tanggal": null,
+  "waktu": null,
+  "aktif": null,
+  "nik": "42"
+ }
+]

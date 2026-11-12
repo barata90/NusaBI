@@ -35,6 +35,8 @@ interface UiState {
   saveOpen: boolean;
   relink: RelinkRequest | null;
   busy: string | null;
+  /** Pembatal proses yang sedang berjalan (mis. impor besar, T32); null bila tidak dapat dibatalkan. */
+  busyCancel: (() => void) | null;
   measureEditorId: string | null;
   /** Tabel yang sedang dibuka di editor transformasi. */
   transformTableId: string | null;
@@ -50,7 +52,7 @@ interface UiState {
   closeConfirm(ok: boolean): void;
   setSaveOpen(open: boolean): void;
   setRelink(req: RelinkRequest | null): void;
-  setBusy(message: string | null): void;
+  setBusy(message: string | null, cancel?: () => void): void;
   editMeasure(id: string | null): void;
   openTransform(id: string | null): void;
   setReportMode(mode: ReportMode): void;
@@ -67,6 +69,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   saveOpen: false,
   relink: null,
   busy: null,
+  busyCancel: null,
   measureEditorId: null,
   transformTableId: null,
   reportMode: 'edit',
@@ -92,7 +95,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   },
   setSaveOpen: (saveOpen) => set({ saveOpen }),
   setRelink: (relink) => set({ relink }),
-  setBusy: (busy) => set({ busy }),
+  setBusy: (busy, cancel) => set({ busy, busyCancel: busy && cancel ? cancel : null }),
   editMeasure: (measureEditorId) => set({ measureEditorId }),
   openTransform: (transformTableId) => set({ transformTableId }),
   setReportMode: (reportMode) => set({ reportMode }),

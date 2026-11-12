@@ -3,6 +3,7 @@ import { geoTooLargeToEmbed, saveReport } from '../../app/actions';
 import { useUiStore } from '../../app/uiStore';
 import { useLocale, useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
+import { isGeneratedTable } from '../../model/types';
 import { useReportStore } from '../../report/store';
 import { formatBytes } from '../../visuals/format';
 import { GEO_EMBED_LIMIT } from '../../visuals/geo';
@@ -18,6 +19,9 @@ function SaveDialogInner() {
   const t = useT();
   const setOpen = useUiStore((s) => s.setSaveOpen);
   const rows = useModelStore((s) => s.tables.reduce((n, tb) => n + tb.rowCount, 0));
+  // T29: perkiraan kasar ukuran data tertanam (Arrow IPC + gzip + base64 rata-rata ±3 byte per sel pada
+  // data uji 10 kolom; teks panjang lebih besar, kolom berulang lebih kecil).
+  const cells = useModelStore((s) => s.tables.filter((tb) => !isGeneratedTable(tb)).reduce((n, tb) => n + tb.rowCount * (tb.rawColumns ?? tb.columns).length, 0));
   const [name, setName] = useState('Laporan NusaBI');
   const [embed, setEmbed] = useState(rows <= 2_000_000);
   const locale = useLocale();
@@ -64,6 +68,11 @@ function SaveDialogInner() {
           <span>
             <span className="font-medium">{t('save.embed')}</span>
             <span className="block text-xs text-[var(--text-muted)]">{t('save.embedHint')}</span>
+            {embed && cells > 0 && (
+              <span className="block text-xs text-[var(--text-muted)]" data-testid="save-estimate">
+                {t('save.estimate', { size: formatBytes(cells * 3, locale), rows: rows.toLocaleString(locale) })}
+              </span>
+            )}
           </span>
         </label>
         {geo.length > 0 && (

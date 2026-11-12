@@ -31,13 +31,24 @@ export interface CsvOptions {
   header?: boolean;
   decimalSeparator?: '.' | ',';
   dateFormat?: string; // format strptime DuckDB, mis. %d/%m/%Y
-  encoding?: 'utf-8' | 'utf-16' | 'latin-1';
+  /** `windows-1252` didekode di JavaScript (DuckDB hanya mengenal UTF-8, UTF-16, dan Latin-1). */
+  encoding?: 'utf-8' | 'utf-16' | 'latin-1' | 'windows-1252';
+  /** Jumlah baris sebelum baris header (judul laporan, baris kosong); header di baris `skipRows + 1`. */
   skipRows?: number;
+  /** Lewati baris total terakhir bila angkanya sama dengan jumlah kolom di atasnya (format laporan 8). */
+  skipTotalRow?: boolean;
 }
+
+/** Aturan impor untuk impor baru (lihat `DataSource.importRules`). */
+export const IMPORT_RULES = 2;
 
 export interface ExcelOptions {
   sheet?: string;
   header?: boolean;
+  /** Nomor baris header (mulai 1); baris di atasnya dilewati (format laporan 8). */
+  headerRow?: number;
+  /** Lewati baris total terakhir bila angkanya sama dengan jumlah kolom di atasnya (format laporan 8). */
+  skipTotalRow?: boolean;
 }
 
 /** Tabel tanggal yang dibangkitkan dari rentang kolom tanggal tabel lain. */
@@ -62,6 +73,12 @@ export interface DataSource {
   fileSize?: number;
   csv?: CsvOptions;
   excel?: ExcelOptions;
+  /**
+   * Versi aturan impor (format laporan 8). Tanpa nilai ini (laporan lama) berkas dibaca dengan aturan
+   * versi 1 agar angka tidak berubah saat laporan dibuka ulang. Versi 2 (Sub-fase 2E): bilangan bulat di
+   * luar rentang BIGINT di CSV/JSON menjadi teks (T05), dan waktu Excel dibulatkan ke milidetik (T10).
+   */
+  importRules?: number;
   /** @deprecated Format v1; dimigrasikan menjadi langkah `changeType` (lihat report/migrate.ts). */
   typeOverrides?: Record<string, DataType>;
   /** @deprecated Format v1, lihat `typeOverrides`. */

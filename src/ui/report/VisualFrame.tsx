@@ -30,9 +30,10 @@ const TreemapVisual = lazy(() => import('../../visuals/TreemapVisual').then((m) 
 const HeatmapVisual = lazy(() => import('../../visuals/HeatmapVisual').then((m) => ({ default: m.HeatmapVisual })));
 const MapVisual = lazy(() => import('../../visuals/MapVisual').then((m) => ({ default: m.MapVisual })));
 import { useVisualData } from '../../visuals/useVisualData';
+import { ErrorBoundary } from '../common/ErrorBoundary';
 import { Icon } from '../common/Icon';
 import { Menu } from '../common/Menu';
-import { describeError } from '../errors';
+import { describeError, describeEngineError } from '../errors';
 
 interface Props {
   visual: VisualConfig;
@@ -342,10 +343,19 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
         </p>
       )}
       <div className="no-drag relative min-h-0 flex-1">
-        <VisualContent visual={visual} data={data} env={env} selectedKeys={selectedKeys} onPoint={onPoint} tableSort={tableSort} onTableSort={setTableSort} showData={showData} />
+        {/* Galat render isi visual tidak menghapus bingkai: judul dan menu (hapus/duplikat) tetap tersedia. */}
+        <ErrorBoundary scope="visual" label={title} resetKeys={[visual, data, showData]}>
+          <VisualContent visual={visual} data={data} env={env} selectedKeys={selectedKeys} onPoint={onPoint} tableSort={tableSort} onTableSort={setTableSort} showData={showData} />
+        </ErrorBoundary>
       </div>
     </div>
   );
+}
+
+/** Galat visual; galat mesin query diberi pengantar dan tanpa potongan SQL (T22). */
+function describeVisualError(e: unknown, t: ReturnType<typeof useT>): string {
+  const engine = e instanceof Error ? describeEngineError(e.message, t) : null;
+  return engine ? t('engine.visualFailed', { message: engine }) : describeError(e, t);
 }
 
 function VisualContent({
@@ -374,7 +384,7 @@ function VisualContent({
   if (data.status === 'error') {
     return (
       <p role="alert" className="m-2 rounded-md bg-[var(--danger-soft)] p-2 text-sm text-[var(--danger)]">
-        {describeError(data.error, t)}
+        {describeVisualError(data.error, t)}
       </p>
     );
   }

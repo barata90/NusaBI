@@ -16,6 +16,11 @@ export interface RelationshipCheck {
   /** Baris sisi many yang kuncinya tidak ditemukan di sisi one (tidak termasuk NULL). */
   orphanRows: number;
   orphanSample: Scalar[];
+  /**
+   * Baris yatim yang kuncinya akan cocok bila spasi di tepi dan huruf besar/kecil diabaikan (kunci teks;
+   * T18). Pencocokan tetap persis, seperti DuckDB; angka ini hanya petunjuk perbaikan.
+   */
+  orphanLooseMatches: number;
   manyNulls: number;
   /** Semua nilai kunci sisi many juga unik → sebenarnya one-to-one. */
   manySideUnique: boolean;
@@ -59,6 +64,7 @@ export async function checkRelationship(
 
   let orphanRows = 0;
   let orphanSample: Scalar[] = [];
+  let orphanLooseMatches = 0;
   if (compatible) {
     const orphan = await engine.query(
       `SELECT COUNT(*) FROM ${M} AS m WHERE m.${mc} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ${O} AS o WHERE o.${oc} = m.${mc})`,
@@ -69,6 +75,12 @@ export async function checkRelationship(
         `SELECT DISTINCT m.${mc} FROM ${M} AS m WHERE m.${mc} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ${O} AS o WHERE o.${oc} = m.${mc}) ORDER BY 1 LIMIT 5`,
       );
       orphanSample = sample.rows.map((r) => r[0]!);
+      if (manyCol.dataType === 'text' && oneCol.dataType === 'text') {
+        const loose = await engine.query(
+          `SELECT COUNT(*) FROM ${M} AS m WHERE m.${mc} IS NOT NULL AND NOT EXISTS (SELECT 1 FROM ${O} AS o WHERE o.${oc} = m.${mc}) AND EXISTS (SELECT 1 FROM ${O} AS o WHERE lower(trim(o.${oc})) = lower(trim(m.${mc})))`,
+        );
+        orphanLooseMatches = Number(loose.rows[0]?.[0] ?? 0);
+      }
     }
   }
 
@@ -81,6 +93,7 @@ export async function checkRelationship(
     manyRows,
     orphanRows,
     orphanSample,
+    orphanLooseMatches,
     manyNulls,
     manySideUnique: Boolean(manyUnique),
   };
@@ -136,10 +149,49 @@ export interface RelationshipSuggestion {
  * Deteksi otomatis: pasangan kolom bernama sama (tidak peka huruf besar/kecil) dengan tipe
  * kompatibel, di mana tepat satu sisi unik. Sisi unik menjadi sisi one.
  */
+/** Kandidat relasi dengan kecocokan nilai terlalu rendah, tidak dibuat otomatis (T17). */
+export interface RejectedSuggestion extends RelationshipSuggestion {
+  /** Baris sisi many yang kuncinya tidak kosong. */
+  manyRows: number;
+  /** Baris sisi many yang kuncinya ditemukan di sisi one. */
+  matchedRows: number;
+}
+
+/** Batas kecocokan: kandidat dibuat otomatis bila sedikitnya separuh baris sisi many punya pasangan. */
+export const MIN_AUTO_MATCH = 0.5;
+
+/**
+ * Kandidat relasi dari nama kolom yang sama, tipe yang cocok, dan keunikan satu sisi. Kandidat yang
+ * kurang dari separuh baris sisi many-nya punya pasangan di sisi one ditolak dan dikembalikan di
+ * `rejected` (T17); kolom berikutnya dengan nama sama tetap dicoba.
+ */
+export async function suggestRelationshipsChecked(
+  engine: QueryEngine,
+  tables: TableMeta[],
+  existing: Relationship[],
+): Promise<{ suggestions: RelationshipSuggestion[]; rejected: RejectedSuggestion[] }> {
+  const rejected: RejectedSuggestion[] = [];
+  const suggestions = await suggestRelationships(engine, tables, existing, async (s) => {
+    const many = tables.find((t) => t.id === s.fromTableId)!;
+    const one = tables.find((t) => t.id === s.toTableId)!;
+    const mc = quoteIdent(s.fromColumn);
+    const r = await engine.query(
+      `SELECT COUNT(m.${mc}), COUNT(o.k) FROM ${quoteIdent(many.sqlName)} AS m LEFT JOIN (SELECT DISTINCT ${quoteIdent(s.toColumn)} AS k FROM ${quoteIdent(one.sqlName)}) AS o ON m.${mc} = o.k`,
+    );
+    const manyRows = Number(r.rows[0]?.[0] ?? 0);
+    const matchedRows = Number(r.rows[0]?.[1] ?? 0);
+    if (manyRows > 0 && matchedRows / manyRows >= MIN_AUTO_MATCH) return true;
+    rejected.push({ ...s, manyRows, matchedRows });
+    return false;
+  });
+  return { suggestions, rejected };
+}
+
 export async function suggestRelationships(
   engine: QueryEngine,
   tables: TableMeta[],
   existing: Relationship[],
+  accept: (s: RelationshipSuggestion) => Promise<boolean> = async () => true,
 ): Promise<RelationshipSuggestion[]> {
   const uniqueCache = new Map<string, boolean>();
   const isUnique = async (t: TableMeta, column: string): Promise<boolean> => {
@@ -172,11 +224,11 @@ export async function suggestRelationships(
         const ua = await isUnique(a, ca.name);
         const ub = await isUnique(b, cb.name);
         if (ua === ub) continue;
-        out.push(
-          ub
-            ? { fromTableId: a.id, fromColumn: ca.name, toTableId: b.id, toColumn: cb.name }
-            : { fromTableId: b.id, fromColumn: cb.name, toTableId: a.id, toColumn: ca.name },
-        );
+        const candidate = ub
+          ? { fromTableId: a.id, fromColumn: ca.name, toTableId: b.id, toColumn: cb.name }
+          : { fromTableId: b.id, fromColumn: cb.name, toTableId: a.id, toColumn: ca.name };
+        if (!(await accept(candidate))) continue;
+        out.push(candidate);
         break;
       }
     }

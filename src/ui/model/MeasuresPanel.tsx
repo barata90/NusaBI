@@ -84,6 +84,8 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
   const [description, setDescription] = useState(measure?.description ?? '');
   const [debounced, setDebounced] = useState(expression);
   const [preview, setPreview] = useState<{ value: Scalar; type: string } | null>(null);
+  // T22: ekspresi yang lolos kompilasi tetapi gagal saat dijalankan (mis. SQRT(-1)) ditampilkan sebagai galat.
+  const [runError, setRunError] = useState<string | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -110,14 +112,15 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
   useEffect(() => {
     let cancelled = false;
     setPreview(null);
+    setRunError(null);
     if (!validation?.ok) return;
     runQuery(validation.sql)
       .then((res) => !cancelled && setPreview({ value: res.rows[0]?.[0] ?? null, type: validation.type }))
-      .catch(() => undefined);
+      .catch((e: unknown) => !cancelled && setRunError(t('measure.runFailed', { message: describeError(e, t) })));
     return () => {
       cancelled = true;
     };
-  }, [validation, model.dataVersion]);
+  }, [validation, model.dataVersion, t]);
 
   const nameError = !name.trim()
     ? t('measure.nameEmpty')
@@ -126,7 +129,7 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
       : null;
 
   const save = () => {
-    if (nameError || !validation?.ok) return;
+    if (nameError || !validation?.ok || runError) return;
     upsert({ id, name: name.trim(), tableId, expression, format, ...(description.trim() ? { description: description.trim() } : {}) });
     editMeasure(id);
     toast('success', t('measure.saved', { name: name.trim() }));
@@ -146,7 +149,12 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
   };
 
   const errorInfo = validation && !validation.ok && 'error' in validation ? validation.error : null;
-  const errorMessage = errorInfo ? describeMeasureError(errorInfo, t) : validation && !validation.ok ? validation.message : null;
+  // T23: ekspresi kosong diberi pesan, bukan tombol simpan yang nonaktif tanpa alasan.
+  const errorMessage = errorInfo
+    ? describeMeasureError(errorInfo, t)
+    : validation && !validation.ok
+      ? validation.message
+      : runError ?? (!debounced.trim() && !expression.trim() ? t('measure.expressionRequired') : null);
   // Posisi galat ditampilkan sebagai baris/kolom dengan bagian yang salah ditandai.
   const errorLocation = useMemo(() => {
     if (!errorInfo) return null;
@@ -246,7 +254,7 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
               )}
             </div>
           )}
-          {validation?.ok && (
+          {validation?.ok && !runError && (
             <p className="text-[var(--accent-text)]" data-testid="measure-valid">
               ✓ {t('measure.valid')}
               {preview && (
@@ -301,7 +309,7 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
         <input id="m-desc" className="input h-9" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       <div className="flex gap-2">
-        <button type="submit" className="btn btn-primary" disabled={!!nameError || !validation?.ok} data-testid="save-measure">
+        <button type="submit" className="btn btn-primary" disabled={!!nameError || !validation?.ok || !!runError} data-testid="save-measure">
           <Icon name="save" size={15} /> {t('measure.save')}
         </button>
         {measure && (

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './csp';
 
 /** Alur utama Sub-fase 2A: editor transformasi, penandaan galat, dan penerapan ulang langkah. */
 

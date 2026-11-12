@@ -89,6 +89,9 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 - Query yang bergantung pada hasil query lain (mis. nilai "Lainnya") memakai `followUp` di `VisualQueries`; renderer, tampilan tabel, dan test memakai penghubung murni yang sama (`pieView`, `treemapView`).
 - Elemen kanvas yang dapat dirujuk (halaman, slicer, visual) boleh dihapus kapan saja: rujukan dari bookmark dan tombol divalidasi saat ditampilkan/diterapkan dan dilaporkan, bukan dibersihkan diam-diam.
 - Tombol navigasi: di mode edit klik hanya memilih (Ctrl/Cmd+klik menjalankan aksi); test e2e yang mengklik tombol untuk menjalankan aksinya beralih ke mode baca (`mode-read`) atau memakai Ctrl.
+- Spec e2e mengimpor `test` dan `expect` dari `e2e/csp.ts` (bukan langsung dari `@playwright/test`), sehingga setiap pelanggaran CSP menggagalkan test.
+- Perilaku impor yang mengubah hasil pembacaan berkas (tipe, nilai, baris yang dilewati) hanya berlaku untuk aturan impor baru (`source.importRules`, `IMPORT_RULES` di `src/model/types.ts`) atau lewat opsi yang dibekukan di laporan, agar laporan lama yang membuka berkas sumbernya memberi angka yang sama. Tafsir yang bermakna ganda (pemisah ribuan, format tanggal) ditampilkan dengan pilihan eksplisit, bukan dipilih diam-diam.
+- Nilai BIGINT di luar 2^53 dibawa sebagai teks digit (`exactInteger` di `src/engine/result.ts`); jangan mengubah nilai kunci menjadi `Number` sebelum dipakai sebagai label atau literal filter.
 - Test e2e yang mengklik posisi pada grafik menunggu `data-status="ready"` pada bingkai visual dan `data-chart-ready="true"` pada grafik, bukan waktu tunggu tetap.
 - Aksesibilitas: setiap kontrol punya label, dapat dioperasikan dengan keyboard, fokus terlihat.
 - Komentar kode dan dokumentasi berbahasa Indonesia; istilah teknis tetap dalam bahasa asli.
@@ -99,4 +102,6 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 - DuckDB-WASM versi ini tidak menyertakan ekstensi `parquet`/`json`; autoload ekstensi dimatikan agar tidak ada unduhan dari internet. Parquet dibaca dengan `hyparquet`, JSON dan Excel diparse di JavaScript.
 - `duckdb-eh.wasm` (~36 MB) dipecah saat build menjadi potongan ≤ 20 MiB (`vite.config.ts`) karena batas 25 MiB per file di Cloudflare Pages; potongan disatukan di browser sebagai Blob URL.
 - Harness test Node memakai bundel CJS DuckDB yang membawa salinan `apache-arrow` sendiri; kirim tabel Arrow sebagai IPC (`tableToIPC`).
+- CSP produksi tidak mengizinkan `'unsafe-eval'`. Plugin `nusabi:pemeriksa-eval` (`scripts/cspTanpaEval.ts`) menggagalkan build bila `eval`/`new Function` baru masuk ke hasil build; `apache-arrow/builder/valid.mjs` diganti versi tanpa `eval` saat build. Kode pihak ketiga yang terbukti tidak berjalan di browser didaftarkan di `IZIN` beserta alasannya.
+- Pekerjaan berat di thread utama (mis. gzip ratusan MB) dipindah ke Web Worker modul (`new Worker(new URL('./x.ts', import.meta.url), { type: 'module' })`), contohnya `src/report/encodeWorker.ts`.
 - Jangan membuat "password di sisi klien". Autentikasi sungguhan dirancang sebagai fase terpisah.

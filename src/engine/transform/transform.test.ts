@@ -126,6 +126,26 @@ describe('ubah tipe', () => {
     expect(result.steps[0]!.diagnostics).toEqual([{ key: 'conversionFailures', value: 1, params: { column: 'kode' } }]);
   });
 
+  it('teks → angka: CAST lama melaporkan pecahan yang dibulatkan dan "2.300" yang dibaca desimal; tafsir angka eksplisit tidak membulatkan (T03)', async () => {
+    db.run("CREATE OR REPLACE TABLE t_angka AS SELECT * FROM (VALUES (1, '12.5', '2.300'), (2, '7', '1.250.000'), (3, '3.0', '75')) t(id, pecahan, saldo)");
+    tables.push({ id: 'angka', name: 'angka', sqlName: 't_angka', rowCount: 3, columns: await tableColumns(db, 't_angka'), source: { format: 'csv', fileName: 'angka.csv' } });
+    const legacy = await run([st({ kind: 'changeType', changes: [{ column: 'pecahan', to: 'integer' }, { column: 'saldo', to: 'decimal' }] })], 'angka');
+    expect(column(legacy.rows, legacy.cols, 'pecahan')).toEqual([13, 7, 3]);
+    expect(column(legacy.rows, legacy.cols, 'saldo')).toEqual([2.3, null, 75]);
+    const diag = Object.fromEntries(legacy.result.steps[0]!.diagnostics.map((d) => [`${d.key}:${d.params.column}`, d.value]));
+    expect(diag).toEqual({ 'conversionFailures:pecahan': 0, 'roundedNumbers:pecahan': 1, 'conversionFailures:saldo': 1, 'ambiguousNumbers:saldo': 1 });
+    const explicit = await run(
+      [st({ kind: 'changeType', changes: [{ column: 'pecahan', to: 'integer', number: { format: 'plain' } }, { column: 'saldo', to: 'decimal', number: { format: 'id' } }] })],
+      'angka',
+    );
+    expect(column(explicit.rows, explicit.cols, 'pecahan')).toEqual([null, 7, 3]);
+    expect(column(explicit.rows, explicit.cols, 'saldo')).toEqual([2300, 1250000, 75]);
+    expect(explicit.result.steps[0]!.diagnostics.map((d) => `${d.key}:${d.params.column}=${d.value}`)).toEqual(['conversionFailures:pecahan=1', 'conversionFailures:saldo=0']);
+    const bad = await errorOf([st({ kind: 'changeType', changes: [{ column: 'saldo', to: 'decimal', number: { format: 'xx' as never } }] })], 'angka');
+    expect(bad.code).toBe('invalidValue');
+    tables.pop();
+  });
+
   it('teks → tanggal dengan format dd/mm/yyyy (termasuk 29 Februari tahun kabisat)', async () => {
     const { result, rows, cols } = await run([
       st({ kind: 'changeType', changes: [{ column: 'tgl_teks', to: 'date', dateFormat: '%d/%m/%Y' }] }),

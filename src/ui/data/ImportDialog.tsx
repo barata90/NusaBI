@@ -1,35 +1,55 @@
 import { useEffect, useState } from 'react';
-import { formatOf, importFile, previewFile, suggestTableName, type ImportSettings } from '../../app/actions';
+import { formatOf, importFile, previewFile, rejectUnsupported, suggestTableName, type ImportSettings } from '../../app/actions';
 import { useUiStore } from '../../app/uiStore';
 import { DATE_FORMATS } from '../../engine/import/csv';
-import type { ImportPreview } from '../../engine/import/importer';
+import type { ImportPreview, NumberAmbiguity, SheetLayout } from '../../engine/import/importer';
 import { useLocale, useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
-import type { CsvOptions } from '../../model/types';
+import type { CsvOptions, SourceFormat } from '../../model/types';
 import { formatValue } from '../../visuals/format';
 import { Dialog } from '../common/Dialog';
 import { Icon } from '../common/Icon';
-import { describeError } from '../errors';
+import { describeError, ENCODING_LABEL } from '../errors';
 import { TYPE_ICON } from './DataGrid';
 
 /** Dialog impor untuk file terdepan di antrean: opsi format, pratinjau, dan nama tabel. */
 export function ImportDialog() {
   const queue = useUiStore((s) => s.importQueue);
   const file = queue[0];
-  if (!file) return null;
-  return <ImportDialogInner key={`${file.name}-${file.size}-${file.lastModified}-${queue.length}`} file={file} remaining={queue.length - 1} />;
+  const format = file ? safeFormatOf(file) : null;
+  // Pertahanan kedua (T30): berkas tak didukung yang lolos ke antrean dilewati dengan notifikasi,
+  // bukan dilempar saat render.
+  useEffect(() => {
+    if (file && !format) {
+      rejectUnsupported(file);
+      useUiStore.getState().shiftImport();
+    }
+  }, [file, format]);
+  if (!file || !format) return null;
+  return <ImportDialogInner key={`${file.name}-${file.size}-${file.lastModified}-${queue.length}`} file={file} format={format} remaining={queue.length - 1} />;
 }
 
-function ImportDialogInner({ file, remaining }: { file: File; remaining: number }) {
+function safeFormatOf(file: File): SourceFormat | null {
+  try {
+    return formatOf(file);
+  } catch {
+    return null;
+  }
+}
+
+function ImportDialogInner({ file, format: initialFormat, remaining }: { file: File; format: SourceFormat; remaining: number }) {
   const t = useT();
   const locale = useLocale();
   const shift = useUiStore((s) => s.shiftImport);
   const tables = useModelStore((s) => s.tables);
   const [settings, setSettings] = useState<ImportSettings>(() => {
-    const format = formatOf(file);
+    const format = initialFormat;
     return { name: suggestTableName(file.name), format, csv: format === 'csv' ? {} : undefined, excel: format === 'excel' ? { header: true } : undefined };
   });
   const [preview, setPreview] = useState<ImportPreview | null>(null);
+  // Kotak tafsir angka tetap tampil selama pratinjau dimuat ulang setelah pengguna memilih (T02).
+  const [ambiguity, setAmbiguity] = useState<NumberAmbiguity | null>(null);
+  const [layout, setLayout] = useState<SheetLayout | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const optionsKey = JSON.stringify([settings.format, settings.csv, settings.excel]);
@@ -39,7 +59,12 @@ function ImportDialogInner({ file, remaining }: { file: File; remaining: number 
     setPreview(null);
     setError(null);
     previewFile(file, settings)
-      .then((p) => !cancelled && setPreview(p))
+      .then((p) => {
+        if (cancelled) return;
+        setPreview(p);
+        setAmbiguity(p.numberAmbiguity ?? null);
+        setLayout(p.layout ?? null);
+      })
       .catch((e: unknown) => !cancelled && setError(describeError(e, t)));
     return () => {
       cancelled = true;
@@ -61,7 +86,19 @@ function ImportDialogInner({ file, remaining }: { file: File; remaining: number 
     // Opsi CSV yang terdeteksi dibekukan agar impor ulang memberi hasil identik.
     const explicit = Object.fromEntries(Object.entries(settings.csv ?? {}).filter(([, v]) => v !== undefined)) as CsvOptions;
     const csv = settings.format === 'csv' && preview?.csvDetected ? { ...preview.csvDetected, ...explicit } : settings.csv;
-    const result = await importFile(file, { ...settings, name: settings.name.trim(), csv });
+    // Tata letak hasil deteksi (baris header, baris total) dibekukan agar impor ulang memberi hasil sama.
+    const lay = preview?.layout;
+    const excel =
+      settings.format === 'excel' && lay
+        ? { ...settings.excel, headerRow: settings.excel?.headerRow ?? lay.headerRow, ...(lay.totalRow ? { skipTotalRow: settings.excel?.skipTotalRow ?? lay.totalRow.skipped } : {}) }
+        : settings.excel;
+    const amb = preview?.numberAmbiguity;
+    const notices: string[] = [];
+    if (amb) notices.push(t(amb.decimalSeparator === ',' ? 'import.ambiguous.doneThousands' : 'import.ambiguous.doneDecimal', { columns: amb.columns.join(', ') }));
+    if (lay && lay.headerRow > 1) notices.push(t('import.headerRowSkipped', { row: lay.headerRow }));
+    if (lay?.droppedColumns.length) notices.push(t('import.emptyColumnsDropped', { columns: lay.droppedColumns.join(', ') }));
+    if (settings.format === 'excel' && lay?.totalRow?.skipped) notices.push(t('import.totalRowSkipped', { label: lay.totalRow.label }));
+    const result = await importFile(file, { ...settings, name: settings.name.trim(), csv, excel, notices: notices.length ? notices : undefined });
     setBusy(false);
     if (result) shift();
   };
@@ -152,10 +189,18 @@ function ImportDialogInner({ file, remaining }: { file: File; remaining: number 
                 <label className="label" htmlFor="imp-enc">
                   {t('import.encoding')}
                 </label>
-                <select id="imp-enc" className="input h-9" value={settings.csv?.encoding ?? 'utf-8'} onChange={(e) => setCsv({ encoding: e.target.value as CsvOptions['encoding'] })}>
-                  <option value="utf-8">UTF-8</option>
-                  <option value="latin-1">Latin-1 (ISO-8859-1)</option>
-                  <option value="utf-16">UTF-16</option>
+                <select
+                  id="imp-enc"
+                  className="input h-9"
+                  value={settings.csv?.encoding ?? ''}
+                  onChange={(e) => setCsv({ encoding: (e.target.value || undefined) as CsvOptions['encoding'] })}
+                >
+                  <option value="">{t('import.encodingAuto')}</option>
+                  {(['utf-8', 'windows-1252', 'latin-1', 'utf-16'] as const).map((enc) => (
+                    <option key={enc} value={enc}>
+                      {ENCODING_LABEL[enc]}
+                    </option>
+                  ))}
                 </select>
               </div>
               <label className="flex items-center gap-2 text-sm">
@@ -179,7 +224,7 @@ function ImportDialogInner({ file, remaining }: { file: File; remaining: number 
                   >
                     {preview.sheets.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {preview.hiddenSheets?.includes(s) ? t('import.hiddenSheet', { name: s }) : s}
                       </option>
                     ))}
                   </select>
@@ -195,6 +240,85 @@ function ImportDialogInner({ file, remaining }: { file: File; remaining: number 
               </label>
             </>
           )}
+          {layout && (settings.format === 'csv' ? (settings.csv?.header ?? detected?.header ?? true) : (settings.excel?.header ?? true)) && (
+            <div className="space-y-1">
+              <label className="label" htmlFor="imp-header-row">
+                {t('import.headerRow')}
+              </label>
+              <input
+                id="imp-header-row"
+                type="number"
+                min={1}
+                max={1000}
+                className="input h-9"
+                value={settings.format === 'csv' ? (settings.csv?.skipRows ?? layout.headerRow - 1) + 1 : (settings.excel?.headerRow ?? layout.headerRow)}
+                onChange={(e) => {
+                  const row = Math.max(1, Math.min(1000, Math.floor(Number(e.target.value) || 1)));
+                  if (settings.format === 'csv') setCsv({ skipRows: row - 1, header: true });
+                  else setSettings((s) => ({ ...s, excel: { ...s.excel, headerRow: row } }));
+                }}
+                data-testid="import-header-row"
+              />
+              {layout.headerRow > 1 && (
+                <p className="text-xs text-[var(--text-muted)]">
+                  {layout.detectedHeader && `${t('import.headerRowDetected', { row: layout.headerRow })} `}
+                  {t('import.headerRowHint', { n: layout.headerRow - 1 })} {t('import.transformHint')}
+                </p>
+              )}
+            </div>
+          )}
+          {layout?.totalRow && (
+            <div className="space-y-1">
+              <label className="flex items-start gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={(settings.format === 'csv' ? settings.csv?.skipTotalRow : settings.excel?.skipTotalRow) ?? layout.totalRow.skipped}
+                  onChange={(e) => {
+                    if (settings.format === 'csv') setCsv({ skipTotalRow: e.target.checked });
+                    else setSettings((s) => ({ ...s, excel: { ...s.excel, skipTotalRow: e.target.checked } }));
+                  }}
+                  data-testid="import-skip-total"
+                />
+                {t('import.skipTotal', { label: layout.totalRow.label })}
+              </label>
+              <p className="text-xs text-[var(--text-muted)]">{t('import.skipTotalHint', { columns: layout.totalRow.columns.join(', ') })}</p>
+            </div>
+          )}
+          {layout && layout.droppedColumns.length > 0 && (
+            <p className="text-xs text-[var(--text-muted)]">{t('import.emptyColumnsDropped', { columns: layout.droppedColumns.join(', ') })}</p>
+          )}
+          {ambiguity && settings.format === 'csv' && (
+            <fieldset className="space-y-1 rounded-md border border-[var(--warning-text)] bg-[var(--warning-soft)] p-2 text-xs text-[var(--warning-text)]" data-testid="number-ambiguity">
+              <legend className="px-1 font-semibold">{t('import.ambiguous.title')}</legend>
+              <p>
+                {t('import.ambiguous.text', {
+                  columns: ambiguity.columns.join(', '),
+                  sample: ambiguity.examples.map((x) => `"${x}"`).join(', '),
+                })}
+              </p>
+              {([',', '.'] as const).map((sep) => (
+                <label key={sep} className="flex items-start gap-1.5 text-[var(--text-primary)]">
+                  <input
+                    type="radio"
+                    name="imp-ambiguous"
+                    className="mt-0.5"
+                    checked={(settings.csv?.decimalSeparator ?? ambiguity.decimalSeparator) === sep}
+                    onChange={() => setCsv({ decimalSeparator: sep })}
+                  />
+                  {t(sep === ',' ? 'import.ambiguous.thousands' : 'import.ambiguous.decimal')}
+                </label>
+              ))}
+              {ambiguity.auto && <p>{t(ambiguity.decimalSeparator === ',' ? 'import.ambiguous.defaultSemicolon' : 'import.ambiguous.defaultDot')}</p>}
+            </fieldset>
+          )}
+          {preview?.warnings
+            .filter((w) => w.startsWith('bigIntText:'))
+            .map((w) => (
+              <p key={w} className="rounded-md bg-[var(--warning-soft)] p-2 text-xs text-[var(--warning-text)]" data-testid="import-bigint">
+                {t('import.bigIntText', { columns: w.slice('bigIntText:'.length) })}
+              </p>
+            ))}
           {detected && (
             <p className="text-xs text-[var(--text-muted)]">
               {t('import.detected', {
@@ -202,6 +326,7 @@ function ImportDialogInner({ file, remaining }: { file: File; remaining: number 
                 decimal: detected.decimalSeparator,
                 date: detected.dateFormat ? t('import.detectedDate', { format: detected.dateFormat }) : '',
               })}
+              {detected.encoding && t('import.detectedEncoding', { encoding: ENCODING_LABEL[detected.encoding] ?? detected.encoding })}
             </p>
           )}
         </div>

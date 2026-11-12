@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useUiStore } from '../../app/uiStore';
 import { useT } from '../../i18n';
 import { Dialog } from './Dialog';
@@ -18,6 +19,19 @@ export function Overlays() {
   const confirm = useUiStore((s) => s.confirm);
   const closeConfirm = useUiStore((s) => s.closeConfirm);
   const busy = useUiStore((s) => s.busy);
+  const busyCancel = useUiStore((s) => s.busyCancel);
+  // T32: proses yang dapat dibatalkan juga berhenti dengan Escape.
+  useEffect(() => {
+    if (!busyCancel) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        busyCancel();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [busyCancel]);
 
   return (
     <>
@@ -58,6 +72,11 @@ export function Overlays() {
           <div className="card flex items-center gap-3 px-5 py-4 shadow-xl">
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
             <span className="text-sm">{busy}</span>
+            {busyCancel && (
+              <button type="button" className="btn ml-2 h-8 px-3 text-sm" onClick={busyCancel} data-testid="busy-cancel" autoFocus>
+                {t('common.cancelProcess')}
+              </button>
+            )}
           </div>
         </div>
       )}

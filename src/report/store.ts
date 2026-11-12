@@ -1,3 +1,4 @@
+import { renameCards, renameInPages } from '../model/columnRename';
 import { create } from 'zustand';
 import type { FilterPredicate } from '../model/filters';
 import { newId } from '../model/store';
@@ -73,6 +74,8 @@ interface ReportState extends ReportSnapshot {
   removeField(visualId: string, well: WellId, index: number): void;
   moveField(visualId: string, well: WellId, from: number, to: number): void;
   pruneFields(predicate: (ref: FieldRef) => boolean): void;
+  /** Mengikutkan field visual dan kartu filter saat kolom diganti nama lewat transformasi (T19). */
+  renameColumnRefs(tableId: string, map: ReadonlyMap<string, string>): void;
 
   setConditionalFormats(visualId: string, formats: ConditionalFormat[]): void;
 
@@ -377,6 +380,8 @@ export const useReportStore = create<ReportState>((set, get) => {
         ...resetInteraction(s, visualId),
         ...touch(s),
       })),
+    renameColumnRefs: (tableId, map) =>
+      set((s) => (map.size ? { pages: renameInPages(s.pages, tableId, map), filters: renameCards(s.filters, tableId, map) ?? [], ...touch(s) } : s)),
     pruneFields: (predicate) =>
       set((s) => ({
         pages: s.pages.map((p) => ({

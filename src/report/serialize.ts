@@ -4,6 +4,7 @@ import { VISUALS } from '../visuals/registry';
 import { LATEST_REPORT_VERSION, migrateReport } from './migrate';
 import { isGeoCollection } from '../visuals/geo';
 import type { Bookmark, FilterCard, GeoAsset, Page, ThemeSettings, VisualType } from './types';
+import { bytesToBase64 } from './base64';
 
 /**
  * Format file laporan `.nusabi.json`. Berisi model (tabel + sumber + tipe kolom), relasi,
@@ -468,14 +469,7 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
   return new Uint8Array(await out.arrayBuffer());
 }
 
-export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
+export { bytesToBase64 };
 
 export function base64ToBytes(b64: string): Uint8Array {
   const binary = atob(b64);
@@ -484,9 +478,56 @@ export function base64ToBytes(b64: string): Uint8Array {
   return bytes;
 }
 
-export async function encodeTableData(ipc: Uint8Array, rows: number): Promise<EmbeddedTable> {
-  const gz = await pipe(ipc, new CompressionStream('gzip'));
-  return { encoding: 'arrow-ipc-stream+gzip+base64', rows, payload: bytesToBase64(gz) };
+/**
+ * Base64 bertahap (T29): dikodekan per potongan kelipatan 3 byte (sehingga hasil tiap potongan dapat
+ * disambung) dan memberi kesempatan thread utama menggambar ulang di antara potongan.
+ */
+export async function bytesToBase64Async(bytes: Uint8Array, chunkBytes = 3 * 256 * 1024): Promise<string> {
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += chunkBytes) {
+    parts.push(bytesToBase64(bytes.subarray(i, i + chunkBytes)));
+    if (i + chunkBytes < bytes.length) await new Promise((r) => setTimeout(r, 0));
+  }
+  return parts.join('');
+}
+
+/**
+ * Gzip bertahap (T29): data diberikan ke CompressionStream per potongan 1 MB dan setiap potongan
+ * ditunggu, sehingga kompresi ratusan MB tidak menjadi satu tugas panjang di thread utama.
+ */
+export async function gzipChunked(parts: readonly Uint8Array[], chunk = 1 << 20): Promise<Uint8Array> {
+  const cs = new CompressionStream('gzip');
+  const writer = cs.writable.getWriter();
+  const out = new Response(cs.readable).arrayBuffer();
+  for (const part of parts) {
+    for (let i = 0; i < part.length; i += chunk) await writer.write(part.subarray(i, i + chunk) as Uint8Array<ArrayBuffer>);
+  }
+  await writer.close();
+  return new Uint8Array(await out);
+}
+
+export async function encodeTableData(ipc: Uint8Array | readonly Uint8Array[], rows: number): Promise<EmbeddedTable> {
+  const gz = await gzipChunked(ipc instanceof Uint8Array ? [ipc] : ipc);
+  return { encoding: 'arrow-ipc-stream+gzip+base64', rows, payload: await bytesToBase64Async(gz) };
+}
+
+/**
+ * Isi berkas laporan sebagai Blob. Data tertanam (base64, tanpa karakter yang perlu di-escape JSON)
+ * disisipkan sebagai bagian Blob tersendiri, sehingga `JSON.stringify` hanya memproses bagian kecil
+ * laporan dan tidak menyalin ratusan MB teks di thread utama (T29). Hasilnya JSON yang sama dengan
+ * `JSON.stringify(file)`.
+ */
+export function reportFileBlob(file: ReportFile): Blob {
+  const { data, ...rest } = file;
+  const head = JSON.stringify(rest);
+  if (!data || !Object.keys(data).length) return new Blob([JSON.stringify(file)], { type: 'application/json' });
+  const parts: BlobPart[] = [head.slice(0, -1), ',"data":{'];
+  Object.entries(data).forEach(([id, d], i) => {
+    if (!/^[A-Za-z0-9+/=]*$/.test(d.payload)) throw new Error('payload bukan base64');
+    parts.push(`${i ? ',' : ''}${JSON.stringify(id)}:{"encoding":${JSON.stringify(d.encoding)},"rows":${JSON.stringify(d.rows)},"payload":"`, d.payload, '"}');
+  });
+  parts.push('}}');
+  return new Blob(parts, { type: 'application/json' });
 }
 
 export async function decodeTableData(data: EmbeddedTable): Promise<Uint8Array> {

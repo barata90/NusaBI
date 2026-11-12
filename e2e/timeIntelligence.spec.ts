@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page } from './csp';
 
 /** Alur utama Sub-fase 2B: tabel tanggal, penanda tabel tanggal, time intelligence, galeri measure, dan header dari baris pertama. */
 

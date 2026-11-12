@@ -1,49 +1,90 @@
 # Temuan uji lapangan NusaBI
 
-Dokumen ini mencatat hasil uji lapangan otomatis atas hasil *build* produksi NusaBI (commit `d1810b9`, Fase 1 dan Fase 2 selesai). Uji meniru pekerjaan analis dengan data yang menyerupai data nyata, lalu membandingkan setiap angka dengan hitungan independen (*oracle*) yang dibuat di luar kode NusaBI. Kode aplikasi di `src/` tidak diubah; perbaikan dikerjakan di Sub-fase 2E.
+Dokumen ini mencatat hasil uji lapangan otomatis atas hasil *build* produksi NusaBI (commit `d1810b9`, Fase 1 dan Fase 2 selesai). Uji meniru pekerjaan analis dengan data yang menyerupai data nyata, lalu membandingkan setiap angka dengan hitungan independen (*oracle*) yang dibuat di luar kode NusaBI. Selama uji, kode aplikasi di `src/` tidak diubah; perbaikannya dikerjakan di Sub-fase 2E, dengan hasil di bagian [Status perbaikan Sub-fase 2E](#status-perbaikan-sub-fase-2e).
 
-Cara menjalankan ulang ada di bagian [Cara menjalankan ulang](#cara-menjalankan-ulang). Judul test atau pesan pemeriksaannya memuat ID temuan (`[Txx]`), sehingga test yang sekarang gagal akan lolos setelah temuannya diperbaiki. Pada jalan terakhir di Chromium: 28 test lolos, 29 gagal (seluruhnya ber-ID temuan), dan 1 dilewati (uji asap, karena folder `uji-data/` kosong). T15, T16, dan T27 dicatat dari pengamatan tanpa pemeriksaan otomatis.
+Cara menjalankan ulang ada di bagian [Cara menjalankan ulang](#cara-menjalankan-ulang). Judul test atau pesan pemeriksaannya memuat ID temuan (`[Txx]`), sehingga test yang sekarang gagal akan lolos setelah temuannya diperbaiki. Pada jalan uji asli di Chromium: 28 test lolos, 29 gagal (seluruhnya ber-ID temuan), dan 1 dilewati (uji asap, karena folder `uji-data/` kosong). T15, T16, dan T27 dicatat dari pengamatan tanpa pemeriksaan otomatis; perbaikan T15 dan T27 kemudian diperiksa di e2e bawaan. Sesudah Sub-fase 2E seluruh test lolos di Chromium dan WebKit (31 temuan diperbaiki, T16 ditunda).
 
 ## Ringkasan temuan
 
 Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ada selisih angka pada measure, agregasi lintas relasi, interaksi dashboard, maupun simpan dan buka ulang; temuan yang menghalangi berada di impor, tampilan ID panjang, dan dua jalur yang berakhir dengan layar putih.
 
-| ID | Area | Tingkat | Judul |
-|---|---|---|---|
-| [T01](#t01) | A | menghalangi | Impor Excel, JSON, dan Parquet gagal total di *build* produksi (CSP) |
-| [T02](#t02) | A | menghalangi | Titik pemisah ribuan tanpa desimal dibaca sebagai desimal (`12.500` menjadi 12,5) |
-| [T03](#t03) | A | menghalangi | Ubah tipe teks ke desimal mengubah `2.300` menjadi 2,3 tanpa masuk laporan konversi |
-| [T04](#t04) | A | menghalangi | ID di atas 2^53 tampil dengan digit yang salah di grid |
-| [T05](#t05) | A | menghalangi | ID 20 digit diimpor sebagai DOUBLE sehingga nilainya rusak |
-| [T06](#t06) | A | sedang | Grid data menampilkan nilai lama setelah tipe kolom diubah |
-| [T07](#t07) | A | sedang | CSV Windows-1252 tidak dapat diimpor |
-| [T08](#t08) | A | sedang | Galat encoding menampilkan pesan mentah DuckDB |
-| [T09](#t09) | A | sedang | Tidak ada cara menentukan baris *header* saat impor (judul laporan, sel gabungan, baris total) |
-| [T10](#t10) | A | sedang | Waktu dari Excel meleset satu milidetik |
-| [T11](#t11) | A | sedang | Angka berformat lokal di kolom teks tidak dapat dikonversi lewat Ubah tipe |
-| [T12](#t12) | A | kecil | Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat dd/mm/yyyy |
-| [T13](#t13) | A | kecil | Tanggal berbahasa Indonesia dan serial Excel tidak punya jalur konversi |
-| [T14](#t14) | A | kecil | Sheet tersembunyi tampil tanpa tanda |
-| [T15](#t15) | A | kecil | Profil kolom: nilai unik meleset pada tabel kecil, format angka tidak seragam |
-| [T16](#t16) | A | kecil | Nama kolom otomatis tidak seragam antara CSV dan Excel |
-| [T17](#t17) | B | sedang | Deteksi relasi otomatis membuat relasi yang seluruh barisnya yatim |
-| [T18](#t18) | B | kecil | Kunci berbeda huruf besar/kecil atau berspasi tidak diberi petunjuk |
-| [T19](#t19) | B | sedang | Mengganti nama kolom kunci lewat transformasi memutus relasi tanpa pemberitahuan |
-| [T20](#t20) | B | kecil | Deteksi relasi otomatis tidak menyebut baris yatim |
-| [T21](#t21) | B | menghalangi | ID di atas 2^53 sebagai kunci visual dan slicer: label salah, filter tidak cocok |
-| [T22](#t22) | C | sedang | Ekspresi yang gagal saat dijalankan tampil "valid" tanpa nilai; visual menampilkan galat mentah |
-| [T23](#t23) | C | kecil | Ekspresi kosong tanpa pesan; nilai sangat kecil tampil "0" |
-| [T24](#t24) | D | menghalangi | Menggeser visual dengan tombol panah beberapa kali membuat layar putih (Chromium) |
-| [T25](#t25) | E | sedang | Perubahan tipe kolom pada berkas sumber tidak diberitahukan |
-| [T26](#t26) | E | sedang | PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari |
-| [T27](#t27) | E | kecil | Angka tabel terpotong elipsis; bingkai pilihan ikut terekspor |
-| [T28](#t28) | F | sedang | Grid data tidak dapat digulir melewati baris ke-1.198.394 |
-| [T29](#t29) | F | kecil | Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik |
-| [T30](#t30) | H | menghalangi | Memilih berkas yang tidak didukung (termasuk `.xls`) lewat pemilih berkas membuat layar putih |
-| [T31](#t31) | H | kecil | Pesan galat mentah berbahasa Inggris pada berkas rusak |
-| [T32](#t32) | H | kecil | Impor yang sedang berjalan tidak dapat dibatalkan |
+| ID | Area | Tingkat | Judul | Status |
+|---|---|---|---|---|
+| [T01](#t01) | A | menghalangi | Impor Excel, JSON, dan Parquet gagal total di *build* produksi (CSP) | diperbaiki (`2b37012`) |
+| [T02](#t02) | A | menghalangi | Titik pemisah ribuan tanpa desimal dibaca sebagai desimal (`12.500` menjadi 12,5) | diperbaiki (`2177930`) |
+| [T03](#t03) | A | menghalangi | Ubah tipe teks ke desimal mengubah `2.300` menjadi 2,3 tanpa masuk laporan konversi | diperbaiki (`2177930`) |
+| [T04](#t04) | A | menghalangi | ID di atas 2^53 tampil dengan digit yang salah di grid | diperbaiki (`6cc6d4f`) |
+| [T05](#t05) | A | menghalangi | ID 20 digit diimpor sebagai DOUBLE sehingga nilainya rusak | diperbaiki (`6cc6d4f`) |
+| [T06](#t06) | A | sedang | Grid data menampilkan nilai lama setelah tipe kolom diubah | diperbaiki (`a5d4d9d`) |
+| [T07](#t07) | A | sedang | CSV Windows-1252 tidak dapat diimpor | diperbaiki (`0e226b7`) |
+| [T08](#t08) | A | sedang | Galat encoding menampilkan pesan mentah DuckDB | diperbaiki (`0e226b7`) |
+| [T09](#t09) | A | sedang | Tidak ada cara menentukan baris *header* saat impor (judul laporan, sel gabungan, baris total) | diperbaiki (`29dafec`) |
+| [T10](#t10) | A | sedang | Waktu dari Excel meleset satu milidetik | diperbaiki (`66a6158`) |
+| [T11](#t11) | A | sedang | Angka berformat lokal di kolom teks tidak dapat dikonversi lewat Ubah tipe | diperbaiki (`2177930`) |
+| [T12](#t12) | A | kecil | Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat dd/mm/yyyy | diperbaiki (`70ce393`) |
+| [T13](#t13) | A | kecil | Tanggal berbahasa Indonesia dan serial Excel tidak punya jalur konversi | diperbaiki (`70ce393`) |
+| [T14](#t14) | A | kecil | Sheet tersembunyi tampil tanpa tanda | diperbaiki (`22482cc`) |
+| [T15](#t15) | A | kecil | Profil kolom: nilai unik meleset pada tabel kecil, format angka tidak seragam | diperbaiki (`8ab1f98`) |
+| [T16](#t16) | A | kecil | Nama kolom otomatis tidak seragam antara CSV dan Excel | ditunda |
+| [T17](#t17) | B | sedang | Deteksi relasi otomatis membuat relasi yang seluruh barisnya yatim | diperbaiki (`895937f`) |
+| [T18](#t18) | B | kecil | Kunci berbeda huruf besar/kecil atau berspasi tidak diberi petunjuk | diperbaiki (`895937f`) |
+| [T19](#t19) | B | sedang | Mengganti nama kolom kunci lewat transformasi memutus relasi tanpa pemberitahuan | diperbaiki (`51fba85`) |
+| [T20](#t20) | B | kecil | Deteksi relasi otomatis tidak menyebut baris yatim | diperbaiki (`895937f`) |
+| [T21](#t21) | B | menghalangi | ID di atas 2^53 sebagai kunci visual dan slicer: label salah, filter tidak cocok | diperbaiki (`6cc6d4f`) |
+| [T22](#t22) | C | sedang | Ekspresi yang gagal saat dijalankan tampil "valid" tanpa nilai; visual menampilkan galat mentah | diperbaiki (`2f56d64`) |
+| [T23](#t23) | C | kecil | Ekspresi kosong tanpa pesan; nilai sangat kecil tampil "0" | diperbaiki (`2f56d64`) |
+| [T24](#t24) | D | menghalangi | Menggeser visual dengan tombol panah beberapa kali membuat layar putih (Chromium) | diperbaiki (`5511c62`) |
+| [T25](#t25) | E | sedang | Perubahan tipe kolom pada berkas sumber tidak diberitahukan | diperbaiki (`22482cc`) |
+| [T26](#t26) | E | sedang | PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari | diperbaiki (`e0a8cb0`) |
+| [T27](#t27) | E | kecil | Angka tabel terpotong elipsis; bingkai pilihan ikut terekspor | diperbaiki (`d302c5b`, `c844c3b`) |
+| [T28](#t28) | F | sedang | Grid data tidak dapat digulir melewati baris ke-1.198.394 | diperbaiki (`6ab46ca`) |
+| [T29](#t29) | F | kecil | Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik | diperbaiki (`f9d26ed`) |
+| [T30](#t30) | H | menghalangi | Memilih berkas yang tidak didukung (termasuk `.xls`) lewat pemilih berkas membuat layar putih | diperbaiki (`91cfe84`) |
+| [T31](#t31) | H | kecil | Pesan galat mentah berbahasa Inggris pada berkas rusak | diperbaiki (`2f56d64`) |
+| [T32](#t32) | H | kecil | Impor yang sedang berjalan tidak dapat dibatalkan | diperbaiki (`724a374`) |
 
 Perilaku yang sudah tercatat di bagian "Ditunda dari Fase 2" README dan terkena selama uji (misalnya *context transition* atas tabel fakta, `.xls` lama lewat seret-lepas) menghasilkan pesan yang jelas, jadi dicatat di bagian "Yang lolos dan diuji" sebagai batasan terdokumentasi, tanpa nomor temuan.
+
+## Status perbaikan Sub-fase 2E
+
+Sub-fase 2E memperbaiki 31 dari 32 temuan: kedelapan temuan menghalangi, kedua belas temuan sedang, dan 11 dari 12 temuan kecil. Status per temuan ada di kolom Status tabel di atas dan di baris **Status** rincian masing-masing; runner uji lapangan membaca kolom itu untuk membedakan regresi dari temuan yang masih terbuka.
+
+Setiap temuan menghalangi punya test regresi di suite bawaan (`npm test` dan `npm run test:e2e`, yang berjalan pada *build* produksi dengan CSP asli):
+
+| Temuan | Test regresi di suite bawaan |
+|---|---|
+| T01 | `e2e/impor.spec.ts` (impor Excel, JSON, dan Parquet di bawah CSP); `e2e/csp.ts` (setiap pelanggaran CSP menggagalkan semua e2e); `src/test/cspTanpaEval.test.ts` dan plugin build `nusabi:pemeriksa-eval` (build gagal bila `eval`/`new Function` baru masuk ke hasil build) |
+| T02, T03 | `e2e/impor.spec.ts`; `src/engine/import/import.test.ts`; `src/engine/import/numbers.test.ts` |
+| T04, T05, T21 | `e2e/impor.spec.ts`; `src/engine/import/bigIds.test.ts` |
+| T24 | `e2e/ketahanan.spec.ts`; `src/ui/report/canvasLayout.test.ts` |
+| T30 | `e2e/ketahanan.spec.ts` |
+
+Hasil `UJI_BROWSER=chromium,webkit npm run uji:lapangan` (mesin yang sama dengan uji asli):
+
+| Jalan | Browser | Lolos | Gagal | Dilewati |
+|---|---|---:|---:|---:|
+| Uji asli (commit `d1810b9`) | Chromium | 28 | 29 | 1 |
+| Sesudah Sub-fase 2E | Chromium | 57 | 0 | 1 |
+| Sesudah Sub-fase 2E | WebKit | 51 | 0 | 7 |
+
+Tidak ada regresi: tidak ada temuan berstatus diperbaiki yang gagal dan tidak ada test gagal tanpa ID temuan. Test yang dilewati adalah uji asap (folder `uji-data/` kosong) di kedua browser, ditambah enam test di WebKit yang mengamati parser Excel dan Parquet dengan CSP dilewati; Playwright tidak dapat melewati CSP di WebKit, dan impor Excel, JSON, dan Parquet di bawah CSP produksi sudah diuji di WebKit oleh test `[T01]`.
+
+Temuan yang masih terbuka:
+
+- **T16** (kecil, ditunda): menyeragamkan nama kolom otomatis CSV dengan pola Excel mengubah nama kolom pada impor baru dan oracle uji T11 yang memakai `Nilai_1` dan `column14`. Perubahan ini perlu dirancang bersama migrasi nama kolom; lihat rincian T16.
+
+Angka performa sesudah Sub-fase 2E (Chromium, satu kali jalan) dibandingkan dengan [tabel performa](#tabel-performa) uji asli:
+
+| Ukuran | Uji asli | Sesudah Sub-fase 2E |
+|---|---|---|
+| Pratinjau CSV 200 ribu, 1 juta, dan 3 juta baris | 0,4 s, 0,9 s, 0,9 s | 1,4 s, 2,4 s, 4,4 s |
+| Impor CSV 200 ribu, 1 juta, dan 3 juta baris | 0,6 s, 2,4 s, 6,6 s | 0,9 s, 2,6 s, 7,6 s |
+| Klik slicer sampai 5 visual siap, 3 juta baris | 0,53 s dan 0,89 s | 0,56 s dan 1,31 s |
+| Grid data digulir ke baris terakhir, 3 juta baris | berhenti di baris ke-1.198.394 (T28) | baris terakhir tercapai |
+| Simpan 3 juta baris dengan data tertanam | 10,1 s, antarmuka beku sekitar 6 s (T29) | 10,4 s, tugas terpanjang thread utama 0,54 s |
+| Ekspor PDF satu halaman (alur ringkas area G) | 8,6 MB (T26) | 172 kB (PNG halaman yang sama 223 kB) |
+
+Pratinjau CSV kini lebih lambat karena pemeriksaan tafsir `12.500` (T02) memindai kolom bilangan bulat sampai akhir berkas; sebelumnya pratinjau hanya membaca sampel *sniffer*. Pemeriksaan itu dihitung bertahap (100 ribu baris pertama, lalu hanya kolom kandidat sampai akhir berkas), sehingga pada CSV 3 juta baris waktunya turun dari 10 detik (pemindaian penuh semua kolom) menjadi 4,4 detik dengan hasil yang tetap persis (keputusan 60). Pada tiga jalan sesudah Sub-fase 2E, impor CSV 3 juta baris memakan 7,3 sampai 7,6 detik (uji asli 6,6 detik); impor kini juga memeriksa bilangan bulat di luar rentang BIGINT dan tanggal tanpa jam di seluruh berkas. Klik slicer kedua pada 3 juta baris memakan 0,92 sampai 1,31 detik pada tiga jalan itu. Di WebKit angka sejenisnya: pratinjau 2,0 s, 2,4 s, dan 5,0 s; impor 0,9 s, 3,0 s, dan 8,0 s; simpan 3 juta baris dengan data tertanam 8,2 s tanpa tugas panjang.
 
 ## Rincian temuan
 
@@ -60,6 +101,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** tabel terimpor seperti pada server pengembangan.
 - **Tingkat:** menghalangi (tiga dari empat format sumber tidak dapat dipakai di *deployment*).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `2b37012`. Build mengganti `apache-arrow/builder/valid.mjs` dengan versi tanpa `new Function`; build gagal bila kode baru yang membutuhkan `eval` masuk ke hasil build; semua e2e bawaan gagal bila terjadi pelanggaran CSP; `e2e/impor.spec.ts` mengimpor Excel, JSON, dan Parquet di bawah CSP produksi (DECISIONS.md butir 57).
 - **Dugaan akar masalah:** `importParsed` membangun tabel Arrow dengan `vectorFromArray` (`src/engine/import/infer.ts`). *Builder* `apache-arrow` membuat fungsi pemeriksa nilai kosong dengan `new Function` (`apache-arrow/builder/valid.mjs`), yang ditolak CSP tanpa `'unsafe-eval'`. Server pengembangan dan test Node tidak memakai CSP, dan e2e bawaan tidak mengimpor Excel, JSON, atau Parquet, sehingga tidak tertangkap.
 - **Bukti:** ![T01](uji-lapangan/img/T01.jpg)
 
@@ -72,6 +114,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** nilai dibaca 12.500, atau kolom dibiarkan teks, atau pengguna diberi peringatan bahwa titik ditafsirkan sebagai desimal.
 - **Tingkat:** menghalangi (angka salah seribu kali tanpa peringatan; pola ini lazim pada harga dan stok).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `2177930`. Dialog impor menandai kolom yang angkanya hanya berbentuk `12.500` dan meminta kepastian tafsir titik dengan contoh; bawaannya pemisah ribuan untuk berkas titik koma tanpa angka desimal bertitik lain (asumsi 138), dan tafsir yang dipakai diumumkan setelah impor (DECISIONS.md butir 60). `a7_ribuan_tanpa_desimal.csv` kini terimpor dengan `harga` dan `stok` sama dengan oracle. Regresi: `import.test.ts` dan `e2e/impor.spec.ts`.
 - **Dugaan akar masalah:** `guessDecimalSeparator` (`src/engine/import/csv.ts`) baru memilih koma bila menemukan angka dengan koma desimal. Kolom yang seluruh nilainya di bawah satu juta dan tanpa desimal cocok dengan pola angka bertitik biasa.
 - **Bukti:** ![T02](uji-lapangan/img/T02.jpg)
 
@@ -84,6 +127,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** `2.300` ikut dilaporkan sebagai nilai bermasalah, atau dialog menyediakan pilihan format angka (desimal koma, ribuan titik) seperti dialog impor.
 - **Tingkat:** menghalangi (angka salah tanpa peringatan, justru pada langkah yang dimaksudkan untuk membersihkan data).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `2177930`. Ubah tipe teks ke angka menampilkan nilai bertafsir ganda yang dibaca menurut format terpilih (`25 nilai seperti "2.300" dibaca dengan titik sebagai desimal`) dan menyediakan format Indonesia dengan kurung sebagai negatif (DECISIONS.md butir 60). Langkah lama tetap memakai CAST DuckDB dan editor transformasi kini memperingatkan nilai yang sama. Regresi: `numbers.test.ts`, `transform.test.ts`, `e2e/impor.spec.ts`.
 - **Dugaan akar masalah:** `castExpr` memakai `TRY_CAST(... AS DOUBLE)`, yang menerima `2.300` sebagai 2.3; laporan hanya menghitung nilai yang hasil konversinya NULL.
 - **Bukti:** ![T03 dan T06](uji-lapangan/img/T03-T06.jpg)
 
@@ -96,6 +140,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** ID tampil persis, atau kolom ID panjang diimpor sebagai teks.
 - **Tingkat:** menghalangi (nilai tampil salah tanpa peringatan; dua ID berbeda tampil sama).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `6cc6d4f`. Nilai BIGINT di atas 2^53 dibawa sebagai teks digit dari hasil query, sehingga grid dan pratinjau impor menampilkan digit yang tepat (DECISIONS.md butir 61). Regresi: `bigIds.test.ts` dan `e2e/impor.spec.ts`.
 - **Dugaan akar masalah:** `converterFor` (`src/engine/result.ts`) mengubah semua `Int64` menjadi `Number`.
 - **Bukti:** ![T04](uji-lapangan/img/T04.jpg)
 
@@ -108,6 +153,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** kolom bilangan bulat yang melampaui BIGINT diimpor sebagai teks, atau diberi peringatan.
 - **Tingkat:** menghalangi (kehilangan data tanpa peringatan).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `6cc6d4f`. Kolom CSV yang seluruhnya bilangan bulat di luar rentang BIGINT dan kolom JSON dengan literal di atas 2^53 diimpor sebagai teks dengan peringatan di dialog dan sesudah impor (aturan impor 2, asumsi 144 dan 145). Regresi: `bigIds.test.ts` dan `e2e/impor.spec.ts`.
 - **Dugaan akar masalah:** deteksi tipe DuckDB memilih DOUBLE untuk bilangan di luar rentang BIGINT, dan impor tidak memeriksa kolom DOUBLE yang seluruh nilainya bilangan bulat panjang.
 
 <a id="t06"></a>
@@ -119,6 +165,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** grid langsung memperlihatkan nilai hasil konversi.
 - **Tingkat:** sedang (tampilan menyesatkan: konversi tampak berhasil).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `a5d4d9d`. Grid membuang halaman yang sudah dimuat setiap kali metadata tabel berubah dan mengabaikan jawaban query lama yang terlambat (asumsi 143). Regresi: `e2e/impor.spec.ts` (nilai berkurung tampil -1500 sesudah ubah tipe).
 - **Dugaan akar masalah:** kunci *cache* halaman `DataGrid` terdiri atas nama tabel, jumlah baris, dan daftar kolom, yang semuanya tidak berubah saat tipe diganti.
 - **Bukti:** gambar T03.
 
@@ -131,6 +178,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** pilihan Windows-1252, idealnya dengan deteksi otomatis bila berkas bukan UTF-8.
 - **Tingkat:** sedang.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `0e226b7`. Pilihan Encoding kini memuat Otomatis (bawaan) dan Windows-1252; Windows-1252 didekode di JavaScript lalu diberikan ke DuckDB sebagai UTF-8, dan impor baru menebak encoding dari awal berkas (asumsi 149). `a3_win1252.csv` terimpor dengan jumlah baris sama dengan oracle.
 - **Dugaan akar masalah:** opsi `encoding` DuckDB hanya mengenal `latin-1` dan `utf-16`; byte 0x80 sampai 0x9F ditolak. Berkas dapat didekode di JavaScript (`TextDecoder('windows-1252')`) sebelum didaftarkan ke DuckDB.
 
 <a id="t08"></a>
@@ -142,6 +190,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** pesan singkat berbahasa antarmuka yang menyarankan mengganti Encoding, tanpa potongan SQL.
 - **Tingkat:** sedang.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `0e226b7`. Galat byte yang tidak sesuai encoding menjadi pesan singkat yang menyebut encoding yang dicoba dan menyarankan opsi Encoding, tanpa potongan SQL; dengan opsi bawaan berkas Windows-1252 kini terbaca tanpa galat.
 
 <a id="t09"></a>
 
@@ -152,6 +201,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** opsi "header di baris ke-N" atau "lewati N baris" di dialog impor (`CsvOptions.skipRows` sudah ada tetapi tidak tampil di dialog), dan petunjuk ke langkah transformasi yang relevan (hapus baris teratas, gunakan baris pertama sebagai *header*, isi ke bawah, hapus baris terbawah).
 - **Tingkat:** sedang.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `29dafec`. Dialog impor CSV dan Excel memiliki opsi "Baris header" dengan deteksi judul laporan, opsi melewati baris total yang terverifikasi (angkanya sama dengan jumlah kolom di atasnya), dan petunjuk langkah Isi ke bawah untuk sel gabungan; kolom Excel tanpa nama yang kosong tidak diimpor (asumsi 150 dan 151). Sheet `Laporan` kini terimpor 36 baris dengan jumlah Penjualan sama dengan oracle.
 - **Bukti:** ![T09](uji-lapangan/img/T09.jpg)
 
 <a id="t10"></a>
@@ -163,6 +213,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** waktu dibulatkan ke milidetik terdekat.
 - **Tingkat:** sedang.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `66a6158`. Akar masalah: `read-excel-file` memakai `Math.floor` saat mengubah serial Excel ke milidetik. Dengan aturan impor 2, waktu berakhiran ,999 dinaikkan ke detik utuh berikutnya (asumsi 147); laporan lama dibaca seperti sebelumnya. Regresi: `bigIds.test.ts` dan `e2e/impor.spec.ts` (kolom waktu Excel 14.30).
 - **Dugaan akar masalah:** pecahan hari Excel bersifat *floating point*; konversi ke milidetik memotong, tidak membulatkan.
 - **Bukti:** ![T10](uji-lapangan/img/T10.jpg)
 
@@ -175,6 +226,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** opsi format angka pada Ubah tipe: desimal koma, ribuan titik, awalan mata uang, akhiran persen, dan kurung sebagai negatif.
 - **Tingkat:** sedang.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `2177930`. Ubah tipe memiliki pilihan format angka (otomatis, titik desimal, Indonesia, internasional) dengan mata uang, persen, dan kurung sebagai negatif; `12,5%` dan `Rp 1.234.567` terbaca otomatis, `(1.500)` lewat pilihan kurung atau tombol saran (asumsi 139 dan 140).
 
 <a id="t12"></a>
 
@@ -185,6 +237,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** kolom yang seluruh nilainya tanpa jam dikenali sebagai Tanggal.
 - **Tingkat:** kecil.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `70ce393`. Dengan aturan impor 2, kolom yang dibaca DuckDB sebagai TIMESTAMP tetapi seluruh teksnya `yyyy-mm-dd` menjadi Tanggal, di pratinjau dan hasil impor; laporan lama tidak berubah.
 
 <a id="t13"></a>
 
@@ -195,6 +248,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** format "d MMMM yyyy" dengan nama bulan Indonesia dan Inggris, serta pilihan "serial tanggal Excel".
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `70ce393`. Ubah tipe ke tanggal memiliki format "Nama bulan" (Indonesia/Inggris, termasuk singkatan) dan "Serial tanggal Excel" (juga dari kolom angka), dan Otomatis memilih format yang membaca semua nilai (asumsi 157).
 
 <a id="t14"></a>
 
@@ -205,6 +259,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** sheet tersembunyi diberi tanda, misalnya "Rahasia (tersembunyi)".
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `22482cc`. Daftar sheet menandai sheet tersembunyi, mis. "Rahasia (tersembunyi)", berdasarkan atribut `state` di `xl/workbook.xml`.
 
 <a id="t15"></a>
 
@@ -215,6 +270,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** hitungan persis untuk tabel kecil (misalnya di bawah satu juta baris), dan format angka yang seragam.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `8ab1f98`. Tabel sampai 1 juta baris memakai hitungan unik persis (label "Unik"); di atasnya tetap perkiraan ("≈ Unik"). Min dan maks angka diformat sesuai lokal seperti rata-rata; bilangan bulat tetap persis. Diperiksa otomatis di e2e bawaan `e2e/impor.spec.ts` (300 nilai unik tampil 300, min dan maks berformat lokal).
 
 <a id="t16"></a>
 
@@ -225,6 +281,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** satu pola penamaan berbahasa antarmuka.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** ditunda. Menyeragamkan nama kolom otomatis CSV (`column14`, `Nilai_1`) dengan pola Excel (`Kolom 15`, `Nilai (2)`) mengubah nama kolom pada impor baru, sehingga rujukan yang sudah dikenal pengguna dan oracle uji lapangan T11 (yang memakai `Nilai_1` dan `column14`) berubah. Perubahan ini perlu dirancang bersama migrasi nama kolom dan pembaruan oracle, di luar cakupan perbaikan yang tidak boleh melemahkan asersi.
 
 ### Area B: model dan relasi
 
@@ -239,6 +296,7 @@ Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transak
 - **Apa yang diharapkan:** kandidat yang tingkat kecocokan nilainya nol (atau sangat rendah) tidak dibuat, atau ditawarkan lebih dulu beserta jumlah baris yatim.
 - **Tingkat:** sedang (angka pindah ke "(Kosong)" sehingga terlihat, tetapi penyebabnya tidak diberitahukan).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `895937f`. Kandidat relasi otomatis kini diperiksa kecocokan nilainya: bila kurang dari separuh baris sisi many punya pasangan, relasi tidak dibuat dan notifikasi menyebut jumlah yang cocok; kolom bernama sama berikutnya tetap dicoba (asumsi 152). Regresi: `relationships.test.ts`.
 - **Dugaan akar masalah:** `suggestRelationships` hanya memeriksa nama kolom, kecocokan tipe, dan keunikan satu sisi; `createRelationshipQuiet` membuang peringatan hasil `checkRelationship`.
 - **Bukti:** ![T17](uji-lapangan/img/T17.jpg)
 
@@ -251,6 +309,7 @@ Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transak
 - **Apa yang diharapkan:** peringatan menyebut berapa baris yatim yang cocok bila spasi dan huruf besar/kecil diabaikan, dengan tautan ke langkah "Format teks".
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `895937f`. Pemeriksaan relasi menyebut berapa baris yatim yang akan cocok bila spasi di tepi dan huruf besar/kecil diabaikan, dengan petunjuk langkah Format teks; contoh nilai berspasi tampil bertanda kutip. Pencocokan tetap persis.
 
 <a id="t19"></a>
 
@@ -261,6 +320,7 @@ Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transak
 - **Apa yang diharapkan:** relasi mengikuti nama kolom baru, atau relasi ditandai rusak di tampilan Model dan visual menampilkan pesan yang menyebut relasi mana yang kehilangan kolomnya.
 - **Tingkat:** sedang.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `51fba85`. Ganti nama kolom lewat transformasi kini diikuti relasi, ekspresi measure, field visual, kartu filter, urutan kolom, penanda tabel tanggal, dan kolom tersembunyi (dengan notifikasi); relasi yang kolomnya hilang tanpa jejak ganti nama dilaporkan, dan visual yang melewatinya menyebut relasi dan kolomnya (asumsi 153). Regresi: `columnRename.test.ts`.
 - **Bukti:** ![T19](uji-lapangan/img/T19.jpg)
 
 <a id="t20"></a>
@@ -272,6 +332,7 @@ Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transak
 - **Apa yang diharapkan:** ringkasan deteksi menyebut relasi yang memiliki baris yatim.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `895937f`. Ringkasan deteksi otomatis menyebut setiap relasi yang punya baris tanpa pasangan beserta jumlah dan contohnya (mis. 7 baris P999).
 
 <a id="t21"></a>
 
@@ -282,6 +343,7 @@ Data model dibuat oleh `scripts/uji-lapangan/bangkit_model.py`: fakta `m_transak
 - **Apa yang diharapkan:** label persis dan filter mengembalikan baris NIK itu.
 - **Tingkat:** menghalangi (hasil filter salah tanpa peringatan).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `6cc6d4f`. Label kunci, slicer, *cross-filter*, dan filter panel memakai teks digit yang persis, dan literal filternya ditulis apa adanya, sehingga memilih NIK di slicer mengembalikan baris NIK itu (DECISIONS.md butir 61). Regresi: `bigIds.test.ts` (planner) dan `e2e/impor.spec.ts` (slicer dan kartu).
 - **Dugaan akar masalah:** sama dengan T04; nilai kunci BIGINT melewati `Number` sebelum dipakai sebagai label dan literal filter.
 - **Bukti:** ![T21](uji-lapangan/img/T21.jpg)
 
@@ -300,6 +362,7 @@ Hasil utama: 917 sel (matriks Tahun > Bulan dengan 20 measure termasuk subtotal 
 - **Apa yang diharapkan:** perbandingan tanggal dengan teks yang bukan tanggal ditolak saat validasi; galat saat menjalankan pratinjau ditampilkan di editor; visual menampilkan pesan berbahasa antarmuka tanpa potongan SQL.
 - **Tingkat:** sedang.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `2f56d64`. Perbandingan tanggal dengan teks bukan tanggal ditolak saat validasi; galat saat menjalankan pratinjau tampil di editor dan Simpan nonaktif; galat mesin di visual diterjemahkan tanpa potongan SQL. Regresi: `compiler.test.ts` dan `errors.test.ts`.
 - **Dugaan akar masalah:** `MeasuresPanel` menelan galat `runQuery` pratinjau (`.catch(() => undefined)`), dan galat query visual ditampilkan apa adanya.
 - **Bukti:** ![T22](uji-lapangan/img/T22.jpg)
 
@@ -312,6 +375,7 @@ Hasil utama: 917 sel (matriks Tahun > Bulan dengan 20 measure termasuk subtotal 
 - **Apa yang diharapkan:** pesan "Ekspresi wajib diisi", dan notasi ilmiah atau digit bermakna untuk nilai yang sangat kecil.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `2f56d64`. Ekspresi kosong menampilkan "Ekspresi wajib diisi."; format otomatis menampilkan nilai di bawah 0,0001 dengan empat digit bermakna dan di bawah 0,000001 dengan notasi ilmiah (asumsi 154).
 
 Pesan galat lain yang diuji sudah jelas, berbahasa Indonesia, dan menandai posisi: kurung tidak seimbang ("Ekspresi belum lengkap. Diharapkan )."), kurung berlebih, kolom, tabel, measure, dan fungsi tidak dikenal, kolom tanpa agregasi, jumlah argumen, teks dijumlahkan dan `"abc" + 1` ("Nilai di sini harus berupa angka."), *string* tidak ditutup, referensi melingkar, operator menggantung, dan *context transition* yang belum didukung (batasan terdokumentasi, berpesan jelas). Tidak satu pun dapat disimpan.
 
@@ -328,6 +392,7 @@ Test `e2e/uji-lapangan/d-dashboard.uji.ts` membangun tiga halaman lewat antarmuk
 - **Apa yang diharapkan:** visual bergeser dan visual lain menyesuaikan, tanpa galat.
 - **Tingkat:** menghalangi (layar putih dan kehilangan pekerjaan pada alur keyboard yang dianjurkan antarmuka).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `5511c62`. Akar masalah: grid melaporkan tata letak yang tertinggal satu langkah dari store, Canvas menuliskannya kembali, dan keduanya saling menimpa tanpa akhir (DECISIONS.md butir 59). Enam tekan panah tanpa jeda memicunya dengan andal; uji lapangan semula kadang lolos karena tekanannya berjeda. Regresi: `canvasLayout.test.ts` dan `e2e/ketahanan.spec.ts`; *error boundary* (butir 58) menjadi lapis terakhir.
 - **Dugaan akar masalah:** perubahan tata letak beruntun saat visual bertabrakan memicu pemadatan `react-grid-layout` dan penulisan ulang tata letak ke store secara berulang. Aplikasi juga tidak memiliki *error boundary*, sehingga galat render apa pun berakhir dengan layar kosong.
 - **Bukti:** layar kosong (gambar tidak disertakan karena seluruhnya putih).
 
@@ -344,6 +409,7 @@ Test ada di `e2e/uji-lapangan/e-simpan.uji.ts`. Yang lolos: simpan dengan dan ta
 - **Apa yang diharapkan:** notifikasi "Tipe kolom qty berubah dari Bilangan bulat menjadi Teks", seperti notifikasi kolom hilang.
 - **Tingkat:** sedang.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `22482cc`. Hubungkan ulang data dan Ganti file sumber melaporkan kolom yang tipenya berubah ("Tipe kolom di m_transaksi.csv berubah: qty dari Bilangan bulat menjadi Teks"), dan visual yang terdampak berpesan tanpa galat mentah.
 - **Dugaan akar masalah:** `reloadTableFromFile` hanya membandingkan nama kolom dengan skema tersimpan.
 - **Bukti:** ![T25](uji-lapangan/img/T25.jpg)
 
@@ -356,6 +422,7 @@ Test ada di `e2e/uji-lapangan/e-simpan.uji.ts`. Yang lolos: simpan dengan dan ta
 - **Apa yang diharapkan:** ukuran setara PNG, dan idealnya teks yang dapat dipilih.
 - **Tingkat:** sedang (lampiran surel 8,6 MB per halaman).
 - **Jenis:** kinerja.
+- **Status:** diperbaiki di commit `e0a8cb0`. Gambar halaman dikompresi dan teks yang tampil di kanvas ditulis ulang sebagai lapisan teks tak terlihat. Pada uji lapangan PDF berukuran 180 kB (PNG 232 kB, sebelumnya 8,6 MB) dan `extract_text()` mengembalikan judul, kategori, dan angka tabel. Isi grafik yang digambar di kanvas tetap berupa gambar (asumsi 148).
 - **Dugaan akar masalah:** `pdf.addImage(dataUrl, 'PNG', ...)` di `exportPage` menyimpan piksel tanpa kompresi (jsPDF dibuat tanpa `compress: true`).
 
 <a id="t27"></a>
@@ -367,6 +434,7 @@ Test ada di `e2e/uji-lapangan/e-simpan.uji.ts`. Yang lolos: simpan dengan dan ta
 - **Apa yang diharapkan:** kolom angka tidak dipotong (lebar minimum mengikuti isi, atau teks mengecil), dan ekspor tanpa bingkai pilihan.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `d302c5b` dan `c844c3b`. Kolom measure tabel selebar angka terpanjang dan teks tabel mengecil sampai 72% bila kolom tidak muat (baru kemudian gulir mendatar); judul kolom boleh dua baris; baris total tetap di bawah area gulir dan kolomnya sejajar dengan kolom judul; ekspor melepas pilihan visual dan menyembunyikan batang gulir. Diperiksa visual pada PNG uji T26 (empat measure tampil utuh, tanpa elipsis) dan otomatis di e2e bawaan `e2e/app.spec.ts` (tanpa elipsis pada sel angka, posisi kolom baris total sama dengan kolom judul).
 
 ### Area F: skala dan performa
 
@@ -381,6 +449,7 @@ Data dibuat oleh `scripts/uji-lapangan/bangkit_besar.py` (10 kolom: bilangan bul
 - **Apa yang diharapkan:** semua baris dapat dijangkau (misalnya lewat "lompat ke baris" atau pengguliran berskala), atau keterangan bahwa pratinjau dibatasi.
 - **Tingkat:** sedang.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `6ab46ca`. Untuk tabel yang tinggi gulirnya melampaui 8 juta piksel (sekitar 285 ribu baris), area gulir dibatasi dan posisi gulir dipetakan proporsional ke indeks baris; uji 3 juta baris kini mencapai baris terakhir (asumsi 156).
 - **Dugaan akar masalah:** tinggi elemen gulir = jumlah baris × 28 px melampaui tinggi maksimum elemen di Chromium (33.554.428 px ≈ 1.198.372 baris).
 
 <a id="t29"></a>
@@ -392,6 +461,7 @@ Data dibuat oleh `scripts/uji-lapangan/bangkit_besar.py` (10 kolom: bilangan bul
 - **Apa yang diharapkan:** serialisasi (base64 dan `JSON.stringify`) dipecah atau dipindah ke *worker*, dan dialog menampilkan perkiraan ukuran.
 - **Tingkat:** kecil.
 - **Jenis:** kinerja.
+- **Status:** diperbaiki di commit `f9d26ed`. Data tertanam diambil sebagai byte Arrow IPC langsung dari worker DuckDB, dikompresi dan diubah ke base64 di Web Worker, dan berkas disusun sebagai bagian Blob; dialog Simpan menampilkan perkiraan kasar ukuran berkas. Uji 3 juta baris: tugas terpanjang thread utama turun dari sekitar 6,5 detik menjadi 0,54 detik (DECISIONS.md butir 62).
 
 Catatan lain tanpa nomor temuan: Parquet 1 juta baris (CSP dilewati) dibaca seluruhnya di thread utama, dua kali (pratinjau lalu impor), dengan tugas panjang 1,1 sampai 1,2 detik dan *heap* JavaScript 290 MB; ini sesuai batasan yang sudah dicatat di asumsi 8.
 
@@ -424,6 +494,7 @@ Test ada di `e2e/uji-lapangan/h-ketahanan.uji.ts`. Yang lolos: berkas yang tidak
 - **Apa yang diharapkan:** notifikasi yang sama dengan jalur seret-lepas.
 - **Tingkat:** menghalangi (layar putih dan kehilangan pekerjaan).
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `91cfe84`. Pemilih berkas memakai pemeriksaan format yang sama dengan seret-lepas, dialog impor tidak lagi melempar galat saat render, dan *error boundary* bertingkat menangkap galat render dengan pilihan pemulihan (DECISIONS.md butir 58). Regresi: `e2e/ketahanan.spec.ts`.
 - **Dugaan akar masalah:** input berkas di `Header` memasukkan berkas ke antrean tanpa pemeriksaan format; `ImportDialogInner` memanggil `formatOf(file)` di dalam inisialisasi *state*, sehingga `ImportError` terlempar saat render. `handleDroppedFiles` sudah menyaringnya. Bersama T24, ini menunjukkan perlunya *error boundary* di tingkat aplikasi.
 
 <a id="t31"></a>
@@ -435,6 +506,7 @@ Test ada di `e2e/uji-lapangan/h-ketahanan.uji.ts`. Yang lolos: berkas yang tidak
 - **Apa yang diharapkan:** pesan berbahasa antarmuka yang menyebut dugaan penyebab (berkas bukan CSV, berkas terpotong, data tertanam rusak), dengan rincian teknis di bagian yang dapat dibuka.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `2f56d64`. Berkas JSON, Excel, Parquet, dan CSV rusak serta laporan terpotong, bukan laporan, atau dengan data tertanam rusak diberi pesan berbahasa antarmuka yang menyebut dugaan penyebab; pesan mentah pustaka dan DuckDB tidak tampil, rinciannya dicatat di konsol (asumsi 155).
 
 <a id="t32"></a>
 
@@ -445,6 +517,7 @@ Test ada di `e2e/uji-lapangan/h-ketahanan.uji.ts`. Yang lolos: berkas yang tidak
 - **Apa yang diharapkan:** tombol batal untuk impor yang lama.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `724a374`. Indikator impor memiliki tombol Batalkan (juga Escape); tabel yang terbentuk dibuang dan model tidak berubah. Pada uji 3 juta baris DuckDB baru berhenti sesudah berkas selesai dibaca (sekitar 5 detik), selama itu indikator menampilkan "Membatalkan impor…" (asumsi 158).
 
 
 ## Yang lolos dan diuji
@@ -480,7 +553,7 @@ Klik slicer diukur dua kali (pilihan pertama, lalu pilihan kedua ditambahkan) pa
 
 ## Usulan isi Sub-fase 2E
 
-Diurutkan menurut dampak.
+Diurutkan menurut dampak. Semua usulan di bawah sudah dikerjakan di Sub-fase 2E kecuali T16 (lihat [Status perbaikan Sub-fase 2E](#status-perbaikan-sub-fase-2e)).
 
 1. **T01:** bangun tabel Arrow tanpa `new Function` (atau muat data hasil parse lewat jalur lain) sehingga impor Excel, JSON, dan Parquet berjalan di bawah CSP, dan tambahkan e2e impor ketiga format itu.
 2. **T30 dan T24:** pasang *error boundary* tingkat aplikasi, validasi format pada input berkas sebelum masuk antrean, dan hentikan pembaruan tata letak berulang saat visual digeser dengan keyboard.
@@ -529,7 +602,13 @@ Prasyarat: Node.js 20 atau lebih baru dan `npm install`. Data kecil dan oracle-n
 npm run uji:lapangan
 ```
 
-Perintah itu membangun `dist/`, membangkitkan data uji skala bila belum ada (200 ribu, 1 juta, dan 3 juta baris ke `uji-data/generated/`), menjalankan semua area di Chromium, lalu mencetak ringkasan: jumlah test lolos dan gagal, ID temuan yang harapannya belum terpenuhi, dan test gagal tanpa ID temuan (yang patut dicurigai sebagai regresi). Pada keadaan saat laporan ini ditulis, test berjudul `[Txx]` gagal karena temuannya belum diperbaiki.
+Perintah itu membangun `dist/`, membangkitkan data uji skala bila belum ada (200 ribu, 1 juta, dan 3 juta baris ke `uji-data/generated/`), menjalankan semua area di Chromium, lalu mencetak ringkasan: jumlah test lolos dan gagal, lalu ID temuan yang gagal dipilah menurut kolom Status tabel ringkasan di dokumen ini:
+
+- `REGRESI`: temuan berstatus "diperbaiki" yang gagal lagi;
+- temuan terbuka atau ditunda yang harapannya belum terpenuhi (bukan regresi);
+- test gagal tanpa ID temuan (patut dicurigai sebagai regresi baru).
+
+Perintah keluar dengan kode 1 bila ada regresi atau test gagal tanpa ID temuan, sehingga dapat dipakai sebagai gerbang. Status temuan dibaca dari kolom terakhir tabel ringkasan (`diperbaiki (...)`, `ditunda`, atau lainnya yang dianggap terbuka); perbarui kolom itu bersama perbaikannya.
 
 Pilihan lain:
 

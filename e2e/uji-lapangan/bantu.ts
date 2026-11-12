@@ -23,7 +23,9 @@ export const bacaJson = <T = unknown>(path: string): T => JSON.parse(readFileSyn
 /** Catatan pengamatan (satu baris JSON per catatan) untuk bahan laporan temuan. */
 export function catat(area: string, judul: string, isi: unknown): void {
   if (!existsSync(HASIL)) mkdirSync(HASIL, { recursive: true });
-  appendFileSync(join(HASIL, 'catatan.jsonl'), JSON.stringify({ waktu: new Date().toISOString(), area, judul, isi }) + '\n');
+  // bigint (mis. kolom BIGINT dari laporan tersimpan) dicatat sebagai teks digit agar tetap persis.
+  const baris = JSON.stringify({ waktu: new Date().toISOString(), area, judul, isi }, (_k, v: unknown) => (typeof v === 'bigint' ? v.toString() : v));
+  appendFileSync(join(HASIL, 'catatan.jsonl'), baris + '\n');
 }
 
 export interface Pantauan {
