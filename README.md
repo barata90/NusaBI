@@ -237,7 +237,17 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 atas 1 juta bar
 - Berkas CSV Windows-1252 didekode di thread utama (memori sekitar tiga kali ukuran berkas); membuka laporan dengan data tertanam sangat besar masih mendekode base64 di thread utama.
 - Lapisan teks PDF hanya memuat teks yang tampil sebagai teks di kanvas (judul, kartu, tabel, matriks, slicer); label di dalam grafik tetap berupa gambar.
 
-### Ditunda dari Fase 2
+### Fase 3 (rencana)
+
+- **Asisten bahasa alami**: lapisan penyedia LLM yang dapat diganti (tanpa kunci di sisi klien; dipanggil lewat layanan yang dikonfigurasi pemilik *deployment*), yang menerjemahkan pertanyaan menjadi visual atau *measure* dengan bahasa *measure* NusaBI. Setiap usulan tampil sebagai ekspresi yang dapat diperiksa dan dijalankan engine yang sama sebelum dipakai; data mentah tidak dikirim, hanya skema dan contoh nilai yang disetujui pengguna.
+- **Deteksi anomali dan *insight* otomatis**: perubahan besar, titik pencilan, dan kontributor utama dihitung di DuckDB (mis. skor-z atas deret waktu, dekomposisi selisih menurut dimensi), disajikan sebagai kartu yang menyebut metode, ambang, dan angkanya sehingga dapat diverifikasi.
+- **Kolaborasi hanya-lihat lewat tautan**: laporan (opsional dengan data tertanam) dibuka dari tautan dalam mode baca, tetap statis dan di belakang Cloudflare Access; penyimpanan dan masa berlaku tautan dirancang bersama fase autentikasi.
+- **Template laporan**: laporan contoh siap pakai (penjualan, keuangan, persediaan) yang memetakan kolom data pengguna ke model template lewat dialog pencocokan, dengan validasi tipe dan laporan kolom yang tidak cocok.
+- Autentikasi sungguhan tetap dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access.
+
+#### Kandidat *backlog* dari Fase 2
+
+Fitur berikut sengaja belum dibangun di Fase 2 dan belum dijadwalkan; daftar ini bukan temuan uji lapangan dan tidak termasuk cakupan Sub-fase 2E.
 
 - **Model**: relasi dua arah, *many-to-many*, dan CROSSFILTER; USERELATIONSHIP yang menimbulkan jalur filter ganda (ditolak dengan galat); Excel .xls lama (ditolak dengan pesan yang meminta menyimpan ulang sebagai .xlsx).
 - **Bahasa *measure***: *context transition* atas baris tabel fakta (mis. `SUMX(Penjualan, [M])`), FILTER dengan *measure* sebagai filter CALCULATE, iterasi atas fungsi tabel tanggal atau ALLSELECTED, dan iterasi bertingkat; variabel yang bergantung pada konteks di dalam ekspresi baris dan variabel tabel di konteks lain; CALCULATETABLE atas tabel utuh sebagai filter; parameter *Extension*/*Truncation* DATEADD terbaru; kalender fiskal berbasis minggu. Semua bentuk ini menghasilkan galat yang jelas, bukan angka yang berbeda.
@@ -247,14 +257,6 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 atas 1 juta bar
 - **Visual**: peta dengan TopoJSON, proyeksi ulang, geser/perbesar, peta titik/gelembung, dan drill antarlevel wilayah (peta dasar daring sengaja tidak, karena CSP dan tanpa pihak ketiga); sumur *Breakdown* waterfall; pita warna gauge; urutan baris/kolom heatmap menurut nilai.
 - ***Undo***: impor atau penggantian data, pilihan slicer, dan aset GeoJSON.
 - **Dependensi**: temuan *moderate* `minimatch` pada alat lint (`eslint`, `typescript-eslint`) menunggu rilis yang memakai `minimatch` 11 (alasan di [docs/DECISIONS.md](docs/DECISIONS.md) butir 54).
-
-### Fase 3 (rencana)
-
-- **Asisten bahasa alami**: lapisan penyedia LLM yang dapat diganti (tanpa kunci di sisi klien; dipanggil lewat layanan yang dikonfigurasi pemilik *deployment*), yang menerjemahkan pertanyaan menjadi visual atau *measure* dengan bahasa *measure* NusaBI. Setiap usulan tampil sebagai ekspresi yang dapat diperiksa dan dijalankan engine yang sama sebelum dipakai; data mentah tidak dikirim, hanya skema dan contoh nilai yang disetujui pengguna.
-- **Deteksi anomali dan *insight* otomatis**: perubahan besar, titik pencilan, dan kontributor utama dihitung di DuckDB (mis. skor-z atas deret waktu, dekomposisi selisih menurut dimensi), disajikan sebagai kartu yang menyebut metode, ambang, dan angkanya sehingga dapat diverifikasi.
-- **Kolaborasi hanya-lihat lewat tautan**: laporan (opsional dengan data tertanam) dibuka dari tautan dalam mode baca, tetap statis dan di belakang Cloudflare Access; penyimpanan dan masa berlaku tautan dirancang bersama fase autentikasi.
-- **Template laporan**: laporan contoh siap pakai (penjualan, keuangan, persediaan) yang memetakan kolom data pengguna ke model template lewat dialog pencocokan, dengan validasi tipe dan laporan kolom yang tidak cocok.
-- Autentikasi sungguhan tetap dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access.
 
 ## Tangkapan layar
 
