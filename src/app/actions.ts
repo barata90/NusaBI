@@ -851,7 +851,12 @@ export async function exportPage(kind: 'png' | 'pdf'): Promise<void> {
   }
   const ui = useUiStore.getState();
   ui.setBusy(t('common.loading'));
+  // T27: bingkai visual terpilih dan batang gulir tidak ikut terekspor.
+  const selected = useReportStore.getState().selectedVisualId;
+  if (selected) useReportStore.getState().select(null);
+  el.classList.add('exporting');
   try {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const { toPng } = await import('html-to-image');
     const background = getComputedStyle(el).backgroundColor || (theme.mode === 'dark' ? '#0b0c0d' : '#ecebe6');
     const dataUrl = await toPng(el, {
@@ -884,6 +889,8 @@ export async function exportPage(kind: 'png' | 'pdf'): Promise<void> {
   } catch (e) {
     toast('error', t('export.failed', { message: tr(e) }));
   } finally {
+    el.classList.remove('exporting');
+    if (selected && !useReportStore.getState().selectedVisualId) useReportStore.getState().select(selected);
     ui.setBusy(null);
   }
 }

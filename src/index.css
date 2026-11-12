@@ -191,3 +191,10 @@ body {
     transition: none !important;
   }
 }
+
+/* Ekspor PNG/PDF (T27): area gulir tanpa batang gulir di gambar hasil ekspor. */
+#report-canvas-export.exporting .overflow-auto,
+#report-canvas-export.exporting .overflow-y-auto,
+#report-canvas-export.exporting .overflow-x-auto {
+  overflow: hidden !important;
+}
