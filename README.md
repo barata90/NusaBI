@@ -231,6 +231,7 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 atas 1 juta bar
 
 - Diuji di Chromium dan WebKit (*build* Playwright untuk Linux). Safari macOS asli dan Firefox belum diuji.
 - Nama kolom otomatis CSV (`column14`, `Nilai_1`) masih berbeda polanya dari Excel (`Kolom 4`, `Nama (2)`) (T16, ditunda).
+- Pratinjau impor CSV besar lebih lambat daripada sebelum Sub-fase 2E (sekitar 5 detik untuk 3 juta baris, sebelumnya kurang dari 1 detik), karena pemeriksaan tafsir `12.500` memindai kolom bilangan bulat sampai akhir berkas agar tidak ada nilai di akhir berkas yang bergeser tanpa peringatan.
 - Membatalkan impor CSV besar baru berlaku sesudah DuckDB selesai membaca berkas (sekitar 5 detik untuk 3 juta baris); tidak ada tabel yang dibuat.
 - Hasil agregasi angka di atas 2^53 ditampilkan sebagai angka pendekatan (15 sampai 17 digit penting), seperti Excel; Excel sendiri hanya menyimpan 15 digit penting untuk sel angka, jadi ID panjang di Excel harus berupa teks.
 - Berkas CSV Windows-1252 didekode di thread utama (memori sekitar tiga kali ukuran berkas); membuka laporan dengan data tertanam sangat besar masih mendekode base64 di thread utama.

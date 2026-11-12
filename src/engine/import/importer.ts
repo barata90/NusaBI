@@ -315,7 +315,10 @@ export async function previewCsv(engine: ImportEngine, file: File, requested: Cs
     // T02: kolom yang hanya berisi angka seperti "12.500" bermakna ganda. Bila tidak ada angka lain di
     // berkas yang memastikan titik sebagai desimal, berkas berpemisah titik koma (kebiasaan ekspor Excel
     // berbahasa Indonesia) dibaca dengan titik sebagai pemisah ribuan. Pilihan selalu ditampilkan.
-    const amb = decimalSeparator === '.' || opts.decimalSeparator !== undefined ? await thousandsAmbiguity(engine, name, { ...opts, delimiter, header }) : null;
+    const amb =
+      decimalSeparator === '.' || opts.decimalSeparator !== undefined
+        ? await thousandsAmbiguity(engine, name, { ...opts, delimiter, header }, opts.decimalSeparator === undefined && delimiter === ';')
+        : null;
     let numberAmbiguity: NumberAmbiguity | undefined;
     if (amb && amb.columns.length) {
       const auto = opts.decimalSeparator === undefined;
@@ -394,56 +397,75 @@ export async function previewCsv(engine: ImportEngine, file: File, requested: Cs
 
 const THOUSANDS_ONLY = String.raw`[+-]?[1-9][0-9]{0,2}(\.[0-9]{3})+`;
 const SINGLE_GROUP = String.raw`[+-]?[1-9][0-9]{0,2}\.[0-9]{3}`;
-const PLAIN_INT = String.raw`[+-]?[0-9]+`;
+/** Ribuan bertitik tanpa desimal atau bilangan bulat polos. */
+const FITS = String.raw`[+-]?([0-9]+|[1-9][0-9]{0,2}(\.[0-9]{3})+)`;
 const DOT_DECIMAL = String.raw`[+-]?[0-9]*\.[0-9]+`;
+const AMBIGUITY_SAMPLE = 100_000;
 
 /**
  * Memeriksa teks mentah setiap kolom CSV: kolom bermakna ganda bila ada nilai "12.500" dan semua
  * nilai tidak kosong berbentuk ribuan bertitik atau bilangan bulat polos. `dotDecimalEvidence`
  * menandai angka desimal bertitik yang tidak mungkin ribuan (mis. "1.5", "0.125", "12.3456").
+ *
+ * Hasilnya persis untuk seluruh berkas, tetapi dihitung bertahap agar pratinjau berkas besar tetap
+ * cepat: 100 ribu baris pertama menyingkirkan kolom yang sudah memuat nilai lain (kolom itu pasti
+ * tidak bermakna ganda), lalu hanya kolom sisanya yang dipindai sampai akhir berkas. Bukti desimal
+ * bertitik di kolom lain hanya dicari sampai akhir berkas bila menentukan bawaan (`needEvidence`).
  */
 async function thousandsAmbiguity(
   engine: ImportEngine,
   name: string,
   opts: CsvOptions,
+  needEvidence: boolean,
 ): Promise<{ columns: string[]; examples: string[]; dotDecimalEvidence: boolean } | null> {
   const rel = csvReadSql(name, { ...opts, decimalSeparator: '.' }, { allVarchar: true });
-  let cols: ColumnMeta[];
+  let cols: string[];
   try {
-    cols = (await describeRelation(engine, `SELECT * FROM ${rel}`)).slice(0, 300);
+    cols = (await describeRelation(engine, `SELECT * FROM ${rel}`)).slice(0, 300).map((c) => c.name);
   } catch {
     return null;
   }
   if (!cols.length) return null;
-  const parts: string[] = [];
-  for (const c of cols) {
-    const v = `trim(${quoteIdent(c.name)})`;
-    const m = (re: string) => `regexp_full_match(${v}, ${quoteString(re)})`;
-    parts.push(
-      `count(*) FILTER (WHERE ${v} <> '')`,
-      `count(*) FILTER (WHERE ${m(THOUSANDS_ONLY)} OR ${m(PLAIN_INT)})`,
-      `count(*) FILTER (WHERE ${m(SINGLE_GROUP)})`,
-      `count(*) FILTER (WHERE ${m(DOT_DECIMAL)} AND NOT ${m(THOUSANDS_ONLY)})`,
-    );
-  }
-  let row: Scalar[];
+  const v = (c: string) => `trim(${quoteIdent(c)})`;
+  const m = (c: string, re: string) => `regexp_full_match(${v(c)}, ${quoteString(re)})`;
+  const nonFit = (c: string) => `count(*) FILTER (WHERE ${v(c)} <> '' AND NOT ${m(c, FITS)})`;
+  const single = (c: string) => `count(*) FILTER (WHERE contains(${v(c)}, '.') AND ${m(c, SINGLE_GROUP)})`;
+  const dotDec = (c: string) => `count(*) FILTER (WHERE contains(${v(c)}, '.') AND ${m(c, DOT_DECIMAL)} AND NOT ${m(c, THOUSANDS_ONLY)})`;
+  const counts = async (from: string, parts: string[]) => ((await engine.query(`SELECT ${parts.join(', ')} FROM ${from}`)).rows[0] ?? []).map((x) => Number(x ?? 0));
+  const sample = `(SELECT * FROM ${rel} LIMIT ${AMBIGUITY_SAMPLE})`;
   try {
-    row = (await engine.query(`SELECT ${parts.join(', ')} FROM ${rel}`)).rows[0] ?? [];
+    // Tahap 1: sampel awal.
+    const first = await counts(sample, ['count(*)', ...cols.flatMap((c) => [nonFit(c), single(c), dotDec(c)])]);
+    const whole = first[0]! < AMBIGUITY_SAMPLE;
+    let evidence = cols.some((_, i) => first[1 + i * 3 + 2]! > 0);
+    const candidates = cols.filter((_, i) => first[1 + i * 3]! === 0);
+    let ambiguous = candidates.filter((c) => first[1 + cols.indexOf(c) * 3 + 1]! > 0);
+    if (!whole && candidates.length) {
+      // Tahap 2: kolom kandidat sampai akhir berkas.
+      const withEvidence = needEvidence && !evidence;
+      const full = await counts(rel, candidates.flatMap((c) => [nonFit(c), single(c), ...(withEvidence ? [dotDec(c)] : [])]));
+      const step = withEvidence ? 3 : 2;
+      ambiguous = candidates.filter((_, i) => full[i * step]! === 0 && full[i * step + 1]! > 0);
+      if (withEvidence) evidence = candidates.some((_, i) => full[i * step + 2]! > 0);
+      // Tahap 3: bukti desimal bertitik di kolom lain, hanya bila menentukan bawaan.
+      if (needEvidence && !evidence && ambiguous.length) {
+        const others = cols.filter((c) => !ambiguous.includes(c));
+        if (others.length) evidence = (await counts(rel, others.map(dotDec))).some((n) => n > 0);
+      }
+    }
+    if (!ambiguous.length) return { columns: [], examples: [], dotDecimalEvidence: evidence };
+    const examples = async (from: string) =>
+      (
+        await engine.query(
+          `SELECT DISTINCT v FROM (${ambiguous.map((c) => `SELECT ${v(c)} AS v FROM ${from}`).join(' UNION ALL ')}) WHERE regexp_full_match(v, ${quoteString(SINGLE_GROUP)}) ORDER BY v LIMIT 3`,
+        )
+      ).rows.map((r) => String(r[0]));
+    let ex = await examples(sample);
+    if (!ex.length && !whole) ex = await examples(rel);
+    return { columns: ambiguous, examples: ex, dotDecimalEvidence: evidence };
   } catch {
     return null;
   }
-  const columns: string[] = [];
-  let dotDecimalEvidence = false;
-  cols.forEach((c, i) => {
-    const [n, fits, single, dotDec] = [0, 1, 2, 3].map((k) => Number(row[i * 4 + k] ?? 0));
-    if (dotDec! > 0) dotDecimalEvidence = true;
-    if (n! > 0 && single! > 0 && fits === n) columns.push(c.name);
-  });
-  if (!columns.length) return { columns, examples: [], dotDecimalEvidence };
-  const ex = await engine.query(
-    `SELECT DISTINCT v FROM (${columns.map((c) => `SELECT trim(${quoteIdent(c)}) AS v FROM ${rel}`).join(' UNION ALL ')}) WHERE regexp_full_match(v, ${quoteString(SINGLE_GROUP)}) ORDER BY v LIMIT 3`,
-  );
-  return { columns, examples: ex.rows.map((r) => String(r[0])), dotDecimalEvidence };
 }
 
 /**

@@ -205,6 +205,31 @@ describe('tafsir titik ribuan saat impor CSV (T02)', () => {
     expect((await previewCsv(engine, csvFile('e.csv', 'id,nilai\n1,1234.5\n2,7\n'), {})).numberAmbiguity).toBeUndefined();
     expect((await previewCsv(engine, csvFile('f.csv', 'id;kode\n1;0.125\n2;0.500\n'), {})).numberAmbiguity).toBeUndefined();
   });
+
+  // Pemeriksaan bertahap (100 ribu baris pertama, lalu kolom kandidat sampai akhir) harus memberi hasil
+  // yang sama dengan memindai seluruh berkas: nilai penentu sengaja diletakkan sesudah baris ke-100.000.
+  const besar = (row: (i: number) => string, header: string) => {
+    const lines = [header];
+    for (let i = 0; i < 120_000; i++) lines.push(row(i));
+    return lines.join('\n') + '\n';
+  };
+
+  it('berkas besar: "12.500" yang baru muncul sesudah 100 ribu baris tetap ditandai; nilai lain sesudahnya membatalkan tanda', async () => {
+    const csv = besar(
+      (i) => `${i};${i === 110_000 ? '12.500' : i % 997};${i < 5 ? '1.250' : i === 115_000 ? 'x' : i % 31};kota ${i % 7}`,
+      'id;qty;kode;kota',
+    );
+    const p = await previewCsv(engine, csvFile('besar.csv', csv), {});
+    expect(p.numberAmbiguity).toEqual({ columns: ['qty'], examples: ['12.500'], decimalSeparator: ',', auto: true });
+    expect(p.csvDetected?.decimalSeparator).toBe(',');
+  });
+
+  it('berkas besar: angka desimal bertitik sesudah 100 ribu baris memastikan titik sebagai desimal', async () => {
+    const csv = besar((i) => `${i};${i === 3 ? '12.500' : i % 997};${i === 119_000 ? '0.75' : 'a'}`, 'id;harga;catatan');
+    const p = await previewCsv(engine, csvFile('besar2.csv', csv), {});
+    expect(p.numberAmbiguity).toMatchObject({ columns: ['harga'], examples: ['12.500'], decimalSeparator: '.', auto: true });
+    expect(p.csvDetected?.decimalSeparator).toBe('.');
+  });
 });
 
 describe('encoding CSV (T07, T08)', () => {
