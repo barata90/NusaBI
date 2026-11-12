@@ -102,3 +102,27 @@ describe('format laporan .nusabi.json', () => {
     expect(safeFileName('a.nusabi.json')).toBe('a.nusabi.json');
   });
 });
+
+describe('simpan data besar tanpa memblokir antarmuka (T29)', () => {
+  it('base64 bertahap sama dengan base64 sekaligus, termasuk potongan yang tidak habis dibagi 3', async () => {
+    const { bytesToBase64, bytesToBase64Async } = await import('./serialize');
+    const bytes = new Uint8Array(10_007).map((_, i) => (i * 37) % 256);
+    expect(await bytesToBase64Async(bytes, 3 * 1000)).toBe(bytesToBase64(bytes));
+    expect(await bytesToBase64Async(new Uint8Array(0))).toBe('');
+  });
+
+  it('isi Blob laporan sama persis dengan JSON.stringify berkas', async () => {
+    const { reportFileBlob } = await import('./serialize');
+    const file = {
+      format: 'nusabi-report',
+      version: 8,
+      name: 'Uji "kutip"',
+      model: { tables: [], relationships: [], measures: [] },
+      report: { pages: [] },
+      data: { t1: { encoding: 'arrow-ipc-stream+gzip+base64', rows: 3, payload: 'QUJD+/==' }, 't"2': { encoding: 'arrow-ipc-stream+gzip+base64', rows: 0, payload: '' } },
+    } as unknown as Parameters<typeof reportFileBlob>[0];
+    expect(await reportFileBlob(file).text()).toBe(JSON.stringify(file));
+    const { data: _data, ...noData } = file;
+    expect(await reportFileBlob(noData as typeof file).text()).toBe(JSON.stringify(noData));
+  });
+});

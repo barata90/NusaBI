@@ -23,6 +23,7 @@ export const id = {
   'save.title': 'Simpan laporan',
   'save.fileName': 'Nama file',
   'save.embed': 'Sertakan data di dalam file',
+  'save.estimate': 'Perkiraan kasar ukuran berkas dengan data: sekitar {size} untuk {rows} baris.',
   'save.embedHint':
     'File dapat dibuka tanpa file sumber. Ukuran file mengikuti jumlah data (dikompresi). Tanpa opsi ini, file hanya berisi model, measure, dan tata letak.',
   'save.button': 'Simpan',

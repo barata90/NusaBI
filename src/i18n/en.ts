@@ -25,6 +25,7 @@ export const en: Dictionary = {
   'save.title': 'Save report',
   'save.fileName': 'File name',
   'save.embed': 'Embed data in the file',
+  'save.estimate': 'Rough file size with data: about {size} for {rows} rows.',
   'save.embedHint':
     'The file can be opened without the source files. File size grows with the data (compressed). Without this option the file only holds the model, measures, and layout.',
   'save.button': 'Save',

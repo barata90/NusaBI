@@ -51,8 +51,8 @@ import {
   REPORT_VERSION,
   ReportFormatError,
   decodeTableData,
-  encodeTableData,
   parseReportText,
+  reportFileBlob,
   safeFileName,
   type ReportFile,
 } from '../report/serialize';
@@ -65,6 +65,7 @@ export { geoTooLargeToEmbed };
 import { describeError, describeReportReason, describeTransformIssue } from '../ui/errors';
 import { confirmAction, toast, useUiStore } from './uiStore';
 import { clearHistory } from './history';
+import { encodeEmbedded } from '../report/embedEncode';
 import { collectTextRuns } from './pdfText';
 import { queryCache } from './services';
 
@@ -643,7 +644,7 @@ export async function buildReportFile(name: string, embed: boolean, embedGeo = t
       if (isGeneratedTable(table)) continue;
       const raw = rawTableName(table);
       const ipc = await browserEngine.exportIPC(`SELECT * FROM ${quoteIdent(raw)}`);
-      file.data[table.id] = await encodeTableData(ipc, await tableRowCount(engine, raw));
+      file.data[table.id] = await encodeEmbedded(ipc, await tableRowCount(engine, raw));
     }
   }
   return file;
@@ -655,7 +656,7 @@ export async function saveReport(name: string, embed: boolean, embedGeo = true):
   try {
     const file = await buildReportFile(name, embed, embedGeo);
     const fileName = safeFileName(name);
-    download(new Blob([JSON.stringify(file)], { type: 'application/json' }), fileName);
+    download(reportFileBlob(file), fileName);
     markSaved();
     toast('success', t('save.done', { name: fileName }));
     const skipped = embedGeo ? geoTooLargeToEmbed(useReportStore.getState().geo) : [];
