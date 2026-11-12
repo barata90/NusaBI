@@ -172,6 +172,8 @@ export const en: Dictionary = {
   'number.note.dotAsThousands': '{n} values such as {sample} are read with the dot as a thousands separator ("2.300" becomes 2,300). If the dot is a decimal separator, choose the international or decimal-point format.',
   'number.note.commaAsThousands': '{n} values such as {sample} are read with the comma as a thousands separator ("1,250" becomes 1,250). If the comma is a decimal separator, choose the Indonesian format.',
   'number.note.commaAsDecimal': '{n} values such as {sample} are read with the comma as the decimal separator ("1,250" becomes 1.25). If the comma is a thousands separator, choose the international format.',
+  'date.monthNames': 'Month names: 12 January 2024 / 12-Jan-2024 (Indonesian or English)',
+  'date.excelSerial': 'Excel date serial (45303 = 12 Jan 2024)',
   'data.checking': 'Checking values…',
   'data.blank': '(blank)',
   'data.rowNumber': 'No.',

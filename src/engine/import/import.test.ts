@@ -264,3 +264,52 @@ describe('CSV ekspor Excel dengan judul dan baris total (T09)', () => {
     expect(lama.csvDetected?.skipRows).toBeUndefined();
   });
 });
+
+describe('tanggal ISO tanpa jam di berkas bertanggal dd/mm/yyyy (T12)', () => {
+  const csv = 'id;tgl;iso\n1;07/07/2023;2023-07-07\n2;13/02/2024;2024-02-13\n';
+  it('aturan impor 2: kolom ISO tanpa jam bertipe DATE di pratinjau dan hasil impor; aturan 1 tetap seperti sebelumnya', async () => {
+    const f = () => new File([csv], 't12.csv');
+    const p = await previewCsv(engine, f(), {}, 2);
+    expect(p.columns.find((c) => c.name === 'iso')?.sqlType).toBe('DATE');
+    await importCsv(engine, f(), 't_t12', { ...p.csvDetected }, 2);
+    expect((await tableColumns(db, 't_t12')).find((c) => c.name === 'iso')?.sqlType).toBe('DATE');
+    expect(db.run('SELECT iso FROM t_t12 ORDER BY id').rows).toEqual([['2023-07-07'], ['2024-02-13']]);
+    await importCsv(engine, f(), 't_t12_lama', { ...p.csvDetected });
+    const lama = (await tableColumns(db, 't_t12_lama')).find((c) => c.name === 'iso')?.sqlType;
+    expect(lama === 'TIMESTAMP' || lama === 'DATE').toBe(true);
+  });
+});
+
+describe('tanggal dengan nama bulan dan serial Excel pada Ubah tipe (T13)', () => {
+  it('nama bulan Indonesia/Inggris dan singkatannya; serial Excel ke tanggal dan tanggal-waktu', async () => {
+    const { castExpr } = await import('./importer');
+    db.run(`CREATE OR REPLACE TABLE t13 (i INTEGER, panjang VARCHAR, serial VARCHAR)`);
+    db.run(`INSERT INTO t13 VALUES (1, '12 Januari 2024', '45303'), (2, '7 Juli 2023', '45114'), (3, '1-Mei-2024', '45413.5'), (4, '31 Desember 2023', '45291'), (5, '3 Aug 2024', 'abc'), (6, '29 Pebruari 2024', '0')`);
+    const r = db.run(`SELECT ${castExpr('panjang', 'date', 'nama-bulan')}, ${castExpr('serial', 'date', 'serial-excel')}, ${castExpr('serial', 'datetime', 'serial-excel')} FROM t13 ORDER BY i`).rows;
+    expect(r.map((x) => x[0])).toEqual(['2024-01-12', '2023-07-07', '2024-05-01', '2023-12-31', '2024-08-03', '2024-02-29']);
+    expect(r.map((x) => x[1])).toEqual(['2024-01-12', '2023-07-07', '2024-05-01', '2023-12-31', null, null]);
+    expect(r[2]![2]).toBe('2024-05-01 12:00:00');
+  });
+
+  it('otomatis memilih format yang membaca semua nilai; bilangan biasa tidak dibaca sebagai serial', async () => {
+    const { chooseDateFormat } = await import('./importer');
+    db.run(`CREATE OR REPLACE TABLE t13b (iso VARCHAR, dmy VARCHAR, bulan VARCHAR, serial VARCHAR, kode VARCHAR)`);
+    db.run(`INSERT INTO t13b VALUES ('2024-01-12', '12/01/2024', '12 Januari 2024', '45303', '12'), ('2023-07-07', '07/07/2023', '7 Juli 2023', '45114', '7')`);
+    expect(await chooseDateFormat(db, 't13b', 'iso', 'date')).toBeUndefined();
+    expect(await chooseDateFormat(db, 't13b', 'dmy', 'date')).toBe('%d/%m/%Y');
+    expect(await chooseDateFormat(db, 't13b', 'bulan', 'date')).toBe('nama-bulan');
+    expect(await chooseDateFormat(db, 't13b', 'serial', 'date')).toBe('serial-excel');
+    // Kode kecil bukan serial tanggal: tidak ada format yang membaca semuanya, dipakai CAST ISO (gagal dilaporkan).
+    expect(await chooseDateFormat(db, 't13b', 'kode', 'date')).toBeUndefined();
+  });
+});
+
+describe('serial Excel dari kolom angka (T13)', () => {
+  it('kolom bilangan bulat berisi serial tanggal dikenali otomatis dan dikonversi', async () => {
+    const { chooseDateFormat, castExpr } = await import('./importer');
+    db.run(`CREATE OR REPLACE TABLE t13c (serial BIGINT)`);
+    db.run(`INSERT INTO t13c VALUES (45303), (45114), (NULL)`);
+    expect(await chooseDateFormat(db, 't13c', 'serial', 'date')).toBe('serial-excel');
+    expect(db.run(`SELECT ${castExpr('serial', 'date', 'serial-excel')} FROM t13c`).rows.map((r) => r[0])).toEqual(['2024-01-12', '2023-07-07', null]);
+  });
+});

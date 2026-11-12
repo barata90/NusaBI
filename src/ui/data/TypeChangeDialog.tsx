@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { changeType } from '../../app/actions';
 import { browserEngine } from '../../engine/duckdb';
-import { countConversionFailures, inspectNumberText } from '../../engine/import/importer';
-import { DATE_FORMATS } from '../../engine/import/csv';
+import { chooseDateFormat, countConversionFailures, inspectNumberText } from '../../engine/import/importer';
+import { DATE_FORMATS, EXCEL_SERIAL_FORMAT, MONTH_NAME_FORMAT, SPECIAL_DATE_FORMATS } from '../../engine/import/csv';
 import { chooseNumberFormat, numberNotes, type NumberFormat, type NumberParse, type NumberStats } from '../../engine/import/numbers';
 import { useLocale, useT } from '../../i18n';
 import type { Scalar } from '../../model/filters';
@@ -13,9 +13,18 @@ const TYPES: DataType[] = ['integer', 'decimal', 'text', 'boolean', 'date', 'dat
 
 type NumberChoice = 'auto' | NumberFormat;
 
+/** Label format tanggal: format strptime apa adanya, format khusus dengan nama yang dapat dibaca. */
+export function dateFormatLabel(f: string, t: ReturnType<typeof useT>): string {
+  if (f === MONTH_NAME_FORMAT) return t('date.monthNames');
+  if (f === EXCEL_SERIAL_FORMAT) return t('date.excelSerial');
+  return f;
+}
+
 interface Check {
   failures: number;
   sample: Scalar[];
+  /** Format tanggal yang dipakai (hasil "Otomatis" atau pilihan pengguna). */
+  dateFormat?: string;
   stats: NumberStats | null;
   parse: NumberParse | undefined;
   suggestion: NumberParse | null;
@@ -34,7 +43,9 @@ export function TypeChangeDialog({ table, column, onClose }: { table: TableMeta;
   const [parens, setParens] = useState(false);
   const [check, setCheck] = useState<Check | null>(null);
   const [busy, setBusy] = useState(false);
-  const needsFormat = (to === 'date' || to === 'datetime') && column.dataType === 'text';
+  // Teks memakai format tanggal; angka (mis. serial tanggal Excel yang terbaca sebagai bilangan) hanya serial Excel (T13).
+  const numericSource = column.dataType === 'integer' || column.dataType === 'decimal';
+  const needsFormat = (to === 'date' || to === 'datetime') && (column.dataType === 'text' || numericSource);
   const numberText = (to === 'integer' || to === 'decimal') && column.dataType === 'text';
 
   useEffect(() => {
@@ -50,8 +61,10 @@ export function TypeChangeDialog({ table, column, onClose }: { table: TableMeta;
         if (numberChoice === 'auto') ({ parse, suggestion } = chooseNumberFormat(stats));
         else parse = { format: numberChoice, ...(numberChoice !== 'plain' && parens ? { parens: true } : {}) };
       }
-      const r = await countConversionFailures(browserEngine, table.sqlName, column.name, to, needsFormat && dateFormat ? dateFormat : undefined, parse);
-      if (!cancelled) setCheck({ ...r, stats, parse, suggestion });
+      // T13: "Otomatis" mencoba format tanggal umum, nama bulan, dan serial Excel.
+      const usedDate = needsFormat ? (dateFormat || (await chooseDateFormat(browserEngine, table.sqlName, column.name, to))) : undefined;
+      const r = await countConversionFailures(browserEngine, table.sqlName, column.name, to, usedDate, parse);
+      if (!cancelled) setCheck({ ...r, stats, parse, suggestion, dateFormat: usedDate });
     })().catch(() => !cancelled && setCheck({ failures: -1, sample: [], stats: null, parse: undefined, suggestion: null }));
     return () => {
       cancelled = true;
@@ -60,7 +73,7 @@ export function TypeChangeDialog({ table, column, onClose }: { table: TableMeta;
 
   const apply = async () => {
     setBusy(true);
-    await changeType(table.id, column.name, to, needsFormat && dateFormat ? dateFormat : undefined, numberText ? check?.parse : undefined);
+    await changeType(table.id, column.name, to, needsFormat ? check?.dateFormat : undefined, numberText ? check?.parse : undefined);
     setBusy(false);
     onClose();
   };
@@ -104,12 +117,15 @@ export function TypeChangeDialog({ table, column, onClose }: { table: TableMeta;
             </label>
             <select id="date-format" className="input h-9" value={dateFormat} onChange={(e) => setDateFormat(e.target.value)}>
               <option value="">{t('import.auto')}</option>
-              {DATE_FORMATS.map((f) => (
+              {(numericSource ? [EXCEL_SERIAL_FORMAT] : [...DATE_FORMATS, ...SPECIAL_DATE_FORMATS]).map((f) => (
                 <option key={f} value={f}>
-                  {f}
+                  {dateFormatLabel(f, t)}
                 </option>
               ))}
             </select>
+            {!dateFormat && check && (
+              <p className="mt-1 text-xs text-[var(--text-muted)]">{t('number.autoResolved', { format: check.dateFormat ? dateFormatLabel(check.dateFormat, t) : 'ISO (yyyy-mm-dd)' })}</p>
+            )}
           </div>
         )}
         {numberText && (

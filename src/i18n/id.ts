@@ -171,6 +171,8 @@ export const id = {
   'number.note.dotAsThousands': '{n} nilai seperti {sample} dibaca dengan titik sebagai pemisah ribuan ("2.300" menjadi 2.300). Bila titik adalah desimal, pilih format internasional atau titik desimal.',
   'number.note.commaAsThousands': '{n} nilai seperti {sample} dibaca dengan koma sebagai pemisah ribuan ("1,250" menjadi 1.250). Bila koma adalah desimal, pilih format Indonesia.',
   'number.note.commaAsDecimal': '{n} nilai seperti {sample} dibaca dengan koma sebagai desimal ("1,250" menjadi 1,25). Bila koma adalah pemisah ribuan, pilih format internasional.',
+  'date.monthNames': 'Nama bulan: 12 Januari 2024 / 12-Jan-2024 (Indonesia atau Inggris)',
+  'date.excelSerial': 'Serial tanggal Excel (45303 = 12 Jan 2024)',
   'data.checking': 'Memeriksa nilai…',
   'data.blank': '(kosong)',
   'data.rowNumber': 'No.',

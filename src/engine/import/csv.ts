@@ -4,6 +4,17 @@ import { quoteString } from '../sql';
 /** Pilihan format tanggal umum (strptime DuckDB). */
 export const DATE_FORMATS = ['%d/%m/%Y', '%m/%d/%Y', '%Y-%m-%d', '%d-%m-%Y', '%d.%m.%Y', '%Y/%m/%d'] as const;
 
+/**
+ * Format tanggal khusus untuk Ubah tipe (T13): tanggal dengan nama bulan Indonesia atau Inggris
+ * ("12 Januari 2024", "12-Jan-2024") dan serial tanggal Excel ("45303" = 12 Januari 2024).
+ */
+export const MONTH_NAME_FORMAT = 'nama-bulan';
+export const EXCEL_SERIAL_FORMAT = 'serial-excel';
+export const SPECIAL_DATE_FORMATS = [MONTH_NAME_FORMAT, EXCEL_SERIAL_FORMAT] as const;
+
+/** Format yang dicoba "Otomatis" pada Ubah tipe teks ke tanggal, berurutan (undefined = CAST ISO). */
+export const AUTO_DATE_CANDIDATES: ReadonlyArray<string | undefined> = [undefined, '%d/%m/%Y', '%d-%m-%Y', '%d.%m.%Y', '%Y/%m/%d', MONTH_NAME_FORMAT, EXCEL_SERIAL_FORMAT];
+
 export interface CsvReadExtra {
   /** Pindai seluruh file untuk deteksi tipe (lebih akurat, lebih lambat). */
   sampleAll?: boolean;

@@ -10,7 +10,7 @@ import {
 } from '../../model/types';
 import { exactInteger, type QueryEngine } from '../result';
 import { quoteIdent, quoteString } from '../sql';
-import { csvReadSql, guessDecimalSeparator, guessDelimiter } from './csv';
+import { AUTO_DATE_CANDIDATES, csvReadSql, EXCEL_SERIAL_FORMAT, guessDecimalSeparator, guessDelimiter, MONTH_NAME_FORMAT } from './csv';
 import { buildArrowTable, cleanColumnNames, inferColumns, type InferredColumn } from './infer';
 import { detectHeaderRow, detectTotalRow, TOTAL_LABEL } from './layout';
 import { emptyStats, numberParseExpr, numberStatsSql, statsFromRow, type NumberParse, type NumberStats } from './numbers';
@@ -243,6 +243,27 @@ export async function verifyTotalRow(engine: QueryEngine, sqlName: string): Prom
   return ok ? { label: first.trim(), columns: numeric.map(({ c }) => c.name) } : null;
 }
 
+/**
+ * Kolom TIMESTAMP yang teks mentahnya seluruhnya tanggal tanpa jam (yyyy-mm-dd). DuckDB memilih
+ * TIMESTAMP untuk kolom ISO bila berkas juga memakai format tanggal lain (mis. dd/mm/yyyy) sebagai
+ * format tanggal berkas (T12). `limit` membatasi baris yang diperiksa (pratinjau).
+ */
+async function dateOnlyTimestampColumns(engine: QueryEngine, name: string, opts: CsvOptions, columns: ColumnMeta[], limit?: number): Promise<string[]> {
+  const candidates = columns.filter((c) => /^TIMESTAMP/i.test(c.sqlType));
+  if (!candidates.length) return [];
+  const raw = `(SELECT * FROM ${csvReadSql(name, opts, { allVarchar: true })}${limit ? ` LIMIT ${limit}` : ''})`;
+  const exprs = candidates.map((c) => {
+    const v = `trim(${quoteIdent(c.name)})`;
+    return `count(*) FILTER (WHERE ${v} <> '' AND NOT regexp_full_match(${v}, '[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}'))`;
+  });
+  try {
+    const row = (await engine.query(`SELECT ${exprs.join(', ')} FROM ${raw}`)).rows[0] ?? [];
+    return candidates.filter((_, i) => Number(row[i] ?? 1) === 0).map((c) => c.name);
+  } catch {
+    return [];
+  }
+}
+
 export async function previewCsv(engine: ImportEngine, file: File, requested: CsvOptions, rules = 1): Promise<ImportPreview> {
   const name = virtualName(file.name);
   // Aturan impor 2: encoding ditebak bila pengguna belum memilih, lalu dibekukan di opsi impor.
@@ -309,10 +330,13 @@ export async function previewCsv(engine: ImportEngine, file: File, requested: Cs
       if (rules >= 2) {
         // Pratinjau memeriksa 100 ribu baris pertama; impor memeriksa seluruh berkas.
         const huge = await hugeIntegerColumns(engine, `(SELECT * FROM ${rel} LIMIT 100000)`, columns);
-        if (huge.length) {
+        const dates = await dateOnlyTimestampColumns(engine, name, effective, columns, 100000);
+        if (huge.length || dates.length) {
           rel = csvReadSql(name, effective, { types: Object.fromEntries(huge.map((c) => [c, 'VARCHAR'])) });
+          // Tanggal tanpa jam di-cast sesudah dibaca (opsi dateformat berkas berlaku untuk kolom lain).
+          if (dates.length) rel = `(SELECT * REPLACE (${dates.map((c) => `CAST(${quoteIdent(c)} AS DATE) AS ${quoteIdent(c)}`).join(', ')}) FROM ${rel})`;
           columns = await describeRelation(engine, `SELECT * FROM ${rel}`);
-          warnings.push(`bigIntText:${huge.join(', ')}`);
+          if (huge.length) warnings.push(`bigIntText:${huge.join(', ')}`);
         }
       }
     } catch (e) {
@@ -463,6 +487,10 @@ export async function importCsv(
             }
             if (kept.length) warnings.push(`bigIntText:${kept.join(', ')}`);
           }
+          // T12: kolom TIMESTAMP yang seluruh teksnya tanggal tanpa jam menjadi DATE.
+          for (const c of await dateOnlyTimestampColumns(engine, name, opts, await tableColumns(engine, sqlName))) {
+            await engine.exec(`ALTER TABLE ${target} ALTER ${quoteIdent(c)} SET DATA TYPE DATE USING CAST(${quoteIdent(c)} AS DATE)`);
+          }
         }
         if (requested.skipTotalRow) {
           // Baris total hanya dibuang bila tetap terverifikasi pada data yang dibaca sekarang (T09).
@@ -587,6 +615,19 @@ export async function tableRowCount(engine: QueryEngine, sqlName: string): Promi
 export function castExpr(column: string, to: DataType, dateFormat?: string, number?: NumberParse): string {
   const c = quoteIdent(column);
   if (number && (to === 'integer' || to === 'decimal')) return numberParseExpr(column, to, number);
+  if ((to === 'date' || to === 'datetime') && dateFormat === MONTH_NAME_FORMAT) {
+    const parsed = `TRY_STRPTIME(${monthNamesToNumbers(`CAST(${c} AS VARCHAR)`)}, '%d %m %Y')`;
+    return to === 'date' ? `CAST(${parsed} AS DATE)` : parsed;
+  }
+  if ((to === 'date' || to === 'datetime') && dateFormat === EXCEL_SERIAL_FORMAT) {
+    // Serial Excel (sistem 1900, dengan koreksi tahun kabisat 1900 seperti Excel): hari sejak 30-12-1899.
+    const v = `trim(CAST(${c} AS VARCHAR))`;
+    const n = `TRY_CAST(${v} AS DOUBLE)`;
+    const ok = `regexp_full_match(${v}, '[0-9]+([.][0-9]+)?') AND ${n} BETWEEN 1 AND 2958465`;
+    return to === 'date'
+      ? `(CASE WHEN ${ok} THEN CAST(DATE '1899-12-30' + CAST(floor(${n}) AS INTEGER) AS DATE) END)`
+      : `(CASE WHEN ${ok} THEN TIMESTAMP '1899-12-30 00:00:00' + to_milliseconds(CAST(round(${n} * 86400000) AS BIGINT)) END)`;
+  }
   if ((to === 'date' || to === 'datetime') && dateFormat) {
     const parsed = `TRY_STRPTIME(CAST(${c} AS VARCHAR), ${quoteString(dateFormat)})`;
     return to === 'date' ? `CAST(${parsed} AS DATE)` : parsed;
@@ -596,6 +637,28 @@ export function castExpr(column: string, to: DataType, dateFormat?: string, numb
     return `CASE lower(trim(CAST(${c} AS VARCHAR))) WHEN 'ya' THEN TRUE WHEN 'tidak' THEN FALSE ELSE TRY_CAST(${c} AS BOOLEAN) END`;
   }
   return `TRY_CAST(${c} AS ${sqlTypeForDataType(to)})`;
+}
+
+const MONTHS: Array<[string, string]> = [
+  ['januari|january|jan', '01'],
+  ['februari|february|pebruari|feb|peb', '02'],
+  ['maret|march|mar', '03'],
+  ['april|apr', '04'],
+  ['mei|may', '05'],
+  ['juni|june|jun', '06'],
+  ['juli|july|jul', '07'],
+  ['agustus|august|agu|agt|aug', '08'],
+  ['september|sept|sep', '09'],
+  ['oktober|october|okt|oct', '10'],
+  ['november|nopember|nov|nop', '11'],
+  ['desember|december|des|dec', '12'],
+];
+
+/** "12 Januari 2024" / "12-Jan-2024" → "12 01 2024" (nama bulan Indonesia/Inggris, tidak peka huruf). */
+function monthNamesToNumbers(text: string): string {
+  let x = `regexp_replace(lower(trim(${text})), '[^0-9a-z]+', ' ', 'g')`;
+  for (const [names, num] of MONTHS) x = `regexp_replace(${x}, '\\b(${names})\\b', '${num}', 'g')`;
+  return x;
 }
 
 /** Jumlah nilai non-kosong yang akan menjadi BLANK bila tipe kolom diganti. */
@@ -628,6 +691,32 @@ export async function inspectNumberText(engine: QueryEngine, sqlName: string, co
     if (a.comma) a.examplesComma = (await engine.query(q.examples(scope, 'comma'))).rows.map((x) => String(x[0]));
   }
   return stats;
+}
+
+/**
+ * Format tanggal otomatis untuk Ubah tipe teks ke tanggal (T13): kandidat pertama yang membaca semua
+ * nilai, selain itu kandidat dengan kegagalan paling sedikit (CAST ISO bila seri). Serial Excel hanya
+ * dipertimbangkan bila semua nilai bilangan bulat antara 18264 dan 73050 (tahun 1950 sampai 2099), agar
+ * kode atau jumlah biasa tidak dibaca sebagai tanggal.
+ */
+export async function chooseDateFormat(engine: QueryEngine, sqlName: string, column: string, to: DataType): Promise<string | undefined> {
+  const c = quoteIdent(column);
+  let best: { format: string | undefined; failures: number } | null = null;
+  const meta = (await tableColumns(engine, sqlName)).find((x) => x.name === column);
+  const numeric = meta?.dataType === 'integer' || meta?.dataType === 'decimal';
+  for (const format of numeric ? [undefined, EXCEL_SERIAL_FORMAT] : AUTO_DATE_CANDIDATES) {
+    if (format === EXCEL_SERIAL_FORMAT) {
+      const v = `trim(CAST(${c} AS VARCHAR))`;
+      const r = await engine.query(
+        `SELECT count(*) FROM ${quoteIdent(sqlName)} WHERE ${c} IS NOT NULL AND ${v} <> '' AND NOT (regexp_full_match(${v}, '[0-9]+') AND TRY_CAST(${v} AS INTEGER) BETWEEN 18264 AND 73050)`,
+      );
+      if (Number(r.rows[0]?.[0] ?? 1) > 0) continue;
+    }
+    const { failures } = await countConversionFailures(engine, sqlName, column, to, format);
+    if (failures === 0) return format;
+    if (!best || failures < best.failures) best = { format, failures };
+  }
+  return best?.format;
 }
 
 export async function changeColumnType(

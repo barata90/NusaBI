@@ -1,6 +1,7 @@
 import { MeasureCompiler } from '../measure/compiler';
 import { MeasureError } from '../measure/errors';
 import { castExpr } from '../import/importer';
+import { EXCEL_SERIAL_FORMAT } from '../import/csv';
 import type { QueryResult } from '../result';
 import { quoteIdent, quoteString } from '../sql';
 import { sqlLiteral, type Scalar } from '../../model/filters';
@@ -248,7 +249,9 @@ export async function compileStep(step: TransformStep, ctx: CompileContext): Pro
         }
         const fromText = c.dataType === 'text';
         const numeric = change.to === 'integer' || change.to === 'decimal';
-        const expr = castExpr(c.name, change.to, fromText ? change.dateFormat : undefined, fromText ? change.number : undefined);
+        // Serial tanggal Excel juga berlaku untuk kolom angka (T13); format tanggal lain hanya untuk teks.
+        const serial = change.dateFormat === EXCEL_SERIAL_FORMAT && (c.dataType === 'integer' || c.dataType === 'decimal');
+        const expr = castExpr(c.name, change.to, fromText || serial ? change.dateFormat : undefined, fromText ? change.number : undefined);
         replaces.push(`${expr} AS ${q(c.name)}`);
         diagnostics.push({
           key: 'conversionFailures',

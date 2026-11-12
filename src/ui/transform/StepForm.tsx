@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
-import { DATE_FORMATS } from '../../engine/import/csv';
+import { DATE_FORMATS, SPECIAL_DATE_FORMATS } from '../../engine/import/csv';
+import { dateFormatLabel } from '../data/TypeChangeDialog';
 import type { NumberFormat } from '../../engine/import/numbers';
 import type { FilterCondition, FilterOp, GroupAgg, JoinKind, PivotAgg, StepParams, TransformStep, TypeChange } from '../../engine/transform/types';
 import { useT, type MessageKey } from '../../i18n';
@@ -280,7 +281,7 @@ export function StepForm({ step, columns, tables, onChange }: Props) {
                     <Select
                       label={t('tf.dateFormat')}
                       value={c.dateFormat ?? ''}
-                      options={[{ value: '', label: t('import.auto') }, ...DATE_FORMATS.map((f) => ({ value: f, label: f }))]}
+                      options={[{ value: '', label: t('import.auto') }, ...[...DATE_FORMATS, ...SPECIAL_DATE_FORMATS].map((f) => ({ value: f, label: dateFormatLabel(f, t) }))]}
                       onChange={(f) => update({ ...c, dateFormat: f || undefined })}
                     />
                   </div>
