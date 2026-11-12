@@ -392,6 +392,16 @@ Perubahan: `exportIPC` mengambil byte Arrow IPC langsung dari worker DuckDB (`ru
 
 Hasil: tugas terpanjang thread utama saat menyimpan 3 juta baris turun dari 6,0 sampai 6,8 detik menjadi 0,54 detik; waktu total tidak berubah berarti. Membuka laporan dengan data tertanam besar (base64 ke byte di thread utama) belum dipindahkan ke worker. Alternatif yang ditolak: kompresi JavaScript murni di thread utama dengan jeda per potongan (lebih lambat dan menambah dependensi) dan menyimpan tanpa kompresi (berkas tiga kali lebih besar).
 
+## 63. Ukuran build Sub-fase 2E
+
+| Berkas build | Sebelum 2E (commit `36d5ce3`) | Sesudah 2E |
+|---|---|---|
+| Bundel utama `index-*.js` | 1.047,04 kB (292,49 kB gzip) | 1.109,12 kB (311,84 kB gzip) |
+| Worker pengodean `encodeWorker-*.js` | (tidak ada) | 0,5 kB, dimuat saat menyimpan dengan data |
+| Seluruh `dist/` | 40,07 MB (38,2 MiB) dalam 47 berkas | 40,13 MB (38,3 MiB) dalam 48 berkas; berkas terbesar 20 MiB (potongan WASM), tidak ada yang di atas 25 MiB |
+
+Angka diambil dari keluaran `vite build`. Perbaikan T01 sendiri tidak menambah ukuran (modul pengganti Arrow lebih kecil dari aslinya). Kenaikan bundel utama 62 kB (19 kB gzip, sekitar 6%) berasal dari fitur Sub-fase 2E yang dimuat bersama tampilan Data dan dialog impor: tafsir angka dan tanggal, deteksi tata letak lembar, *error boundary*, penerjemah galat, lapisan teks PDF, dan teks antarmuka baru dalam dua bahasa. Tidak ada dependensi besar baru: `fflate` (pembaca sheet tersembunyi) sudah menjadi dependensi `read-excel-file` dan dimuat malas bersama pembaca Excel.
+
 ## Penyimpangan dan tambahan
 
 - **SheetJS (`xlsx`) tidak dipakai.** Versi di npm (0.18.5) tidak lagi diperbarui dan memiliki kerentanan yang diketahui; distribusi resminya ada di CDN SheetJS yang tidak dapat dijangkau dari lingkungan build ini. `read-excel-file` dipakai sebagai gantinya.

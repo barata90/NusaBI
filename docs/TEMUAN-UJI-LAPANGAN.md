@@ -36,7 +36,7 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T24](#t24) | D | menghalangi | Menggeser visual dengan tombol panah beberapa kali membuat layar putih (Chromium) | diperbaiki (`5511c62`) |
 | [T25](#t25) | E | sedang | Perubahan tipe kolom pada berkas sumber tidak diberitahukan | diperbaiki (`22482cc`) |
 | [T26](#t26) | E | sedang | PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari | diperbaiki (`e0a8cb0`) |
-| [T27](#t27) | E | kecil | Angka tabel terpotong elipsis; bingkai pilihan ikut terekspor | diperbaiki (`d302c5b`) |
+| [T27](#t27) | E | kecil | Angka tabel terpotong elipsis; bingkai pilihan ikut terekspor | diperbaiki (`d302c5b`, `c844c3b`) |
 | [T28](#t28) | F | sedang | Grid data tidak dapat digulir melewati baris ke-1.198.394 | diperbaiki (`6ab46ca`) |
 | [T29](#t29) | F | kecil | Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik | diperbaiki (`f9d26ed`) |
 | [T30](#t30) | H | menghalangi | Memilih berkas yang tidak didukung (termasuk `.xls`) lewat pemilih berkas membuat layar putih | diperbaiki (`91cfe84`) |
@@ -393,7 +393,7 @@ Test ada di `e2e/uji-lapangan/e-simpan.uji.ts`. Yang lolos: simpan dengan dan ta
 - **Apa yang diharapkan:** kolom angka tidak dipotong (lebar minimum mengikuti isi, atau teks mengecil), dan ekspor tanpa bingkai pilihan.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
-- **Status:** diperbaiki di commit `d302c5b`. Kolom measure tabel selebar angka terpanjang dan teks tabel mengecil sampai 72% bila kolom tidak muat (baru kemudian gulir mendatar); judul kolom boleh dua baris; ekspor melepas pilihan visual dan menyembunyikan batang gulir. Diperiksa visual pada PNG uji T26 (empat measure tampil utuh, tanpa elipsis).
+- **Status:** diperbaiki di commit `d302c5b` dan `c844c3b`. Kolom measure tabel selebar angka terpanjang dan teks tabel mengecil sampai 72% bila kolom tidak muat (baru kemudian gulir mendatar); judul kolom boleh dua baris; baris total tetap di bawah area gulir dan kolomnya sejajar dengan kolom judul; ekspor melepas pilihan visual dan menyembunyikan batang gulir. Diperiksa visual pada PNG uji T26 (empat measure tampil utuh, tanpa elipsis) dan otomatis di e2e bawaan `e2e/app.spec.ts` (tanpa elipsis pada sel angka, posisi kolom baris total sama dengan kolom judul).
 
 ### Area F: skala dan performa
 
@@ -512,7 +512,7 @@ Klik slicer diukur dua kali (pilihan pertama, lalu pilihan kedua ditambahkan) pa
 
 ## Usulan isi Sub-fase 2E
 
-Diurutkan menurut dampak.
+Diurutkan menurut dampak. Semua usulan di bawah sudah dikerjakan di Sub-fase 2E kecuali T16 (lihat [Status perbaikan Sub-fase 2E](#status-perbaikan-sub-fase-2e)).
 
 1. **T01:** bangun tabel Arrow tanpa `new Function` (atau muat data hasil parse lewat jalur lain) sehingga impor Excel, JSON, dan Parquet berjalan di bawah CSP, dan tambahkan e2e impor ketiga format itu.
 2. **T30 dan T24:** pasang *error boundary* tingkat aplikasi, validasi format pada input berkas sebelum masuk antrean, dan hentikan pembaruan tata letak berulang saat visual digeser dengan keyboard.
@@ -561,7 +561,13 @@ Prasyarat: Node.js 20 atau lebih baru dan `npm install`. Data kecil dan oracle-n
 npm run uji:lapangan
 ```
 
-Perintah itu membangun `dist/`, membangkitkan data uji skala bila belum ada (200 ribu, 1 juta, dan 3 juta baris ke `uji-data/generated/`), menjalankan semua area di Chromium, lalu mencetak ringkasan: jumlah test lolos dan gagal, ID temuan yang harapannya belum terpenuhi, dan test gagal tanpa ID temuan (yang patut dicurigai sebagai regresi). Pada keadaan saat laporan ini ditulis, test berjudul `[Txx]` gagal karena temuannya belum diperbaiki.
+Perintah itu membangun `dist/`, membangkitkan data uji skala bila belum ada (200 ribu, 1 juta, dan 3 juta baris ke `uji-data/generated/`), menjalankan semua area di Chromium, lalu mencetak ringkasan: jumlah test lolos dan gagal, lalu ID temuan yang gagal dipilah menurut kolom Status tabel ringkasan di dokumen ini:
+
+- `REGRESI`: temuan berstatus "diperbaiki" yang gagal lagi;
+- temuan terbuka atau ditunda yang harapannya belum terpenuhi (bukan regresi);
+- test gagal tanpa ID temuan (patut dicurigai sebagai regresi baru).
+
+Perintah keluar dengan kode 1 bila ada regresi atau test gagal tanpa ID temuan, sehingga dapat dipakai sebagai gerbang. Status temuan dibaca dari kolom terakhir tabel ringkasan (`diperbaiki (...)`, `ditunda`, atau lainnya yang dianggap terbuka); perbarui kolom itu bersama perbaikannya.
 
 Pilihan lain:
 
