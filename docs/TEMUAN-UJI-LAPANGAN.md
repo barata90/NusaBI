@@ -21,8 +21,8 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T09](#t09) | A | sedang | Tidak ada cara menentukan baris *header* saat impor (judul laporan, sel gabungan, baris total) | diperbaiki (`29dafec`) |
 | [T10](#t10) | A | sedang | Waktu dari Excel meleset satu milidetik | diperbaiki (`66a6158`) |
 | [T11](#t11) | A | sedang | Angka berformat lokal di kolom teks tidak dapat dikonversi lewat Ubah tipe | diperbaiki (`2177930`) |
-| [T12](#t12) | A | kecil | Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat dd/mm/yyyy | terbuka |
-| [T13](#t13) | A | kecil | Tanggal berbahasa Indonesia dan serial Excel tidak punya jalur konversi | terbuka |
+| [T12](#t12) | A | kecil | Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat dd/mm/yyyy | diperbaiki (`70ce393`) |
+| [T13](#t13) | A | kecil | Tanggal berbahasa Indonesia dan serial Excel tidak punya jalur konversi | diperbaiki (`70ce393`) |
 | [T14](#t14) | A | kecil | Sheet tersembunyi tampil tanpa tanda | diperbaiki (`22482cc`) |
 | [T15](#t15) | A | kecil | Profil kolom: nilai unik meleset pada tabel kecil, format angka tidak seragam | terbuka |
 | [T16](#t16) | A | kecil | Nama kolom otomatis tidak seragam antara CSV dan Excel | terbuka |
@@ -38,10 +38,10 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T26](#t26) | E | sedang | PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari | diperbaiki (`e0a8cb0`) |
 | [T27](#t27) | E | kecil | Angka tabel terpotong elipsis; bingkai pilihan ikut terekspor | terbuka |
 | [T28](#t28) | F | sedang | Grid data tidak dapat digulir melewati baris ke-1.198.394 | diperbaiki (`6ab46ca`) |
-| [T29](#t29) | F | kecil | Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik | terbuka |
+| [T29](#t29) | F | kecil | Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik | diperbaiki (`f9d26ed`) |
 | [T30](#t30) | H | menghalangi | Memilih berkas yang tidak didukung (termasuk `.xls`) lewat pemilih berkas membuat layar putih | diperbaiki (`91cfe84`) |
 | [T31](#t31) | H | kecil | Pesan galat mentah berbahasa Inggris pada berkas rusak | diperbaiki (`2f56d64`) |
-| [T32](#t32) | H | kecil | Impor yang sedang berjalan tidak dapat dibatalkan | terbuka |
+| [T32](#t32) | H | kecil | Impor yang sedang berjalan tidak dapat dibatalkan | diperbaiki (`724a374`) |
 
 Perilaku yang sudah tercatat di bagian "Ditunda dari Fase 2" README dan terkena selama uji (misalnya *context transition* atas tabel fakta, `.xls` lama lewat seret-lepas) menghasilkan pesan yang jelas, jadi dicatat di bagian "Yang lolos dan diuji" sebagai batasan terdokumentasi, tanpa nomor temuan.
 
@@ -196,6 +196,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** kolom yang seluruh nilainya tanpa jam dikenali sebagai Tanggal.
 - **Tingkat:** kecil.
 - **Jenis:** *bug*.
+- **Status:** diperbaiki di commit `70ce393`. Dengan aturan impor 2, kolom yang dibaca DuckDB sebagai TIMESTAMP tetapi seluruh teksnya `yyyy-mm-dd` menjadi Tanggal, di pratinjau dan hasil impor; laporan lama tidak berubah.
 
 <a id="t13"></a>
 
@@ -206,6 +207,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** format "d MMMM yyyy" dengan nama bulan Indonesia dan Inggris, serta pilihan "serial tanggal Excel".
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `70ce393`. Ubah tipe ke tanggal memiliki format "Nama bulan" (Indonesia/Inggris, termasuk singkatan) dan "Serial tanggal Excel" (juga dari kolom angka), dan Otomatis memilih format yang membaca semua nilai (asumsi 157).
 
 <a id="t14"></a>
 
@@ -415,6 +417,7 @@ Data dibuat oleh `scripts/uji-lapangan/bangkit_besar.py` (10 kolom: bilangan bul
 - **Apa yang diharapkan:** serialisasi (base64 dan `JSON.stringify`) dipecah atau dipindah ke *worker*, dan dialog menampilkan perkiraan ukuran.
 - **Tingkat:** kecil.
 - **Jenis:** kinerja.
+- **Status:** diperbaiki di commit `f9d26ed`. Data tertanam diambil sebagai byte Arrow IPC langsung dari worker DuckDB, dikompresi dan diubah ke base64 di Web Worker, dan berkas disusun sebagai bagian Blob; dialog Simpan menampilkan perkiraan kasar ukuran berkas. Uji 3 juta baris: tugas terpanjang thread utama turun dari sekitar 6,5 detik menjadi 0,54 detik (DECISIONS.md butir 62).
 
 Catatan lain tanpa nomor temuan: Parquet 1 juta baris (CSP dilewati) dibaca seluruhnya di thread utama, dua kali (pratinjau lalu impor), dengan tugas panjang 1,1 sampai 1,2 detik dan *heap* JavaScript 290 MB; ini sesuai batasan yang sudah dicatat di asumsi 8.
 
@@ -470,6 +473,7 @@ Test ada di `e2e/uji-lapangan/h-ketahanan.uji.ts`. Yang lolos: berkas yang tidak
 - **Apa yang diharapkan:** tombol batal untuk impor yang lama.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `724a374`. Indikator impor memiliki tombol Batalkan (juga Escape); tabel yang terbentuk dibuang dan model tidak berubah. Pada uji 3 juta baris DuckDB baru berhenti sesudah berkas selesai dibaca (sekitar 5 detik), selama itu indikator menampilkan "Membatalkan impor…" (asumsi 158).
 
 
 ## Yang lolos dan diuji

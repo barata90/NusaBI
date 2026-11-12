@@ -384,6 +384,14 @@ Alternatif yang ditolak: `bigint` di tipe `Scalar` (tidak dapat diserialkan JSON
 
 **Batas yang tetap.** Hasil agregasi angka (SUM, AVERAGE) di atas 2^53 ditampilkan sebagai angka pendekatan 15 sampai 17 digit penting, sama dengan Excel. MIN/MAX atas kolom ID memberi digit persis sebagai teks (tanpa format angka). Slicer rentang angka tidak berguna untuk kolom ID panjang. Excel sendiri hanya menyimpan 15 digit penting untuk sel angka, jadi ID panjang di Excel harus berupa teks; Parquet INT64 dibaca persis.
 
+## 62. Data tertanam dikodekan di Web Worker (T29)
+
+Pengukuran pada 3 juta baris (260 MB Arrow IPC) di Chromium menunjukkan bahwa tugas panjang 6,5 detik berasal dari gzip lewat `CompressionStream` di thread utama: walau data diberikan per 1 MB, kompresi tetap dijalankan sebagai satu tugas. Base64 sekaligus (2,3 detik) dan `JSON.stringify` atas payload (0,5 detik) menambah jeda.
+
+Perubahan: `exportIPC` mengambil byte Arrow IPC langsung dari worker DuckDB (`runQuery` lewat `useUnsafe`) dan mengubah format file menjadi format stream tanpa salinan (`src/engine/arrowIpc.ts`: potong magic dan footer, tambah penanda akhir bila belum ada), sehingga tabel Arrow tidak dibangun lalu diserialkan ulang di thread utama. Gzip dan base64 dikerjakan di Web Worker modul (`src/report/encodeWorker.ts`, dimuat dari origin yang sama sehingga lolos `worker-src 'self'` dan pemeriksa `eval`), dengan buffer dipindahkan tanpa salinan. Berkas laporan disusun sebagai bagian-bagian Blob (`reportFileBlob`), sehingga payload base64 tidak disalin oleh `JSON.stringify`; hasilnya identik byte demi byte dengan `JSON.stringify(file)` (diuji). Di lingkungan tanpa Worker (test Node) jalur lama dipakai.
+
+Hasil: tugas terpanjang thread utama saat menyimpan 3 juta baris turun dari 6,0 sampai 6,8 detik menjadi 0,54 detik; waktu total tidak berubah berarti. Membuka laporan dengan data tertanam besar (base64 ke byte di thread utama) belum dipindahkan ke worker. Alternatif yang ditolak: kompresi JavaScript murni di thread utama dengan jeda per potongan (lebih lambat dan menambah dependensi) dan menyimpan tanpa kompresi (berkas tiga kali lebih besar).
+
 ## Penyimpangan dan tambahan
 
 - **SheetJS (`xlsx`) tidak dipakai.** Versi di npm (0.18.5) tidak lagi diperbarui dan memiliki kerentanan yang diketahui; distribusi resminya ada di CDN SheetJS yang tidak dapat dijangkau dari lingkungan build ini. `read-excel-file` dipakai sebagai gantinya.
