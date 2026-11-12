@@ -32,6 +32,7 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
   const total = results.total?.rows[0];
   const cf = useMemo(() => tableCf(visual, queries, results, env.mode, limit), [visual, queries, results, env.mode, limit]);
   const parentRef = useRef<HTMLDivElement>(null);
+  const totalRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
@@ -54,12 +55,18 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
   // Bila kolom tidak muat, teks tabel mengecil (sampai 72%) sebelum memakai gulir mendatar, agar angka
   // tetap utuh dan kolom tidak terpotong di tepi visual (juga di hasil ekspor).
   const [avail, setAvail] = useState(0);
+  // Lebar batang gulir tegak badan tabel, agar kolom baris total (di luar area gulir) tetap sejajar.
+  const [gutter, setGutter] = useState(0);
   useEffect(() => {
     const el = parentRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setAvail(el.clientWidth));
+    const measure = () => {
+      setAvail(el.clientWidth);
+      setGutter(el.offsetWidth - el.clientWidth);
+    };
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    setAvail(el.clientWidth);
+    measure();
     return () => ro.disconnect();
   }, []);
   const natural = widths.reduce((a, b) => a + b, 0);
@@ -82,7 +89,13 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
       aria-rowcount={rows.length + 1}
       style={scale < 1 ? { fontSize: `${(14 * scale).toFixed(1)}px` } : undefined}
     >
-      <div ref={parentRef} className="min-h-0 flex-1 overflow-auto">
+      <div
+        ref={parentRef}
+        className="min-h-0 flex-1 overflow-auto"
+        onScroll={(e) => {
+          if (totalRef.current) totalRef.current.scrollLeft = e.currentTarget.scrollLeft;
+        }}
+      >
         <div style={{ minWidth }}>
           <div
             role="row"
@@ -147,29 +160,37 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
               );
             })}
           </div>
-          {total && (
-            <div role="row" className="sticky bottom-0 z-10 grid border-t-2 border-[var(--border-strong)] bg-[var(--surface)] font-semibold" style={{ gridTemplateColumns: template }}>
-              {columns.map((c, i) => {
-                const text = c.kind === 'measure' ? env.valueText(c.field, total[c.index] ?? null) : i === 0 ? env.t('table.total') : '';
-                const fmt = cf && c.kind === 'measure' ? renderCf(cf.total(keys.length + c.index), cf.runtime.fields, env) : null;
-                const right = alignRight(c.field);
-                return (
-                  <div
-                    role="cell"
-                    key={`${c.kind}${c.index}`}
-                    className={`relative truncate px-2 py-1.5 ${right ? 'text-right tabular-nums' : ''}`}
-                    title={fmt?.labels.length ? `${text} (${fmt.labels.join('; ')})` : undefined}
-                    style={fmt?.style}
-                    {...fmt?.data}
-                  >
-                    {fmt ? fmt.inner(text, right ? 'right' : 'left') : text}
-                  </div>
-                );
-              })}
-            </div>
-          )}
         </div>
       </div>
+      {/* Baris total tetap anak langsung tabel; gulir mendatarnya mengikuti badan tabel (scrollLeft). */}
+      {total && (
+        <div
+          role="row"
+          ref={totalRef}
+          className="overflow-hidden border-t-2 border-[var(--border-strong)] bg-[var(--surface)] font-semibold"
+          style={gutter > 0 ? { paddingRight: gutter } : undefined}
+        >
+          <div className="grid" style={{ gridTemplateColumns: template, minWidth }}>
+            {columns.map((c, i) => {
+              const text = c.kind === 'measure' ? env.valueText(c.field, total[c.index] ?? null) : i === 0 ? env.t('table.total') : '';
+              const fmt = cf && c.kind === 'measure' ? renderCf(cf.total(keys.length + c.index), cf.runtime.fields, env) : null;
+              const right = alignRight(c.field);
+              return (
+                <div
+                  role="cell"
+                  key={`${c.kind}${c.index}`}
+                  className={`relative truncate px-2 py-1.5 ${right ? 'text-right tabular-nums' : ''}`}
+                  title={fmt?.labels.length ? `${text} (${fmt.labels.join('; ')})` : undefined}
+                  style={fmt?.style}
+                  {...fmt?.data}
+                >
+                  {fmt ? fmt.inner(text, right ? 'right' : 'left') : text}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
       {truncated && <p className="px-2 py-1 text-xs text-[var(--text-muted)]">{env.t('visual.rowsTruncated', { n: limit })}</p>}
     </div>
   );
