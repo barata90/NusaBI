@@ -43,7 +43,7 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T31](#t31) | H | kecil | Pesan galat mentah berbahasa Inggris pada berkas rusak | diperbaiki (`2f56d64`) |
 | [T32](#t32) | H | kecil | Impor yang sedang berjalan tidak dapat dibatalkan | diperbaiki (`724a374`) |
 
-Perilaku yang sudah tercatat di bagian "Ditunda dari Fase 2" README dan terkena selama uji (misalnya *context transition* atas tabel fakta, `.xls` lama lewat seret-lepas) menghasilkan pesan yang jelas, jadi dicatat di bagian "Yang lolos dan diuji" sebagai batasan terdokumentasi, tanpa nomor temuan.
+Perilaku yang sudah tercatat di bagian "Ditunda dari Fase 2" README (kini daftar "Kandidat *backlog* dari Fase 2" di bagian "Fase 3 (rencana)") dan terkena selama uji (misalnya *context transition* atas tabel fakta, `.xls` lama lewat seret-lepas) menghasilkan pesan yang jelas, jadi dicatat di bagian "Yang lolos dan diuji" sebagai batasan terdokumentasi, tanpa nomor temuan.
 
 ## Status perbaikan Sub-fase 2E
 
