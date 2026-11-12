@@ -24,8 +24,8 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T12](#t12) | A | kecil | Tanggal ISO menjadi "Tanggal & waktu" bila berkas juga memuat dd/mm/yyyy | diperbaiki (`70ce393`) |
 | [T13](#t13) | A | kecil | Tanggal berbahasa Indonesia dan serial Excel tidak punya jalur konversi | diperbaiki (`70ce393`) |
 | [T14](#t14) | A | kecil | Sheet tersembunyi tampil tanpa tanda | diperbaiki (`22482cc`) |
-| [T15](#t15) | A | kecil | Profil kolom: nilai unik meleset pada tabel kecil, format angka tidak seragam | terbuka |
-| [T16](#t16) | A | kecil | Nama kolom otomatis tidak seragam antara CSV dan Excel | terbuka |
+| [T15](#t15) | A | kecil | Profil kolom: nilai unik meleset pada tabel kecil, format angka tidak seragam | diperbaiki (`8ab1f98`) |
+| [T16](#t16) | A | kecil | Nama kolom otomatis tidak seragam antara CSV dan Excel | ditunda |
 | [T17](#t17) | B | sedang | Deteksi relasi otomatis membuat relasi yang seluruh barisnya yatim | diperbaiki (`895937f`) |
 | [T18](#t18) | B | kecil | Kunci berbeda huruf besar/kecil atau berspasi tidak diberi petunjuk | diperbaiki (`895937f`) |
 | [T19](#t19) | B | sedang | Mengganti nama kolom kunci lewat transformasi memutus relasi tanpa pemberitahuan | diperbaiki (`51fba85`) |
@@ -36,7 +36,7 @@ Jumlah temuan: 32, terdiri atas 8 menghalangi, 12 sedang, dan 12 kecil. Tidak ad
 | [T24](#t24) | D | menghalangi | Menggeser visual dengan tombol panah beberapa kali membuat layar putih (Chromium) | diperbaiki (`5511c62`) |
 | [T25](#t25) | E | sedang | Perubahan tipe kolom pada berkas sumber tidak diberitahukan | diperbaiki (`22482cc`) |
 | [T26](#t26) | E | sedang | PDF satu halaman berukuran 8,6 MB dan teksnya tidak dapat dicari | diperbaiki (`e0a8cb0`) |
-| [T27](#t27) | E | kecil | Angka tabel terpotong elipsis; bingkai pilihan ikut terekspor | terbuka |
+| [T27](#t27) | E | kecil | Angka tabel terpotong elipsis; bingkai pilihan ikut terekspor | diperbaiki (`d302c5b`) |
 | [T28](#t28) | F | sedang | Grid data tidak dapat digulir melewati baris ke-1.198.394 | diperbaiki (`6ab46ca`) |
 | [T29](#t29) | F | kecil | Menyimpan 3 juta baris dengan data tertanam membekukan antarmuka sekitar 6 detik | diperbaiki (`f9d26ed`) |
 | [T30](#t30) | H | menghalangi | Memilih berkas yang tidak didukung (termasuk `.xls`) lewat pemilih berkas membuat layar putih | diperbaiki (`91cfe84`) |
@@ -229,6 +229,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** hitungan persis untuk tabel kecil (misalnya di bawah satu juta baris), dan format angka yang seragam.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `8ab1f98`. Tabel sampai 1 juta baris memakai hitungan unik persis (label "Unik"); di atasnya tetap perkiraan ("≈ Unik"). Min dan maks angka diformat sesuai lokal seperti rata-rata; bilangan bulat tetap persis.
 
 <a id="t16"></a>
 
@@ -239,6 +240,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** satu pola penamaan berbahasa antarmuka.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** ditunda. Menyeragamkan nama kolom otomatis CSV (`column14`, `Nilai_1`) dengan pola Excel (`Kolom 15`, `Nilai (2)`) mengubah nama kolom pada impor baru, sehingga rujukan yang sudah dikenal pengguna dan oracle uji lapangan T11 (yang memakai `Nilai_1` dan `column14`) berubah. Perubahan ini perlu dirancang bersama migrasi nama kolom dan pembaruan oracle, di luar cakupan perbaikan yang tidak boleh melemahkan asersi.
 
 ### Area B: model dan relasi
 
@@ -391,6 +393,7 @@ Test ada di `e2e/uji-lapangan/e-simpan.uji.ts`. Yang lolos: simpan dengan dan ta
 - **Apa yang diharapkan:** kolom angka tidak dipotong (lebar minimum mengikuti isi, atau teks mengecil), dan ekspor tanpa bingkai pilihan.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
+- **Status:** diperbaiki di commit `d302c5b`. Kolom measure tabel selebar angka terpanjang dan teks tabel mengecil sampai 72% bila kolom tidak muat (baru kemudian gulir mendatar); judul kolom boleh dua baris; ekspor melepas pilihan visual dan menyembunyikan batang gulir. Diperiksa visual pada PNG uji T26 (empat measure tampil utuh, tanpa elipsis).
 
 ### Area F: skala dan performa
 
