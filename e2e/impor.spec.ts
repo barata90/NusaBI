@@ -135,3 +135,19 @@ test('ID di atas 2^53: grid, slicer, filter, dan nomor resi 20 digit persis (T04
   await slicer.getByRole('option', { name: '9171172360065937' }).locator('input').check();
   await expect(card).toContainText('11');
 });
+
+test('profil kolom: nilai unik persis pada tabel kecil, min dan maks berformat lokal (T15)', async ({ page }) => {
+  const lines = ['id;nilai'];
+  for (let i = 1; i <= 300; i++) lines.push(`${i};${String(950 + i * 1.5).replace('.', ',')}`);
+  await page.getByTestId('import-input').setInputFiles({ name: 'profil.csv', mimeType: 'text/csv', buffer: Buffer.from(lines.join('\n')) });
+  await expect(page.getByRole('dialog').locator('tbody')).toContainText('951,5');
+  await page.getByTestId('import-confirm').click();
+  await expect(page.getByText('Tabel Profil diimpor: 300 baris, 2 kolom')).toBeVisible();
+  await page.getByRole('button', { name: 'Profil kolom' }).click();
+  const profil = page.getByRole('complementary', { name: 'Profil kolom' });
+  await expect(profil.getByRole('columnheader', { name: 'Unik', exact: true })).toBeVisible();
+  const sel = (row: number) => profil.locator('tbody tr').nth(row).locator('td');
+  // Kolom: nama, min, maks, unik, rata-rata, kosong.
+  await expect(sel(0)).toHaveText(['id', '1', '300', '300', '150,5', '0%']);
+  await expect(sel(1)).toHaveText(['nilai', '951,5', '1.400', '300', '1.175,75', '0%']);
+});

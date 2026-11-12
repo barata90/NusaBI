@@ -229,7 +229,7 @@ Berkas uji dibuat oleh `scripts/uji-lapangan/bangkit_data.py` ke `e2e/uji-lapang
 - **Apa yang diharapkan:** hitungan persis untuk tabel kecil (misalnya di bawah satu juta baris), dan format angka yang seragam.
 - **Tingkat:** kecil.
 - **Jenis:** saran UX.
-- **Status:** diperbaiki di commit `8ab1f98`. Tabel sampai 1 juta baris memakai hitungan unik persis (label "Unik"); di atasnya tetap perkiraan ("≈ Unik"). Min dan maks angka diformat sesuai lokal seperti rata-rata; bilangan bulat tetap persis.
+- **Status:** diperbaiki di commit `8ab1f98`. Tabel sampai 1 juta baris memakai hitungan unik persis (label "Unik"); di atasnya tetap perkiraan ("≈ Unik"). Min dan maks angka diformat sesuai lokal seperti rata-rata; bilangan bulat tetap persis. Diperiksa otomatis di e2e bawaan `e2e/impor.spec.ts` (300 nilai unik tampil 300, min dan maks berformat lokal).
 
 <a id="t16"></a>
 
