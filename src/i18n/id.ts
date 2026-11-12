@@ -182,6 +182,7 @@ export const id = {
   'profile.column': 'Kolom',
   'profile.type': 'Tipe',
   'profile.nullPct': '% kosong',
+  'profile.distinctExact': 'Unik',
   'profile.distinct': '≈ Unik',
   'profile.min': 'Min',
   'profile.max': 'Maks',

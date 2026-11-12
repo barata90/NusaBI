@@ -183,6 +183,7 @@ export const en: Dictionary = {
   'profile.column': 'Column',
   'profile.type': 'Type',
   'profile.nullPct': '% blank',
+  'profile.distinctExact': 'Distinct',
   'profile.distinct': '≈ Distinct',
   'profile.min': 'Min',
   'profile.max': 'Max',
