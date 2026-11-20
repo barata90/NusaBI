@@ -18,6 +18,9 @@
     "test:e2e": "playwright test",
     "perf": "NUSABI_PERF_ROWS=1000000 vitest run src/test/perf.test.ts --reporter=verbose --disableConsoleIntercept",
     "samples": "node scripts/generate-samples.mjs",
+    "datasets:sintetis": "node scripts/datasets/bangkit-sintetis.mjs && node scripts/datasets/katalog.mjs",
+    "datasets:unduh": "node scripts/datasets/unduh-terbuka.mjs && node scripts/datasets/katalog.mjs",
+    "datasets:katalog": "node scripts/datasets/katalog.mjs",
     "uji:lapangan": "node scripts/uji-lapangan/jalankan.mjs"
   },
   "dependencies": {

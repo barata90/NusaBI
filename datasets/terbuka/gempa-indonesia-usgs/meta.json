@@ -1,0 +1,32 @@
+{
+  "id": "gempa-indonesia-usgs",
+  "judul": "Gempa bumi M ≥ 4,5 di wilayah Indonesia, 2014–2024",
+  "bidang": "Kebencanaan dan geofisika",
+  "jenis": "terbuka",
+  "sumber": "U.S. Geological Survey, ANSS Comprehensive Earthquake Catalog (ComCat), layanan FDSN event",
+  "url_sumber": "https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&eventtype=earthquake&orderby=time-asc&minmagnitude=4.5&starttime=2014-01-01&endtime=2025-01-01&minlatitude=-11&maxlatitude=6&minlongitude=95&maxlongitude=141",
+  "lisensi": "Domain publik: karya Pemerintah Federal AS (17 U.S.C. § 105); hanya kejadian jaringan `us` (USGS NEIC)",
+  "atribusi": "Sumber: U.S. Geological Survey (USGS), Earthquake Hazards Program.",
+  "pengolahan": "Hanya jaringan `us` dan jenis earthquake; kolom dipilih dan diberi nama Indonesia; waktu UTC tanpa milidetik; kolom `wilayah` = teks sesudah koma terakhir pada `lokasi`.",
+  "diambil": "2026-11-20",
+  "berkas": [
+    {
+      "berkas": "datasets/terbuka/gempa-indonesia-usgs/gempa.csv",
+      "baris": 9561,
+      "kolom": [
+        "id_usgs",
+        "waktu_utc",
+        "tanggal_utc",
+        "lintang",
+        "bujur",
+        "kedalaman_km",
+        "magnitudo",
+        "jenis_magnitudo",
+        "lokasi",
+        "wilayah",
+        "status"
+      ],
+      "ukuran_byte": 1182040
+    }
+  ]
+}

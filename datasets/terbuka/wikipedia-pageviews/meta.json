@@ -1,0 +1,24 @@
+{
+  "id": "wikipedia-pageviews",
+  "judul": "Kunjungan harian sepuluh artikel Wikipedia bahasa Indonesia, 2023–2024",
+  "bidang": "Media dan informasi publik",
+  "jenis": "terbuka",
+  "sumber": "Wikimedia Pageviews REST API (proyek id.wikipedia, semua akses, agen pengguna manusia)",
+  "url_sumber": "https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/id.wikipedia/all-access/user/{artikel}/daily/20230101/20241231",
+  "lisensi": "CC0 1.0 (\"All Analytics datasets are available under the Creative Commons CC0 dedication\")",
+  "atribusi": "Sumber: Wikimedia Foundation, Pageviews API (tidak wajib, CC0).",
+  "pengolahan": "Satu baris per tanggal dan artikel; garis bawah pada judul diganti spasi. Hari tanpa kunjungan tidak dikirim API sehingga tidak ada barisnya.",
+  "diambil": "2026-11-20",
+  "berkas": [
+    {
+      "berkas": "datasets/terbuka/wikipedia-pageviews/kunjungan_artikel.csv",
+      "baris": 7310,
+      "kolom": [
+        "tanggal",
+        "artikel",
+        "kunjungan"
+      ],
+      "ukuran_byte": 226648
+    }
+  ]
+}

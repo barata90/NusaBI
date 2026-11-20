@@ -1,0 +1,15 @@
+kode_akun,nama_akun,kelompok,laporan,saldo_normal
+1-101,Kas dan Bank,Aset,Neraca,Debit
+1-102,Piutang Usaha,Aset,Neraca,Debit
+1-201,Persediaan,Aset,Neraca,Debit
+2-101,Utang Usaha,Liabilitas,Neraca,Kredit
+3-101,Modal Disetor,Ekuitas,Neraca,Kredit
+4-101,Penjualan Produk,Pendapatan,Laba Rugi,Kredit
+4-102,Pendapatan Jasa Pelatihan,Pendapatan,Laba Rugi,Kredit
+5-101,Harga Pokok Penjualan,Beban Pokok,Laba Rugi,Debit
+6-101,Beban Gaji,Beban Operasional,Laba Rugi,Debit
+6-102,Beban Sewa,Beban Operasional,Laba Rugi,Debit
+6-103,Beban Listrik dan Air,Beban Operasional,Laba Rugi,Debit
+6-104,Beban Pemasaran,Beban Operasional,Laba Rugi,Debit
+6-105,Beban Perjalanan Dinas,Beban Operasional,Laba Rugi,Debit
+6-106,Beban Pemeliharaan,Beban Operasional,Laba Rugi,Debit

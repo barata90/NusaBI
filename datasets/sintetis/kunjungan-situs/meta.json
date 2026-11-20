@@ -1,0 +1,38 @@
+{
+  "id": "kunjungan-situs",
+  "judul": "Kunjungan situs toko daring harian dengan peristiwa yang disisipkan",
+  "bidang": "Analitik web dan e-commerce",
+  "jenis": "sintetis",
+  "fase": "Sub-fase 3A (deteksi anomali dan insight)",
+  "lisensi": "CC0 1.0 (data sintetis NusaBI)",
+  "berkas": [
+    {
+      "berkas": "datasets/sintetis/kunjungan-situs/kunjungan_harian.csv",
+      "baris": 7310,
+      "kolom": [
+        "tanggal",
+        "kanal",
+        "perangkat",
+        "kunjungan",
+        "transaksi",
+        "pendapatan"
+      ],
+      "ukuran_byte": 318466
+    },
+    {
+      "berkas": "datasets/sintetis/kunjungan-situs/peristiwa.csv",
+      "baris": 7,
+      "kolom": [
+        "tanggal_mulai",
+        "tanggal_selesai",
+        "kanal",
+        "perangkat",
+        "faktor_kunjungan",
+        "faktor_transaksi",
+        "jenis",
+        "keterangan"
+      ],
+      "ukuran_byte": 687
+    }
+  ]
+}

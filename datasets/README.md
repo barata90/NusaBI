@@ -1,0 +1,62 @@
+# Dataset demo NusaBI
+
+Folder ini mengumpulkan dataset untuk mendemonstrasikan NusaBI: data dari fase-fase sebelumnya, data untuk fitur yang sedang berjalan (Sub-fase 3A, deteksi anomali dan *insight*), data untuk fitur yang direncanakan (template laporan keuangan dan persediaan, asisten bahasa alami), dan data terbuka dari berbagai bidang. Semua berkas berupa CSV UTF-8 berpemisah koma dengan titik desimal, sehingga terimpor tanpa pengaturan tambahan.
+
+Setiap dataset di `sintetis/` dan `terbuka/` punya `README.md` (isi kolom, sumber, lisensi, dan langkah demo) serta `meta.json`. Daftar lengkap yang dapat dibaca mesin ada di [`katalog.json`](katalog.json). Test `src/test/datasets.test.ts` mengimpor setiap CSV di folder ini dengan jalur impor aplikasi (pratinjau, opsi yang terdeteksi, aturan impor terbaru) dan memastikan jumlah baris, nama kolom, dan tipe kolomnya sesuai katalog.
+
+## Cara memakai
+
+1. Jalankan NusaBI (`npm run dev`) atau buka *deployment*-nya.
+2. Seret satu atau beberapa berkas CSV dari folder dataset ke jendela aplikasi (atau **File** → **Impor data**).
+3. Buat relasi di tampilan **Model** bila dataset terdiri dari beberapa tabel (kolom kunci disebut di README dataset), lalu ikuti langkah demo di README dataset tersebut.
+
+Di GitHub, buka berkas lalu klik **Download raw file** untuk mengunduh satu berkas.
+
+## Ringkasan
+
+| Dataset | Bidang | Jenis | Isi | Lisensi | Fitur yang didemokan |
+|---|---|---|---|---|---|
+| [NusaMart (laporan contoh)](../samples) | Ritel | riwayat | 6.211 transaksi 2023–2024, 27 produk, 12 toko, target, GeoJSON | CC0 (sintetis) | Semua fitur Fase 1 sampai 3A lewat **Buka laporan contoh** |
+| [Impor tiga format](../e2e/data) | Uji impor | riwayat | Excel, JSON, Parquet kecil | CC0 (sintetis) | Impor Excel/JSON/Parquet di build produksi |
+| [Uji lapangan](../e2e/uji-lapangan/data) | Kualitas data | riwayat | Format Indonesia, data kotor, ID panjang, relasi, oracle | CC0 (sintetis) | Impor angka/tanggal Indonesia, deteksi relasi, kualitas data |
+| [Kunjungan situs](sintetis/kunjungan-situs) | Analitik web | sintetis | 7.310 baris harian per kanal dan perangkat, 7 peristiwa berlabel | CC0 (sintetis) | Deteksi anomali, *insight*, kunci jawaban anomali (Sub-fase 3A) |
+| [Keuangan](sintetis/keuangan) | Akuntansi | sintetis | Bagan akun, 5 unit, 4.648 baris jurnal, anggaran bulanan | CC0 (sintetis) | Laba rugi, realisasi vs anggaran; template keuangan (rencana) |
+| [Persediaan](sintetis/persediaan) | Rantai pasok | sintetis | 16 barang, 4 gudang, stok awal, 9.595 mutasi | CC0 (sintetis) | Saldo stok, perputaran, susut; template persediaan (rencana) |
+| [Tanya-jawab NusaMart](sintetis/tanya-jawab-nusamart) | Ritel | sintetis | 13 pertanyaan dengan ekspresi *measure* dan jawaban | CC0 (sintetis) | Evaluasi asisten bahasa alami (rencana) |
+| [Gempa Indonesia](terbuka/gempa-indonesia-usgs) | Kebencanaan | terbuka | 9.561 gempa M ≥ 4,5, 2014–2024 | Domain publik (USGS) | Deret waktu, pencilan, transformasi teks lokasi |
+| [Cuaca tujuh kota](terbuka/cuaca-kota-open-meteo) | Iklim | terbuka | 15.344 hari-kota, 2019–2024 | CC BY 4.0 (Open-Meteo) | Deteksi anomali curah hujan, perbandingan kota |
+| [Indikator ASEAN](terbuka/indikator-asean-world-bank) | Ekonomi | terbuka | 9 indikator, 6 negara, 1990–2024 | CC BY 4.0 (World Bank) | Format panjang, *pivot*, pertumbuhan YoY |
+| [Emisi CO2](terbuka/emisi-co2-owid) | Lingkungan | terbuka | 12 wilayah, 1965–2025 | CC BY 4.0 (OWID) | Komposisi sumber emisi, per kapita |
+| [Pageviews Wikipedia](terbuka/wikipedia-pageviews) | Media | terbuka | 10 artikel, kunjungan harian 2023–2024 | CC0 (Wikimedia) | Lonjakan peristiwa nyata sebagai anomali |
+
+Dataset riwayat tetap berada di tempat asalnya karena dipakai aplikasi dan test (laporan contoh dimuat dari `samples/`); folder ini hanya merujuknya. Data uji skala besar (200 ribu sampai 3 juta baris) tidak disimpan di repo; bangkitkan dengan `python3 scripts/uji-lapangan/bangkit_besar.py` (hasil di `uji-data/generated/`, lihat [docs/TEMUAN-UJI-LAPANGAN.md](../docs/TEMUAN-UJI-LAPANGAN.md)).
+
+## Membuat ulang
+
+```bash
+npm run datasets:sintetis
+```
+
+```bash
+npm run datasets:unduh
+```
+
+```bash
+npm run datasets:katalog
+```
+
+`datasets:sintetis` membangkitkan data sintetis secara deterministik (hasil identik di setiap mesin). `datasets:unduh` mengunduh ulang data terbuka dengan rentang waktu tetap; hasilnya sama selama sumber tidak merevisi datanya (data reanalisis dan katalog gempa sesekali direvisi). Di balik proxy, jalankan dengan `NODE_USE_ENV_PROXY=1`. Wikimedia meminta *User-Agent* yang menyertakan kontak, jadi isi variabel `DATASET_KONTAK` dengan alamat surel atau URL Anda sebelum mengunduh.
+
+## Lisensi dan atribusi
+
+Data sintetis NusaBI (semua dataset berjenis riwayat dan sintetis) dilepas dengan CC0 1.0: nama perusahaan, toko, dan orang bersifat fiktif. Data terbuka mengikuti lisensi sumbernya; atribusi yang diminta sumber tercantum di README dan `meta.json` setiap dataset.
+
+| Sumber | Lisensi | Dasar |
+|---|---|---|
+| Open-Meteo | CC BY 4.0 | Halaman lisensi Open-Meteo: "API data are offered under Attribution 4.0 International (CC BY 4.0)" |
+| World Bank WDI | CC BY 4.0 | Katalog data World Bank untuk World Development Indicators: "This dataset is licensed under Creative Commons Attribution 4.0" |
+| Our World in Data | CC BY 4.0 | README repositori `owid/co2-data`; data pihak ketiga mengikuti lisensi sumbernya |
+| Wikimedia Pageviews | CC0 1.0 | "All Analytics datasets are available under the Creative Commons CC0 dedication" |
+| USGS ComCat | Domain publik | Karya Pemerintah Federal AS (17 U.S.C. § 105); hanya kejadian dari jaringan `us` (USGS NEIC). Halaman kebijakan hak cipta USGS tidak dapat dibuka dari lingkungan pembuatan, jadi pemeriksaan ulang terhadap halaman itu dianjurkan sebelum distribusi komersial. |
+
+Lisensi diperiksa pada 20 November 2026 dari halaman resmi masing-masing sumber.

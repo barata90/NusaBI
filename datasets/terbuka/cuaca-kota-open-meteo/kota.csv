@@ -1,0 +1,8 @@
+kota,provinsi,pulau,lintang,bujur,lintang_grid,bujur_grid,elevasi_m,zona_waktu
+Jakarta,DKI Jakarta,Jawa,-6.2088,106.8456,-6.221441,106.856186,12,Asia/Jakarta
+Surabaya,Jawa Timur,Jawa,-7.2575,112.7521,-7.2759223,112.785774,8,Asia/Jakarta
+Medan,Sumatera Utara,Sumatera,3.5952,98.6722,3.6203866,98.68613,26,Asia/Jakarta
+Pontianak,Kalimantan Barat,Kalimantan,-0.0263,109.3425,-0.035149384,109.345795,8,Asia/Pontianak
+Makassar,Sulawesi Selatan,Sulawesi,-5.1477,119.4327,-5.1669593,119.43022,5,Asia/Makassar
+Denpasar,Bali,Bali & Nusa Tenggara,-8.6705,115.2126,-8.681898,115.193794,20,Asia/Makassar
+Jayapura,Papua,Papua,-2.5337,140.7181,-2.565905,140.69711,27,Asia/Jayapura

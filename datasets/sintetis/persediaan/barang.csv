@@ -1,0 +1,17 @@
+kode_barang,nama_barang,kategori,satuan,harga_pokok,titik_pesan_ulang_per_gudang
+B01,Biji Kopi Arabika Gayo,Bahan Baku,kg,185000,42
+B02,Biji Kopi Robusta Lampung,Bahan Baku,kg,95000,56
+B03,Gula Aren Cair,Bahan Baku,liter,38000,70
+B04,Susu UHT 1 L,Bahan Baku,karton,210000,21
+B05,Cokelat Bubuk,Bahan Baku,kg,120000,14
+K01,Gelas Plastik 16 oz,Kemasan,pak,45000,63
+K02,Tutup Gelas,Kemasan,pak,25000,63
+K03,Sedotan Kertas,Kemasan,pak,18000,42
+K04,Kantong Kertas,Kemasan,pak,30000,28
+P01,Kopi Bubuk Arabika 250 g,Produk Jadi,bungkus,62000,84
+P02,Kopi Bubuk Robusta 250 g,Produk Jadi,bungkus,35000,105
+P03,Kopi Susu Botol 250 ml,Produk Jadi,botol,9500,280
+P04,Kopi Dingin Kaleng,Produk Jadi,kaleng,8000,175
+P05,Drip Bag Isi 10,Produk Jadi,kotak,48000,35
+P06,Sirup Vanila,Bahan Baku,botol,75000,14
+P07,Paket Hadiah Kopi,Produk Jadi,paket,150000,7
