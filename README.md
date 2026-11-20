@@ -245,6 +245,8 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 dan Sub-fase 3A
 - Pita rentang harapan, penanda segitiga ke atas atau ke bawah untuk anomali (bentuk dan warna), baris *tooltip* (nilai harapan, rentang, skor-z), keterangan dan catatan metode di bawah grafik, serta kolom tambahan di tampilan tabel.
 - Menilai *measure* pertama menurut urutan sumbu sampai 5.000 titik; tidak tersedia bila sumur Legenda terisi atau area 100%, dan alasannya ditampilkan.
 
+**Sumbu tanggal harian**: setiap kolom tanggal di sumur visual punya pemilih bagian tanggal (Tahun, Kuartal, Bulan, Hari, atau **Tanggal lengkap**). Kolom tanggal yang diseret ke sumbu tetap menjadi hierarki Tahun → Kuartal → Bulan; pilih **Tanggal lengkap** dan hapus butir lainnya untuk grafik garis harian dengan deteksi anomali.
+
 **Mesin**: kolom urutan `__nusabi_ord` pada query *planner* (`PlanRequest.ordinal`) agar statistik deret mengikuti urutan sumbu, termasuk *sort by column*.
 
 **Penyimpanan**: format laporan versi 9; laporan versi 1 sampai 8 tetap terbuka dengan SQL dan angka yang sama.
@@ -259,6 +261,7 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 dan Sub-fase 3A
 - Berkas CSV Windows-1252 didekode di thread utama (memori sekitar tiga kali ukuran berkas); membuka laporan dengan data tertanam sangat besar masih mendekode base64 di thread utama.
 - Lapisan teks PDF hanya memuat teks yang tampil sebagai teks di kanvas (judul, kartu, tabel, matriks, slicer); label di dalam grafik tetap berupa gambar.
 - Deteksi anomali dan *insight* tidak memodelkan musiman: bulan yang selalu tinggi (mis. Desember) dapat ditandai bila jauh dari median bergerak di sekitarnya. Penandaan berarti skor-z melewati ambang, bukan uji signifikansi statistik.
+- Pada deret harian berekor tebal (curah hujan, kunjungan halaman), ambang 3,5 menandai banyak titik (mis. 415 dari 2.192 hari hujan di Jakarta pada dataset demo). Untuk data seperti ini pakai satuan bulan atau ambang yang lebih tinggi; kartu Insight tetap mengurutkan anomali menurut skor-z terbesar.
 - Deteksi anomali belum tersedia untuk grafik batang dan kolom, grafik dengan legenda, dan area 100%. Penyumbang perubahan hanya membandingkan dua periode bernilai berurutan (atau periode pilihan "Jelaskan" dengan periode sebelumnya), dan pilihan "Jelaskan" tidak disimpan di laporan atau bookmark.
 
 ### Fase 3 (rencana)
@@ -315,6 +318,10 @@ Halaman **Insight**: visual Insight otomatis dengan kartu periode terakhir, peny
 - [docs/DECISIONS.md](docs/DECISIONS.md): keputusan teknis dan alasannya.
 - [docs/DEPLOY.md](docs/DEPLOY.md): deploy ke Cloudflare Pages dengan Cloudflare Access.
 - [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md): hasil uji lapangan otomatis (impor, model, *measure*, dashboard, simpan dan ekspor, skala, lintas browser, ketahanan), dijalankan ulang dengan `npm run uji:lapangan`.
+
+## Dataset demo
+
+Folder [`datasets/`](datasets/README.md) mengumpulkan dataset untuk demonstrasi: data dari fase sebelumnya (laporan contoh, uji impor, uji lapangan), data sintetis untuk deteksi anomali dengan kunci jawabannya, data keuangan dan persediaan untuk template laporan yang direncanakan, tanya-jawab untuk asisten bahasa alami, serta data terbuka berbagai bidang: gempa bumi (USGS), cuaca tujuh kota (Open-Meteo), indikator pembangunan ASEAN (World Bank), emisi CO2 (Our World in Data), dan kunjungan artikel Wikipedia. Setiap dataset menyebut sumber, lisensi, dan langkah demo; test mengimpor setiap CSV dengan jalur impor aplikasi dan memeriksa contoh *measure* serta temuan anomali yang ditulis di README-nya.
 
 ## Dataset contoh
 
