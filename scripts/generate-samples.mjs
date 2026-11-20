@@ -30,6 +30,14 @@
  * dengan slicer di halaman Ringkasan, pai dan treemap dengan kategori "Lainnya", serta bookmark
  * "Top 3 produk" yang menyimpan filter. Kolom kunci Penjualan dan measure bantu gauge
  * disembunyikan dari panel field; kartu filter Pulau tingkat laporan disediakan tanpa pilihan.
+ *
+ * Sub-fase 2D-2: format laporan versi 7. Halaman "Fungsi Lanjutan" (sort by column, USERELATIONSHIP,
+ * VAR, context transition, ENDOFMONTH/NEXTMONTH, CALCULATETABLE).
+ *
+ * Sub-fase 3A: format laporan versi 9. Halaman "Insight" memuat visual Insight otomatis (Total
+ * Penjualan bulanan dengan empat dimensi; Rata-rata per Transaksi per kuartal sebagai contoh measure
+ * tidak aditif), grafik garis bulanan dan harian dengan deteksi anomali, serta slicer pulau. Data
+ * CSV tidak berubah.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -345,9 +353,9 @@ const topProduk = (id, n) => ({ id, field: { tableId: 'produk', column: 'nama_pr
 
 const report = {
   format: 'nusabi-report',
-  version: 7,
+  version: 9,
   app: 'NusaBI 0.1.0',
-  savedAt: '2026-11-07T00:00:00.000Z',
+  savedAt: '2026-11-20T00:00:00.000Z',
   name: 'Contoh Penjualan NusaMart',
   model: {
     tables: [
@@ -824,6 +832,62 @@ const report = {
             10,
             { columns: [col('kalender', 'nama_bulan')], values: [mea('m_total'), mea('m_porsi_tahun'), mea('m_akhir_bulan'), mea('m_bulan_depan')] },
             { totals: true },
+          ),
+        ],
+      },
+      {
+        // Sub-fase 3A: insight otomatis dan deteksi anomali.
+        id: 'pg_insight',
+        name: 'Insight',
+        visuals: [
+          v(
+            'ins_total',
+            'insight',
+            0,
+            0,
+            12,
+            22,
+            {
+              values: [mea('m_total')],
+              axis: [col('kalender', 'tanggal')],
+              category: [col('produk', 'kategori'), col('toko', 'pulau'), col('penjualan', 'metode_bayar'), col('produk', 'nama_produk')],
+            },
+            { insight: { grain: 'month' } },
+            { title: 'Insight Total Penjualan per bulan' },
+          ),
+          v('s_ins_pulau', 'slicer', 12, 0, 6, 4, { field: [col('toko', 'pulau')] }, { slicerMode: 'dropdown' }),
+          v(
+            'line_ins_bulan',
+            'line',
+            12,
+            4,
+            12,
+            9,
+            { axis: [col('kalender', 'tahun_bulan')], values: [mea('m_total')] },
+            { showLegend: true, sort: 'axisAsc', maxCategories: 500, anomaly: { enabled: true } },
+            { title: 'Penjualan bulanan dengan deteksi anomali' },
+          ),
+          v(
+            'line_ins_harian',
+            'line',
+            12,
+            13,
+            12,
+            9,
+            { axis: [col('kalender', 'tanggal')], values: [mea('m_trx')] },
+            { showLegend: true, sort: 'axisAsc', maxCategories: 800, anomaly: { enabled: true, threshold: 3.5, window: 7 } },
+            { title: 'Transaksi harian dengan deteksi anomali (jendela 7 hari)' },
+          ),
+          v(
+            'ins_rata',
+            'insight',
+            0,
+            22,
+            24,
+            12,
+            { values: [mea('m_avg')], axis: [col('kalender', 'tanggal')], category: [col('produk', 'kategori')] },
+            { insight: { grain: 'quarter' } },
+            { title: 'Insight Rata-rata per Transaksi per kuartal (measure tidak aditif)' },
           ),
         ],
       },

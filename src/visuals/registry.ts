@@ -196,6 +196,17 @@ export const VISUALS: Record<VisualType, VisualDef> = {
     defaultSize: { w: 10, h: 10 },
     defaultOptions: { colorScale: 'blue', dataLabels: true },
   },
+  insight: {
+    type: 'insight',
+    label: 'vt.insight',
+    wells: [
+      { id: 'values', label: 'well.values', accepts: 'measure', max: 1, required: true },
+      { id: 'axis', label: 'well.time', accepts: 'column', max: 1 },
+      { id: 'category', label: 'well.dimensions', accepts: 'column', max: 6 },
+    ],
+    defaultSize: { w: 10, h: 14 },
+    defaultOptions: {},
+  },
   button: {
     type: 'button',
     label: 'vt.button',
@@ -225,6 +236,7 @@ export const VISUAL_ORDER: VisualType[] = [
   'treemap',
   'heatmap',
   'map',
+  'insight',
   'slicer',
   'button',
 ];

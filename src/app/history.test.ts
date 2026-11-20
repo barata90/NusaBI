@@ -70,6 +70,23 @@ describe('undo/redo per jenis perubahan', () => {
     expect(canUndo()).toBe(false);
   });
 
+  it('Sub-fase 3A: deteksi anomali dan pengaturan insight dapat diurungkan; menambah visual Insight satu langkah', async () => {
+    report().updateOptions('c1', { anomaly: { enabled: true } });
+    step();
+    report().updateOptions('c1', { anomaly: { enabled: true, threshold: 2.5 } });
+    step();
+    report().addVisual('insight');
+    step();
+    expect(kinds()).toEqual(['visual', 'visual', 'visual']);
+    expect(report().pages[0]!.visuals.map((v) => v.type)).toEqual(['card', 'slicer', 'insight']);
+    await undo();
+    expect(report().pages[0]!.visuals.map((v) => v.type)).toEqual(['card', 'slicer']);
+    await undo();
+    expect(report().pages[0]!.visuals[0]!.options.anomaly).toEqual({ enabled: true });
+    await undo();
+    expect(report().pages[0]!.visuals[0]!.options.anomaly).toBeUndefined();
+  });
+
   it('format kondisional dan tambah/hapus visual', async () => {
     report().setConditionalFormats('c1', [{ id: 'cf', target: { kind: 'measure', measureId: 'm_sales' }, kind: 'rules', rules: [{ op: 'gt', value: 1, color: 'blue', icon: 'circle' }] }]);
     step();

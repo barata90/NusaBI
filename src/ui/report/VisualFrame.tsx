@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useCallback, useMemo, useState, type KeyboardEvent } from 'react';
 import { useT } from '../../i18n';
 import type { SortSpec } from '../../model/planner';
+import type { Scalar } from '../../model/filters';
 import { effectiveDrill, hierarchyFields } from '../../report/filterContext';
 import { canDrillDown, drillDownPath, drillUp, levelAssignments, nextLevel, toggleCrossFilter } from '../../report/interactions';
 import { GRID_COLS, useReportStore } from '../../report/store';
@@ -29,6 +30,7 @@ const GaugeVisual = lazy(() => import('../../visuals/GaugeVisual').then((m) => (
 const TreemapVisual = lazy(() => import('../../visuals/TreemapVisual').then((m) => ({ default: m.TreemapVisual })));
 const HeatmapVisual = lazy(() => import('../../visuals/HeatmapVisual').then((m) => ({ default: m.HeatmapVisual })));
 const MapVisual = lazy(() => import('../../visuals/MapVisual').then((m) => ({ default: m.MapVisual })));
+const InsightVisual = lazy(() => import('../../visuals/InsightVisual').then((m) => ({ default: m.InsightVisual })));
 import { useVisualData } from '../../visuals/useVisualData';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { Icon } from '../common/Icon';
@@ -196,7 +198,9 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
   const reading = useUiStore((s) => s.reportMode === 'read');
   const [tableSort, setTableSort] = useState<SortSpec | null>(null);
   const [showData, setShowData] = useState(false);
-  const runtime = useMemo(() => ({ tableSort }), [tableSort]);
+  // Periode yang dijelaskan visual Insight (keadaan interaksi, tidak disimpan dan tidak masuk riwayat).
+  const [insightFocus, setInsightFocus] = useState<Scalar[] | null>(null);
+  const runtime = useMemo(() => ({ tableSort, insightFocus }), [tableSort, insightFocus]);
   const data = useVisualData(visual, runtime);
   const select = useReportStore((s) => s.select);
   const removeVisual = useReportStore((s) => s.removeVisual);
@@ -345,7 +349,17 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
       <div className="no-drag relative min-h-0 flex-1">
         {/* Galat render isi visual tidak menghapus bingkai: judul dan menu (hapus/duplikat) tetap tersedia. */}
         <ErrorBoundary scope="visual" label={title} resetKeys={[visual, data, showData]}>
-          <VisualContent visual={visual} data={data} env={env} selectedKeys={selectedKeys} onPoint={onPoint} tableSort={tableSort} onTableSort={setTableSort} showData={showData} />
+          <VisualContent
+            visual={visual}
+            data={data}
+            env={env}
+            selectedKeys={selectedKeys}
+            onPoint={onPoint}
+            tableSort={tableSort}
+            onTableSort={setTableSort}
+            showData={showData}
+            onInsightFocus={setInsightFocus}
+          />
         </ErrorBoundary>
       </div>
     </div>
@@ -367,6 +381,7 @@ function VisualContent({
   tableSort,
   onTableSort,
   showData,
+  onInsightFocus,
 }: {
   visual: VisualConfig;
   data: ReturnType<typeof useVisualData>;
@@ -376,6 +391,7 @@ function VisualContent({
   tableSort: SortSpec | null;
   onTableSort(s: SortSpec | null): void;
   showData: boolean;
+  onInsightFocus(keys: Scalar[] | null): void;
 }) {
   const t = env.t;
   if (data.status === 'needsFields') {
@@ -397,7 +413,7 @@ function VisualContent({
   if (!data.results) return spinner;
   const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, onPoint };
   const main = data.results.main;
-  const empty = main && main.rows.length === 0 && !['card', 'kpi', 'slicer', 'gauge'].includes(visual.type);
+  const empty = main && main.rows.length === 0 && !['card', 'kpi', 'slicer', 'gauge', 'insight'].includes(visual.type);
   let body;
   if (empty) body = <p className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">{t('visual.noData')}</p>;
   else if (showData) body = <DataTableView {...props} />;
@@ -447,6 +463,9 @@ function VisualContent({
         break;
       case 'map':
         body = <MapVisual {...props} />;
+        break;
+      case 'insight':
+        body = <InsightVisual {...props} onFocus={onInsightFocus} />;
         break;
     }
   }

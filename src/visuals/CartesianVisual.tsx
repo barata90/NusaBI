@@ -9,10 +9,24 @@ import { keyComparator } from './query';
 import { CF_SYMBOL, chartCf, type ChartPointStyle } from './chartCf';
 import { ChartCfLegend, chartCfTooltip } from './CfDecor';
 import { BarChart, LineChart } from 'echarts/charts';
+import { anomalyNotes, anomalyView, type AnomalyView } from './anomalyData';
+import { Notes } from './VisualNotes';
+import { formatNumber } from './format';
+import type { SeriesPoint } from '../insights/stats';
 
 registerCharts(BarChart, LineChart);
 
 const MAX_SERIES = 20;
+/** Seri bantu pita rentang harapan (deteksi anomali); tidak tampil di legenda dan tooltip. */
+const BAND_STACK = '__nusabi_anomali';
+const BAND_LOWER = '__nusabi_anomali_bawah';
+const BAND_RANGE = '__nusabi_anomali_rentang';
+
+/** Penanda anomali: segitiga ke atas (di atas rentang) atau ke bawah (di bawah rentang). */
+function anomalyMark(p: SeriesPoint | null | undefined) {
+  if (!p || p.anomaly === null) return null;
+  return { symbol: 'triangle', symbolRotate: p.anomaly === 1 ? 0 : 180, symbolSize: 15 };
+}
 
 interface SeriesData {
   name: string;
@@ -100,6 +114,10 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
     return cf && row ? cf.style(row, s.measureIndex) : null;
   };
 
+  // Deteksi anomali (garis/area tanpa legenda): pita rentang harapan dan penanda pada seri pertama.
+  const anomaly = useMemo((): AnomalyView | null => anomalyView(queries, results, visual.options.stacking), [queries, results, visual.options.stacking]);
+  const anomalyActive = !legend && anomaly?.status === 'ok';
+
   const option = useMemo((): EChartsCoreOption => {
     const { categories, series } = model;
     const type = visual.type;
@@ -115,6 +133,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
     const display = (v: number | null, ci: number) => (percent ? (v == null || !totalsPerCat[ci] ? null : v / totalsPerCat[ci]!) : v);
 
     const catLabels = categories.map((c) => env.keyText(axis, c));
+    const manyPoints = categories.length > 60;
     const selection = selectedKeys;
     const isSelected = (ci: number, s: SeriesData) => {
       if (!selection || selection.size === 0) return true;
@@ -160,11 +179,19 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         stack: stacked || (type === 'area' && stacking !== 'clustered') ? 'total' : undefined,
         data: s.values.map((v, ci) => {
           const st = pointStyle(s, ci);
+          const mark = anomalyActive && si === 0 ? anomalyMark(anomaly!.byCategory[ci]) : null;
           return {
             value: display(v, ci),
             raw: v,
-            itemStyle: { opacity: isSelected(ci, s) ? 1 : 0.3, ...(st ? { color: st.color } : {}), ...(st?.mark && !isLine ? { decal: cfDecal(st) } : {}) },
+            itemStyle: {
+              opacity: isSelected(ci, s) ? 1 : 0.3,
+              ...(st ? { color: st.color } : {}),
+              ...(st?.mark && !isLine ? { decal: cfDecal(st) } : {}),
+              ...(mark ? { color: tokens.critical, borderColor: tokens.surface, borderWidth: 1.5 } : {}),
+            },
             ...(st?.mark && isLine ? { symbol: CF_SYMBOL[st.mark.icon], symbolSize: 11 } : {}),
+            // Titik biasa pada deret panjang tidak digambar; hanya anomali yang ditandai.
+            ...(mark ?? (anomalyActive && si === 0 && manyPoints && !st ? { symbol: 'none' } : {})),
           };
         }),
         color,
@@ -177,7 +204,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         areaStyle: type === 'area' ? { opacity: stacking === 'clustered' ? 0.1 : 0.25, color } : undefined,
         symbol: 'circle',
         symbolSize: 8,
-        showSymbol: isLine && (categories.length <= 60 || !!cf),
+        showSymbol: isLine && (!manyPoints || !!cf || (anomalyActive && si === 0)),
         smooth: isLine && visual.options.smooth ? 0.3 : false,
         connectNulls: false,
         emphasis: { focus: 'series' },
@@ -194,6 +221,34 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       };
     });
 
+    // Pita rentang harapan (deteksi anomali): seri bantu sesudah seri data, sehingga indeks seri data tetap.
+    const bandSeries: object[] = [];
+    if (anomalyActive) {
+      // Batas bawah (tak terlihat) ditumpuk dengan lebar rentang; strategi tumpuk 'all' agar batas
+      // bawah negatif tetap menjadi dasar pita.
+      const band = (data: Array<number | null>, name: string, area: boolean) => ({
+        name,
+        type: 'line',
+        data,
+        stack: BAND_STACK,
+        stackStrategy: 'all',
+        symbol: 'none',
+        showSymbol: false,
+        lineStyle: { opacity: 0 },
+        ...(area ? { areaStyle: { color: tokens.muted, opacity: 0.2 } } : {}),
+        silent: true,
+        tooltip: { show: false },
+        emphasis: { disabled: true },
+        connectNulls: false,
+        z: 1,
+      });
+      const pts = anomaly!.byCategory;
+      bandSeries.push(
+        band(pts.map((p) => (p ? p.lower : null)), BAND_LOWER, false),
+        band(pts.map((p) => (p ? p.upper - p.lower : null)), BAND_RANGE, true),
+      );
+    }
+
     const showLegend = (visual.options.showLegend ?? true) && series.length > 1;
     return {
       animationDuration: 300,
@@ -201,7 +256,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       aria: { enabled: true },
       grid: { left: 8, right: horizontal && visual.options.dataLabels ? 72 : 16, top: showLegend ? 36 : visual.options.dataLabels && !horizontal ? 24 : 12, bottom: 8, containLabel: true },
       legend: showLegend
-        ? { type: 'scroll', top: 0, left: 0, textStyle: { ...baseTextStyle(env), color: tokens.textSecondary }, icon: 'circle', itemWidth: 10, itemHeight: 10 }
+        ? { type: 'scroll', top: 0, left: 0, data: series.map((x) => x.name), textStyle: { ...baseTextStyle(env), color: tokens.textSecondary }, icon: 'circle', itemWidth: 10, itemHeight: 10 }
         : undefined,
       tooltip: {
         ...tooltipBase(env),
@@ -210,7 +265,8 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         formatter: (params: Array<{ dataIndex: number; seriesIndex: number; color: string }>) => {
           const ci = params[0]?.dataIndex ?? 0;
           let html = tooltipHeader(catLabels[ci] ?? '');
-          for (const p of params) {
+          // Seri bantu pita anomali (indeks sesudah seri data) dilewati.
+          for (const p of params.filter((x) => x.seriesIndex < series.length)) {
             const s = series[p.seriesIndex]!;
             const raw = s.values[ci] ?? null;
             const field = valueFields[legend ? 0 : p.seriesIndex] ?? valueFields[0]!;
@@ -218,6 +274,14 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
             if (percent && raw != null && totalsPerCat[ci]) text += ` (${Math.round((raw / totalsPerCat[ci]!) * 1000) / 10}%)`;
             html += tooltipRow(seriesColor(env.palette, p.seriesIndex, tokens), s.name, text, env);
             for (const line of chartCfTooltip(pointStyle(s, ci), env)) html += tooltipRow(null, line, '', env);
+            const ap = anomalyActive && p.seriesIndex === 0 ? anomaly!.byCategory[ci] : null;
+            if (ap) {
+              const vf = valueFields[0]!;
+              html += tooltipRow(null, env.t('anomaly.tip.expected'), env.valueText(vf, ap.expected), env);
+              html += tooltipRow(null, env.t('anomaly.tip.range'), `${env.valueText(vf, ap.lower)} – ${env.valueText(vf, ap.upper)}`, env);
+              html += tooltipRow(null, env.t('anomaly.tip.z'), formatNumber(ap.z, env.locale, { kind: 'number', decimals: 2 }), env);
+              if (ap.anomaly !== null) html += tooltipRow(null, env.t(ap.anomaly === 1 ? 'anomaly.tip.high' : 'anomaly.tip.low'), '', env);
+            }
           }
           if (!legend) {
             tooltipFields.forEach((f, i) => {
@@ -229,10 +293,10 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       },
       xAxis: horizontal ? valueAxis : categoryAxis,
       yAxis: horizontal ? categoryAxis : valueAxis,
-      series: echSeries,
+      series: [...echSeries, ...bandSeries],
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pointStyle bergantung pada cf dan model
-  }, [model, visual.type, visual.options, env, axis, legend, valueFields, tooltipFields, selectedKeys, cf]);
+  }, [model, visual.type, visual.options, env, axis, legend, valueFields, tooltipFields, selectedKeys, cf, anomaly, anomalyActive]);
 
   const onClick = (e: ECElementEvent, native?: MouseEvent) => {
     if (e.componentType !== 'series') return;
@@ -250,7 +314,34 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         <EChart option={option} onClick={onClick} ariaLabel={visual.title ?? env.t(`vt.${visual.type}`)} />
       </div>
       {cf && <ChartCfLegend cf={cf} measures={mainMeasures} env={env} />}
+      {anomalyActive && <AnomalyLegend env={env} />}
+      {anomaly && <Notes items={anomalyNotes(anomaly, env.t, env.locale)} />}
       {model.truncated && <p className="px-2 pb-1 text-xs text-[var(--text-muted)]">{env.t('visual.truncated', { n: limit })}</p>}
+    </div>
+  );
+}
+
+/** Keterangan deteksi anomali: pita rentang harapan dan bentuk penanda (tidak hanya warna). */
+function AnomalyLegend({ env }: { env: VisualBodyProps['env'] }) {
+  const tri = (rotate: number) => (
+    <svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true" className="shrink-0" style={{ transform: `rotate(${rotate}deg)` }}>
+      <path d="M6 1 11 11H1z" fill={env.tokens.critical} />
+    </svg>
+  );
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1 text-xs text-[var(--text-secondary)]" data-testid="anomaly-legend">
+      <span className="flex items-center gap-1.5">
+        <span aria-hidden="true" className="inline-block h-2.5 w-4 rounded-sm" style={{ backgroundColor: env.tokens.muted, opacity: 0.35 }} />
+        {env.t('anomaly.legendBand')}
+      </span>
+      <span className="flex items-center gap-1.5">
+        {tri(0)}
+        {env.t('anomaly.legendHigh')}
+      </span>
+      <span className="flex items-center gap-1.5">
+        {tri(180)}
+        {env.t('anomaly.legendLow')}
+      </span>
     </div>
   );
 }

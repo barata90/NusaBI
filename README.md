@@ -2,7 +2,7 @@
 
 NusaBI adalah aplikasi *Business Intelligence* yang berjalan penuh di browser, sebagai alternatif Power BI untuk analis data. Semua pengolahan data dilakukan oleh DuckDB-WASM di perangkat pengguna; data tidak pernah dikirim ke server. Aplikasi bersifat statis, sehingga cukup di-deploy ke hosting statis seperti Cloudflare Pages dan dibatasi aksesnya dengan Cloudflare Access.
 
-Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Rencana Fase 3 ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
+Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Fase 3 dimulai dengan Sub-fase 3A (deteksi anomali dan *insight* otomatis, selesai); sisa rencananya ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
 
 ![Laporan contoh NusaBI](docs/screenshots/laporan.jpg)
 
@@ -32,6 +32,8 @@ Untuk mencoba *time intelligence*: buka laporan contoh, pilih halaman **Time Int
 
 Untuk mencoba fungsi *measure* lanjutan: buka laporan contoh, pilih halaman **Fungsi Lanjutan** (difilter tahun 2024). Grafik kolom membandingkan penjualan menurut tanggal transaksi dan tanggal lunas (relasi nonaktif yang diaktifkan dengan USERELATIONSHIP), nama bulan urut Januari s.d. Desember berkat *sort by column*, dan batangnya diberi format kondisional (warna dan pola bentuk) beserta keterangannya. Kartu memakai VAR, iterasi dengan *context transition* (`AVERAGEX(VALUES(…), [Total Penjualan])`), dan CALCULATETABLE; tabel memakai ENDOFMONTH dan NEXTMONTH. Di **Data** → **Kalender** → **Urutkan menurut kolom**, ubah atau hapus urutan nama bulan (kolom yang tidak bernilai tunggal ditolak beserta contohnya). Di **Model**, relasi `Penjualan[tanggal_lunas]` yang nonaktif menampilkan cara memakainya. Pilih grafik batang, kolom, garis, area, atau sebar, lalu di **Format kondisional** tambahkan aturan atau skala gradasi (boleh dari *measure* lain).
 
+Untuk mencoba deteksi anomali dan *insight* otomatis: buka laporan contoh, pilih halaman **Insight**. Visual **Insight otomatis** menampilkan kartu periode terakhir, penyumbang perubahan per dimensi, anomali, dan pencilan, masing-masing dengan angka, metode, dan ambangnya. Klik **Jelaskan** pada kartu anomali Desember 2023 untuk melihat penyumbang perubahan November → Desember 2023, lalu pilih pulau di slicer dan lihat semua kartu dihitung ulang. Kedua grafik garis menampilkan pita rentang harapan dan penanda segitiga untuk titik anomali; tombol tabel di sudut grafik menampilkan nilai harapan, rentang, dan skor-z setiap titik. Pilih grafik garis atau area mana pun, lalu di panel **Format** → **Analitik** aktifkan **Deteksi anomali** dan ubah ambang atau lebar jendelanya. Visual Insight baru ditambahkan dari panel **Visualisasi**: isi sumur **Nilai** (measure), **Waktu** (kolom tanggal), dan **Dimensi**.
+
 Perintah lain:
 
 ```bash
@@ -50,7 +52,7 @@ npm run build
 npm run perf
 ```
 
-Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 atas 1 juta baris sintetis (hasilnya dicatat di [docs/DECISIONS.md](docs/DECISIONS.md) butir 55). Panduan deploy dengan akses terbatas (undangan berbasis email) ada di [docs/DEPLOY.md](docs/DEPLOY.md).
+Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 dan Sub-fase 3A atas 1 juta baris sintetis (hasilnya dicatat di [docs/DECISIONS.md](docs/DECISIONS.md) butir 55 dan 67). Panduan deploy dengan akses terbatas (undangan berbasis email) ada di [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Fitur
 
@@ -227,6 +229,26 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 atas 1 juta bar
 
 **Penyimpanan**: format laporan versi 8; laporan versi 1 sampai 7 tetap terbuka dengan tampilan dan angka yang sama. Perilaku impor baru hanya berlaku untuk impor baru (`importRules`), sehingga laporan lama yang membuka berkas sumbernya dengan opsi tersimpan memberi angka yang sama.
 
+### Sub-fase 3A: deteksi anomali dan *insight* otomatis (selesai)
+
+**Metode yang dapat diverifikasi** (rinci di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) bagian Sub-fase 3A dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 64 sampai 66)
+- Nilai harapan = median bergerak terpusat (bawaan 5 titik) ditambah median residual; skor-z termodifikasi (Iglewicz dan Hoaglin) dengan skala MAD ÷ 0,6745, atau MeanAD × 1,2533 bila MAD = 0. Titik ditandai bila |skor-z| melebihi ambang (bawaan 3,5); anomali setara dengan nilai di luar rentang harapan.
+- Perubahan besar: skor-z termodifikasi selisih antarperiode terhadap seluruh selisih deret. Pencilan dimensi: skor-z termodifikasi nilai setiap anggota dimensi terhadap median semua nilai.
+- Semua nilai *measure* berasal dari *planner* dengan filter visual yang sama (slicer, *cross-filter*, panel Filter, Top N), dan statistiknya dihitung di DuckDB atas hasil itu, sehingga *measure* non-aditif dan *time intelligence* tetap benar. Deret dan dimensi yang terlalu pendek, kunci periode BLANK, periode tanpa nilai, dan batas baris dilaporkan di catatan, tidak dibuang diam-diam.
+
+**Visual "Insight otomatis"** (sumur Nilai, Waktu, dan sampai enam Dimensi)
+- Kartu periode terakhir (dibanding periode sebelumnya dan periode yang sama tahun lalu), penyumbang perubahan per dimensi (selisih setiap nilai, porsi terhadap selisih total, peringatan bila measure tidak aditif), anomali, perubahan besar, dan pencilan dimensi. Setiap kartu menyebut angka, metode, ambang, skala, dan jumlah titik.
+- Tombol **Jelaskan** pada kartu anomali dan perubahan besar menghitung penyumbang perubahan untuk periode itu; **Kembali ke periode terakhir** memulihkannya.
+- Satuan periode hari, bulan, kuartal, atau tahun (otomatis dari bagian tanggal terdalam di sumur Waktu); kolom bukan tanggal membentuk deret menurut nilai kolom. Ambang dan lebar jendela dapat diatur dan dapat di-*undo*.
+
+**Deteksi anomali pada grafik garis dan area** (panel **Format** → **Analitik**)
+- Pita rentang harapan, penanda segitiga ke atas atau ke bawah untuk anomali (bentuk dan warna), baris *tooltip* (nilai harapan, rentang, skor-z), keterangan dan catatan metode di bawah grafik, serta kolom tambahan di tampilan tabel.
+- Menilai *measure* pertama menurut urutan sumbu sampai 5.000 titik; tidak tersedia bila sumur Legenda terisi atau area 100%, dan alasannya ditampilkan.
+
+**Mesin**: kolom urutan `__nusabi_ord` pada query *planner* (`PlanRequest.ordinal`) agar statistik deret mengikuti urutan sumbu, termasuk *sort by column*.
+
+**Penyimpanan**: format laporan versi 9; laporan versi 1 sampai 8 tetap terbuka dengan SQL dan angka yang sama.
+
 ### Batasan yang diketahui
 
 - Diuji di Chromium dan WebKit (*build* Playwright untuk Linux). Safari macOS asli dan Firefox belum diuji.
@@ -236,11 +258,13 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 atas 1 juta bar
 - Hasil agregasi angka di atas 2^53 ditampilkan sebagai angka pendekatan (15 sampai 17 digit penting), seperti Excel; Excel sendiri hanya menyimpan 15 digit penting untuk sel angka, jadi ID panjang di Excel harus berupa teks.
 - Berkas CSV Windows-1252 didekode di thread utama (memori sekitar tiga kali ukuran berkas); membuka laporan dengan data tertanam sangat besar masih mendekode base64 di thread utama.
 - Lapisan teks PDF hanya memuat teks yang tampil sebagai teks di kanvas (judul, kartu, tabel, matriks, slicer); label di dalam grafik tetap berupa gambar.
+- Deteksi anomali dan *insight* tidak memodelkan musiman: bulan yang selalu tinggi (mis. Desember) dapat ditandai bila jauh dari median bergerak di sekitarnya. Penandaan berarti skor-z melewati ambang, bukan uji signifikansi statistik.
+- Deteksi anomali belum tersedia untuk grafik batang dan kolom, grafik dengan legenda, dan area 100%. Penyumbang perubahan hanya membandingkan dua periode bernilai berurutan (atau periode pilihan "Jelaskan" dengan periode sebelumnya), dan pilihan "Jelaskan" tidak disimpan di laporan atau bookmark.
 
 ### Fase 3 (rencana)
 
 - **Asisten bahasa alami**: lapisan penyedia LLM yang dapat diganti (tanpa kunci di sisi klien; dipanggil lewat layanan yang dikonfigurasi pemilik *deployment*), yang menerjemahkan pertanyaan menjadi visual atau *measure* dengan bahasa *measure* NusaBI. Setiap usulan tampil sebagai ekspresi yang dapat diperiksa dan dijalankan engine yang sama sebelum dipakai; data mentah tidak dikirim, hanya skema dan contoh nilai yang disetujui pengguna.
-- **Deteksi anomali dan *insight* otomatis**: perubahan besar, titik pencilan, dan kontributor utama dihitung di DuckDB (mis. skor-z atas deret waktu, dekomposisi selisih menurut dimensi), disajikan sebagai kartu yang menyebut metode, ambang, dan angkanya sehingga dapat diverifikasi.
+- **Deteksi anomali dan *insight* otomatis**: selesai di Sub-fase 3A (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3A.
 - **Kolaborasi hanya-lihat lewat tautan**: laporan (opsional dengan data tertanam) dibuka dari tautan dalam mode baca, tetap statis dan di belakang Cloudflare Access; penyimpanan dan masa berlaku tautan dirancang bersama fase autentikasi.
 - **Template laporan**: laporan contoh siap pakai (penjualan, keuangan, persediaan) yang memetakan kolom data pengguna ke model template lewat dialog pencocokan, dengan validasi tipe dan laporan kolom yang tidak cocok.
 - Autentikasi sungguhan tetap dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access.
@@ -258,6 +282,13 @@ Fitur berikut sengaja belum dibangun di Fase 2 dan belum dijadwalkan; daftar ini
 - ***Undo***: impor atau penggantian data, pilihan slicer, dan aset GeoJSON.
 - **Dependensi**: temuan *moderate* `minimatch` pada alat lint (`eslint`, `typescript-eslint`) menunggu rilis yang memakai `minimatch` 11 (alasan di [docs/DECISIONS.md](docs/DECISIONS.md) butir 54).
 
+#### Kandidat *backlog* dari Sub-fase 3A
+
+- Komponen musiman (mis. STL) pada nilai harapan, sehingga musim yang berulang tidak ditandai sebagai anomali.
+- Deteksi anomali untuk grafik batang dan kolom, dan per seri bila sumur Legenda terisi.
+- Penjelasan anomali terhadap nilai harapan (saat ini terhadap periode bernilai sebelumnya).
+- Kartu insight sebagai sumber *cross-filter*, dan pilihan "Jelaskan" yang ikut tersimpan di bookmark.
+
 ## Tangkapan layar
 
 | Matriks dan grafik sebar (mode gelap) | Model dan editor measure |
@@ -271,6 +302,10 @@ Halaman **Visual Lanjutan**: gauge, funnel, peta choropleth, waterfall dengan su
 Halaman **Fungsi Lanjutan**: kartu dengan *context transition*, VAR, USERELATIONSHIP, dan CALCULATETABLE; grafik nama bulan yang diurutkan menurut nomor bulan dengan format kondisional (warna dan pola bentuk, keterangan di bawah grafik); tabel ENDOFMONTH dan NEXTMONTH.
 
 ![Halaman Fungsi Lanjutan](docs/screenshots/fungsi-lanjutan.jpg)
+
+Halaman **Insight**: visual Insight otomatis dengan kartu periode terakhir, penyumbang perubahan, anomali beserta metodenya, dan pencilan; grafik garis bulanan dan harian dengan pita rentang harapan dan penanda anomali.
+
+![Halaman Insight](docs/screenshots/insight.jpg)
 
 ## Dokumentasi
 
@@ -306,4 +341,6 @@ Halaman **Filter & Interaksi** memuat filter halaman "tahun berjalan" (tanggal a
 Halaman **Visual Lanjutan** memuat gauge penjualan terhadap target, funnel jumlah transaksi per metode bayar, peta penjualan per pulau, waterfall selisih penjualan terhadap target per toko dengan subtotal per pulau, treemap kategori → subkategori → produk, dan heatmap bulan × kategori. Test mencocokkan setiap langkah dan total berjalan waterfall, urutan dan persentase funnel, gauge, nilai treemap (datar, bertingkat, dan setelah drill), setiap sel heatmap, dan pencocokan peta dengan agregasi langsung dari CSV. Nama "JAWA" dan "kalimantan" di GeoJSON sengaja berbeda huruf besar/kecilnya dari data; Maluku dan Papua tampil sebagai wilayah tanpa data.
 
 Halaman **Fungsi Lanjutan** (filter halaman tahun 2024) memuat kartu rata-rata bulanan (*context transition*), jumlah bulan di atas rata-rata (VAR dengan iterasi), penjualan menurut tanggal lunas (USERELATIONSHIP), dan transaksi Elektronik ≥ 2 unit (CALCULATETABLE); grafik kolom per nama bulan (urut menurut nomor bulan) dengan format kondisional bulan kuat/lemah; dan tabel porsi bulan dalam tahun, penjualan hari terakhir bulan (ENDOFMONTH), dan bulan berikutnya (NEXTMONTH). Test mencocokkan setiap angka, urutan bulan, dan format kondisional dengan agregasi langsung dari CSV; Desember 2024 tidak punya bulan berikutnya karena Januari 2025 di luar tabel tanggal.
+
+Halaman **Insight** memuat visual Insight otomatis Total Penjualan per bulan dengan dimensi kategori, pulau, metode bayar, dan produk; visual Insight Rata-rata per Transaksi per kuartal (measure tidak aditif, deret 8 periode); grafik garis penjualan bulanan dan transaksi harian (jendela 7 hari) dengan deteksi anomali; dan slicer pulau. Test mencocokkan setiap titik deret, nilai harapan, rentang, skor-z, anomali, perubahan besar, penyumbang perubahan (termasuk "Jelaskan" Desember 2023 dan slicer Jawa), pencilan dimensi, serta catatan deret pendek dan selisih tidak aditif dengan agregasi langsung dari CSV dan implementasi acuan terpisah. Pada data contoh, Desember 2023 ditandai sebagai anomali penjualan bulanan (skor-z 5,72) dan 22 Desember 2024 sebagai anomali transaksi harian.
 

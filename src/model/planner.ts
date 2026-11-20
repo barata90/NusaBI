@@ -55,13 +55,24 @@ export interface PlanRequest {
   offset?: number;
   /** Pertahankan baris yang seluruh measure-nya BLANK. */
   includeEmpty?: boolean;
+  /**
+   * Tambahkan kolom urutan `ORDINAL_COLUMN` (1, 2, …) mengikuti ORDER BY hasil akhir, termasuk
+   * urutan *sort by column*. Dipakai query lanjutan (mis. statistik deret waktu) yang membungkus
+   * hasil ini sebagai subquery, karena urutan baris subquery tidak dijamin SQL.
+   */
+  ordinal?: boolean;
 }
+
+/** Nama kolom urutan hasil bila `PlanRequest.ordinal` aktif. */
+export const ORDINAL_COLUMN = '__nusabi_ord';
 
 export interface PlannedQuery {
   sql: string;
   keyColumns: string[];
   measureColumns: string[];
   keyTypes: DataType[];
+  /** Kolom urutan hasil (`ORDINAL_COLUMN`) bila diminta lewat `PlanRequest.ordinal`. */
+  ordinalColumn?: string;
 }
 
 export type PlanErrorCode = 'noCommonTable' | 'unknownTable' | 'unknownColumn' | 'brokenRelationship';
@@ -678,13 +689,15 @@ export class QueryPlanner {
     }
 
     const order = this.orderAndLimit(req, keyColumns, measureColumns);
-    let sql = `${ctes.length ? `WITH ${ctes.join(',\n')}\n` : ''}SELECT q.* FROM (\n${body}\n) AS q${order.joins}`;
+    // Nomor urut dihitung sesudah WHERE dan sebelum LIMIT, dengan urutan yang sama dengan ORDER BY akhir.
+    const ordinal = req.ordinal ? `, row_number() OVER (${order.orderBy ? `ORDER BY ${order.orderBy}` : ''}) AS ${quoteIdent(ORDINAL_COLUMN)}` : '';
+    let sql = `${ctes.length ? `WITH ${ctes.join(',\n')}\n` : ''}SELECT q.*${ordinal} FROM (\n${body}\n) AS q${order.joins}`;
     // Visual tanpa kunci (card) selalu menampilkan satu baris, walaupun nilainya BLANK.
     if (!req.includeEmpty && measureColumns.length && visualKeys.length) {
       sql += `\nWHERE ${measureColumns.map((c) => `q.${quoteIdent(c)} IS NOT NULL`).join(' OR ')}`;
     }
     sql += order.tail;
-    return { sql, keyColumns, measureColumns, keyTypes };
+    return { sql, keyColumns, measureColumns, keyTypes, ...(req.ordinal ? { ordinalColumn: ORDINAL_COLUMN } : {}) };
   }
 
   /**
@@ -842,7 +855,7 @@ export class QueryPlanner {
    * diurutkan lewat LEFT JOIN ke peta urutan (nilai unik per kunci, sehingga baris tidak bertambah)
    * lalu nilai kunci itu sendiri sebagai pemutus seri; kolom hasil tidak berubah.
    */
-  private orderAndLimit(req: PlanRequest, keyColumns: string[], measureColumns: string[]): { joins: string; tail: string } {
+  private orderAndLimit(req: PlanRequest, keyColumns: string[], measureColumns: string[]): { joins: string; tail: string; orderBy: string } {
     const joins: string[] = [];
     const sortKey = new Map<number, string>();
     req.keys.forEach((k, i) => {
@@ -875,6 +888,6 @@ export class QueryPlanner {
     let tail = order.length ? `\nORDER BY ${order.join(', ')}` : '';
     if (req.limit != null) tail += `\nLIMIT ${Math.max(0, Math.floor(req.limit))}`;
     if (req.offset) tail += ` OFFSET ${Math.max(0, Math.floor(req.offset))}`;
-    return { joins: joins.join(''), tail };
+    return { joins: joins.join(''), tail, orderBy: order.join(', ') };
   }
 }

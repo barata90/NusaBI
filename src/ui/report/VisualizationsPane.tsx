@@ -9,8 +9,12 @@ import type {
   ButtonIcon,
   ButtonOptions,
   ButtonStyle,
+  AnomalyOptions,
   ColorScaleId,
   FieldRef,
+  InsightGrain,
+  InsightOptions,
+  RobustSettings,
   ImplicitAgg,
   SlicerMode,
   SortMode,
@@ -25,6 +29,8 @@ import { useQueryBuilder, useVisualData } from '../../visuals/useVisualData';
 import { CF_VISUALS, VISUAL_ORDER, VISUALS, type WellDef } from '../../visuals/registry';
 import { Icon, type IconName } from '../common/Icon';
 import { ConditionalFormatSection } from './ConditionalFormatPane';
+import { insightGrain } from '../../insights/queries';
+import { DEFAULT_THRESHOLD, DEFAULT_WINDOW, THRESHOLD_MAX, THRESHOLD_MIN, WINDOW_MAX, WINDOW_MIN } from '../../insights/stats';
 
 export const VISUAL_ICON: Record<VisualType, IconName> = {
   card: 'vCard',
@@ -45,6 +51,7 @@ export const VISUAL_ICON: Record<VisualType, IconName> = {
   treemap: 'vTreemap',
   heatmap: 'vHeatmap',
   map: 'vMap',
+  insight: 'vInsight',
 };
 
 export function VisualizationsPane() {
@@ -265,7 +272,113 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
         </>
       )}
       {(type === 'pie' || type === 'treemap') && <OthersSettings visual={visual} />}
+      {(type === 'line' || type === 'area') && <AnomalySettings visual={visual} />}
+      {type === 'insight' && <InsightSettings visual={visual} />}
     </>
+  );
+}
+
+/** Ambang skor-z dan jendela median bergerak (kosong = bawaan). */
+function RobustFields({ value, onChange, testId }: { value: RobustSettings; onChange(v: RobustSettings): void; testId: string }) {
+  const t = useT();
+  const thresholdId = useId();
+  const windowId = useId();
+  const parse = (raw: string) => (raw.trim() === '' || !Number.isFinite(Number(raw)) ? undefined : Number(raw));
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="label" htmlFor={thresholdId}>
+            {t('opt.threshold')}
+          </label>
+          <input
+            id={thresholdId}
+            type="number"
+            min={THRESHOLD_MIN}
+            max={THRESHOLD_MAX}
+            step={0.5}
+            className="input h-8"
+            placeholder={String(DEFAULT_THRESHOLD)}
+            value={value.threshold ?? ''}
+            onChange={(e) => onChange({ ...value, threshold: parse(e.target.value) })}
+            data-testid={`${testId}-threshold`}
+          />
+        </div>
+        <div>
+          <label className="label" htmlFor={windowId}>
+            {t('opt.window')}
+          </label>
+          <input
+            id={windowId}
+            type="number"
+            min={WINDOW_MIN}
+            max={WINDOW_MAX}
+            step={2}
+            className="input h-8"
+            placeholder={String(DEFAULT_WINDOW)}
+            value={value.window ?? ''}
+            onChange={(e) => onChange({ ...value, window: parse(e.target.value) })}
+            data-testid={`${testId}-window`}
+          />
+        </div>
+      </div>
+      <p className="text-xs text-[var(--text-muted)]">{t('opt.robustHint')}</p>
+    </>
+  );
+}
+
+/** Garis dan area: deteksi anomali pada measure pertama (Sub-fase 3A). */
+function AnomalySettings({ visual }: { visual: VisualConfig }) {
+  const t = useT();
+  const update = useReportStore((s) => s.updateOptions);
+  const anomaly = visual.options.anomaly ?? { enabled: false };
+  const set = (next: AnomalyOptions) => update(visual.id, { anomaly: next });
+  return (
+    <fieldset className="space-y-1.5 rounded-md border border-[var(--border)] p-2" data-testid="anomaly-settings">
+      <legend className="px-1 text-xs font-semibold text-[var(--text-secondary)]">{t('opt.analytics')}</legend>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={anomaly.enabled} onChange={(e) => set({ ...anomaly, enabled: e.target.checked })} data-testid="opt-anomaly" />
+        {t('opt.anomaly')}
+      </label>
+      <p className="text-xs text-[var(--text-muted)]">{t('opt.anomalyHint')}</p>
+      {anomaly.enabled && <RobustFields value={anomaly} onChange={(v) => set({ ...anomaly, ...v })} testId="anomaly" />}
+    </fieldset>
+  );
+}
+
+/** Visual Insight: satuan periode dan parameter statistik. */
+function InsightSettings({ visual }: { visual: VisualConfig }) {
+  const t = useT();
+  const update = useReportStore((s) => s.updateOptions);
+  const insight = visual.options.insight ?? {};
+  const set = (next: InsightOptions) => update(visual.id, { insight: next });
+  const grainId = useId();
+  const auto = insightGrain(visual.fields.axis ?? [], undefined);
+  return (
+    <fieldset className="space-y-1.5 rounded-md border border-[var(--border)] p-2" data-testid="insight-settings">
+      <legend className="px-1 text-xs font-semibold text-[var(--text-secondary)]">{t('opt.insight')}</legend>
+      <div>
+        <label className="label" htmlFor={grainId}>
+          {t('opt.grain')}
+        </label>
+        <select
+          id={grainId}
+          className="input h-8"
+          value={insight.grain ?? ''}
+          onChange={(e) => set({ ...insight, grain: (e.target.value || undefined) as InsightGrain | undefined })}
+          data-testid="insight-grain"
+        >
+          <option value="">{t('opt.grain.auto', { grain: t(`opt.grain.${auto}`).toLowerCase() })}</option>
+          {(['day', 'month', 'quarter', 'year'] as const).map((g) => (
+            <option key={g} value={g}>
+              {t(`opt.grain.${g}`)}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">{t('opt.grainHint')}</p>
+      </div>
+      <RobustFields value={insight} onChange={(v) => set({ ...insight, ...v })} testId="insight" />
+    </fieldset>
   );
 }
 

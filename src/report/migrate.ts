@@ -33,8 +33,12 @@
  *   menjaga nilai (lihat ASSUMPTIONS.md bagian Sub-fase 2E). Semua bagian baru opsional dan
  *   ketiadaannya berarti perilaku lama (CAST DuckDB), sehingga migrasi v7 → v8 tidak mengubah isi
  *   berkas; aplikasi versi 7 menolak berkas v8 karena akan mengonversi angka dengan cara lama.
+ * - 9 (Sub-fase 3A): jenis visual `insight` (sumur `values`, `axis` sebagai Waktu, `category`
+ *   sebagai Dimensi; `options.insight`) dan deteksi anomali garis/area (`options.anomaly`). Semua
+ *   bagian baru opsional, sehingga migrasi v8 → v9 tidak mengubah isi berkas; aplikasi versi 8
+ *   menolak berkas v9 karena tidak mengenal visual Insight dan tidak akan menampilkan anomali.
  */
-export const LATEST_REPORT_VERSION = 8;
+export const LATEST_REPORT_VERSION = 9;
 
 type Obj = Record<string, unknown>;
 
@@ -109,6 +113,14 @@ function v7ToV8(report: Obj): void {
   void report;
 }
 
+/**
+ * v8 → v9: tidak ada perubahan struktur. Laporan lama tidak memiliki visual Insight atau deteksi
+ * anomali, sehingga SQL dan angka setiap visual tidak berubah.
+ */
+function v8ToV9(report: Obj): void {
+  void report;
+}
+
 /** Menaikkan objek laporan ke versi terbaru. Objek yang bukan laporan dikembalikan apa adanya. */
 export function migrateReport(raw: unknown): unknown {
   if (!isObj(raw)) return raw;
@@ -122,6 +134,7 @@ export function migrateReport(raw: unknown): unknown {
   if (version < 6) v5ToV6(out);
   if (version < 7) v6ToV7(out);
   if (version < 8) v7ToV8(out);
+  if (version < 9) v8ToV9(out);
   out.version = LATEST_REPORT_VERSION;
   return out;
 }

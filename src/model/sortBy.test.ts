@@ -1,10 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { MeasureCompiler } from '../engine/measure/compiler';
+import { quoteIdent } from '../engine/sql';
 import { createTestDb, type TestDb } from '../test/duckdbNode';
 import type { VisualConfig } from '../report/types';
 import { keyComparator, VisualQueryBuilder } from '../visuals/query';
 import type { FieldTarget, Scalar } from './filters';
-import { QueryPlanner, type SortSpec } from './planner';
+import { ORDINAL_COLUMN, QueryPlanner, type SortSpec } from './planner';
 import { compareScalar, orderComparator, readSortByCheck, sortByCheckSql, sortColumnFor } from './sortBy';
 import type { ModelSnapshot, TableMeta } from './types';
 
@@ -97,6 +98,33 @@ describe('sort by column: planner', () => {
   it('kunci kedua: urutan nama di dalam kuartal', () => {
     const rows = run(sorted, [KUARTAL, NAMA], ['[Nilai]']);
     expect(rows.map((r) => `${r[0]}/${r[1]}`)).toEqual(['K1/Januari', 'K1/Februari', 'K1/Maret', 'K2/April', 'null/null']);
+  });
+
+  it('kolom ordinal mengikuti ORDER BY akhir (sort by column, arah, nilai) dan dihitung sebelum LIMIT', () => {
+    const ordinal = (sort: SortSpec[], limit?: number) => {
+      const compiler = new MeasureCompiler(sorted);
+      const plan = new QueryPlanner(compiler.graph).plan({ keys: [NAMA], measures: [compiler.compile('[Nilai]')], filters: [], sort, ordinal: true, ...(limit ? { limit } : {}) });
+      expect(plan.ordinalColumn).toBe(ORDINAL_COLUMN);
+      // Dibungkus sebagai subquery dan diurutkan menurut ordinal: urutan sama dengan hasil asli.
+      const ord = quoteIdent(ORDINAL_COLUMN);
+      const wrapped = db.run(`SELECT ${ord}, * EXCLUDE (${ord}) FROM (${plan.sql}) AS s ORDER BY 1 DESC`).rows.reverse();
+      const direct = db.run(plan.sql).rows;
+      expect(wrapped.map((r) => r.slice(1))).toEqual(direct.map((r) => r.slice(0, 2)));
+      return wrapped.map((r) => [r[0], r[1]]);
+    };
+    expect(ordinal([{ kind: 'key', index: 0, dir: 'asc' }])).toEqual([
+      [1, 'Januari'],
+      [2, 'Februari'],
+      [3, 'Maret'],
+      [4, 'April'],
+      [5, null],
+    ]);
+    expect(ordinal([{ kind: 'key', index: 0, dir: 'desc' }]).map((r) => r[1])).toEqual(['April', 'Maret', 'Februari', 'Januari', null]);
+    expect(ordinal([{ kind: 'measure', index: 0, dir: 'desc' }]).map((r) => r[1])).toEqual(['April', 'Maret', 'Februari', 'Januari', null]);
+    expect(ordinal([{ kind: 'key', index: 0, dir: 'asc' }], 2)).toEqual([
+      [1, 'Januari'],
+      [2, 'Februari'],
+    ]);
   });
 
   it('query tanpa measure (daftar slicer) ikut terurut', () => {

@@ -11,6 +11,9 @@ import { orderComparator, sortColumnFor } from '../model/sortBy';
 import { fieldRefKey } from './conditionalFormat';
 import { OTHERS_COUNT_LIMIT, othersConfig, othersFetch, othersSelectionFor, type OthersInfo } from './othersData';
 import { treemapLevels } from './treemapData';
+import { isNumericType } from '../model/types';
+import { robustOptions, type RobustOptions } from '../insights/stats';
+import { ANOMALY_PLAN, insightPlans, MAX_DIMENSIONS, seriesPlan, type InsightQueryInfo } from '../insights/queries';
 
 /**
  * Menerjemahkan konfigurasi visual menjadi satu atau beberapa query bernama.
@@ -52,6 +55,16 @@ export interface VisualQueries {
    * tidak tampil). Dijalankan sesudah `plans`; hasilnya digabung ke hasil visual.
    */
   followUp?: (results: Record<string, QueryResult>) => Record<string, PlannedQuery>;
+  /** Visual "Insight otomatis" (Sub-fase 3A). */
+  insight?: InsightQueryInfo;
+  /** Deteksi anomali garis/area (query `anomaly`), atau alasan tidak dijalankan. */
+  anomaly?: AnomalyInfo;
+}
+
+export interface AnomalyInfo {
+  options: RobustOptions;
+  /** `legend`: sumur Legenda terisi; `nonNumeric`: measure bukan angka. */
+  unavailable?: 'legend' | 'nonNumeric';
 }
 
 /** Awalan nama query nilai dasar format kondisional. */
@@ -72,7 +85,7 @@ export function keyComparator(results: Record<string, QueryResult | undefined>, 
 
 export class VisualQueryError extends Error {
   constructor(
-    readonly code: 'needsFields' | 'measureError' | 'missingField',
+    readonly code: 'needsFields' | 'measureError' | 'missingField' | 'nonNumeric',
     readonly measureName = '',
     readonly measureError?: MeasureError,
   ) {
@@ -93,6 +106,8 @@ const AGG_FN: Record<ImplicitAgg, string> = {
 export interface RuntimeOptions {
   /** Urutan tabel yang dipilih pengguna lewat header kolom. */
   tableSort?: SortSpec | null;
+  /** Visual Insight: kunci periode yang dijelaskan (tombol "Jelaskan"); kosong = periode terakhir. */
+  insightFocus?: Scalar[] | null;
 }
 
 export class VisualQueryBuilder {
@@ -158,7 +173,7 @@ export class VisualQueryBuilder {
     return this.compiler.compile(expr);
   }
 
-  plan(keys: ResolvedField[], measures: CompiledMeasure[], filters: ColumnFilter[], extra: { sort?: SortSpec[]; limit?: number } = {}): PlannedQuery {
+  plan(keys: ResolvedField[], measures: CompiledMeasure[], filters: ColumnFilter[], extra: { sort?: SortSpec[]; limit?: number; ordinal?: boolean } = {}): PlannedQuery {
     return this.planner.plan({ keys: keys.map((k) => k.target!), measures, filters, ...extra });
   }
 
@@ -216,6 +231,8 @@ export class VisualQueryBuilder {
     let limit: number | undefined;
     let others: OthersInfo | undefined;
     let followUp: VisualQueries['followUp'];
+    let insight: InsightQueryInfo | undefined;
+    let anomaly: AnomalyInfo | undefined;
     /** Query nilai "Lainnya": measure atas kategori level teratas yang tidak tampil (dihitung engine). */
     const othersFollowUp = (info: OthersInfo, key: ResolvedField, measure: CompiledMeasure): VisualQueries['followUp'] => (results) => {
       const sel = othersSelectionFor(info, results);
@@ -273,6 +290,29 @@ export class VisualQueryBuilder {
         }
         // Format kondisional grafik: nilai dasar per titik (kunci sama dengan query utama).
         cfKeys.main = mainKeys;
+        // Deteksi anomali (garis/area): measure pertama menurut urutan sumbu, apa pun urutan tampilan.
+        if ((visual.type === 'line' || visual.type === 'area') && opts.anomaly?.enabled) {
+          const options = robustOptions(opts.anomaly);
+          if (legend) anomaly = { options, unavailable: 'legend' };
+          else if (!isNumericType(values[0]!.dataType)) anomaly = { options, unavailable: 'nonNumeric' };
+          else {
+            anomaly = { options };
+            plans[ANOMALY_PLAN] = seriesPlan(this, [axis], compiled[0]!, filters, options);
+          }
+        }
+        break;
+      }
+      case 'insight': {
+        need(list('values').length > 0);
+        const measure = list('values')[0]!;
+        const compiled = this.compile(measure);
+        if (!isNumericType(measure.dataType)) throw new VisualQueryError('nonNumeric', measure.name);
+        mainMeasures = [measure];
+        const built = insightPlans(this, visual, measure, compiled, list('category').slice(0, MAX_DIMENSIONS), filters, runtime.insightFocus ?? null);
+        Object.assign(plans, built.plans);
+        insight = built.info;
+        mainKeys = built.info.time?.keys ?? [];
+        followUp = built.followUp;
         break;
       }
       case 'pie': {
@@ -463,6 +503,19 @@ export class VisualQueryBuilder {
         plans[`${CF_PLAN_PREFIX}${name}`] = this.plan(keys, compiled, filters, keys.length ? { limit: cfLimits[name] ?? (limit ?? 0) + 1 } : {});
       }
     }
-    return { plans, fields, mainKeys, mainMeasures, drill, hierarchy, limit, cfBasis: basis.map((b) => b.field), ...(others ? { others, followUp } : {}) };
+    return {
+      plans,
+      fields,
+      mainKeys,
+      mainMeasures,
+      drill,
+      hierarchy,
+      limit,
+      cfBasis: basis.map((b) => b.field),
+      ...(others || insight ? { followUp } : {}),
+      ...(others ? { others } : {}),
+      ...(insight ? { insight } : {}),
+      ...(anomaly ? { anomaly } : {}),
+    };
   }
 }
