@@ -111,3 +111,26 @@ test('visual Insight baru dari panel Visualisasi dan mode baca', async ({ page }
   await anomaly.getByTestId('insight-explain').click();
   await expect(insightCard(page, 'ins_total', 'drivers').locator('h4')).toHaveText('Penyumbang perubahan Nov 2023 → Des 2023');
 });
+
+test('sumbu tanggal lengkap: grafik garis harian dari panel, lalu deteksi anomali atas 731 hari', async ({ page }) => {
+  await openInsightPage(page);
+  await page.getByTestId('add-line').click();
+  const added = page.getByTestId('visual-line').last();
+  const fields = page.getByRole('complementary', { name: 'Data' });
+  const kalender = fields.locator('xpath=.//button[normalize-space(.)="Kalender"]/ancestor::div[contains(@class,"mb-1")][1]');
+  await kalender.getByRole('button', { name: 'Tambahkan tanggal ke…' }).click();
+  await page.getByRole('menuitem', { name: 'Sumbu' }).click();
+  await fields.getByRole('button', { name: 'Tambahkan Jumlah Transaksi ke…' }).click();
+  await page.getByRole('menuitem', { name: 'Nilai' }).click();
+  // Hierarki otomatis Tahun → Kuartal → Bulan diganti tanggal lengkap.
+  const axis = page.getByTestId('well-axis');
+  await expect(axis.getByTestId('well-date-part')).toHaveCount(3);
+  await axis.getByTestId('well-date-part').first().selectOption('');
+  await axis.getByRole('button', { name: /^Hapus tanggal/ }).last().click();
+  await axis.getByRole('button', { name: /^Hapus tanggal/ }).last().click();
+  await expect(axis.getByTestId('well-date-part')).toHaveCount(1);
+  await expect(axis.getByTestId('well-date-part')).toHaveValue('');
+  await page.locator('#opt-max').fill('800');
+  await page.getByTestId('anomaly-settings').getByTestId('opt-anomaly').check();
+  await expect(added.getByTestId('visual-notes')).toContainText('dari 731 titik');
+});

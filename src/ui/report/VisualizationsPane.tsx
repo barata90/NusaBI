@@ -30,6 +30,9 @@ import { CF_VISUALS, VISUAL_ORDER, VISUALS, type WellDef } from '../../visuals/r
 import { Icon, type IconName } from '../common/Icon';
 import { ConditionalFormatSection } from './ConditionalFormatPane';
 import { insightGrain } from '../../insights/queries';
+import { isTemporalType, type DatePart } from '../../model/types';
+
+const DATE_PARTS: DatePart[] = ['year', 'quarter', 'month', 'day'];
 import { DEFAULT_THRESHOLD, DEFAULT_WINDOW, THRESHOLD_MAX, THRESHOLD_MIN, WINDOW_MAX, WINDOW_MIN } from '../../insights/stats';
 
 export const VISUAL_ICON: Record<VisualType, IconName> = {
@@ -751,6 +754,13 @@ function Well({ visual, well }: { visual: VisualConfig; well: WellDef }) {
       return '⚠ ' + (ref.kind === 'measure' ? ref.measureId : ref.column);
     }
   };
+  const isDateColumn = (ref: FieldRef & { kind: 'column' }): boolean => {
+    try {
+      return isTemporalType(builder.resolve({ kind: 'column', tableId: ref.tableId, column: ref.column }).dataType);
+    } catch {
+      return false;
+    }
+  };
 
   return (
     <div
@@ -771,6 +781,27 @@ function Well({ visual, well }: { visual: VisualConfig; well: WellDef }) {
               <span className="min-w-0 flex-1 truncate" title={name}>
                 {name}
               </span>
+              {ref.kind === 'column' && isDateColumn(ref) && (
+                // Bagian tanggal (Sub-fase 3A): sumbu harian untuk deteksi anomali memakai "Tanggal lengkap".
+                <select
+                  className="rounded border border-[var(--border)] bg-[var(--surface)] px-0.5 text-[11px]"
+                  value={ref.datePart ?? ''}
+                  aria-label={t('well.datePart', { name })}
+                  onChange={(e) => {
+                    const datePart = e.target.value as DatePart | '';
+                    const plain: FieldRef = { kind: 'column', tableId: ref.tableId, column: ref.column };
+                    replaceField(visual.id, well.id, i, datePart ? { ...plain, datePart } : plain);
+                  }}
+                  data-testid="well-date-part"
+                >
+                  <option value="">{t('well.datePart.full')}</option>
+                  {DATE_PARTS.map((d) => (
+                    <option key={d} value={d}>
+                      {t(`datePart.${d}`)}
+                    </option>
+                  ))}
+                </select>
+              )}
               {ref.kind === 'aggregate' && (
                 <select
                   className="rounded border border-[var(--border)] bg-[var(--surface)] px-0.5 text-[11px]"
