@@ -21,7 +21,7 @@ Status fase ada di `README.md`. Asumsi di `docs/ASSUMPTIONS.md`, keputusan tekni
 | Build produksi ke `dist/` | `npm run build` |
 | Typecheck saja | `npm run typecheck` |
 | Lint | `npm run lint` |
-| Uji performa 1 juta baris (fitur Fase 2) | `npm run perf` |
+| Uji performa 1 juta baris (fitur Fase 2 dan Sub-fase 3A) | `npm run perf` |
 | Buat ulang dataset contoh | `npm run samples` |
 | Uji lapangan (terpisah dari suite bawaan; lihat `docs/TEMUAN-UJI-LAPANGAN.md`) | `npm run uji:lapangan` |
 | Sajikan `dist/` dengan header produksi | `node scripts/serve-dist.mjs 4173` |
@@ -40,14 +40,19 @@ src/
                      agregasi awal), sort by column (sortBy.ts), galeri measure, validasi relasi, store
   visuals/           registry visual, pembangun query visual, renderer ECharts/tabel/matriks/slicer, format kondisional,
                      waterfall/funnel/gauge/treemap/heatmap/peta (data murni *Data.ts, models2c2.ts), GeoJSON (geo.ts),
-                     Top N panel Filter (topN.ts), kategori "Lainnya" (othersData.ts), format kondisional grafik (chartCf.ts);
+                     Top N panel Filter (topN.ts), kategori "Lainnya" (othersData.ts), format kondisional grafik (chartCf.ts),
+                     deteksi anomali garis/area (anomalyData.ts), visual Insight (InsightVisual.tsx);
                      visual ECharts dimuat malas dari VisualFrame dan mendaftarkan jenis grafiknya sendiri (registerCharts)
+  insights/          statistik robust di DuckDB (stats.ts: anomali deret waktu, perubahan antarperiode, pencilan kategori,
+                     kontribusi per dimensi), penyusun query insight dan anomali (queries.ts), model kartu (cards.ts), dan
+                     teks kartu (text.ts)
   report/            tipe laporan, store halaman/visual, konteks filter, kartu panel Filter (filterPane.ts), slicer sinkron
                      (sync.ts), interaksi, bookmark, serialisasi dan migrasi .nusabi.json
   ui/                komponen antarmuka (common, data, model, report, transform)
   app/               aksi aplikasi (impor, simpan, buka, ekspor), riwayat undo/redo (history.ts), store UI (mode edit/baca), laporan contoh
   i18n/              kamus id (sumber kunci) dan en
-  test/              harness DuckDB untuk Node, pemuat laporan (loadReport.ts), fixture, dan uji performa (perf.test.ts)
+  test/              harness DuckDB untuk Node, pemuat laporan (loadReport.ts), fixture, implementasi acuan statistik robust
+                     (robustReference.ts), dan uji performa (perf.test.ts)
 e2e/                 test Playwright
   uji-lapangan/      uji lapangan (*.uji.ts, konfigurasi playwright.uji-lapangan.config.ts), data kecil, dan oracle
 samples/             dataset sintetis kecil (< 1 MB) dan laporan contoh
@@ -93,6 +98,8 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 - Perilaku impor yang mengubah hasil pembacaan berkas (tipe, nilai, baris yang dilewati) hanya berlaku untuk aturan impor baru (`source.importRules`, `IMPORT_RULES` di `src/model/types.ts`) atau lewat opsi yang dibekukan di laporan, agar laporan lama yang membuka berkas sumbernya memberi angka yang sama. Tafsir yang bermakna ganda (pemisah ribuan, format tanggal) ditampilkan dengan pilihan eksplisit, bukan dipilih diam-diam.
 - Nilai BIGINT di luar 2^53 dibawa sebagai teks digit (`exactInteger` di `src/engine/result.ts`); jangan mengubah nilai kunci menjadi `Number` sebelum dipakai sebagai label atau literal filter.
 - Test e2e yang mengklik posisi pada grafik menunggu `data-status="ready"` pada bingkai visual dan `data-chart-ready="true"` pada grafik, bukan waktu tunggu tetap.
+- *Insight* dan deteksi anomali: nilai *measure* selalu dari *planner* dengan filter visual yang sama; statistik dihitung di DuckDB dengan membungkus query *planner* (`src/insights/stats.ts`, kolom urutan lewat `PlanRequest.ordinal`), bukan di JavaScript. Jenis temuan baru diuji dengan angka manual dan dengan implementasi acuan terpisah (`src/test/robustReference.ts`), termasuk BLANK, nilai seri, MAD = 0, dan batas ambang. Setiap kartu menyebut angka, metode, dan ambangnya; data yang tidak dinilai (deret pendek, kunci BLANK, batas baris) dilaporkan lewat catatan.
+- Query yang bergantung pada pilihan *runtime* (mis. "Jelaskan" pada visual Insight) diberi nama yang memuat pilihan itu, agar hasil lama tidak dipakai untuk pilihan baru selama query berjalan.
 - Aksesibilitas: setiap kontrol punya label, dapat dioperasikan dengan keyboard, fokus terlihat.
 - Komentar kode dan dokumentasi berbahasa Indonesia; istilah teknis tetap dalam bahasa asli.
 - Commit kecil dan bermakna; satu fase atau sub-fase = satu branch dan satu PR.

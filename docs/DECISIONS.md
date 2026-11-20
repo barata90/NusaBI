@@ -1,6 +1,6 @@
 # Keputusan teknis
 
-Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, Sub-fase 2C-2, Sub-fase 2D-1, Sub-fase 2D-2, dan Sub-fase 2E (perbaikan temuan uji lapangan) beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
+Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, Sub-fase 2C-2, Sub-fase 2D-1, Sub-fase 2D-2, Sub-fase 2E (perbaikan temuan uji lapangan), dan Sub-fase 3A (deteksi anomali dan *insight* otomatis) beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
 
 ## 1. Versi stack
 
@@ -403,6 +403,47 @@ Hasil: tugas terpanjang thread utama saat menyimpan 3 juta baris turun dari 6,0 
 | Seluruh `dist/` | 40,07 MB (38,2 MiB) dalam 47 berkas | 40,13 MB (38,3 MiB) dalam 48 berkas; berkas terbesar 20 MiB (potongan WASM), tidak ada yang di atas 25 MiB |
 
 Angka diambil dari keluaran `vite build`. Perbaikan T01 sendiri tidak menambah ukuran (modul pengganti Arrow lebih kecil dari aslinya). Kenaikan bundel utama 62 kB (19 kB gzip, sekitar 6%) berasal dari fitur Sub-fase 2E yang dimuat bersama tampilan Data dan dialog impor: tafsir angka dan tanggal, deteksi tata letak lembar, *error boundary*, penerjemah galat, lapisan teks PDF, dan teks antarmuka baru dalam dua bahasa. Tidak ada dependensi besar baru: `fflate` (pembaca sheet tersembunyi) sudah menjadi dependensi `read-excel-file` dan dimuat malas bersama pembaca Excel.
+
+## 64. Statistik robust untuk anomali dan *insight*: median bergerak dan skor-z termodifikasi
+
+Kebutuhan dari rencana Fase 3: perubahan besar, titik pencilan, dan kontributor utama yang menyebut metode, ambang, dan angkanya sehingga dapat diverifikasi. Metode dipilih menurut tiga syarat: dapat dihitung ulang pembaca dari angka yang ditampilkan, tidak terganggu oleh pencilan yang sedang dicari, dan tetap bekerja pada deret pendek (24 bulan) maupun deret harian yang bernilai bulat.
+
+| Opsi | Keputusan | Alasan |
+|---|---|---|
+| Skor-z biasa (rata-rata dan simpangan baku seluruh deret) | ditolak | Rata-rata dan simpangan baku ikut tertarik oleh pencilan itu sendiri, sehingga lonjakan tunggal dapat menyembunyikan dirinya; tren naik membuat ujung deret selalu ditandai. |
+| Rata-rata bergulir ± k × simpangan baku jendela sebelumnya | ditolak | Titik awal sebanyak lebar jendela tidak dapat dinilai, dan anomali sebelumnya membesarkan simpangan baku jendela berikutnya. |
+| Dekomposisi musiman (mis. STL) | ditunda | Butuh sedikitnya dua musim penuh dan parameter tambahan; kartunya sulit dijelaskan dengan satu kalimat. Dicatat sebagai *backlog*. |
+| Model terlatih seperti SR-CNN (dipakai deteksi anomali Power BI) | ditolak | Hasilnya tidak dapat dihitung ulang pembaca dan modelnya harus diunduh atau dijalankan di luar engine. |
+| *Hampel identifier* dengan MAD per jendela | ditolak | MAD lima titik sering bernilai 0 untuk data bulat (jumlah transaksi harian), sehingga skala tidak stabil. |
+| Median bergerak terpusat sebagai nilai harapan, skor-z termodifikasi (Iglewicz dan Hoaglin) atas seluruh residual | **dipilih** | Median bergerak mengikuti tren tanpa tertarik oleh lonjakan tunggal; median dan MAD seluruh residual memberi satu skala yang dapat disebut di kartu. Ambang 3,5 adalah nilai anjuran metode itu. MeanAD × 1,253314 dipakai bila MAD = 0. |
+
+Pada data contoh, jumlah transaksi harian (731 titik, jendela 7) memiliki MAD residual 0 karena lebih dari separuh hari sama persis dengan median bergeraknya; skala MeanAD menandai satu hari (22 Desember 2024, 15 transaksi, harapan 11). Penjualan bulanan menandai Desember 2023 (skor-z 5,72). Perubahan besar memakai skor-z termodifikasi selisih antarperiode terhadap seluruh selisih, dan pencilan dimensi memakai skor-z termodifikasi nilai terhadap median semua nilai, sehingga ketiga jenis temuan memakai satu cara membaca yang sama.
+
+## 65. Statistik dihitung di DuckDB atas hasil *planner*; kolom ordinal
+
+Nilai *measure* selalu berasal dari *planner* dengan filter visual (termasuk slicer, *cross-filter*, kartu panel Filter, dan Top N), sehingga *measure* non-aditif dan *time intelligence* tetap benar. Statistik dihitung oleh satu query DuckDB yang membungkus query *planner* sebagai subquery (`src/insights/stats.ts`): median bergerak dengan `median(y) OVER (ORDER BY i ROWS BETWEEN h PRECEDING AND h FOLLOWING)`, selisih dengan `lag`, median dan MAD dengan agregat biasa, serta periode tahun lalu dengan *self-join* pada indeks periode. JavaScript hanya membaca hasil, memilih kartu, dan menghitung porsi serta persentase tampilan.
+
+Urutan baris subquery tidak dijamin SQL, dan urutan sumbu dapat berasal dari *sort by column*. `PlanRequest.ordinal` menambahkan kolom `__nusabi_ord` = `row_number() OVER (ORDER BY …)` dengan ekspresi ORDER BY yang sama dengan hasil akhir (termasuk peta urutan kolom pengurut), dihitung sesudah WHERE dan sebelum LIMIT. Query lain tidak berubah karena kolom itu hanya ditambahkan bila diminta.
+
+Implementasi acuan JavaScript (`src/test/robustReference.ts`) ditulis terpisah dan hanya dipakai test: 300 deret acak (termasuk nilai seri dan MAD = 0), fixture *time intelligence*, dan halaman Insight laporan contoh dibandingkan titik demi titik dengan hasil DuckDB. Alternatif menghitung statistik di JavaScript ditolak karena menyimpang dari rencana Fase 3 dan membuat dua jalur angka untuk deret yang sama.
+
+## 66. Penyumbang perubahan: konteks sama dengan deret, nama query memuat pasangan periode
+
+Nilai per dimensi untuk dua periode dapat diambil dengan menambahkan filter periode (mis. bulan ∈ {11, 12}). Cara itu ditolak karena mengubah hasil *measure* yang membaca filter luar: `DIVIDE([Total], CALCULATE([Total], ALLSELECTED()))` akan memakai penyebut dua bulan, bukan seluruh filter visual. Query kontribusi memakai kunci [kunci periode, dimensi] dengan filter visual yang sama tanpa filter tambahan, lalu memilih baris kedua periode di DuckDB (`contributionSql`). Konteks setiap nilai sama dengan titik deret ditambah nilai dimensi, sehingga jumlah selisih semua nilai sama dengan selisih total untuk *measure* aditif dan selisihnya dilaporkan untuk *measure* tidak aditif. Batas 50.000 baris per dimensi menjaga ukuran query.
+
+Pasangan periode bergantung pada hasil deret, sehingga query kontribusi dijalankan sebagai query lanjutan (`followUp`). Pilihan "Jelaskan" adalah opsi *runtime* yang tidak mengubah SQL query utama; tanda tangan `useVisualData` kini memuat opsi *runtime* agar query lanjutan dijalankan ulang. Nama query kontribusi memuat kunci kedua periode, sehingga selama query baru berjalan kartu tidak memakai hasil pasangan sebelumnya (kartu menampilkan "Menghitung penyumbang perubahan…").
+
+## 67. Ukuran build dan performa Sub-fase 3A
+
+| Berkas build | Sesudah 2E | Sesudah 3A |
+|---|---|---|
+| Bundel utama `index-*.js` | 1.109,12 kB (311,84 kB gzip) | 1.129,52 kB (317,21 kB gzip) |
+| Visual Insight `InsightVisual-*.js` | (tidak ada) | 11,07 kB (3,91 kB gzip), dimuat saat visual Insight pertama tampil |
+| Seluruh `dist/` | 40,13 MB dalam 48 berkas | 40,18 MB dalam 50 berkas; berkas terbesar 20 MiB (potongan WASM) |
+
+Kenaikan bundel utama 20 kB (5 kB gzip) berasal dari penyusun SQL statistik dan query insight yang dipakai `VisualQueryBuilder`, pengaturan Analitik dan Insight di panel Format, dan teks antarmuka dalam dua bahasa. Tidak ada dependensi baru.
+
+Performa (`npm run perf`, 1 juta baris sintetis, satu kali jalan di Node): visual Insight dengan deret bulanan 36 periode, tiga dimensi (8 kategori, 6 pulau, 200 produk), pencilan, dan penyumbang perubahan selesai dalam 320 ms untuk seluruh query termasuk query lanjutan; grafik garis harian 1.096 titik dengan deteksi anomali (jendela 7) 41 ms. Angka setiap titik diperiksa terhadap SQL langsung di test yang sama. Langkah Fase 2 lain tidak berubah berarti (mis. matriks dengan format kondisional 472 ms, sebelumnya 501 ms).
 
 ## Penyimpangan dan tambahan
 
