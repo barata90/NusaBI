@@ -11,11 +11,14 @@ import type { FieldRef, VisualConfig, VisualType } from '../report/types';
 import { tableCf } from '../visuals/cfData';
 import { VisualQueryBuilder } from '../visuals/query';
 import { topNFilter, topNSql } from '../visuals/topN';
+import { buildInsightView } from '../insights/cards';
+import { ANOMALY_PLAN } from '../insights/queries';
+import { readSeriesStats } from '../insights/stats';
 import { createTestDb, type TestDb } from './duckdbNode';
 import { nodeEngine } from './loadReport';
 
 /**
- * Uji performa fitur Fase 2 atas data sintetis besar di engine yang sama dengan browser (DuckDB-WASM).
+ * Uji performa fitur Fase 2 dan Sub-fase 3A atas data sintetis besar di engine yang sama dengan browser (DuckDB-WASM).
  *
  * Di suite biasa dijalankan dengan 100.000 baris dan batas waktu longgar agar tidak rapuh.
  * Pengukuran penuh 1 juta baris: `npm run perf` (NUSABI_PERF_ROWS=1000000); hasilnya dicatat di
@@ -203,6 +206,21 @@ describe(`performa fitur Fase 2 (${ROWS.toLocaleString('id-ID')} baris)`, () => 
     expect(results.main!.rows.length).toBeGreaterThan(100);
     const cf = time('format kondisional: evaluasi aturan di klien', () => tableCf(v, queries, results, 'light', 5000), 0);
     expect(cf).not.toBeNull();
+  });
+
+  it('Sub-fase 3A: visual Insight (deret bulanan, 3 dimensi, penyumbang) dan deteksi anomali harian', () => {
+    const ins = runVisual(
+      visual('insight', { values: [m('m_s')], axis: [ref('kal', 'tanggal')], category: [ref('prod', 'kategori'), ref('toko', 'pulau'), ref('prod', 'nama')] }, {}, { title: 'Insight' }),
+    );
+    const view = buildInsightView(ins.queries.insight!, ins.results);
+    const months = db.run(`SELECT year(tanggal), month(tanggal), SUM(nilai) FROM pf_jual GROUP BY 1, 2 ORDER BY 1, 2`).rows;
+    expect(view.series!.points).toHaveLength(months.length);
+    view.series!.points.forEach((p, i) => expect(p.value).toBeCloseTo(months[i]![2] as number, 4));
+    const drivers = view.cards.find((c) => c.kind === 'drivers');
+    expect(drivers?.kind === 'drivers' && !drivers.pending && drivers.dims.every((d) => d.additive)).toBe(true);
+    const line = runVisual(visual('line', { axis: [ref('kal', 'tanggal')], values: [m('m_n')] }, { sort: 'axisAsc', maxCategories: 1100, anomaly: { enabled: true, window: 7 } }, { title: 'anomali harian' }));
+    const days = db.run(`SELECT COUNT(DISTINCT tanggal) FROM pf_jual`).rows[0]![0];
+    expect(readSeriesStats(line.results[ANOMALY_PLAN]!, 1).points).toHaveLength(days as number);
   });
 
   it('ringkasan waktu', () => {

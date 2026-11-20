@@ -1,8 +1,8 @@
 {
   "format": "nusabi-report",
-  "version": 7,
+  "version": 9,
   "app": "NusaBI 0.1.0",
-  "savedAt": "2026-11-07T00:00:00.000Z",
+  "savedAt": "2026-11-20T00:00:00.000Z",
   "name": "Contoh Penjualan NusaMart",
   "model": {
     "tables": [
@@ -3251,6 +3251,195 @@
             "options": {
               "totals": true
             }
+          }
+        ]
+      },
+      {
+        "id": "pg_insight",
+        "name": "Insight",
+        "visuals": [
+          {
+            "id": "ins_total",
+            "type": "insight",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 22
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ],
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal"
+                }
+              ],
+              "category": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "pulau"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "penjualan",
+                  "column": "metode_bayar"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "nama_produk"
+                }
+              ]
+            },
+            "options": {
+              "insight": {
+                "grain": "month"
+              }
+            },
+            "title": "Insight Total Penjualan per bulan"
+          },
+          {
+            "id": "s_ins_pulau",
+            "type": "slicer",
+            "layout": {
+              "x": 12,
+              "y": 0,
+              "w": 6,
+              "h": 4
+            },
+            "fields": {
+              "field": [
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "pulau"
+                }
+              ]
+            },
+            "options": {
+              "slicerMode": "dropdown"
+            }
+          },
+          {
+            "id": "line_ins_bulan",
+            "type": "line",
+            "layout": {
+              "x": 12,
+              "y": 4,
+              "w": 12,
+              "h": 9
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tahun_bulan"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 500,
+              "anomaly": {
+                "enabled": true
+              }
+            },
+            "title": "Penjualan bulanan dengan deteksi anomali"
+          },
+          {
+            "id": "line_ins_harian",
+            "type": "line",
+            "layout": {
+              "x": 12,
+              "y": 13,
+              "w": 12,
+              "h": 9
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx"
+                }
+              ]
+            },
+            "options": {
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 800,
+              "anomaly": {
+                "enabled": true,
+                "threshold": 3.5,
+                "window": 7
+              }
+            },
+            "title": "Transaksi harian dengan deteksi anomali (jendela 7 hari)"
+          },
+          {
+            "id": "ins_rata",
+            "type": "insight",
+            "layout": {
+              "x": 0,
+              "y": 22,
+              "w": 24,
+              "h": 12
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_avg"
+                }
+              ],
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal"
+                }
+              ],
+              "category": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                }
+              ]
+            },
+            "options": {
+              "insight": {
+                "grain": "quarter"
+              }
+            },
+            "title": "Insight Rata-rata per Transaksi per kuartal (measure tidak aditif)"
           }
         ]
       }
