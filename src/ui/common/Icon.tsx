@@ -71,6 +71,11 @@ const PATHS = {
   vTreemap: 'M3 4h18v16H3zM12 4v16M12 12h9M3 14h9',
   vHeatmap: 'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18M6 6h.01M12 12h.01M18 18h.01',
   vMap: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+  // Sub-fase 3A: visual Insight (bintang empat sudut) dan penanda kartu insight.
+  vInsight: 'M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9zM18 15l.8 2.2 2.2.8-2.2.8L18 21l-.8-2.2-2.2-.8 2.2-.8z',
+  triangleUp: 'M12 5l8 14H4z',
+  triangleDown: 'M12 19L4 5h16z',
+  minus: 'M5 12h14',
 } as const;
 
 export type IconName = keyof typeof PATHS;

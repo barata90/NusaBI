@@ -5,6 +5,8 @@ import { featureName } from './geo';
 import { pctText, rowRegion, rowStatus, waterfallBarLabel, waterfallKindLabel } from './labels2c2';
 import { funnelView, gaugeView, heatmapView, mapView, pieView, treemapView, waterfallView } from './models2c2';
 import type { VisualQueries } from './query';
+import { anomalyView } from './anomalyData';
+import { formatNumber } from './format';
 
 /**
  * Tampilan tabel alternatif visual Sub-fase 2C-2: angka yang sama dengan grafik (dibentuk oleh
@@ -152,6 +154,39 @@ export function tableSpec2c2(visual: VisualConfig, queries: VisualQueries, resul
       return {
         columns: [{ label: env.fieldLabel(v.location) }, { label: env.fieldLabel(v.value), numeric: true }, { label: t('visual.status') }, { label: t('map.region') }],
         rows,
+      };
+    }
+    case 'line':
+    case 'area': {
+      // Deteksi anomali (Sub-fase 3A): angka grafik ditambah nilai harapan, rentang, skor-z, dan status.
+      const view = !queries.mainKeys[1] ? anomalyView(queries, results, visual.options.stacking) : null;
+      if (!view || view.status !== 'ok') return null;
+      const axis = queries.mainKeys[0]!;
+      const measures = queries.mainMeasures;
+      const first = measures[0]!;
+      const main = results.main!;
+      return {
+        columns: [
+          { label: env.fieldLabel(axis) },
+          ...measures.map((m) => ({ label: env.fieldLabel(m), numeric: true })),
+          { label: t('anomaly.col.expected'), numeric: true },
+          { label: t('anomaly.col.lower'), numeric: true },
+          { label: t('anomaly.col.upper'), numeric: true },
+          { label: t('anomaly.col.z'), numeric: true },
+          { label: t('anomaly.col.status') },
+        ],
+        rows: view.byCategory.map((p, i) => {
+          const r = main.rows[i]!;
+          return [
+            env.keyText(axis, r[0] ?? null),
+            ...measures.map((m, j) => env.valueText(m, r[1 + j] ?? null)),
+            p ? env.valueText(first, p.expected) : '',
+            p ? env.valueText(first, p.lower) : '',
+            p ? env.valueText(first, p.upper) : '',
+            p ? formatNumber(p.z, env.locale, { kind: 'number', decimals: 2 }) : '',
+            p?.anomaly ? t(p.anomaly === 1 ? 'anomaly.status.high' : 'anomaly.status.low') : '',
+          ];
+        }),
       };
     }
     default:

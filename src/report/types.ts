@@ -19,7 +19,8 @@ export type VisualType =
   | 'gauge'
   | 'treemap'
   | 'heatmap'
-  | 'map';
+  | 'map'
+  | 'insight';
 
 export type WellId =
   | 'values'
@@ -93,6 +94,32 @@ export interface VisualOptions {
   syncGroup?: string;
   /** Pai/donat dan treemap: kategori kecil digabung menjadi "Lainnya" (nilainya dihitung engine). */
   others?: OthersOptions;
+  // --- Sub-fase 3A ---
+  /** Garis dan area: deteksi anomali pada measure pertama (pita rentang harapan dan penanda titik). */
+  anomaly?: AnomalyOptions;
+  /** Visual "Insight otomatis": satuan periode dan parameter statistik. */
+  insight?: InsightOptions;
+}
+
+/**
+ * Parameter statistik robust (lihat `src/insights/stats.ts`): ambang |skor-z termodifikasi| dan
+ * lebar jendela median bergerak. Nilai kosong memakai bawaan (3,5 dan 5 titik).
+ */
+export interface RobustSettings {
+  threshold?: number;
+  window?: number;
+}
+
+export interface AnomalyOptions extends RobustSettings {
+  enabled: boolean;
+}
+
+/** Satuan periode deret waktu visual Insight bila sumur Waktu berisi kolom tanggal. */
+export type InsightGrain = 'day' | 'month' | 'quarter' | 'year';
+
+export interface InsightOptions extends RobustSettings {
+  /** Kosong = dari bagian tanggal terdalam di sumur Waktu, atau bulan. */
+  grain?: InsightGrain;
 }
 
 /** Pengelompokan "Lainnya": `topN` = N kategori terbesar tampil; `percent` = kategori di bawah p% total digabung. */

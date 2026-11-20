@@ -272,6 +272,28 @@ function visualOptions2d1(o: Record<string, Json>, path: string): void {
   }
 }
 
+/** Parameter statistik robust (v9): angka bila diisi; dibatasi ke rentang sah saat dipakai. */
+function robustSettings(v: Record<string, Json>, path: string): void {
+  if (v.threshold !== undefined) num(v.threshold, `${path}.threshold`);
+  if (v.window !== undefined) num(v.window, `${path}.window`);
+}
+
+/** Opsi visual Sub-fase 3A (v9): deteksi anomali garis/area dan visual Insight. */
+function visualOptions3a(o: Record<string, Json>, path: string): void {
+  if (o.anomaly !== undefined) {
+    obj(o.anomaly, `${path}.anomaly`);
+    const a = o.anomaly as Record<string, Json>;
+    expect(typeof a.enabled === 'boolean', `${path}.anomaly.enabled`, 'expected boolean');
+    robustSettings(a, `${path}.anomaly`);
+  }
+  if (o.insight !== undefined) {
+    obj(o.insight, `${path}.insight`);
+    const x = o.insight as Record<string, Json>;
+    if (x.grain !== undefined) oneOf(x.grain, ['day', 'month', 'quarter', 'year'], `${path}.insight.grain`);
+    robustSettings(x, `${path}.insight`);
+  }
+}
+
 function visualOptions2c2(o: Record<string, Json>, path: string): void {
   for (const k of ['showTotal', 'subtotals']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
   if (o.funnelPercent !== undefined) oneOf(o.funnelPercent, ['first', 'previous'], `${path}.funnelPercent`);
@@ -430,6 +452,7 @@ export function validateReport(raw: Json): ReportFile {
       if (options.button !== undefined) buttonOptions(options.button, `${vp}.options.button`);
       visualOptions2c2(options, `${vp}.options`);
       visualOptions2d1(options, `${vp}.options`);
+      visualOptions3a(options, `${vp}.options`);
       if (vv.filters !== undefined) filterCards(vv.filters, `${vp}.filters`, 'visual');
       if (vv.conditionalFormats !== undefined) conditionalFormats(vv.conditionalFormats, `${vp}.conditionalFormats`);
       (vv as { type: VisualType }).type = vv.type as VisualType;

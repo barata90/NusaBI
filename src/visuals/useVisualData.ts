@@ -110,7 +110,9 @@ export function useVisualData(visual: VisualConfig, runtime: RuntimeOptions = {}
 
   // Query utama menunggu Top N pertama selesai dihitung (tanpa itu visual sesaat tampil tanpa filter Top N).
   const waiting = filters === null;
-  const signature = 'queries' in built && !waiting ? JSON.stringify(Object.entries(built.queries.plans).map(([k, p]) => [k, p.sql])) : '';
+  // Opsi runtime ikut tanda tangan: query lanjutan (mis. kontribusi visual Insight) bergantung padanya
+  // walaupun SQL query utama tidak berubah.
+  const signature = 'queries' in built && !waiting ? JSON.stringify([Object.entries(built.queries.plans).map(([k, p]) => [k, p.sql]), runtimeKey]) : '';
   const [state, setState] = useState<{ signature: string; version: number; results: Record<string, QueryResult> | null; error: unknown }>({
     signature: '',
     version: -1,
