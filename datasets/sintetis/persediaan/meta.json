@@ -1,0 +1,60 @@
+{
+  "id": "persediaan",
+  "judul": "Mutasi stok empat gudang perusahaan kopi fiktif",
+  "bidang": "Rantai pasok dan persediaan",
+  "jenis": "sintetis",
+  "fase": "Rencana Fase 3: template laporan persediaan",
+  "lisensi": "CC0 1.0 (data sintetis NusaBI)",
+  "berkas": [
+    {
+      "berkas": "datasets/sintetis/persediaan/barang.csv",
+      "baris": 16,
+      "kolom": [
+        "kode_barang",
+        "nama_barang",
+        "kategori",
+        "satuan",
+        "harga_pokok",
+        "titik_pesan_ulang_per_gudang"
+      ],
+      "ukuran_byte": 840
+    },
+    {
+      "berkas": "datasets/sintetis/persediaan/gudang.csv",
+      "baris": 4,
+      "kolom": [
+        "kode_gudang",
+        "nama_gudang",
+        "kota",
+        "pulau"
+      ],
+      "ukuran_byte": 168
+    },
+    {
+      "berkas": "datasets/sintetis/persediaan/stok_awal.csv",
+      "baris": 64,
+      "kolom": [
+        "kode_gudang",
+        "kode_barang",
+        "tanggal",
+        "jumlah"
+      ],
+      "ukuran_byte": 1472
+    },
+    {
+      "berkas": "datasets/sintetis/persediaan/mutasi.csv",
+      "baris": 9595,
+      "kolom": [
+        "tanggal",
+        "no_dokumen",
+        "kode_gudang",
+        "kode_barang",
+        "jenis",
+        "masuk",
+        "keluar",
+        "nilai"
+      ],
+      "ukuran_byte": 626134
+    }
+  ]
+}

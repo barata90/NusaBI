@@ -1337,6 +1337,8 @@ export const id = {
   'insight.cards': 'Daftar insight',
   'insight.notes': 'Catatan',
   'insight.methodLabel': 'Metode',
+  'well.datePart': 'Bagian tanggal untuk {name}',
+  'well.datePart.full': 'Tanggal lengkap',
   'opt.insight': 'Insight',
   'opt.grain': 'Satuan periode',
   'opt.grain.auto': 'Otomatis ({grain})',

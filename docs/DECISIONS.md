@@ -1,6 +1,6 @@
 # Keputusan teknis
 
-Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, Sub-fase 2C-2, Sub-fase 2D-1, Sub-fase 2D-2, Sub-fase 2E (perbaikan temuan uji lapangan), dan Sub-fase 3A (deteksi anomali dan *insight* otomatis) beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
+Catatan keputusan arsitektur Fase 1, Sub-fase 2A, Sub-fase 2B, Sub-fase 2C-1, Sub-fase 2C-2, Sub-fase 2D-1, Sub-fase 2D-2, Sub-fase 2E (perbaikan temuan uji lapangan), dan Sub-fase 3A (deteksi anomali dan *insight* otomatis, termasuk folder dataset demo) beserta alasannya. Stack mengikuti permintaan; tidak ada komponen stack yang diganti. Bagian "Penyimpangan dan tambahan" menjelaskan pustaka pelengkap.
 
 ## 1. Versi stack
 
@@ -444,6 +444,14 @@ Pasangan periode bergantung pada hasil deret, sehingga query kontribusi dijalank
 Kenaikan bundel utama 20 kB (5 kB gzip) berasal dari penyusun SQL statistik dan query insight yang dipakai `VisualQueryBuilder`, pengaturan Analitik dan Insight di panel Format, dan teks antarmuka dalam dua bahasa. Tidak ada dependensi baru.
 
 Performa (`npm run perf`, 1 juta baris sintetis, satu kali jalan di Node): visual Insight dengan deret bulanan 36 periode, tiga dimensi (8 kategori, 6 pulau, 200 produk), pencilan, dan penyumbang perubahan selesai dalam 320 ms untuk seluruh query termasuk query lanjutan; grafik garis harian 1.096 titik dengan deteksi anomali (jendela 7) 41 ms. Angka setiap titik diperiksa terhadap SQL langsung di test yang sama. Langkah Fase 2 lain tidak berubah berarti (mis. matriks dengan format kondisional 472 ms, sebelumnya 501 ms).
+
+## 68. Folder dataset demo: data diuji, lisensi diperiksa, klaim README dikunci test
+
+Permintaan: satu folder di repo yang menyediakan dataset demo dari fase sebelumnya, fase berjalan, fase yang direncanakan, dan data terbuka berbagai bidang. Folder `datasets/` berisi data sintetis (`datasets/sintetis`, dibangkitkan `scripts/datasets/bangkit-sintetis.mjs` dengan seed tetap) dan data terbuka (`datasets/terbuka`, diunduh `scripts/datasets/unduh-terbuka.mjs` dengan rentang waktu tetap), masing-masing dengan README dan `meta.json`, serta `katalog.json` yang disusun `scripts/datasets/katalog.mjs`. Data riwayat dirujuk dari tempat asalnya (asumsi 176).
+
+Dataset demo hanya berguna bila terbuka mulus di aplikasi dan langkah demonya benar, jadi `src/test/datasets.test.ts` memeriksa tiga hal: setiap CSV diimpor dengan jalur impor aplikasi (pratinjau, opsi terdeteksi, aturan impor 2) dan harus memberi jumlah baris, nama kolom, dan tipe yang dicatat katalog tanpa jatuh ke teks semua; contoh *measure* di blok kode pertama README dibaca langsung dari README, dikompilasi, dan dibandingkan dengan SQL langsung; dan setiap temuan yang disebut README (anomali teratas, penyumbang perubahan, jumlah titik yang ditandai) dihitung ulang lewat `VisualQueryBuilder` dan statistik DuckDB yang sama dengan visual Insight. Pemeriksaan ini menemukan dua kesalahan pada draf README yang kemudian diperbaiki: contoh *measure* keuangan yang memfilter `Akun[kelompok]` di dalam `[Beban]` sehingga CALCULATE luar pada kolom yang sama ditimpa (semantik DAX) dan beban pokok ikut terhitung, serta klaim anomali curah hujan dan jumlah hari yang ditandai yang berasal dari *query* penjajakan dengan `row_number() OVER (ORDER BY 1)` (mengurutkan menurut konstanta, bukan kolom pertama).
+
+Lisensi sumber terbuka diperiksa dari halaman resminya dan kutipannya ditulis di README (asumsi 177). Sumber yang syarat redistribusinya tidak dapat dipastikan tidak dipakai (mis. data stasiun cuaca dengan pembatasan WMO, kumpulan data dengan lisensi nonkomersial). Folder `datasets/` berisi 38 berkas sebesar 3,6 MB (4,7 MB bila berkas riwayat yang dirujuk ikut dihitung); berkas terbesar 1,2 MB (katalog gempa).
 
 ## Penyimpangan dan tambahan
 

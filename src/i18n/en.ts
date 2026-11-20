@@ -1338,6 +1338,8 @@ export const en: Dictionary = {
   'insight.cards': 'Insight list',
   'insight.notes': 'Notes',
   'insight.methodLabel': 'Method',
+  'well.datePart': 'Date part for {name}',
+  'well.datePart.full': 'Full date',
   'opt.insight': 'Insights',
   'opt.grain': 'Period',
   'opt.grain.auto': 'Automatic ({grain})',

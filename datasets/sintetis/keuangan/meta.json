@@ -1,0 +1,58 @@
+{
+  "id": "keuangan",
+  "judul": "Jurnal umum, bagan akun, dan anggaran perusahaan kopi fiktif",
+  "bidang": "Akuntansi dan keuangan",
+  "jenis": "sintetis",
+  "fase": "Rencana Fase 3: template laporan keuangan",
+  "lisensi": "CC0 1.0 (data sintetis NusaBI)",
+  "berkas": [
+    {
+      "berkas": "datasets/sintetis/keuangan/akun.csv",
+      "baris": 14,
+      "kolom": [
+        "kode_akun",
+        "nama_akun",
+        "kelompok",
+        "laporan",
+        "saldo_normal"
+      ],
+      "ukuran_byte": 754
+    },
+    {
+      "berkas": "datasets/sintetis/keuangan/unit.csv",
+      "baris": 5,
+      "kolom": [
+        "kode_unit",
+        "nama_unit",
+        "kota"
+      ],
+      "ukuran_byte": 158
+    },
+    {
+      "berkas": "datasets/sintetis/keuangan/jurnal.csv",
+      "baris": 4648,
+      "kolom": [
+        "no_jurnal",
+        "tanggal",
+        "kode_unit",
+        "kode_akun",
+        "uraian",
+        "debit",
+        "kredit"
+      ],
+      "ukuran_byte": 305794
+    },
+    {
+      "berkas": "datasets/sintetis/keuangan/anggaran.csv",
+      "baris": 1008,
+      "kolom": [
+        "tahun",
+        "bulan",
+        "kode_unit",
+        "kode_akun",
+        "anggaran"
+      ],
+      "ukuran_byte": 26455
+    }
+  ]
+}

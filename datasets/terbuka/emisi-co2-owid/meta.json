@@ -1,0 +1,35 @@
+{
+  "id": "emisi-co2-owid",
+  "judul": "Emisi CO2 negara ASEAN, Asia, dan dunia, 1965–2025",
+  "bidang": "Lingkungan dan energi",
+  "jenis": "terbuka",
+  "sumber": "Our World in Data, CO2 and Greenhouse Gas Emissions (github.com/owid/co2-data); data emisi dari Global Carbon Project",
+  "url_sumber": "https://raw.githubusercontent.com/owid/co2-data/master/owid-co2-data.csv",
+  "lisensi": "CC BY 4.0 untuk materi OWID; data pihak ketiga mengikuti lisensi sumbernya (Global Carbon Project: CC BY 4.0)",
+  "atribusi": "Our World in Data (2024), CO2 and Greenhouse Gas Emissions, berbasis Global Carbon Project, Global Carbon Budget.",
+  "pengolahan": "Dipilih 10 negara ASEAN, Asia, dan dunia sejak 1965 serta 14 kolom; nama kolom asli dipertahankan agar sesuai buku kode OWID. Repositori sumber tidak lagi diperbarui oleh OWID.",
+  "diambil": "2026-11-20",
+  "berkas": [
+    {
+      "berkas": "datasets/terbuka/emisi-co2-owid/co2.csv",
+      "baris": 732,
+      "kolom": [
+        "country",
+        "year",
+        "iso_code",
+        "population",
+        "gdp",
+        "co2",
+        "co2_per_capita",
+        "co2_growth_prct",
+        "coal_co2",
+        "oil_co2",
+        "gas_co2",
+        "cement_co2",
+        "flaring_co2",
+        "share_global_co2"
+      ],
+      "ukuran_byte": 67605
+    }
+  ]
+}

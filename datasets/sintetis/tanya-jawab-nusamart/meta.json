@@ -1,0 +1,22 @@
+{
+  "id": "tanya-jawab-nusamart",
+  "judul": "Pertanyaan bahasa Indonesia atas laporan contoh NusaMart beserta jawaban",
+  "bidang": "Ritel (evaluasi asisten bahasa alami)",
+  "jenis": "sintetis",
+  "fase": "Rencana Fase 3: asisten bahasa alami",
+  "lisensi": "CC0 1.0 (data sintetis NusaBI)",
+  "berkas": [
+    {
+      "berkas": "datasets/sintetis/tanya-jawab-nusamart/pertanyaan.csv",
+      "baris": 13,
+      "kolom": [
+        "id",
+        "pertanyaan",
+        "ekspresi_measure",
+        "jawaban",
+        "satuan"
+      ],
+      "ukuran_byte": 1812
+    }
+  ]
+}

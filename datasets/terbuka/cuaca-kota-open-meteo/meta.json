@@ -1,0 +1,44 @@
+{
+  "id": "cuaca-kota-open-meteo",
+  "judul": "Cuaca harian tujuh kota Indonesia, 2019–2024",
+  "bidang": "Iklim dan cuaca",
+  "jenis": "terbuka",
+  "sumber": "Open-Meteo Historical Weather API (reanalisis ERA5/ERA5-Land, Copernicus Climate Change Service)",
+  "url_sumber": "https://archive-api.open-meteo.com/v1/archive?latitude=-6.2088&longitude=106.8456&start_date=2019-01-01&end_date=2024-12-31&daily=temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,wind_speed_10m_max&timezone=auto",
+  "lisensi": "CC BY 4.0 (Open-Meteo: \"API data are offered under Attribution 4.0 International (CC BY 4.0)\")",
+  "atribusi": "Weather data by Open-Meteo.com (https://open-meteo.com/), berbasis reanalisis ERA5 Copernicus Climate Change Service.",
+  "pengolahan": "Satu permintaan per kota dengan zona waktu lokal; kolom diberi nama Indonesia. Nilai adalah keluaran model reanalisis pada titik grid terdekat, bukan pengamatan stasiun.",
+  "diambil": "2026-11-20",
+  "berkas": [
+    {
+      "berkas": "datasets/terbuka/cuaca-kota-open-meteo/cuaca_harian.csv",
+      "baris": 15344,
+      "kolom": [
+        "kota",
+        "tanggal",
+        "suhu_maks_c",
+        "suhu_min_c",
+        "suhu_rata_c",
+        "curah_hujan_mm",
+        "kecepatan_angin_maks_kmj"
+      ],
+      "ukuran_byte": 651327
+    },
+    {
+      "berkas": "datasets/terbuka/cuaca-kota-open-meteo/kota.csv",
+      "baris": 7,
+      "kolom": [
+        "kota",
+        "provinsi",
+        "pulau",
+        "lintang",
+        "bujur",
+        "lintang_grid",
+        "bujur_grid",
+        "elevasi_m",
+        "zona_waktu"
+      ],
+      "ukuran_byte": 667
+    }
+  ]
+}

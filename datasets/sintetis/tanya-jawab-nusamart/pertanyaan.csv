@@ -1,0 +1,14 @@
+id,pertanyaan,ekspresi_measure,jawaban,satuan
+Q01,Berapa total penjualan seluruh periode?,[Total Penjualan],6098091350,rupiah
+Q02,Berapa total penjualan tahun 2024?,"CALCULATE([Total Penjualan], Kalender[tahun] = 2024)",3156241200,rupiah
+Q03,Berapa jumlah transaksi pada 2023?,"CALCULATE([Jumlah Transaksi], Kalender[tahun] = 2023)",2929,transaksi
+Q04,Berapa penjualan kategori Elektronik tahun 2024?,"CALCULATE([Total Penjualan], Produk[kategori] = ""Elektronik"", Kalender[tahun] = 2024)",2276773950,rupiah
+Q05,Berapa rata-rata nilai per transaksi di Pulau Jawa?,"CALCULATE([Rata-rata per Transaksi], Toko[pulau] = ""Jawa"")",922023.789004458,rupiah
+Q06,Berapa unit kopi yang terjual?,"CALCULATE([Unit Terjual], Produk[subkategori] = ""Kopi"")",3392,unit
+Q07,Berapa pertumbuhan penjualan 2024 dibanding 2023?,"DIVIDE(CALCULATE([Total Penjualan], Kalender[tahun] = 2024) - CALCULATE([Total Penjualan], Kalender[tahun] = 2023), CALCULATE([Total Penjualan], Kalender[tahun] = 2023))",0.0728762646187128,rasio
+Q08,Berapa penjualan bulan Desember 2024?,"CALCULATE([Total Penjualan], Kalender[tahun] = 2024, Kalender[bulan] = 12)",369389300,rupiah
+Q09,Berapa toko yang bertransaksi pada Maret 2024?,"CALCULATE([Toko Aktif], Kalender[tahun] = 2024, Kalender[bulan] = 3)",12,toko
+Q10,Berapa total diskon yang diberikan tahun 2024?,"CALCULATE([Total Diskon], Kalender[tahun] = 2024)",105249800,rupiah
+Q11,Berapa penjualan yang dibayar dengan QRIS?,"CALCULATE([Total Penjualan], Penjualan[metode_bayar] = ""QRIS"")",2449970900,rupiah
+Q12,Berapa capaian target penjualan tahun 2024?,"CALCULATE([Capaian Target], Kalender[tahun] = 2024)",0.984786645865835,rasio
+Q13,Berapa penjualan NusaMart Kemang tahun 2024?,"CALCULATE([Total Penjualan], Toko[nama_toko] = ""NusaMart Kemang"", Kalender[tahun] = 2024)",477610350,rupiah

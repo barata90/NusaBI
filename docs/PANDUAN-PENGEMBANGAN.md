@@ -23,6 +23,8 @@ Status fase ada di `README.md`. Asumsi di `docs/ASSUMPTIONS.md`, keputusan tekni
 | Lint | `npm run lint` |
 | Uji performa 1 juta baris (fitur Fase 2 dan Sub-fase 3A) | `npm run perf` |
 | Buat ulang dataset contoh | `npm run samples` |
+| Bangkitkan dataset demo sintetis (`datasets/sintetis`) | `npm run datasets:sintetis` |
+| Unduh ulang dataset demo terbuka (`datasets/terbuka`; di balik proxy `NODE_USE_ENV_PROXY=1`, kontak di `DATASET_KONTAK`) | `npm run datasets:unduh` |
 | Uji lapangan (terpisah dari suite bawaan; lihat `docs/TEMUAN-UJI-LAPANGAN.md`) | `npm run uji:lapangan` |
 | Sajikan `dist/` dengan header produksi | `node scripts/serve-dist.mjs 4173` |
 
@@ -56,7 +58,9 @@ src/
 e2e/                 test Playwright
   uji-lapangan/      uji lapangan (*.uji.ts, konfigurasi playwright.uji-lapangan.config.ts), data kecil, dan oracle
 samples/             dataset sintetis kecil (< 1 MB) dan laporan contoh
+datasets/            dataset demo (sintetis dan terbuka) dengan README, meta.json, dan katalog.json
 scripts/             generator sampel, server statis ber-header
+  datasets/          pembangkit dataset sintetis, pengunduh dataset terbuka, penyusun katalog
   uji-lapangan/      pembangkit data uji dan oracle (Python), runner uji lapangan
 uji-data/            berkas asli pengguna, data bangkitan besar, dan hasil jalan uji lapangan (tidak di-commit)
 public/_headers      CSP dan header keamanan Cloudflare Pages
@@ -99,6 +103,7 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 - Nilai BIGINT di luar 2^53 dibawa sebagai teks digit (`exactInteger` di `src/engine/result.ts`); jangan mengubah nilai kunci menjadi `Number` sebelum dipakai sebagai label atau literal filter.
 - Test e2e yang mengklik posisi pada grafik menunggu `data-status="ready"` pada bingkai visual dan `data-chart-ready="true"` pada grafik, bukan waktu tunggu tetap.
 - *Insight* dan deteksi anomali: nilai *measure* selalu dari *planner* dengan filter visual yang sama; statistik dihitung di DuckDB dengan membungkus query *planner* (`src/insights/stats.ts`, kolom urutan lewat `PlanRequest.ordinal`), bukan di JavaScript. Jenis temuan baru diuji dengan angka manual dan dengan implementasi acuan terpisah (`src/test/robustReference.ts`), termasuk BLANK, nilai seri, MAD = 0, dan batas ambang. Setiap kartu menyebut angka, metode, dan ambangnya; data yang tidak dinilai (deret pendek, kunci BLANK, batas baris) dilaporkan lewat catatan.
+- Dataset demo baru: taruh di `datasets/sintetis` (dibangkitkan deterministik) atau `datasets/terbuka` (diunduh dengan rentang waktu tetap), tulis `meta.json` lewat skrip dan README berisi kolom, sumber, lisensi yang sudah diperiksa dari halaman resmi, serta langkah demo. Contoh *measure* di blok kode pertama README dan setiap angka atau temuan yang disebut README diuji di `src/test/datasets.test.ts`.
 - Query yang bergantung pada pilihan *runtime* (mis. "Jelaskan" pada visual Insight) diberi nama yang memuat pilihan itu, agar hasil lama tidak dipakai untuk pilihan baru selama query berjalan.
 - Aksesibilitas: setiap kontrol punya label, dapat dioperasikan dengan keyboard, fokus terlihat.
 - Komentar kode dan dokumentasi berbahasa Indonesia; istilah teknis tetap dalam bahasa asli.
