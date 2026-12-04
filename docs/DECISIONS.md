@@ -453,6 +453,30 @@ Dataset demo hanya berguna bila terbuka mulus di aplikasi dan langkah demonya be
 
 Lisensi sumber terbuka diperiksa dari halaman resminya dan kutipannya ditulis di README (asumsi 177). Sumber yang syarat redistribusinya tidak dapat dipastikan tidak dipakai (mis. data stasiun cuaca dengan pembatasan WMO, kumpulan data dengan lisensi nonkomersial). Folder `datasets/` berisi 38 berkas sebesar 3,6 MB (4,7 MB bila berkas riwayat yang dirujuk ikut dihitung); berkas terbesar 1,2 MB (katalog gempa).
 
+## 69. Template diterapkan sebagai langkah transformasi pada tabel pengguna
+
+Permintaan Fase 3: template laporan siap pakai (penjualan, keuangan, persediaan) yang memetakan kolom data pengguna ke model template lewat dialog pencocokan, dengan validasi tipe dan laporan kolom yang tidak cocok. Ada tiga cara membentuk tabel template dari data pengguna: menulis ulang data, membuat tabel turunan salinan, atau menambahkan langkah transformasi pada tabel pengguna. Cara ketiga dipilih. Langkah berlabel (ganti nama kolom, ubah tipe, kolom kategori, kolom turunan) terlihat dan dapat diubah di editor transformasi, laporan tersimpan tetap memuat ulang data dari berkas sumber dengan langkah yang sama, dan data tidak tersimpan dua kali. Dimensi yang dibentuk dari fakta menjadi tabel turunan (*group by*) sehingga ikut diperbarui bila data fakta berubah. Konsekuensinya, satu tabel pengguna hanya dapat menjadi sumber satu tabel template (asumsi 181) dan kolom yang bentrok nama diberi akhiran (asumsi 182).
+
+Template ditulis dengan id internal, bukan nama, dan rujukan di ekspresi *measure* memakai penanda (`{c:sales.amount}`) yang diganti nama sesuai bahasa saat penerapan. Dengan begitu satu definisi menghasilkan model berbahasa Indonesia atau Inggris, dan test dapat memeriksa setiap rujukan secara statis. *Measure* punya beberapa varian ekspresi, dan visual yang sumur wajibnya kosong tidak dibuat, sehingga template tetap berguna untuk data yang tidak lengkap (mis. penjualan tanpa tabel toko, keuangan tanpa anggaran) tanpa menghasilkan visual galat.
+
+Validasi berjalan di DuckDB atas data pengguna tanpa mengubahnya, dengan aturan yang sama dengan bagian lain aplikasi: kegagalan konversi dihitung dengan fungsi yang dipakai Ubah tipe, tafsir angka teks dengan kebijakan dialog impor, dan relasi dengan pemeriksaan dialog relasi. Hasilnya dibagi menjadi galat yang menghalangi penerapan dan peringatan yang ditampilkan bersama contoh nilai.
+
+## 70. Validasi, rencana, dan penerapan template sebagai modul murni dengan rollback
+
+`src/templates` tidak menyentuh store aplikasi: `validateMapping` menerima engine query, `planTemplate` adalah fungsi murni yang menghasilkan metadata tabel, relasi, *measure*, dan halaman, dan `materializePlan` menjalankan rencana pada engine materialisasi. Pemisahan ini membuat seluruh alur dapat diuji di Node dengan DuckDB dan jalur impor aplikasi (`src/test/importNode.ts`) pada enam dataset, termasuk tiga dataset riil yang angkanya dibandingkan dengan total resmi sumbernya (608 nilai World Bank, 520 stok mingguan EIA). `src/app/templates.ts` hanya memasang hasilnya ke store.
+
+Penerapan mengubah tabel fisik (data mentah dipisahkan, tabel hasil dibangun ulang, tabel baru dibuat) sebelum store diperbarui. Bila satu langkah gagal, `materializePlan` membuang tabel baru, mengembalikan data mentah ke nama fisik semula, dan membangun ulang tabel yang sempat terdampak dengan metadata lama, lalu galatnya diteruskan ke pengguna. Test memalsukan kegagalan saat tabel tanggal dibuat dan memeriksa bahwa daftar tabel fisik serta isi dan skema setiap tabel pengguna sama dengan sebelum penerapan; tanpa rollback test itu gagal. Riwayat *undo* tidak mencakup tabel fisik, sehingga penerapan yang berhasil mengosongkan riwayat (asumsi 189).
+
+## 71. Ukuran build Sub-fase 3B
+
+| Berkas build | Sesudah 3A | Sesudah 3B |
+|---|---|---|
+| Bundel utama `index-*.js` | 1.129,52 kB (317,21 kB gzip) | 1.144,10 kB (321,49 kB gzip) |
+| Dialog template `TemplateDialog-*.js` | (tidak ada) | 74,51 kB (21,00 kB gzip), dimuat saat dialog template pertama dibuka |
+| Seluruh `dist/` | 40,18 MB dalam 50 berkas | 42,13 MB dalam 55 berkas; berkas terbesar tetap 20 MiB (potongan WASM) |
+
+Definisi template, perencana, validasi, dan dialog dimuat malas: tanpa itu bundel utama naik menjadi 1.217,56 kB (341,70 kB gzip). Kenaikan bundel utama yang tersisa (sekitar 15 kB) berasal dari teks antarmuka template dalam dua bahasa, yang dipakai juga oleh menu dan layar kosong. Data contoh template (CSV Online Retail II 1,6 MB, realisasi APBD 151 kB, arus minyak mingguan 101 kB, dan tiga berkas kecil) disalin ke `dist/assets` sebagai aset statis dan baru diunduh saat tombol **Coba dengan data contoh** ditekan. Tidak ada dependensi baru.
+
 ## Penyimpangan dan tambahan
 
 - **SheetJS (`xlsx`) tidak dipakai.** Versi di npm (0.18.5) tidak lagi diperbarui dan memiliki kerentanan yang diketahui; distribusi resminya ada di CDN SheetJS yang tidak dapat dijangkau dari lingkungan build ini. `read-excel-file` dipakai sebagai gantinya.

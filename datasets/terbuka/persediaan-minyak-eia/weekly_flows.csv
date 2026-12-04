@@ -1,0 +1,2543 @@
+week_ending,product_code,flow,volume_kbbl
+2023-01-06,CRUDE,Field production,85400
+2023-01-06,CRUDE,Imports,44450
+2023-01-06,CRUDE,Exports,-14959
+2023-01-06,CRUDE,Refiner net input,-102557
+2023-01-06,CRUDE,Balancing adjustment,5827
+2023-01-13,CRUDE,Field production,85400
+2023-01-13,CRUDE,Imports,48027
+2023-01-13,CRUDE,Exports,-27104
+2023-01-13,CRUDE,Refiner net input,-103971
+2023-01-13,CRUDE,Balancing adjustment,6055
+2023-01-20,CRUDE,Field production,85400
+2023-01-20,CRUDE,Imports,41335
+2023-01-20,CRUDE,Exports,-32949
+2023-01-20,CRUDE,Refiner net input,-104867
+2023-01-20,CRUDE,Balancing adjustment,11614
+2023-01-27,CRUDE,Field production,85400
+2023-01-27,CRUDE,Imports,50981
+2023-01-27,CRUDE,Exports,-24444
+2023-01-27,CRUDE,Refiner net input,-104727
+2023-01-27,CRUDE,Balancing adjustment,-3070
+2023-02-03,CRUDE,Field production,86100
+2023-02-03,CRUDE,Imports,49406
+2023-02-03,CRUDE,Exports,-20300
+2023-02-03,CRUDE,Refiner net input,-107870
+2023-02-03,CRUDE,Balancing adjustment,-4913
+2023-02-10,CRUDE,Field production,86100
+2023-02-10,CRUDE,Imports,43624
+2023-02-10,CRUDE,Exports,-22022
+2023-02-10,CRUDE,Refiner net input,-105189
+2023-02-10,CRUDE,Balancing adjustment,13770
+2023-02-17,CRUDE,Field production,86100
+2023-02-17,CRUDE,Imports,44282
+2023-02-17,CRUDE,Exports,-32179
+2023-02-17,CRUDE,Refiner net input,-105070
+2023-02-17,CRUDE,Balancing adjustment,14514
+2023-02-24,CRUDE,Field production,86100
+2023-02-24,CRUDE,Imports,43456
+2023-02-24,CRUDE,Exports,-39403
+2023-02-24,CRUDE,Refiner net input,-104853
+2023-02-24,CRUDE,Balancing adjustment,15866
+2023-03-03,CRUDE,Field production,85400
+2023-03-03,CRUDE,Imports,43897
+2023-03-03,CRUDE,Exports,-23534
+2023-03-03,CRUDE,Refiner net input,-104769
+2023-03-03,CRUDE,Balancing adjustment,-2688
+2023-03-10,CRUDE,Field production,85400
+2023-03-10,CRUDE,Imports,43512
+2023-03-10,CRUDE,Exports,-35189
+2023-03-10,CRUDE,Refiner net input,-107786
+2023-03-10,CRUDE,Balancing adjustment,15613
+2023-03-17,CRUDE,Field production,86100
+2023-03-17,CRUDE,Imports,43204
+2023-03-17,CRUDE,Exports,-34524
+2023-03-17,CRUDE,Refiner net input,-107632
+2023-03-17,CRUDE,Balancing adjustment,13969
+2023-03-24,CRUDE,Field production,85400
+2023-03-24,CRUDE,Imports,37275
+2023-03-24,CRUDE,Exports,-32088
+2023-03-24,CRUDE,Refiner net input,-110691
+2023-03-24,CRUDE,Balancing adjustment,12615
+2023-03-31,CRUDE,Field production,85400
+2023-03-31,CRUDE,Imports,50008
+2023-03-31,CRUDE,Exports,-36673
+2023-03-31,CRUDE,Refiner net input,-109305
+2023-03-31,CRUDE,Balancing adjustment,6427
+2023-04-07,CRUDE,Field production,86100
+2023-04-07,CRUDE,Imports,43351
+2023-04-07,CRUDE,Exports,-19089
+2023-04-07,CRUDE,Refiner net input,-109095
+2023-04-07,CRUDE,Balancing adjustment,-2270
+2023-04-14,CRUDE,Field production,86100
+2023-04-14,CRUDE,Imports,44058
+2023-04-14,CRUDE,Exports,-31997
+2023-04-14,CRUDE,Refiner net input,-110908
+2023-04-14,CRUDE,Balancing adjustment,6554
+2023-04-21,CRUDE,Field production,85400
+2023-04-21,CRUDE,Imports,44632
+2023-04-21,CRUDE,Exports,-33733
+2023-04-21,CRUDE,Refiner net input,-110831
+2023-04-21,CRUDE,Balancing adjustment,8457
+2023-04-28,CRUDE,Field production,86100
+2023-04-28,CRUDE,Imports,44772
+2023-04-28,CRUDE,Exports,-33159
+2023-04-28,CRUDE,Refiner net input,-110145
+2023-04-28,CRUDE,Balancing adjustment,9147
+2023-05-05,CRUDE,Field production,86100
+2023-05-05,CRUDE,Imports,38871
+2023-05-05,CRUDE,Exports,-20132
+2023-05-05,CRUDE,Refiner net input,-110215
+2023-05-05,CRUDE,Balancing adjustment,5403
+2023-05-12,CRUDE,Field production,85400
+2023-05-12,CRUDE,Imports,48020
+2023-05-12,CRUDE,Exports,-30170
+2023-05-12,CRUDE,Refiner net input,-111930
+2023-05-12,CRUDE,Balancing adjustment,11292
+2023-05-19,CRUDE,Field production,86100
+2023-05-19,CRUDE,Imports,40950
+2023-05-19,CRUDE,Exports,-31843
+2023-05-19,CRUDE,Refiner net input,-112483
+2023-05-19,CRUDE,Balancing adjustment,3188
+2023-05-26,CRUDE,Field production,85400
+2023-05-26,CRUDE,Imports,50519
+2023-05-26,CRUDE,Exports,-34405
+2023-05-26,CRUDE,Refiner net input,-113155
+2023-05-26,CRUDE,Balancing adjustment,13612
+2023-06-02,CRUDE,Field production,86800
+2023-06-02,CRUDE,Imports,44800
+2023-06-02,CRUDE,Exports,-17325
+2023-06-02,CRUDE,Refiner net input,-116529
+2023-06-02,CRUDE,Balancing adjustment,-65
+2023-06-09,CRUDE,Field production,86800
+2023-06-09,CRUDE,Imports,44667
+2023-06-09,CRUDE,Exports,-22890
+2023-06-09,CRUDE,Refiner net input,-116102
+2023-06-09,CRUDE,Balancing adjustment,13562
+2023-06-16,CRUDE,Field production,85400
+2023-06-16,CRUDE,Imports,43127
+2023-06-16,CRUDE,Exports,-31801
+2023-06-16,CRUDE,Refiner net input,-115290
+2023-06-16,CRUDE,Balancing adjustment,13014
+2023-06-23,CRUDE,Field production,85400
+2023-06-23,CRUDE,Imports,46060
+2023-06-23,CRUDE,Exports,-37366
+2023-06-23,CRUDE,Refiner net input,-113778
+2023-06-23,CRUDE,Balancing adjustment,8730
+2023-06-30,CRUDE,Field production,86800
+2023-06-30,CRUDE,Imports,49266
+2023-06-30,CRUDE,Exports,-27307
+2023-06-30,CRUDE,Refiner net input,-112210
+2023-06-30,CRUDE,Balancing adjustment,485
+2023-07-07,CRUDE,Field production,86100
+2023-07-07,CRUDE,Imports,41160
+2023-07-07,CRUDE,Exports,-15008
+2023-07-07,CRUDE,Refiner net input,-116613
+2023-07-07,CRUDE,Balancing adjustment,9906
+2023-07-14,CRUDE,Field production,86100
+2023-07-14,CRUDE,Imports,50218
+2023-07-14,CRUDE,Exports,-26698
+2023-07-14,CRUDE,Refiner net input,-116095
+2023-07-14,CRUDE,Balancing adjustment,5768
+2023-07-21,CRUDE,Field production,85400
+2023-07-21,CRUDE,Imports,44569
+2023-07-21,CRUDE,Exports,-32137
+2023-07-21,CRUDE,Refiner net input,-115346
+2023-07-21,CRUDE,Balancing adjustment,16914
+2023-07-28,CRUDE,Field production,85400
+2023-07-28,CRUDE,Imports,46676
+2023-07-28,CRUDE,Exports,-36981
+2023-07-28,CRUDE,Refiner net input,-115619
+2023-07-28,CRUDE,Balancing adjustment,3475
+2023-08-04,CRUDE,Field production,88200
+2023-08-04,CRUDE,Imports,46774
+2023-08-04,CRUDE,Exports,-16520
+2023-08-04,CRUDE,Refiner net input,-116053
+2023-08-04,CRUDE,Balancing adjustment,4445
+2023-08-11,CRUDE,Field production,88900
+2023-08-11,CRUDE,Imports,50106
+2023-08-11,CRUDE,Exports,-32193
+2023-08-11,CRUDE,Refiner net input,-117222
+2023-08-11,CRUDE,Balancing adjustment,5049
+2023-08-18,CRUDE,Field production,89600
+2023-08-18,CRUDE,Imports,48531
+2023-08-18,CRUDE,Exports,-29806
+2023-08-18,CRUDE,Refiner net input,-117432
+2023-08-18,CRUDE,Balancing adjustment,3567
+2023-08-25,CRUDE,Field production,89600
+2023-08-25,CRUDE,Imports,46319
+2023-08-25,CRUDE,Exports,-31696
+2023-08-25,CRUDE,Refiner net input,-116221
+2023-08-25,CRUDE,Balancing adjustment,2008
+2023-09-01,CRUDE,Field production,89600
+2023-09-01,CRUDE,Imports,47390
+2023-09-01,CRUDE,Exports,-34524
+2023-09-01,CRUDE,Refiner net input,-116361
+2023-09-01,CRUDE,Balancing adjustment,8386
+2023-09-08,CRUDE,Field production,90300
+2023-09-08,CRUDE,Imports,53074
+2023-09-08,CRUDE,Exports,-21630
+2023-09-08,CRUDE,Refiner net input,-117600
+2023-09-08,CRUDE,Balancing adjustment,101
+2023-09-15,CRUDE,Field production,90300
+2023-09-15,CRUDE,Imports,45619
+2023-09-15,CRUDE,Exports,-35469
+2023-09-15,CRUDE,Refiner net input,-114128
+2023-09-15,CRUDE,Balancing adjustment,12142
+2023-09-22,CRUDE,Field production,90300
+2023-09-22,CRUDE,Imports,50603
+2023-09-22,CRUDE,Exports,-28084
+2023-09-22,CRUDE,Refiner net input,-112455
+2023-09-22,CRUDE,Balancing adjustment,-2783
+2023-09-29,CRUDE,Field production,90300
+2023-09-29,CRUDE,Imports,43505
+2023-09-29,CRUDE,Exports,-34692
+2023-09-29,CRUDE,Refiner net input,-109214
+2023-09-29,CRUDE,Balancing adjustment,8177
+2023-10-06,CRUDE,Field production,92400
+2023-10-06,CRUDE,Imports,44303
+2023-10-06,CRUDE,Exports,-21469
+2023-10-06,CRUDE,Refiner net input,-106421
+2023-10-06,CRUDE,Balancing adjustment,1357
+2023-10-13,CRUDE,Field production,92400
+2023-10-13,CRUDE,Imports,41594
+2023-10-13,CRUDE,Exports,-37107
+2023-10-13,CRUDE,Refiner net input,-107772
+2023-10-13,CRUDE,Balancing adjustment,6394
+2023-10-20,CRUDE,Field production,92400
+2023-10-20,CRUDE,Imports,42091
+2023-10-20,CRUDE,Exports,-33831
+2023-10-20,CRUDE,Refiner net input,-106323
+2023-10-20,CRUDE,Balancing adjustment,7035
+2023-10-27,CRUDE,Field production,92400
+2023-10-27,CRUDE,Imports,44975
+2023-10-27,CRUDE,Exports,-34279
+2023-10-27,CRUDE,Refiner net input,-106757
+2023-10-27,CRUDE,Balancing adjustment,4434
+2023-11-03,CRUDE,Field production,92400
+2023-11-03,CRUDE,Imports,44758
+2023-11-03,CRUDE,Exports,-31675
+2023-11-03,CRUDE,Refiner net input,-106645
+2023-11-03,CRUDE,Balancing adjustment,15031
+2023-11-10,CRUDE,Field production,92400
+2023-11-10,CRUDE,Imports,44611
+2023-11-10,CRUDE,Exports,-34223
+2023-11-10,CRUDE,Refiner net input,-107793
+2023-11-10,CRUDE,Balancing adjustment,8597
+2023-11-17,CRUDE,Field production,92400
+2023-11-17,CRUDE,Imports,45703
+2023-11-17,CRUDE,Exports,-33502
+2023-11-17,CRUDE,Refiner net input,-108528
+2023-11-17,CRUDE,Balancing adjustment,12627
+2023-11-24,CRUDE,Field production,92400
+2023-11-24,CRUDE,Imports,40831
+2023-11-24,CRUDE,Exports,-33285
+2023-11-24,CRUDE,Refiner net input,-112154
+2023-11-24,CRUDE,Balancing adjustment,14131
+2023-12-01,CRUDE,Field production,91700
+2023-12-01,CRUDE,Imports,52556
+2023-12-01,CRUDE,Exports,-30373
+2023-12-01,CRUDE,Refiner net input,-113407
+2023-12-01,CRUDE,Balancing adjustment,-4779
+2023-12-08,CRUDE,Field production,91700
+2023-12-08,CRUDE,Imports,45619
+2023-12-08,CRUDE,Exports,-26397
+2023-12-08,CRUDE,Refiner net input,-112679
+2023-12-08,CRUDE,Balancing adjustment,-2507
+2023-12-15,CRUDE,Field production,93100
+2023-12-15,CRUDE,Imports,47250
+2023-12-15,CRUDE,Exports,-28847
+2023-12-15,CRUDE,Refiner net input,-115500
+2023-12-15,CRUDE,Balancing adjustment,7535
+2023-12-22,CRUDE,Field production,93100
+2023-12-22,CRUDE,Imports,43932
+2023-12-22,CRUDE,Exports,-27405
+2023-12-22,CRUDE,Refiner net input,-115906
+2023-12-22,CRUDE,Balancing adjustment,-42
+2023-12-29,CRUDE,Field production,92400
+2023-12-29,CRUDE,Imports,48265
+2023-12-29,CRUDE,Exports,-37044
+2023-12-29,CRUDE,Refiner net input,-116753
+2023-12-29,CRUDE,Balancing adjustment,8684
+2024-01-05,CRUDE,Field production,92400
+2024-01-05,CRUDE,Imports,43687
+2024-01-05,CRUDE,Exports,-23254
+2024-01-05,CRUDE,Refiner net input,-115626
+2024-01-05,CRUDE,Balancing adjustment,4737
+2024-01-12,CRUDE,Field production,93100
+2024-01-12,CRUDE,Imports,51940
+2024-01-12,CRUDE,Exports,-35203
+2024-01-12,CRUDE,Refiner net input,-116571
+2024-01-12,CRUDE,Balancing adjustment,4838
+2024-01-19,CRUDE,Field production,86100
+2024-01-19,CRUDE,Imports,39060
+2024-01-19,CRUDE,Exports,-31038
+2024-01-19,CRUDE,Refiner net input,-106932
+2024-01-19,CRUDE,Balancing adjustment,4497
+2024-01-26,CRUDE,Field production,91000
+2024-01-26,CRUDE,Imports,39235
+2024-01-26,CRUDE,Exports,-27258
+2024-01-26,CRUDE,Refiner net input,-103936
+2024-01-26,CRUDE,Balancing adjustment,3085
+2024-02-02,CRUDE,Field production,93100
+2024-02-02,CRUDE,Imports,48349
+2024-02-02,CRUDE,Exports,-25172
+2024-02-02,CRUDE,Refiner net input,-103880
+2024-02-02,CRUDE,Balancing adjustment,-6262
+2024-02-09,CRUDE,Field production,93100
+2024-02-09,CRUDE,Imports,45290
+2024-02-09,CRUDE,Exports,-30429
+2024-02-09,CRUDE,Refiner net input,-101794
+2024-02-09,CRUDE,Balancing adjustment,6597
+2024-02-16,CRUDE,Field production,93100
+2024-02-16,CRUDE,Imports,46578
+2024-02-16,CRUDE,Exports,-34755
+2024-02-16,CRUDE,Refiner net input,-102018
+2024-02-16,CRUDE,Balancing adjustment,1357
+2024-02-23,CRUDE,Field production,93100
+2024-02-23,CRUDE,Imports,44695
+2024-02-23,CRUDE,Exports,-33096
+2024-02-23,CRUDE,Refiner net input,-102718
+2024-02-23,CRUDE,Balancing adjustment,2961
+2024-03-01,CRUDE,Field production,92400
+2024-03-01,CRUDE,Imports,50554
+2024-03-01,CRUDE,Exports,-32459
+2024-03-01,CRUDE,Refiner net input,-106876
+2024-03-01,CRUDE,Balancing adjustment,-1546
+2024-03-08,CRUDE,Field production,91700
+2024-03-08,CRUDE,Imports,38437
+2024-03-08,CRUDE,Exports,-22029
+2024-03-08,CRUDE,Refiner net input,-109606
+2024-03-08,CRUDE,Balancing adjustment,558
+2024-03-15,CRUDE,Field production,91700
+2024-03-15,CRUDE,Imports,43946
+2024-03-15,CRUDE,Exports,-34167
+2024-03-15,CRUDE,Refiner net input,-110495
+2024-03-15,CRUDE,Balancing adjustment,7814
+2024-03-22,CRUDE,Field production,91700
+2024-03-22,CRUDE,Imports,46914
+2024-03-22,CRUDE,Exports,-29267
+2024-03-22,CRUDE,Refiner net input,-111524
+2024-03-22,CRUDE,Balancing adjustment,6086
+2024-03-29,CRUDE,Field production,91700
+2024-03-29,CRUDE,Imports,46326
+2024-03-29,CRUDE,Exports,-28154
+2024-03-29,CRUDE,Refiner net input,-111279
+2024-03-29,CRUDE,Balancing adjustment,5208
+2024-04-05,CRUDE,Field production,91700
+2024-04-05,CRUDE,Imports,45038
+2024-04-05,CRUDE,Exports,-18956
+2024-04-05,CRUDE,Refiner net input,-110474
+2024-04-05,CRUDE,Balancing adjustment,-872
+2024-04-12,CRUDE,Field production,91700
+2024-04-12,CRUDE,Imports,45227
+2024-04-12,CRUDE,Exports,-33082
+2024-04-12,CRUDE,Refiner net input,-111391
+2024-04-12,CRUDE,Balancing adjustment,10929
+2024-04-19,CRUDE,Field production,91700
+2024-04-19,CRUDE,Imports,45479
+2024-04-19,CRUDE,Exports,-36253
+2024-04-19,CRUDE,Refiner net input,-111097
+2024-04-19,CRUDE,Balancing adjustment,4596
+2024-04-26,CRUDE,Field production,91700
+2024-04-26,CRUDE,Imports,47404
+2024-04-26,CRUDE,Exports,-27426
+2024-04-26,CRUDE,Refiner net input,-109487
+2024-04-26,CRUDE,Balancing adjustment,5668
+2024-05-03,CRUDE,Field production,91700
+2024-05-03,CRUDE,Imports,48783
+2024-05-03,CRUDE,Exports,-31276
+2024-05-03,CRUDE,Refiner net input,-111636
+2024-05-03,CRUDE,Balancing adjustment,2014
+2024-05-10,CRUDE,Field production,91700
+2024-05-10,CRUDE,Imports,47208
+2024-05-10,CRUDE,Exports,-28945
+2024-05-10,CRUDE,Refiner net input,-113785
+2024-05-10,CRUDE,Balancing adjustment,1907
+2024-05-17,CRUDE,Field production,91700
+2024-05-17,CRUDE,Imports,46641
+2024-05-17,CRUDE,Exports,-33110
+2024-05-17,CRUDE,Refiner net input,-115374
+2024-05-17,CRUDE,Balancing adjustment,12961
+2024-05-24,CRUDE,Field production,91700
+2024-05-24,CRUDE,Imports,47383
+2024-05-24,CRUDE,Exports,-29575
+2024-05-24,CRUDE,Refiner net input,-119581
+2024-05-24,CRUDE,Balancing adjustment,6402
+2024-05-31,CRUDE,Field production,91700
+2024-05-31,CRUDE,Imports,49406
+2024-05-31,CRUDE,Exports,-31507
+2024-05-31,CRUDE,Refiner net input,-120008
+2024-05-31,CRUDE,Balancing adjustment,12540
+2024-06-07,CRUDE,Field production,92400
+2024-06-07,CRUDE,Imports,58128
+2024-06-07,CRUDE,Exports,-22316
+2024-06-07,CRUDE,Refiner net input,-119329
+2024-06-07,CRUDE,Balancing adjustment,-4814
+2024-06-14,CRUDE,Field production,92400
+2024-06-14,CRUDE,Imports,49378
+2024-06-14,CRUDE,Exports,-30926
+2024-06-14,CRUDE,Refiner net input,-117355
+2024-06-14,CRUDE,Balancing adjustment,4342
+2024-06-21,CRUDE,Field production,92400
+2024-06-21,CRUDE,Imports,46277
+2024-06-21,CRUDE,Exports,-27370
+2024-06-21,CRUDE,Refiner net input,-115724
+2024-06-21,CRUDE,Balancing adjustment,9293
+2024-06-28,CRUDE,Field production,92400
+2024-06-28,CRUDE,Imports,45829
+2024-06-28,CRUDE,Exports,-30807
+2024-06-28,CRUDE,Refiner net input,-117544
+2024-06-28,CRUDE,Balancing adjustment,-1637
+2024-07-05,CRUDE,Field production,93100
+2024-07-05,CRUDE,Imports,47320
+2024-07-05,CRUDE,Exports,-27993
+2024-07-05,CRUDE,Refiner net input,-119763
+2024-07-05,CRUDE,Balancing adjustment,4370
+2024-07-12,CRUDE,Field production,93100
+2024-07-12,CRUDE,Imports,49259
+2024-07-12,CRUDE,Exports,-27748
+2024-07-12,CRUDE,Refiner net input,-118496
+2024-07-12,CRUDE,Balancing adjustment,-335
+2024-07-19,CRUDE,Field production,93100
+2024-07-19,CRUDE,Imports,48097
+2024-07-19,CRUDE,Exports,-29302
+2024-07-19,CRUDE,Refiner net input,-114849
+2024-07-19,CRUDE,Balancing adjustment,-97
+2024-07-26,CRUDE,Field production,93100
+2024-07-26,CRUDE,Imports,48671
+2024-07-26,CRUDE,Exports,-34433
+2024-07-26,CRUDE,Refiner net input,-113050
+2024-07-26,CRUDE,Balancing adjustment,2961
+2024-08-02,CRUDE,Field production,93800
+2024-08-02,CRUDE,Imports,43568
+2024-08-02,CRUDE,Exports,-25466
+2024-08-02,CRUDE,Refiner net input,-114814
+2024-08-02,CRUDE,Balancing adjustment,-80
+2024-08-09,CRUDE,Field production,93100
+2024-08-09,CRUDE,Imports,43995
+2024-08-09,CRUDE,Exports,-26292
+2024-08-09,CRUDE,Refiner net input,-115269
+2024-08-09,CRUDE,Balancing adjustment,6517
+2024-08-16,CRUDE,Field production,93800
+2024-08-16,CRUDE,Imports,46564
+2024-08-16,CRUDE,Exports,-28315
+2024-08-16,CRUDE,Refiner net input,-116823
+2024-08-16,CRUDE,Balancing adjustment,761
+2024-08-23,CRUDE,Field production,93100
+2024-08-23,CRUDE,Imports,45920
+2024-08-23,CRUDE,Exports,-25697
+2024-08-23,CRUDE,Refiner net input,-118048
+2024-08-23,CRUDE,Balancing adjustment,4624
+2024-08-30,CRUDE,Field production,93100
+2024-08-30,CRUDE,Imports,40544
+2024-08-30,CRUDE,Exports,-26292
+2024-08-30,CRUDE,Refiner net input,-118300
+2024-08-30,CRUDE,Balancing adjustment,5839
+2024-09-06,CRUDE,Field production,93100
+2024-09-06,CRUDE,Imports,48069
+2024-09-06,CRUDE,Exports,-23135
+2024-09-06,CRUDE,Refiner net input,-117313
+2024-09-06,CRUDE,Balancing adjustment,391
+2024-09-13,CRUDE,Field production,92400
+2024-09-13,CRUDE,Imports,44254
+2024-09-13,CRUDE,Exports,-32123
+2024-09-13,CRUDE,Refiner net input,-115339
+2024-09-13,CRUDE,Balancing adjustment,9833
+2024-09-20,CRUDE,Field production,92400
+2024-09-20,CRUDE,Imports,45192
+2024-09-20,CRUDE,Exports,-27279
+2024-09-20,CRUDE,Refiner net input,-114471
+2024-09-20,CRUDE,Balancing adjustment,974
+2024-09-27,CRUDE,Field production,93100
+2024-09-27,CRUDE,Imports,46396
+2024-09-27,CRUDE,Exports,-27146
+2024-09-27,CRUDE,Refiner net input,-109837
+2024-09-27,CRUDE,Balancing adjustment,2036
+2024-10-04,CRUDE,Field production,93800
+2024-10-04,CRUDE,Imports,43673
+2024-10-04,CRUDE,Exports,-26558
+2024-10-04,CRUDE,Refiner net input,-109130
+2024-10-04,CRUDE,Balancing adjustment,4402
+2024-10-11,CRUDE,Field production,94500
+2024-10-11,CRUDE,Imports,38703
+2024-10-11,CRUDE,Exports,-28861
+2024-10-11,CRUDE,Refiner net input,-110285
+2024-10-11,CRUDE,Balancing adjustment,4704
+2024-10-18,CRUDE,Field production,94500
+2024-10-18,CRUDE,Imports,45017
+2024-10-18,CRUDE,Exports,-28784
+2024-10-18,CRUDE,Refiner net input,-112588
+2024-10-18,CRUDE,Balancing adjustment,8089
+2024-10-25,CRUDE,Field production,94500
+2024-10-25,CRUDE,Imports,41825
+2024-10-25,CRUDE,Exports,-29827
+2024-10-25,CRUDE,Refiner net input,-112371
+2024-10-25,CRUDE,Balancing adjustment,6547
+2024-11-01,CRUDE,Field production,94500
+2024-11-01,CRUDE,Imports,43680
+2024-11-01,CRUDE,Exports,-19950
+2024-11-01,CRUDE,Refiner net input,-114338
+2024-11-01,CRUDE,Balancing adjustment,-351
+2024-11-08,CRUDE,Field production,93800
+2024-11-08,CRUDE,Imports,45563
+2024-11-08,CRUDE,Exports,-24080
+2024-11-08,CRUDE,Refiner net input,-115563
+2024-11-08,CRUDE,Balancing adjustment,2936
+2024-11-15,CRUDE,Field production,92407
+2024-11-15,CRUDE,Imports,53788
+2024-11-15,CRUDE,Exports,-30646
+2024-11-15,CRUDE,Refiner net input,-113596
+2024-11-15,CRUDE,Balancing adjustment,-8
+2024-11-22,CRUDE,Field production,94451
+2024-11-22,CRUDE,Imports,42581
+2024-11-22,CRUDE,Exports,-32641
+2024-11-22,CRUDE,Refiner net input,-114065
+2024-11-22,CRUDE,Balancing adjustment,9002
+2024-11-29,CRUDE,Field production,94591
+2024-11-29,CRUDE,Imports,51030
+2024-11-29,CRUDE,Exports,-29645
+2024-11-29,CRUDE,Refiner net input,-118370
+2024-11-29,CRUDE,Balancing adjustment,-1234
+2024-12-06,CRUDE,Field production,95417
+2024-12-06,CRUDE,Imports,41888
+2024-12-06,CRUDE,Exports,-21693
+2024-12-06,CRUDE,Refiner net input,-116613
+2024-12-06,CRUDE,Balancing adjustment,300
+2024-12-13,CRUDE,Field production,95228
+2024-12-13,CRUDE,Imports,46543
+2024-12-13,CRUDE,Exports,-34265
+2024-12-13,CRUDE,Refiner net input,-116277
+2024-12-13,CRUDE,Balancing adjustment,8356
+2024-12-20,CRUDE,Field production,95095
+2024-12-20,CRUDE,Imports,45297
+2024-12-20,CRUDE,Exports,-26054
+2024-12-20,CRUDE,Refiner net input,-117712
+2024-12-20,CRUDE,Balancing adjustment,-603
+2024-12-27,CRUDE,Field production,95011
+2024-12-27,CRUDE,Imports,48482
+2024-12-27,CRUDE,Exports,-26978
+2024-12-27,CRUDE,Refiner net input,-117999
+2024-12-27,CRUDE,Balancing adjustment,566
+2023-01-06,DIST,Refiner and blender net production,31808
+2023-01-06,DIST,Imports,1463
+2023-01-06,DIST,Exports,-7595
+2023-01-06,DIST,Product supplied,-26747
+2023-01-06,DIST,Balancing adjustment,2
+2023-01-13,DIST,Refiner and blender net production,32207
+2023-01-13,DIST,Imports,1036
+2023-01-13,DIST,Exports,-7014
+2023-01-13,DIST,Product supplied,-28168
+2023-01-20,DIST,Refiner and blender net production,32144
+2023-01-20,DIST,Imports,2240
+2023-01-20,DIST,Exports,-7742
+2023-01-20,DIST,Product supplied,-27146
+2023-01-20,DIST,Balancing adjustment,-3
+2023-01-27,DIST,Refiner and blender net production,32844
+2023-01-27,DIST,Imports,2191
+2023-01-27,DIST,Exports,-6867
+2023-01-27,DIST,Product supplied,-25844
+2023-01-27,DIST,Balancing adjustment,-4
+2023-02-03,DIST,Refiner and blender net production,32648
+2023-02-03,DIST,Imports,4844
+2023-02-03,DIST,Exports,-8232
+2023-02-03,DIST,Product supplied,-26334
+2023-02-03,DIST,Balancing adjustment,6
+2023-02-10,DIST,Refiner and blender net production,31563
+2023-02-10,DIST,Imports,1547
+2023-02-10,DIST,Exports,-7140
+2023-02-10,DIST,Product supplied,-27258
+2023-02-10,DIST,Balancing adjustment,3
+2023-02-17,DIST,Refiner and blender net production,32900
+2023-02-17,DIST,Imports,2898
+2023-02-17,DIST,Exports,-6706
+2023-02-17,DIST,Product supplied,-26397
+2023-02-17,DIST,Balancing adjustment,3
+2023-02-24,DIST,Refiner and blender net production,32263
+2023-02-24,DIST,Imports,1379
+2023-02-24,DIST,Exports,-6615
+2023-02-24,DIST,Product supplied,-26845
+2023-02-24,DIST,Balancing adjustment,-3
+2023-03-03,DIST,Refiner and blender net production,31675
+2023-03-03,DIST,Imports,987
+2023-03-03,DIST,Exports,-7924
+2023-03-03,DIST,Product supplied,-24598
+2023-03-03,DIST,Balancing adjustment,-2
+2023-03-10,DIST,Refiner and blender net production,30996
+2023-03-10,DIST,Imports,1085
+2023-03-10,DIST,Exports,-8463
+2023-03-10,DIST,Product supplied,-26152
+2023-03-10,DIST,Balancing adjustment,-3
+2023-03-17,DIST,Refiner and blender net production,31521
+2023-03-17,DIST,Imports,1554
+2023-03-17,DIST,Exports,-8575
+2023-03-17,DIST,Product supplied,-27818
+2023-03-17,DIST,Balancing adjustment,5
+2023-03-24,DIST,Refiner and blender net production,32431
+2023-03-24,DIST,Imports,1022
+2023-03-24,DIST,Exports,-7182
+2023-03-24,DIST,Product supplied,-25991
+2023-03-24,DIST,Balancing adjustment,1
+2023-03-31,DIST,Refiner and blender net production,33180
+2023-03-31,DIST,Imports,805
+2023-03-31,DIST,Exports,-7938
+2023-03-31,DIST,Product supplied,-29680
+2023-03-31,DIST,Balancing adjustment,1
+2023-04-07,DIST,Refiner and blender net production,32081
+2023-04-07,DIST,Imports,1631
+2023-04-07,DIST,Exports,-7980
+2023-04-07,DIST,Product supplied,-26341
+2023-04-07,DIST,Balancing adjustment,3
+2023-04-14,DIST,Refiner and blender net production,33250
+2023-04-14,DIST,Imports,791
+2023-04-14,DIST,Exports,-8043
+2023-04-14,DIST,Product supplied,-26355
+2023-04-14,DIST,Balancing adjustment,2
+2023-04-21,DIST,Refiner and blender net production,32683
+2023-04-21,DIST,Imports,651
+2023-04-21,DIST,Exports,-7812
+2023-04-21,DIST,Product supplied,-26096
+2023-04-21,DIST,Balancing adjustment,-3
+2023-04-28,DIST,Refiner and blender net production,32032
+2023-04-28,DIST,Imports,1008
+2023-04-28,DIST,Exports,-7126
+2023-04-28,DIST,Product supplied,-27104
+2023-05-05,DIST,Refiner and blender net production,32242
+2023-05-05,DIST,Imports,777
+2023-05-05,DIST,Exports,-8946
+2023-05-05,DIST,Product supplied,-28245
+2023-05-05,DIST,Balancing adjustment,2
+2023-05-12,DIST,Refiner and blender net production,33992
+2023-05-12,DIST,Imports,896
+2023-05-12,DIST,Exports,-8652
+2023-05-12,DIST,Product supplied,-26152
+2023-05-12,DIST,Balancing adjustment,-4
+2023-05-19,DIST,Refiner and blender net production,34125
+2023-05-19,DIST,Imports,1092
+2023-05-19,DIST,Exports,-6398
+2023-05-19,DIST,Product supplied,-29386
+2023-05-19,DIST,Balancing adjustment,6
+2023-05-26,DIST,Refiner and blender net production,35280
+2023-05-26,DIST,Imports,1393
+2023-05-26,DIST,Exports,-10171
+2023-05-26,DIST,Product supplied,-25522
+2023-05-26,DIST,Balancing adjustment,5
+2023-06-02,DIST,Refiner and blender net production,36701
+2023-06-02,DIST,Imports,1204
+2023-06-02,DIST,Exports,-6132
+2023-06-02,DIST,Product supplied,-26698
+2023-06-02,DIST,Balancing adjustment,-1
+2023-06-09,DIST,Refiner and blender net production,34916
+2023-06-09,DIST,Imports,952
+2023-06-09,DIST,Exports,-8729
+2023-06-09,DIST,Product supplied,-25018
+2023-06-09,DIST,Balancing adjustment,2
+2023-06-16,DIST,Refiner and blender net production,35539
+2023-06-16,DIST,Imports,1008
+2023-06-16,DIST,Exports,-8267
+2023-06-16,DIST,Product supplied,-27846
+2023-06-23,DIST,Refiner and blender net production,32963
+2023-06-23,DIST,Imports,833
+2023-06-23,DIST,Exports,-10472
+2023-06-23,DIST,Product supplied,-23198
+2023-06-23,DIST,Balancing adjustment,-3
+2023-06-30,DIST,Refiner and blender net production,33950
+2023-06-30,DIST,Imports,791
+2023-06-30,DIST,Exports,-9107
+2023-06-30,DIST,Product supplied,-26677
+2023-06-30,DIST,Balancing adjustment,-2
+2023-07-07,DIST,Refiner and blender net production,35602
+2023-07-07,DIST,Imports,497
+2023-07-07,DIST,Exports,-10493
+2023-07-07,DIST,Product supplied,-20783
+2023-07-07,DIST,Balancing adjustment,-8
+2023-07-14,DIST,Refiner and blender net production,35224
+2023-07-14,DIST,Imports,441
+2023-07-14,DIST,Exports,-9968
+2023-07-14,DIST,Product supplied,-25683
+2023-07-14,DIST,Balancing adjustment,-1
+2023-07-21,DIST,Refiner and blender net production,33467
+2023-07-21,DIST,Imports,1120
+2023-07-21,DIST,Exports,-8806
+2023-07-21,DIST,Product supplied,-26026
+2023-07-28,DIST,Refiner and blender net production,34027
+2023-07-28,DIST,Imports,791
+2023-07-28,DIST,Exports,-8827
+2023-07-28,DIST,Product supplied,-26782
+2023-07-28,DIST,Balancing adjustment,-5
+2023-08-04,DIST,Refiner and blender net production,34377
+2023-08-04,DIST,Imports,455
+2023-08-04,DIST,Exports,-10206
+2023-08-04,DIST,Product supplied,-26334
+2023-08-04,DIST,Balancing adjustment,2
+2023-08-11,DIST,Refiner and blender net production,33103
+2023-08-11,DIST,Imports,903
+2023-08-11,DIST,Exports,-8169
+2023-08-11,DIST,Product supplied,-25536
+2023-08-11,DIST,Balancing adjustment,-5
+2023-08-18,DIST,Refiner and blender net production,35462
+2023-08-18,DIST,Imports,616
+2023-08-18,DIST,Exports,-8274
+2023-08-18,DIST,Product supplied,-26852
+2023-08-18,DIST,Balancing adjustment,-7
+2023-08-25,DIST,Refiner and blender net production,35161
+2023-08-25,DIST,Imports,1141
+2023-08-25,DIST,Exports,-9156
+2023-08-25,DIST,Product supplied,-25914
+2023-08-25,DIST,Balancing adjustment,3
+2023-09-01,DIST,Refiner and blender net production,35119
+2023-09-01,DIST,Imports,910
+2023-09-01,DIST,Exports,-8288
+2023-09-01,DIST,Product supplied,-27062
+2023-09-08,DIST,Refiner and blender net production,35077
+2023-09-08,DIST,Imports,1295
+2023-09-08,DIST,Exports,-7392
+2023-09-08,DIST,Product supplied,-25046
+2023-09-08,DIST,Balancing adjustment,-3
+2023-09-15,DIST,Refiner and blender net production,33474
+2023-09-15,DIST,Imports,581
+2023-09-15,DIST,Exports,-7756
+2023-09-15,DIST,Product supplied,-29162
+2023-09-15,DIST,Balancing adjustment,-4
+2023-09-22,DIST,Refiner and blender net production,34524
+2023-09-22,DIST,Imports,798
+2023-09-22,DIST,Exports,-7119
+2023-09-22,DIST,Product supplied,-27804
+2023-09-22,DIST,Balancing adjustment,-1
+2023-09-29,DIST,Refiner and blender net production,32823
+2023-09-29,DIST,Imports,595
+2023-09-29,DIST,Exports,-7980
+2023-09-29,DIST,Product supplied,-26705
+2023-09-29,DIST,Balancing adjustment,-2
+2023-10-06,DIST,Refiner and blender net production,33089
+2023-10-06,DIST,Imports,840
+2023-10-06,DIST,Exports,-10080
+2023-10-06,DIST,Product supplied,-25690
+2023-10-06,DIST,Balancing adjustment,4
+2023-10-13,DIST,Refiner and blender net production,32858
+2023-10-13,DIST,Imports,539
+2023-10-13,DIST,Exports,-5670
+2023-10-13,DIST,Product supplied,-30912
+2023-10-20,DIST,Refiner and blender net production,33131
+2023-10-20,DIST,Imports,812
+2023-10-20,DIST,Exports,-7147
+2023-10-20,DIST,Product supplied,-28483
+2023-10-20,DIST,Balancing adjustment,1
+2023-10-27,DIST,Refiner and blender net production,32060
+2023-10-27,DIST,Imports,497
+2023-10-27,DIST,Exports,-7574
+2023-10-27,DIST,Product supplied,-25774
+2023-10-27,DIST,Balancing adjustment,-1
+2023-11-03,DIST,Refiner and blender net production,32900
+2023-11-03,DIST,Imports,1512
+2023-11-03,DIST,Exports,-7616
+2023-11-03,DIST,Product supplied,-30086
+2023-11-03,DIST,Balancing adjustment,-4
+2023-11-10,DIST,Refiner and blender net production,33271
+2023-11-10,DIST,Imports,1064
+2023-11-10,DIST,Exports,-7000
+2023-11-10,DIST,Product supplied,-28763
+2023-11-10,DIST,Balancing adjustment,6
+2023-11-17,DIST,Refiner and blender net production,34566
+2023-11-17,DIST,Imports,525
+2023-11-17,DIST,Exports,-7336
+2023-11-17,DIST,Product supplied,-28770
+2023-11-17,DIST,Balancing adjustment,-3
+2023-11-24,DIST,Refiner and blender net production,34986
+2023-11-24,DIST,Imports,665
+2023-11-24,DIST,Exports,-9338
+2023-11-24,DIST,Product supplied,-21098
+2023-11-24,DIST,Balancing adjustment,2
+2023-12-01,DIST,Refiner and blender net production,35490
+2023-12-01,DIST,Imports,574
+2023-12-01,DIST,Exports,-8505
+2023-12-01,DIST,Product supplied,-26292
+2023-12-08,DIST,Refiner and blender net production,34909
+2023-12-08,DIST,Imports,1435
+2023-12-08,DIST,Exports,-8456
+2023-12-08,DIST,Product supplied,-26390
+2023-12-08,DIST,Balancing adjustment,-4
+2023-12-15,DIST,Refiner and blender net production,34111
+2023-12-15,DIST,Imports,1575
+2023-12-15,DIST,Exports,-7441
+2023-12-15,DIST,Product supplied,-26761
+2023-12-15,DIST,Balancing adjustment,1
+2023-12-22,DIST,Refiner and blender net production,35812
+2023-12-22,DIST,Imports,1666
+2023-12-22,DIST,Exports,-8813
+2023-12-22,DIST,Product supplied,-27839
+2023-12-22,DIST,Balancing adjustment,-85
+2023-12-29,DIST,Refiner and blender net production,36617
+2023-12-29,DIST,Imports,1358
+2023-12-29,DIST,Exports,-9275
+2023-12-29,DIST,Product supplied,-18606
+2023-12-29,DIST,Balancing adjustment,-4
+2024-01-05,DIST,Refiner and blender net production,36169
+2024-01-05,DIST,Imports,1918
+2024-01-05,DIST,Exports,-7532
+2024-01-05,DIST,Product supplied,-24024
+2024-01-05,DIST,Balancing adjustment,-3
+2024-01-12,DIST,Refiner and blender net production,34314
+2024-01-12,DIST,Imports,805
+2024-01-12,DIST,Exports,-7231
+2024-01-12,DIST,Product supplied,-25515
+2024-01-12,DIST,Balancing adjustment,-3
+2024-01-19,DIST,Refiner and blender net production,31500
+2024-01-19,DIST,Imports,1407
+2024-01-19,DIST,Exports,-7840
+2024-01-19,DIST,Product supplied,-26488
+2024-01-19,DIST,Balancing adjustment,4
+2024-01-26,DIST,Refiner and blender net production,30695
+2024-01-26,DIST,Imports,966
+2024-01-26,DIST,Exports,-7903
+2024-01-26,DIST,Product supplied,-26299
+2024-02-02,DIST,Refiner and blender net production,30499
+2024-02-02,DIST,Imports,882
+2024-02-02,DIST,Exports,-7882
+2024-02-02,DIST,Product supplied,-26719
+2024-02-02,DIST,Balancing adjustment,-1
+2024-02-09,DIST,Refiner and blender net production,28532
+2024-02-09,DIST,Imports,945
+2024-02-09,DIST,Exports,-6797
+2024-02-09,DIST,Product supplied,-24598
+2024-02-09,DIST,Balancing adjustment,3
+2024-02-16,DIST,Refiner and blender net production,29197
+2024-02-16,DIST,Imports,1715
+2024-02-16,DIST,Exports,-7343
+2024-02-16,DIST,Product supplied,-27580
+2024-02-16,DIST,Balancing adjustment,3
+2024-02-23,DIST,Refiner and blender net production,30023
+2024-02-23,DIST,Imports,784
+2024-02-23,DIST,Exports,-6559
+2024-02-23,DIST,Product supplied,-24752
+2024-02-23,DIST,Balancing adjustment,-6
+2024-03-01,DIST,Refiner and blender net production,30415
+2024-03-01,DIST,Imports,1365
+2024-03-01,DIST,Exports,-7385
+2024-03-01,DIST,Product supplied,-28518
+2024-03-01,DIST,Balancing adjustment,-8
+2024-03-08,DIST,Refiner and blender net production,31934
+2024-03-08,DIST,Imports,1197
+2024-03-08,DIST,Exports,-8617
+2024-03-08,DIST,Product supplied,-23625
+2024-03-08,DIST,Balancing adjustment,-1
+2024-03-15,DIST,Refiner and blender net production,32830
+2024-03-15,DIST,Imports,1190
+2024-03-15,DIST,Exports,-6895
+2024-03-15,DIST,Product supplied,-26502
+2024-03-15,DIST,Balancing adjustment,1
+2024-03-22,DIST,Refiner and blender net production,33698
+2024-03-22,DIST,Imports,1155
+2024-03-22,DIST,Exports,-7840
+2024-03-22,DIST,Product supplied,-28196
+2024-03-22,DIST,Balancing adjustment,-2
+2024-03-29,DIST,Refiner and blender net production,32242
+2024-03-29,DIST,Imports,728
+2024-03-29,DIST,Exports,-9772
+2024-03-29,DIST,Product supplied,-24465
+2024-03-29,DIST,Balancing adjustment,-1
+2024-04-05,DIST,Refiner and blender net production,32473
+2024-04-05,DIST,Imports,1141
+2024-04-05,DIST,Exports,-11060
+2024-04-05,DIST,Product supplied,-20895
+2024-04-12,DIST,Refiner and blender net production,32207
+2024-04-12,DIST,Imports,1043
+2024-04-12,DIST,Exports,-10346
+2024-04-12,DIST,Product supplied,-25662
+2024-04-12,DIST,Balancing adjustment,-2
+2024-04-19,DIST,Refiner and blender net production,33453
+2024-04-19,DIST,Imports,966
+2024-04-19,DIST,Exports,-7938
+2024-04-19,DIST,Product supplied,-24864
+2024-04-19,DIST,Balancing adjustment,-3
+2024-04-26,DIST,Refiner and blender net production,31556
+2024-04-26,DIST,Imports,721
+2024-04-26,DIST,Exports,-7266
+2024-04-26,DIST,Product supplied,-25746
+2024-04-26,DIST,Balancing adjustment,3
+2024-05-03,DIST,Refiner and blender net production,33481
+2024-05-03,DIST,Imports,777
+2024-05-03,DIST,Exports,-9282
+2024-05-03,DIST,Product supplied,-24423
+2024-05-03,DIST,Balancing adjustment,7
+2024-05-10,DIST,Refiner and blender net production,33628
+2024-05-10,DIST,Imports,623
+2024-05-10,DIST,Exports,-7483
+2024-05-10,DIST,Product supplied,-26817
+2024-05-10,DIST,Balancing adjustment,4
+2024-05-17,DIST,Refiner and blender net production,35448
+2024-05-17,DIST,Imports,686
+2024-05-17,DIST,Exports,-8568
+2024-05-17,DIST,Product supplied,-27181
+2024-05-17,DIST,Balancing adjustment,-6
+2024-05-24,DIST,Refiner and blender net production,35210
+2024-05-24,DIST,Imports,1155
+2024-05-24,DIST,Exports,-7252
+2024-05-24,DIST,Product supplied,-26565
+2024-05-24,DIST,Balancing adjustment,-4
+2024-05-31,DIST,Refiner and blender net production,35427
+2024-05-31,DIST,Imports,994
+2024-05-31,DIST,Exports,-9660
+2024-05-31,DIST,Product supplied,-23569
+2024-05-31,DIST,Balancing adjustment,5
+2024-06-07,DIST,Refiner and blender net production,35224
+2024-06-07,DIST,Imports,637
+2024-06-07,DIST,Exports,-9436
+2024-06-07,DIST,Product supplied,-25543
+2024-06-07,DIST,Balancing adjustment,-1
+2024-06-14,DIST,Refiner and blender net production,33320
+2024-06-14,DIST,Imports,1050
+2024-06-14,DIST,Exports,-8260
+2024-06-14,DIST,Product supplied,-27839
+2024-06-14,DIST,Balancing adjustment,3
+2024-06-21,DIST,Refiner and blender net production,34314
+2024-06-21,DIST,Imports,931
+2024-06-21,DIST,Exports,-10871
+2024-06-21,DIST,Product supplied,-24752
+2024-06-21,DIST,Balancing adjustment,1
+2024-06-28,DIST,Refiner and blender net production,35742
+2024-06-28,DIST,Imports,658
+2024-06-28,DIST,Exports,-11935
+2024-06-28,DIST,Product supplied,-26005
+2024-06-28,DIST,Balancing adjustment,5
+2024-07-05,DIST,Refiner and blender net production,35896
+2024-07-05,DIST,Imports,973
+2024-07-05,DIST,Exports,-7721
+2024-07-05,DIST,Product supplied,-24262
+2024-07-05,DIST,Balancing adjustment,-2
+2024-07-12,DIST,Refiner and blender net production,36603
+2024-07-12,DIST,Imports,756
+2024-07-12,DIST,Exports,-8813
+2024-07-12,DIST,Product supplied,-25095
+2024-07-12,DIST,Balancing adjustment,3
+2024-07-19,DIST,Refiner and blender net production,34559
+2024-07-19,DIST,Imports,784
+2024-07-19,DIST,Exports,-11067
+2024-07-19,DIST,Product supplied,-27027
+2024-07-19,DIST,Balancing adjustment,-2
+2024-07-26,DIST,Refiner and blender net production,34860
+2024-07-26,DIST,Imports,980
+2024-07-26,DIST,Exports,-8225
+2024-07-26,DIST,Product supplied,-26075
+2024-07-26,DIST,Balancing adjustment,-6
+2024-08-02,DIST,Refiner and blender net production,35252
+2024-08-02,DIST,Imports,805
+2024-08-02,DIST,Exports,-10822
+2024-08-02,DIST,Product supplied,-24283
+2024-08-02,DIST,Balancing adjustment,-3
+2024-08-09,DIST,Refiner and blender net production,33383
+2024-08-09,DIST,Imports,567
+2024-08-09,DIST,Exports,-10780
+2024-08-09,DIST,Product supplied,-24843
+2024-08-16,DIST,Refiner and blender net production,34244
+2024-08-16,DIST,Imports,441
+2024-08-16,DIST,Exports,-12971
+2024-08-16,DIST,Product supplied,-25032
+2024-08-16,DIST,Balancing adjustment,6
+2024-08-23,DIST,Refiner and blender net production,35014
+2024-08-23,DIST,Imports,1540
+2024-08-23,DIST,Exports,-9527
+2024-08-23,DIST,Product supplied,-26754
+2024-08-23,DIST,Balancing adjustment,2
+2024-08-30,DIST,Refiner and blender net production,36183
+2024-08-30,DIST,Imports,1274
+2024-08-30,DIST,Exports,-9849
+2024-08-30,DIST,Product supplied,-27979
+2024-09-06,DIST,Refiner and blender net production,36463
+2024-09-06,DIST,Imports,1407
+2024-09-06,DIST,Exports,-10661
+2024-09-06,DIST,Product supplied,-24906
+2024-09-06,DIST,Balancing adjustment,5
+2024-09-13,DIST,Refiner and blender net production,35392
+2024-09-13,DIST,Imports,966
+2024-09-13,DIST,Exports,-9646
+2024-09-13,DIST,Product supplied,-26586
+2024-09-13,DIST,Balancing adjustment,-1
+2024-09-20,DIST,Refiner and blender net production,34286
+2024-09-20,DIST,Imports,714
+2024-09-20,DIST,Exports,-9079
+2024-09-20,DIST,Product supplied,-28154
+2024-09-20,DIST,Balancing adjustment,6
+2024-09-27,DIST,Refiner and blender net production,33558
+2024-09-27,DIST,Imports,1358
+2024-09-27,DIST,Exports,-10738
+2024-09-27,DIST,Product supplied,-25466
+2024-09-27,DIST,Balancing adjustment,4
+2024-10-04,DIST,Refiner and blender net production,34916
+2024-10-04,DIST,Imports,728
+2024-10-04,DIST,Exports,-10549
+2024-10-04,DIST,Product supplied,-28217
+2024-10-04,DIST,Balancing adjustment,-2
+2024-10-11,DIST,Refiner and blender net production,33278
+2024-10-11,DIST,Imports,924
+2024-10-11,DIST,Exports,-8253
+2024-10-11,DIST,Product supplied,-29484
+2024-10-11,DIST,Balancing adjustment,1
+2024-10-18,DIST,Refiner and blender net production,35077
+2024-10-18,DIST,Imports,735
+2024-10-18,DIST,Exports,-8036
+2024-10-18,DIST,Product supplied,-28917
+2024-10-18,DIST,Balancing adjustment,1
+2024-10-25,DIST,Refiner and blender net production,34041
+2024-10-25,DIST,Imports,1106
+2024-10-25,DIST,Exports,-8953
+2024-10-25,DIST,Product supplied,-27167
+2024-10-25,DIST,Balancing adjustment,-4
+2024-11-01,DIST,Refiner and blender net production,35672
+2024-11-01,DIST,Imports,1134
+2024-11-01,DIST,Exports,-10017
+2024-11-01,DIST,Product supplied,-23842
+2024-11-08,DIST,Refiner and blender net production,34783
+2024-11-08,DIST,Imports,756
+2024-11-08,DIST,Exports,-8253
+2024-11-08,DIST,Product supplied,-28686
+2024-11-08,DIST,Balancing adjustment,6
+2024-11-15,DIST,Refiner and blender net production,33859
+2024-11-15,DIST,Imports,861
+2024-11-15,DIST,Exports,-8407
+2024-11-15,DIST,Product supplied,-26425
+2024-11-15,DIST,Balancing adjustment,-2
+2024-11-22,DIST,Refiner and blender net production,35672
+2024-11-22,DIST,Imports,1008
+2024-11-22,DIST,Exports,-10241
+2024-11-22,DIST,Product supplied,-26026
+2024-11-22,DIST,Balancing adjustment,3
+2024-11-29,DIST,Refiner and blender net production,37205
+2024-11-29,DIST,Imports,812
+2024-11-29,DIST,Exports,-10850
+2024-11-29,DIST,Product supplied,-23786
+2024-11-29,DIST,Balancing adjustment,2
+2024-12-06,DIST,Refiner and blender net production,36603
+2024-12-06,DIST,Imports,1078
+2024-12-06,DIST,Exports,-10297
+2024-12-06,DIST,Product supplied,-24150
+2024-12-06,DIST,Balancing adjustment,1
+2024-12-13,DIST,Refiner and blender net production,35658
+2024-12-13,DIST,Imports,1148
+2024-12-13,DIST,Exports,-8498
+2024-12-13,DIST,Product supplied,-31486
+2024-12-13,DIST,Balancing adjustment,-2
+2024-12-20,DIST,Refiner and blender net production,36904
+2024-12-20,DIST,Imports,1260
+2024-12-20,DIST,Exports,-10080
+2024-12-20,DIST,Product supplied,-29771
+2024-12-20,DIST,Balancing adjustment,-7
+2024-12-27,DIST,Refiner and blender net production,37597
+2024-12-27,DIST,Imports,1379
+2024-12-27,DIST,Exports,-9947
+2024-12-27,DIST,Product supplied,-22624
+2024-12-27,DIST,Balancing adjustment,1
+2023-01-06,JET,Refiner and blender net production,10731
+2023-01-06,JET,Imports,182
+2023-01-06,JET,Exports,-1295
+2023-01-06,JET,Product supplied,-9842
+2023-01-06,JET,Balancing adjustment,-3
+2023-01-13,JET,Refiner and blender net production,10955
+2023-01-13,JET,Imports,1393
+2023-01-13,JET,Exports,-1414
+2023-01-13,JET,Product supplied,-10479
+2023-01-13,JET,Balancing adjustment,-3
+2023-01-20,JET,Refiner and blender net production,11767
+2023-01-20,JET,Imports,623
+2023-01-20,JET,Exports,-1358
+2023-01-20,JET,Product supplied,-9884
+2023-01-27,JET,Refiner and blender net production,11529
+2023-01-27,JET,Imports,770
+2023-01-27,JET,Exports,-1246
+2023-01-27,JET,Product supplied,-11088
+2023-01-27,JET,Balancing adjustment,2
+2023-02-03,JET,Refiner and blender net production,11627
+2023-02-03,JET,Imports,721
+2023-02-03,JET,Exports,-1218
+2023-02-03,JET,Product supplied,-10787
+2023-02-03,JET,Balancing adjustment,4
+2023-02-10,JET,Refiner and blender net production,10640
+2023-02-10,JET,Imports,1617
+2023-02-10,JET,Exports,-1463
+2023-02-10,JET,Product supplied,-10080
+2023-02-17,JET,Refiner and blender net production,10801
+2023-02-17,JET,Imports,945
+2023-02-17,JET,Exports,-1722
+2023-02-17,JET,Product supplied,-9261
+2023-02-17,JET,Balancing adjustment,-4
+2023-02-24,JET,Refiner and blender net production,10619
+2023-02-24,JET,Imports,882
+2023-02-24,JET,Exports,-651
+2023-02-24,JET,Product supplied,-10591
+2023-02-24,JET,Balancing adjustment,1
+2023-03-03,JET,Refiner and blender net production,11130
+2023-03-03,JET,Imports,2051
+2023-03-03,JET,Exports,-1925
+2023-03-03,JET,Product supplied,-11557
+2023-03-03,JET,Balancing adjustment,-2
+2023-03-10,JET,Refiner and blender net production,11081
+2023-03-10,JET,Imports,1106
+2023-03-10,JET,Exports,-1239
+2023-03-10,JET,Product supplied,-11480
+2023-03-10,JET,Balancing adjustment,-5
+2023-03-17,JET,Refiner and blender net production,11473
+2023-03-17,JET,Imports,1099
+2023-03-17,JET,Exports,-1218
+2023-03-17,JET,Product supplied,-11228
+2023-03-17,JET,Balancing adjustment,3
+2023-03-24,JET,Refiner and blender net production,11634
+2023-03-24,JET,Imports,875
+2023-03-24,JET,Exports,-980
+2023-03-24,JET,Product supplied,-10122
+2023-03-24,JET,Balancing adjustment,2
+2023-03-31,JET,Refiner and blender net production,11802
+2023-03-31,JET,Imports,938
+2023-03-31,JET,Exports,-1120
+2023-03-31,JET,Product supplied,-11851
+2023-03-31,JET,Balancing adjustment,3
+2023-04-07,JET,Refiner and blender net production,11739
+2023-04-07,JET,Imports,959
+2023-04-07,JET,Exports,-1078
+2023-04-07,JET,Product supplied,-10668
+2023-04-07,JET,Balancing adjustment,4
+2023-04-14,JET,Refiner and blender net production,11375
+2023-04-14,JET,Imports,1820
+2023-04-14,JET,Exports,-917
+2023-04-14,JET,Product supplied,-11368
+2023-04-14,JET,Balancing adjustment,4
+2023-04-21,JET,Refiner and blender net production,11774
+2023-04-21,JET,Imports,623
+2023-04-21,JET,Exports,-784
+2023-04-21,JET,Product supplied,-10724
+2023-04-21,JET,Balancing adjustment,2
+2023-04-28,JET,Refiner and blender net production,11417
+2023-04-28,JET,Imports,875
+2023-04-28,JET,Exports,-693
+2023-04-28,JET,Product supplied,-10773
+2023-04-28,JET,Balancing adjustment,-3
+2023-05-05,JET,Refiner and blender net production,11795
+2023-05-05,JET,Imports,616
+2023-05-05,JET,Exports,-714
+2023-05-05,JET,Product supplied,-13419
+2023-05-05,JET,Balancing adjustment,3
+2023-05-12,JET,Refiner and blender net production,11585
+2023-05-12,JET,Imports,1022
+2023-05-12,JET,Exports,-1253
+2023-05-12,JET,Product supplied,-9639
+2023-05-12,JET,Balancing adjustment,1
+2023-05-19,JET,Refiner and blender net production,11382
+2023-05-19,JET,Imports,924
+2023-05-19,JET,Exports,-1323
+2023-05-19,JET,Product supplied,-10010
+2023-05-19,JET,Balancing adjustment,2
+2023-05-26,JET,Refiner and blender net production,11725
+2023-05-26,JET,Imports,1113
+2023-05-26,JET,Exports,-1512
+2023-05-26,JET,Product supplied,-12460
+2023-05-26,JET,Balancing adjustment,-2
+2023-06-02,JET,Refiner and blender net production,12306
+2023-06-02,JET,Imports,336
+2023-06-02,JET,Exports,-1309
+2023-06-02,JET,Product supplied,-10444
+2023-06-02,JET,Balancing adjustment,2
+2023-06-09,JET,Refiner and blender net production,11963
+2023-06-09,JET,Imports,357
+2023-06-09,JET,Exports,-1512
+2023-06-09,JET,Product supplied,-10801
+2023-06-09,JET,Balancing adjustment,-2
+2023-06-16,JET,Refiner and blender net production,12215
+2023-06-16,JET,Imports,588
+2023-06-16,JET,Exports,-1393
+2023-06-16,JET,Product supplied,-12838
+2023-06-16,JET,Balancing adjustment,1
+2023-06-23,JET,Refiner and blender net production,12754
+2023-06-23,JET,Imports,1638
+2023-06-23,JET,Exports,-609
+2023-06-23,JET,Product supplied,-13594
+2023-06-23,JET,Balancing adjustment,-6
+2023-06-30,JET,Refiner and blender net production,12012
+2023-06-30,JET,Imports,1400
+2023-06-30,JET,Exports,-1309
+2023-06-30,JET,Product supplied,-11837
+2023-06-30,JET,Balancing adjustment,-1
+2023-07-07,JET,Refiner and blender net production,12404
+2023-07-07,JET,Imports,224
+2023-07-07,JET,Exports,-1428
+2023-07-07,JET,Product supplied,-10766
+2023-07-07,JET,Balancing adjustment,5
+2023-07-14,JET,Refiner and blender net production,12432
+2023-07-14,JET,Imports,553
+2023-07-14,JET,Exports,-1400
+2023-07-14,JET,Product supplied,-10997
+2023-07-14,JET,Balancing adjustment,-8
+2023-07-21,JET,Refiner and blender net production,12047
+2023-07-21,JET,Imports,840
+2023-07-21,JET,Exports,-1323
+2023-07-21,JET,Product supplied,-12684
+2023-07-21,JET,Balancing adjustment,1
+2023-07-28,JET,Refiner and blender net production,12593
+2023-07-28,JET,Imports,420
+2023-07-28,JET,Exports,-1078
+2023-07-28,JET,Product supplied,-12117
+2023-07-28,JET,Balancing adjustment,5
+2023-08-04,JET,Refiner and blender net production,12747
+2023-08-04,JET,Imports,1442
+2023-08-04,JET,Exports,-1372
+2023-08-04,JET,Product supplied,-12677
+2023-08-04,JET,Balancing adjustment,3
+2023-08-11,JET,Refiner and blender net production,12012
+2023-08-11,JET,Imports,189
+2023-08-11,JET,Exports,-1239
+2023-08-11,JET,Product supplied,-10843
+2023-08-11,JET,Balancing adjustment,-1
+2023-08-18,JET,Refiner and blender net production,12845
+2023-08-18,JET,Imports,315
+2023-08-18,JET,Exports,-833
+2023-08-18,JET,Product supplied,-11886
+2023-08-18,JET,Balancing adjustment,5
+2023-08-25,JET,Refiner and blender net production,11942
+2023-08-25,JET,Imports,931
+2023-08-25,JET,Exports,-952
+2023-08-25,JET,Product supplied,-12649
+2023-08-25,JET,Balancing adjustment,5
+2023-09-01,JET,Refiner and blender net production,12775
+2023-09-01,JET,Imports,826
+2023-09-01,JET,Exports,-1337
+2023-09-01,JET,Product supplied,-11319
+2023-09-01,JET,Balancing adjustment,-3
+2023-09-08,JET,Refiner and blender net production,12411
+2023-09-08,JET,Imports,287
+2023-09-08,JET,Exports,-875
+2023-09-08,JET,Product supplied,-12544
+2023-09-08,JET,Balancing adjustment,4
+2023-09-15,JET,Refiner and blender net production,12922
+2023-09-15,JET,Imports,700
+2023-09-15,JET,Exports,-1239
+2023-09-15,JET,Product supplied,-11347
+2023-09-22,JET,Refiner and blender net production,12425
+2023-09-22,JET,Imports,616
+2023-09-22,JET,Exports,-952
+2023-09-22,JET,Product supplied,-11424
+2023-09-22,JET,Balancing adjustment,-6
+2023-09-29,JET,Refiner and blender net production,11487
+2023-09-29,JET,Imports,1120
+2023-09-29,JET,Exports,-966
+2023-09-29,JET,Product supplied,-11956
+2023-09-29,JET,Balancing adjustment,-8
+2023-10-06,JET,Refiner and blender net production,10920
+2023-10-06,JET,Imports,917
+2023-10-06,JET,Exports,-1120
+2023-10-06,JET,Product supplied,-10444
+2023-10-13,JET,Refiner and blender net production,11053
+2023-10-13,JET,Imports,364
+2023-10-13,JET,Exports,-1008
+2023-10-13,JET,Product supplied,-10283
+2023-10-20,JET,Refiner and blender net production,11417
+2023-10-20,JET,Imports,945
+2023-10-20,JET,Exports,-1575
+2023-10-20,JET,Product supplied,-12082
+2023-10-20,JET,Balancing adjustment,3
+2023-10-27,JET,Refiner and blender net production,10878
+2023-10-27,JET,Imports,714
+2023-10-27,JET,Exports,-910
+2023-10-27,JET,Product supplied,-11984
+2023-10-27,JET,Balancing adjustment,3
+2023-11-03,JET,Refiner and blender net production,11368
+2023-11-03,JET,Imports,924
+2023-11-03,JET,Exports,-1155
+2023-11-03,JET,Product supplied,-12747
+2023-11-03,JET,Balancing adjustment,-6
+2023-11-10,JET,Refiner and blender net production,11074
+2023-11-10,JET,Imports,504
+2023-11-10,JET,Exports,-1162
+2023-11-10,JET,Product supplied,-12551
+2023-11-10,JET,Balancing adjustment,1
+2023-11-17,JET,Refiner and blender net production,11893
+2023-11-17,JET,Imports,406
+2023-11-17,JET,Exports,-1204
+2023-11-17,JET,Product supplied,-10570
+2023-11-17,JET,Balancing adjustment,3
+2023-11-24,JET,Refiner and blender net production,11592
+2023-11-24,JET,Imports,987
+2023-11-24,JET,Exports,-1491
+2023-11-24,JET,Product supplied,-11704
+2023-11-24,JET,Balancing adjustment,-1
+2023-12-01,JET,Refiner and blender net production,12593
+2023-12-01,JET,Imports,238
+2023-12-01,JET,Exports,-1589
+2023-12-01,JET,Product supplied,-9919
+2023-12-01,JET,Balancing adjustment,-1
+2023-12-08,JET,Refiner and blender net production,12684
+2023-12-08,JET,Imports,588
+2023-12-08,JET,Exports,-1281
+2023-12-08,JET,Product supplied,-13097
+2023-12-08,JET,Balancing adjustment,-2
+2023-12-15,JET,Refiner and blender net production,12796
+2023-12-15,JET,Imports,966
+2023-12-15,JET,Exports,-1778
+2023-12-15,JET,Product supplied,-9555
+2023-12-15,JET,Balancing adjustment,-4
+2023-12-22,JET,Refiner and blender net production,12432
+2023-12-22,JET,Imports,1239
+2023-12-22,JET,Exports,-1960
+2023-12-22,JET,Product supplied,-13286
+2023-12-22,JET,Balancing adjustment,-2
+2023-12-29,JET,Refiner and blender net production,12614
+2023-12-29,JET,Imports,868
+2023-12-29,JET,Exports,-1435
+2023-12-29,JET,Product supplied,-10038
+2023-12-29,JET,Balancing adjustment,-4
+2024-01-05,JET,Refiner and blender net production,12481
+2024-01-05,JET,Imports,448
+2024-01-05,JET,Exports,-2128
+2024-01-05,JET,Product supplied,-11186
+2024-01-05,JET,Balancing adjustment,3
+2024-01-12,JET,Refiner and blender net production,11781
+2024-01-12,JET,Imports,427
+2024-01-12,JET,Exports,-1519
+2024-01-12,JET,Product supplied,-9086
+2024-01-12,JET,Balancing adjustment,2
+2024-01-19,JET,Refiner and blender net production,11396
+2024-01-19,JET,Imports,728
+2024-01-19,JET,Exports,-574
+2024-01-19,JET,Product supplied,-10612
+2024-01-19,JET,Balancing adjustment,3
+2024-01-26,JET,Refiner and blender net production,11718
+2024-01-26,JET,Imports,644
+2024-01-26,JET,Exports,-1939
+2024-01-26,JET,Product supplied,-11130
+2024-01-26,JET,Balancing adjustment,-7
+2024-02-02,JET,Refiner and blender net production,11655
+2024-02-02,JET,Imports,882
+2024-02-02,JET,Exports,-1561
+2024-02-02,JET,Product supplied,-11228
+2024-02-02,JET,Balancing adjustment,-2
+2024-02-09,JET,Refiner and blender net production,10381
+2024-02-09,JET,Imports,707
+2024-02-09,JET,Exports,-1547
+2024-02-09,JET,Product supplied,-9478
+2024-02-09,JET,Balancing adjustment,4
+2024-02-16,JET,Refiner and blender net production,11319
+2024-02-16,JET,Imports,721
+2024-02-16,JET,Exports,-1918
+2024-02-16,JET,Product supplied,-9975
+2024-02-16,JET,Balancing adjustment,-4
+2024-02-23,JET,Refiner and blender net production,11025
+2024-02-23,JET,Imports,805
+2024-02-23,JET,Exports,-1673
+2024-02-23,JET,Product supplied,-11228
+2024-02-23,JET,Balancing adjustment,-2
+2024-03-01,JET,Refiner and blender net production,12138
+2024-03-01,JET,Imports,602
+2024-03-01,JET,Exports,-1204
+2024-03-01,JET,Product supplied,-11473
+2024-03-01,JET,Balancing adjustment,-4
+2024-03-08,JET,Refiner and blender net production,11613
+2024-03-08,JET,Imports,1155
+2024-03-08,JET,Exports,-1218
+2024-03-08,JET,Product supplied,-11081
+2024-03-08,JET,Balancing adjustment,4
+2024-03-15,JET,Refiner and blender net production,12054
+2024-03-15,JET,Imports,441
+2024-03-15,JET,Exports,-1631
+2024-03-15,JET,Product supplied,-10983
+2024-03-15,JET,Balancing adjustment,3
+2024-03-22,JET,Refiner and blender net production,11795
+2024-03-22,JET,Imports,1372
+2024-03-22,JET,Exports,-1393
+2024-03-22,JET,Product supplied,-11025
+2024-03-22,JET,Balancing adjustment,-4
+2024-03-29,JET,Refiner and blender net production,11984
+2024-03-29,JET,Imports,959
+2024-03-29,JET,Exports,-1134
+2024-03-29,JET,Product supplied,-12145
+2024-03-29,JET,Balancing adjustment,-1
+2024-04-05,JET,Refiner and blender net production,12047
+2024-04-05,JET,Imports,945
+2024-04-05,JET,Exports,-1400
+2024-04-05,JET,Product supplied,-11256
+2024-04-05,JET,Balancing adjustment,-2
+2024-04-12,JET,Refiner and blender net production,12404
+2024-04-12,JET,Imports,133
+2024-04-12,JET,Exports,-1575
+2024-04-12,JET,Product supplied,-9926
+2024-04-12,JET,Balancing adjustment,2
+2024-04-19,JET,Refiner and blender net production,11977
+2024-04-19,JET,Imports,280
+2024-04-19,JET,Exports,-1190
+2024-04-19,JET,Product supplied,-12334
+2024-04-19,JET,Balancing adjustment,6
+2024-04-26,JET,Refiner and blender net production,12019
+2024-04-26,JET,Imports,952
+2024-04-26,JET,Exports,-1596
+2024-04-26,JET,Product supplied,-11984
+2024-05-03,JET,Refiner and blender net production,11718
+2024-05-03,JET,Imports,1022
+2024-05-03,JET,Exports,-1407
+2024-05-03,JET,Product supplied,-10430
+2024-05-03,JET,Balancing adjustment,-2
+2024-05-10,JET,Refiner and blender net production,12677
+2024-05-10,JET,Imports,56
+2024-05-10,JET,Exports,-1176
+2024-05-10,JET,Product supplied,-11452
+2024-05-10,JET,Balancing adjustment,2
+2024-05-17,JET,Refiner and blender net production,12341
+2024-05-17,JET,Imports,1757
+2024-05-17,JET,Exports,-1400
+2024-05-17,JET,Product supplied,-11557
+2024-05-17,JET,Balancing adjustment,-1
+2024-05-24,JET,Refiner and blender net production,12768
+2024-05-24,JET,Imports,1407
+2024-05-24,JET,Exports,-1057
+2024-05-24,JET,Product supplied,-12950
+2024-05-24,JET,Balancing adjustment,4
+2024-05-31,JET,Refiner and blender net production,13125
+2024-05-31,JET,Imports,546
+2024-05-31,JET,Exports,-1169
+2024-05-31,JET,Product supplied,-12117
+2024-05-31,JET,Balancing adjustment,3
+2024-06-07,JET,Refiner and blender net production,12761
+2024-06-07,JET,Imports,119
+2024-06-07,JET,Exports,-2065
+2024-06-07,JET,Product supplied,-11872
+2024-06-07,JET,Balancing adjustment,-5
+2024-06-14,JET,Refiner and blender net production,13223
+2024-06-14,JET,Imports,385
+2024-06-14,JET,Exports,-1729
+2024-06-14,JET,Product supplied,-11935
+2024-06-21,JET,Refiner and blender net production,13524
+2024-06-21,JET,Imports,1211
+2024-06-21,JET,Exports,-1029
+2024-06-21,JET,Product supplied,-11781
+2024-06-21,JET,Balancing adjustment,6
+2024-06-28,JET,Refiner and blender net production,13244
+2024-06-28,JET,Imports,910
+2024-06-28,JET,Exports,-1897
+2024-06-28,JET,Product supplied,-12838
+2024-06-28,JET,Balancing adjustment,4
+2024-07-05,JET,Refiner and blender net production,14504
+2024-07-05,JET,Imports,1029
+2024-07-05,JET,Exports,-1512
+2024-07-05,JET,Product supplied,-12859
+2024-07-05,JET,Balancing adjustment,-2
+2024-07-12,JET,Refiner and blender net production,13370
+2024-07-12,JET,Imports,399
+2024-07-12,JET,Exports,-1428
+2024-07-12,JET,Product supplied,-10038
+2024-07-12,JET,Balancing adjustment,-5
+2024-07-19,JET,Refiner and blender net production,13727
+2024-07-19,JET,Imports,511
+2024-07-19,JET,Exports,-1813
+2024-07-19,JET,Product supplied,-12306
+2024-07-19,JET,Balancing adjustment,-3
+2024-07-26,JET,Refiner and blender net production,12712
+2024-07-26,JET,Imports,448
+2024-07-26,JET,Exports,-924
+2024-07-26,JET,Product supplied,-11928
+2024-07-26,JET,Balancing adjustment,-3
+2024-08-02,JET,Refiner and blender net production,13426
+2024-08-02,JET,Imports,672
+2024-08-02,JET,Exports,-1547
+2024-08-02,JET,Product supplied,-13629
+2024-08-02,JET,Balancing adjustment,-2
+2024-08-09,JET,Refiner and blender net production,12341
+2024-08-09,JET,Imports,140
+2024-08-09,JET,Exports,-1134
+2024-08-09,JET,Product supplied,-11207
+2024-08-09,JET,Balancing adjustment,1
+2024-08-16,JET,Refiner and blender net production,13006
+2024-08-16,JET,Imports,1701
+2024-08-16,JET,Exports,-1834
+2024-08-16,JET,Product supplied,-12285
+2024-08-23,JET,Refiner and blender net production,13580
+2024-08-23,JET,Imports,532
+2024-08-23,JET,Exports,-1183
+2024-08-23,JET,Product supplied,-12180
+2024-08-23,JET,Balancing adjustment,-2
+2024-08-30,JET,Refiner and blender net production,12796
+2024-08-30,JET,Imports,1057
+2024-08-30,JET,Exports,-2331
+2024-08-30,JET,Product supplied,-12341
+2024-08-30,JET,Balancing adjustment,4
+2024-09-06,JET,Refiner and blender net production,12894
+2024-09-06,JET,Imports,483
+2024-09-06,JET,Exports,-1673
+2024-09-06,JET,Product supplied,-10479
+2024-09-06,JET,Balancing adjustment,4
+2024-09-13,JET,Refiner and blender net production,12978
+2024-09-13,JET,Imports,546
+2024-09-13,JET,Exports,-1904
+2024-09-13,JET,Product supplied,-12159
+2024-09-13,JET,Balancing adjustment,-3
+2024-09-20,JET,Refiner and blender net production,12250
+2024-09-20,JET,Imports,21
+2024-09-20,JET,Exports,-1631
+2024-09-20,JET,Product supplied,-11746
+2024-09-20,JET,Balancing adjustment,2
+2024-09-27,JET,Refiner and blender net production,12936
+2024-09-27,JET,Imports,665
+2024-09-27,JET,Exports,-812
+2024-09-27,JET,Product supplied,-13489
+2024-09-27,JET,Balancing adjustment,-1
+2024-10-04,JET,Refiner and blender net production,11620
+2024-10-04,JET,Imports,329
+2024-10-04,JET,Exports,-1575
+2024-10-04,JET,Product supplied,-11949
+2024-10-04,JET,Balancing adjustment,1
+2024-10-11,JET,Refiner and blender net production,11837
+2024-10-11,JET,Imports,525
+2024-10-11,JET,Exports,-2058
+2024-10-11,JET,Product supplied,-11529
+2024-10-11,JET,Balancing adjustment,2
+2024-10-18,JET,Refiner and blender net production,12397
+2024-10-18,JET,Imports,1036
+2024-10-18,JET,Exports,-1792
+2024-10-18,JET,Product supplied,-11011
+2024-10-18,JET,Balancing adjustment,-1
+2024-10-25,JET,Refiner and blender net production,12089
+2024-10-25,JET,Imports,413
+2024-10-25,JET,Exports,-1414
+2024-10-25,JET,Product supplied,-11403
+2024-10-25,JET,Balancing adjustment,-7
+2024-11-01,JET,Refiner and blender net production,12509
+2024-11-01,JET,Imports,896
+2024-11-01,JET,Exports,-1169
+2024-11-01,JET,Product supplied,-12460
+2024-11-01,JET,Balancing adjustment,-4
+2024-11-08,JET,Refiner and blender net production,12047
+2024-11-08,JET,Imports,819
+2024-11-08,JET,Exports,-1393
+2024-11-08,JET,Product supplied,-12187
+2024-11-15,JET,Refiner and blender net production,12271
+2024-11-15,JET,Imports,1092
+2024-11-15,JET,Exports,-1526
+2024-11-15,JET,Product supplied,-11186
+2024-11-15,JET,Balancing adjustment,4
+2024-11-22,JET,Refiner and blender net production,13104
+2024-11-22,JET,Imports,875
+2024-11-22,JET,Exports,-1064
+2024-11-22,JET,Product supplied,-13279
+2024-11-22,JET,Balancing adjustment,-2
+2024-11-29,JET,Refiner and blender net production,12565
+2024-11-29,JET,Imports,525
+2024-11-29,JET,Exports,-2667
+2024-11-29,JET,Product supplied,-11270
+2024-11-29,JET,Balancing adjustment,3
+2024-12-06,JET,Refiner and blender net production,13552
+2024-12-06,JET,Imports,1120
+2024-12-06,JET,Exports,-1533
+2024-12-06,JET,Product supplied,-12887
+2024-12-06,JET,Balancing adjustment,-1
+2024-12-13,JET,Refiner and blender net production,12579
+2024-12-13,JET,Imports,525
+2024-12-13,JET,Exports,-1701
+2024-12-13,JET,Product supplied,-11977
+2024-12-13,JET,Balancing adjustment,-1
+2024-12-20,JET,Refiner and blender net production,12999
+2024-12-20,JET,Imports,357
+2024-12-20,JET,Exports,-1267
+2024-12-20,JET,Product supplied,-12719
+2024-12-20,JET,Balancing adjustment,5
+2024-12-27,JET,Refiner and blender net production,13293
+2024-12-27,JET,Imports,133
+2024-12-27,JET,Exports,-1771
+2024-12-27,JET,Product supplied,-11186
+2024-12-27,JET,Balancing adjustment,5
+2023-01-06,RESID,Refiner and blender net production,2310
+2023-01-06,RESID,Imports,1281
+2023-01-06,RESID,Exports,-868
+2023-01-06,RESID,Product supplied,-3108
+2023-01-06,RESID,Balancing adjustment,3
+2023-01-13,RESID,Refiner and blender net production,1967
+2023-01-13,RESID,Imports,1771
+2023-01-13,RESID,Exports,-1001
+2023-01-13,RESID,Product supplied,-1785
+2023-01-20,RESID,Refiner and blender net production,1764
+2023-01-20,RESID,Imports,1393
+2023-01-20,RESID,Exports,-1288
+2023-01-20,RESID,Product supplied,-1351
+2023-01-27,RESID,Refiner and blender net production,1862
+2023-01-27,RESID,Imports,1428
+2023-01-27,RESID,Exports,-777
+2023-01-27,RESID,Product supplied,-2310
+2023-02-03,RESID,Refiner and blender net production,1813
+2023-02-03,RESID,Imports,1456
+2023-02-03,RESID,Exports,-931
+2023-02-03,RESID,Product supplied,-910
+2023-02-10,RESID,Refiner and blender net production,1785
+2023-02-10,RESID,Imports,1736
+2023-02-10,RESID,Exports,-875
+2023-02-10,RESID,Product supplied,-4585
+2023-02-10,RESID,Balancing adjustment,2
+2023-02-17,RESID,Refiner and blender net production,1869
+2023-02-17,RESID,Imports,770
+2023-02-17,RESID,Exports,-945
+2023-02-17,RESID,Product supplied,-2212
+2023-02-17,RESID,Balancing adjustment,-2
+2023-02-24,RESID,Refiner and blender net production,1764
+2023-02-24,RESID,Imports,1260
+2023-02-24,RESID,Exports,-224
+2023-02-24,RESID,Product supplied,-2401
+2023-03-03,RESID,Refiner and blender net production,1673
+2023-03-03,RESID,Imports,1001
+2023-03-03,RESID,Exports,-1512
+2023-03-03,RESID,Product supplied,-854
+2023-03-03,RESID,Balancing adjustment,6
+2023-03-10,RESID,Refiner and blender net production,2100
+2023-03-10,RESID,Imports,182
+2023-03-10,RESID,Exports,-1050
+2023-03-10,RESID,Product supplied,-1393
+2023-03-10,RESID,Balancing adjustment,-1
+2023-03-17,RESID,Refiner and blender net production,1477
+2023-03-17,RESID,Imports,490
+2023-03-17,RESID,Exports,-1771
+2023-03-17,RESID,Product supplied,-315
+2023-03-17,RESID,Balancing adjustment,3
+2023-03-24,RESID,Refiner and blender net production,1729
+2023-03-24,RESID,Imports,1183
+2023-03-24,RESID,Exports,-1834
+2023-03-24,RESID,Product supplied,-1134
+2023-03-31,RESID,Refiner and blender net production,1722
+2023-03-31,RESID,Imports,742
+2023-03-31,RESID,Exports,-1351
+2023-03-31,RESID,Product supplied,-2345
+2023-03-31,RESID,Balancing adjustment,4
+2023-04-07,RESID,Refiner and blender net production,2051
+2023-04-07,RESID,Imports,630
+2023-04-07,RESID,Exports,-707
+2023-04-07,RESID,Product supplied,-609
+2023-04-14,RESID,Refiner and blender net production,2037
+2023-04-14,RESID,Imports,770
+2023-04-14,RESID,Exports,-567
+2023-04-14,RESID,Product supplied,-1204
+2023-04-14,RESID,Balancing adjustment,2
+2023-04-21,RESID,Refiner and blender net production,2212
+2023-04-21,RESID,Imports,847
+2023-04-21,RESID,Exports,-1288
+2023-04-21,RESID,Product supplied,-1260
+2023-04-21,RESID,Balancing adjustment,3
+2023-04-28,RESID,Refiner and blender net production,2156
+2023-04-28,RESID,Imports,238
+2023-04-28,RESID,Exports,-819
+2023-04-28,RESID,Product supplied,-1631
+2023-04-28,RESID,Balancing adjustment,9
+2023-05-05,RESID,Refiner and blender net production,2030
+2023-05-05,RESID,Imports,798
+2023-05-05,RESID,Exports,-392
+2023-05-05,RESID,Product supplied,-1610
+2023-05-05,RESID,Balancing adjustment,-7
+2023-05-12,RESID,Refiner and blender net production,2415
+2023-05-12,RESID,Imports,812
+2023-05-12,RESID,Exports,-1225
+2023-05-12,RESID,Product supplied,-2625
+2023-05-12,RESID,Balancing adjustment,3
+2023-05-19,RESID,Refiner and blender net production,1498
+2023-05-19,RESID,Imports,700
+2023-05-19,RESID,Exports,-1113
+2023-05-19,RESID,Product supplied,-756
+2023-05-26,RESID,Refiner and blender net production,1687
+2023-05-26,RESID,Imports,210
+2023-05-26,RESID,Exports,-1183
+2023-05-26,RESID,Product supplied,-469
+2023-05-26,RESID,Balancing adjustment,-2
+2023-06-02,RESID,Refiner and blender net production,1799
+2023-06-02,RESID,Imports,154
+2023-06-02,RESID,Exports,-1372
+2023-06-02,RESID,Product supplied,-952
+2023-06-02,RESID,Balancing adjustment,-2
+2023-06-09,RESID,Refiner and blender net production,1547
+2023-06-09,RESID,Imports,168
+2023-06-09,RESID,Exports,-1246
+2023-06-09,RESID,Product supplied,-973
+2023-06-09,RESID,Balancing adjustment,-4
+2023-06-16,RESID,Refiner and blender net production,1211
+2023-06-16,RESID,Imports,896
+2023-06-16,RESID,Exports,-1694
+2023-06-16,RESID,Product supplied,-1344
+2023-06-23,RESID,Refiner and blender net production,1092
+2023-06-23,RESID,Imports,105
+2023-06-23,RESID,Exports,-672
+2023-06-23,RESID,Product supplied,-833
+2023-06-23,RESID,Balancing adjustment,1
+2023-06-30,RESID,Refiner and blender net production,1393
+2023-06-30,RESID,Imports,1477
+2023-06-30,RESID,Exports,-1141
+2023-06-30,RESID,Product supplied,-1799
+2023-06-30,RESID,Balancing adjustment,4
+2023-07-07,RESID,Refiner and blender net production,1666
+2023-07-07,RESID,Imports,119
+2023-07-07,RESID,Exports,-798
+2023-07-07,RESID,Product supplied,-1337
+2023-07-14,RESID,Refiner and blender net production,1610
+2023-07-14,RESID,Imports,574
+2023-07-14,RESID,Exports,-854
+2023-07-14,RESID,Product supplied,-2485
+2023-07-14,RESID,Balancing adjustment,1
+2023-07-21,RESID,Refiner and blender net production,1813
+2023-07-21,RESID,Imports,1099
+2023-07-21,RESID,Exports,-1610
+2023-07-21,RESID,Product supplied,-2877
+2023-07-21,RESID,Balancing adjustment,-1
+2023-07-28,RESID,Refiner and blender net production,1736
+2023-07-28,RESID,Imports,336
+2023-07-28,RESID,Exports,-1323
+2023-07-28,RESID,Product supplied,-1064
+2023-07-28,RESID,Balancing adjustment,2
+2023-08-04,RESID,Refiner and blender net production,1778
+2023-08-04,RESID,Imports,301
+2023-08-04,RESID,Exports,-490
+2023-08-04,RESID,Product supplied,-315
+2023-08-04,RESID,Balancing adjustment,4
+2023-08-11,RESID,Refiner and blender net production,1589
+2023-08-11,RESID,Imports,56
+2023-08-11,RESID,Exports,-742
+2023-08-11,RESID,Product supplied,-2723
+2023-08-11,RESID,Balancing adjustment,-5
+2023-08-18,RESID,Refiner and blender net production,1897
+2023-08-18,RESID,Imports,840
+2023-08-18,RESID,Exports,-1232
+2023-08-18,RESID,Product supplied,-2233
+2023-08-18,RESID,Balancing adjustment,2
+2023-08-25,RESID,Refiner and blender net production,1890
+2023-08-25,RESID,Imports,35
+2023-08-25,RESID,Exports,-693
+2023-08-25,RESID,Product supplied,-553
+2023-08-25,RESID,Balancing adjustment,-3
+2023-09-01,RESID,Refiner and blender net production,1568
+2023-09-01,RESID,Imports,441
+2023-09-01,RESID,Exports,-1120
+2023-09-01,RESID,Product supplied,-1512
+2023-09-01,RESID,Balancing adjustment,-6
+2023-09-08,RESID,Refiner and blender net production,1939
+2023-09-08,RESID,Imports,539
+2023-09-08,RESID,Exports,-406
+2023-09-08,RESID,Product supplied,-1162
+2023-09-08,RESID,Balancing adjustment,2
+2023-09-15,RESID,Refiner and blender net production,1918
+2023-09-15,RESID,Imports,1288
+2023-09-15,RESID,Exports,-917
+2023-09-15,RESID,Product supplied,-686
+2023-09-15,RESID,Balancing adjustment,-1
+2023-09-22,RESID,Refiner and blender net production,2254
+2023-09-22,RESID,Imports,252
+2023-09-22,RESID,Exports,-938
+2023-09-22,RESID,Product supplied,-1638
+2023-09-22,RESID,Balancing adjustment,-2
+2023-09-29,RESID,Refiner and blender net production,1596
+2023-09-29,RESID,Imports,511
+2023-09-29,RESID,Exports,-889
+2023-09-29,RESID,Product supplied,-2436
+2023-10-06,RESID,Refiner and blender net production,1645
+2023-10-06,RESID,Imports,728
+2023-10-06,RESID,Exports,-469
+2023-10-06,RESID,Product supplied,-1722
+2023-10-06,RESID,Balancing adjustment,2
+2023-10-13,RESID,Refiner and blender net production,1687
+2023-10-13,RESID,Imports,903
+2023-10-13,RESID,Exports,-1099
+2023-10-13,RESID,Product supplied,-2387
+2023-10-13,RESID,Balancing adjustment,-4
+2023-10-20,RESID,Refiner and blender net production,1911
+2023-10-20,RESID,Imports,749
+2023-10-20,RESID,Exports,-252
+2023-10-20,RESID,Product supplied,-1848
+2023-10-27,RESID,Refiner and blender net production,1897
+2023-10-27,RESID,Imports,819
+2023-10-27,RESID,Exports,-952
+2023-10-27,RESID,Product supplied,-1652
+2023-10-27,RESID,Balancing adjustment,-2
+2023-11-03,RESID,Refiner and blender net production,2037
+2023-11-03,RESID,Imports,392
+2023-11-03,RESID,Exports,-693
+2023-11-03,RESID,Product supplied,-1596
+2023-11-03,RESID,Balancing adjustment,-6
+2023-11-10,RESID,Refiner and blender net production,2065
+2023-11-10,RESID,Imports,546
+2023-11-10,RESID,Exports,-749
+2023-11-10,RESID,Product supplied,-2597
+2023-11-10,RESID,Balancing adjustment,2
+2023-11-17,RESID,Refiner and blender net production,1890
+2023-11-17,RESID,Imports,819
+2023-11-17,RESID,Exports,-665
+2023-11-17,RESID,Product supplied,-1253
+2023-11-17,RESID,Balancing adjustment,6
+2023-11-24,RESID,Refiner and blender net production,2016
+2023-11-24,RESID,Imports,483
+2023-11-24,RESID,Exports,-980
+2023-11-24,RESID,Product supplied,-3157
+2023-11-24,RESID,Balancing adjustment,-2
+2023-12-01,RESID,Refiner and blender net production,1603
+2023-12-01,RESID,Imports,553
+2023-12-01,RESID,Exports,-399
+2023-12-01,RESID,Product supplied,-1680
+2023-12-01,RESID,Balancing adjustment,-4
+2023-12-08,RESID,Refiner and blender net production,1806
+2023-12-08,RESID,Imports,1113
+2023-12-08,RESID,Exports,-700
+2023-12-08,RESID,Product supplied,-1652
+2023-12-08,RESID,Balancing adjustment,2
+2023-12-15,RESID,Refiner and blender net production,1743
+2023-12-15,RESID,Imports,553
+2023-12-15,RESID,Exports,-497
+2023-12-15,RESID,Product supplied,-2618
+2023-12-22,RESID,Refiner and blender net production,1771
+2023-12-22,RESID,Imports,357
+2023-12-22,RESID,Exports,-1526
+2023-12-22,RESID,Product supplied,-469
+2023-12-22,RESID,Balancing adjustment,-5
+2023-12-29,RESID,Refiner and blender net production,2023
+2023-12-29,RESID,Imports,819
+2023-12-29,RESID,Exports,-511
+2023-12-29,RESID,Product supplied,-3605
+2023-12-29,RESID,Balancing adjustment,-2
+2024-01-05,RESID,Refiner and blender net production,2037
+2024-01-05,RESID,Imports,294
+2024-01-05,RESID,Exports,-714
+2024-01-05,RESID,Product supplied,-469
+2024-01-05,RESID,Balancing adjustment,6
+2024-01-12,RESID,Refiner and blender net production,2471
+2024-01-12,RESID,Imports,1085
+2024-01-12,RESID,Exports,-987
+2024-01-12,RESID,Product supplied,-1603
+2024-01-12,RESID,Balancing adjustment,-4
+2024-01-19,RESID,Refiner and blender net production,2380
+2024-01-19,RESID,Imports,847
+2024-01-19,RESID,Exports,-413
+2024-01-19,RESID,Product supplied,-3353
+2024-01-19,RESID,Balancing adjustment,-3
+2024-01-26,RESID,Refiner and blender net production,2191
+2024-01-26,RESID,Imports,882
+2024-01-26,RESID,Exports,-672
+2024-01-26,RESID,Product supplied,-1953
+2024-01-26,RESID,Balancing adjustment,1
+2024-02-02,RESID,Refiner and blender net production,2387
+2024-02-02,RESID,Imports,700
+2024-02-02,RESID,Exports,-840
+2024-02-02,RESID,Product supplied,-1477
+2024-02-02,RESID,Balancing adjustment,3
+2024-02-09,RESID,Refiner and blender net production,2436
+2024-02-09,RESID,Imports,1183
+2024-02-09,RESID,Exports,-777
+2024-02-09,RESID,Product supplied,-2646
+2024-02-09,RESID,Balancing adjustment,2
+2024-02-16,RESID,Refiner and blender net production,3227
+2024-02-16,RESID,Imports,1057
+2024-02-16,RESID,Exports,-1120
+2024-02-16,RESID,Product supplied,-1736
+2024-02-16,RESID,Balancing adjustment,7
+2024-02-23,RESID,Refiner and blender net production,2359
+2024-02-23,RESID,Imports,504
+2024-02-23,RESID,Exports,-2002
+2024-02-23,RESID,Product supplied,-532
+2024-02-23,RESID,Balancing adjustment,4
+2024-03-01,RESID,Refiner and blender net production,2870
+2024-03-01,RESID,Imports,553
+2024-03-01,RESID,Exports,-910
+2024-03-01,RESID,Product supplied,-2394
+2024-03-01,RESID,Balancing adjustment,2
+2024-03-08,RESID,Refiner and blender net production,3059
+2024-03-08,RESID,Imports,770
+2024-03-08,RESID,Exports,-672
+2024-03-08,RESID,Product supplied,-3724
+2024-03-08,RESID,Balancing adjustment,-1
+2024-03-15,RESID,Refiner and blender net production,3227
+2024-03-15,RESID,Imports,245
+2024-03-15,RESID,Exports,-2583
+2024-03-15,RESID,Product supplied,-154
+2024-03-15,RESID,Balancing adjustment,-1
+2024-03-22,RESID,Refiner and blender net production,2275
+2024-03-22,RESID,Imports,833
+2024-03-22,RESID,Exports,-595
+2024-03-22,RESID,Product supplied,-1911
+2024-03-22,RESID,Balancing adjustment,-3
+2024-03-29,RESID,Refiner and blender net production,3143
+2024-03-29,RESID,Imports,1099
+2024-03-29,RESID,Exports,-1218
+2024-03-29,RESID,Product supplied,-3619
+2024-04-05,RESID,Refiner and blender net production,3255
+2024-04-05,RESID,Imports,1127
+2024-04-05,RESID,Exports,-910
+2024-04-05,RESID,Product supplied,-3857
+2024-04-05,RESID,Balancing adjustment,-1
+2024-04-12,RESID,Refiner and blender net production,2674
+2024-04-12,RESID,Imports,427
+2024-04-12,RESID,Exports,-1022
+2024-04-12,RESID,Product supplied,-3290
+2024-04-12,RESID,Balancing adjustment,-2
+2024-04-19,RESID,Refiner and blender net production,1687
+2024-04-19,RESID,Imports,959
+2024-04-19,RESID,Exports,-658
+2024-04-19,RESID,Product supplied,-1659
+2024-04-19,RESID,Balancing adjustment,-1
+2024-04-26,RESID,Refiner and blender net production,2513
+2024-04-26,RESID,Imports,546
+2024-04-26,RESID,Exports,-2037
+2024-04-26,RESID,Product supplied,-336
+2024-04-26,RESID,Balancing adjustment,3
+2024-05-03,RESID,Refiner and blender net production,1995
+2024-05-03,RESID,Imports,665
+2024-05-03,RESID,Exports,-693
+2024-05-03,RESID,Product supplied,-2919
+2024-05-03,RESID,Balancing adjustment,2
+2024-05-10,RESID,Refiner and blender net production,1673
+2024-05-10,RESID,Imports,1358
+2024-05-10,RESID,Exports,-553
+2024-05-10,RESID,Product supplied,-1806
+2024-05-10,RESID,Balancing adjustment,-3
+2024-05-17,RESID,Refiner and blender net production,2569
+2024-05-17,RESID,Imports,567
+2024-05-17,RESID,Exports,-1659
+2024-05-17,RESID,Product supplied,-917
+2024-05-17,RESID,Balancing adjustment,-2
+2024-05-24,RESID,Refiner and blender net production,1666
+2024-05-24,RESID,Imports,427
+2024-05-24,RESID,Exports,-1225
+2024-05-24,RESID,Product supplied,-1456
+2024-05-24,RESID,Balancing adjustment,2
+2024-05-31,RESID,Refiner and blender net production,2142
+2024-05-31,RESID,Imports,518
+2024-05-31,RESID,Exports,-378
+2024-05-31,RESID,Product supplied,-2590
+2024-05-31,RESID,Balancing adjustment,-5
+2024-06-07,RESID,Refiner and blender net production,1750
+2024-06-07,RESID,Imports,238
+2024-06-07,RESID,Exports,-1099
+2024-06-07,RESID,Product supplied,-693
+2024-06-07,RESID,Balancing adjustment,2
+2024-06-14,RESID,Refiner and blender net production,1918
+2024-06-14,RESID,Imports,1064
+2024-06-14,RESID,Exports,-693
+2024-06-14,RESID,Product supplied,-2044
+2024-06-14,RESID,Balancing adjustment,2
+2024-06-21,RESID,Refiner and blender net production,2058
+2024-06-21,RESID,Imports,609
+2024-06-21,RESID,Exports,-1260
+2024-06-21,RESID,Product supplied,-1932
+2024-06-21,RESID,Balancing adjustment,1
+2024-06-28,RESID,Refiner and blender net production,2373
+2024-06-28,RESID,Imports,315
+2024-06-28,RESID,Exports,-1239
+2024-06-28,RESID,Product supplied,-1715
+2024-06-28,RESID,Balancing adjustment,-4
+2024-07-05,RESID,Refiner and blender net production,2352
+2024-07-05,RESID,Imports,371
+2024-07-05,RESID,Exports,-1225
+2024-07-05,RESID,Product supplied,-2226
+2024-07-05,RESID,Balancing adjustment,-2
+2024-07-12,RESID,Refiner and blender net production,2065
+2024-07-12,RESID,Imports,518
+2024-07-12,RESID,Exports,-1323
+2024-07-12,RESID,Product supplied,-1134
+2024-07-12,RESID,Balancing adjustment,-3
+2024-07-19,RESID,Refiner and blender net production,2394
+2024-07-19,RESID,Imports,567
+2024-07-19,RESID,Exports,-1617
+2024-07-19,RESID,Product supplied,-2667
+2024-07-19,RESID,Balancing adjustment,-2
+2024-07-26,RESID,Refiner and blender net production,2268
+2024-07-26,RESID,Imports,623
+2024-07-26,RESID,Exports,-966
+2024-07-26,RESID,Product supplied,-2331
+2024-07-26,RESID,Balancing adjustment,1
+2024-08-02,RESID,Refiner and blender net production,1876
+2024-08-02,RESID,Imports,1827
+2024-08-02,RESID,Exports,-1029
+2024-08-02,RESID,Product supplied,-1834
+2024-08-02,RESID,Balancing adjustment,1
+2024-08-09,RESID,Refiner and blender net production,2191
+2024-08-09,RESID,Imports,490
+2024-08-09,RESID,Exports,-2135
+2024-08-09,RESID,Product supplied,-679
+2024-08-09,RESID,Balancing adjustment,5
+2024-08-16,RESID,Refiner and blender net production,1988
+2024-08-16,RESID,Imports,210
+2024-08-16,RESID,Exports,-546
+2024-08-16,RESID,Product supplied,-1624
+2024-08-23,RESID,Refiner and blender net production,2219
+2024-08-23,RESID,Imports,707
+2024-08-23,RESID,Exports,-973
+2024-08-23,RESID,Product supplied,-2149
+2024-08-23,RESID,Balancing adjustment,-6
+2024-08-30,RESID,Refiner and blender net production,2072
+2024-08-30,RESID,Imports,1001
+2024-08-30,RESID,Exports,-973
+2024-08-30,RESID,Product supplied,-2821
+2024-08-30,RESID,Balancing adjustment,1
+2024-09-06,RESID,Refiner and blender net production,2163
+2024-09-06,RESID,Imports,168
+2024-09-06,RESID,Exports,-812
+2024-09-06,RESID,Product supplied,-1652
+2024-09-06,RESID,Balancing adjustment,2
+2024-09-13,RESID,Refiner and blender net production,1834
+2024-09-13,RESID,Imports,1183
+2024-09-13,RESID,Exports,-994
+2024-09-13,RESID,Product supplied,-910
+2024-09-13,RESID,Balancing adjustment,5
+2024-09-20,RESID,Refiner and blender net production,1904
+2024-09-20,RESID,Imports,336
+2024-09-20,RESID,Exports,-1071
+2024-09-20,RESID,Product supplied,-3045
+2024-09-20,RESID,Balancing adjustment,1
+2024-09-27,RESID,Refiner and blender net production,1911
+2024-09-27,RESID,Imports,1309
+2024-09-27,RESID,Exports,-847
+2024-09-27,RESID,Product supplied,-2625
+2024-09-27,RESID,Balancing adjustment,-2
+2024-10-04,RESID,Refiner and blender net production,2065
+2024-10-04,RESID,Imports,189
+2024-10-04,RESID,Exports,-1764
+2024-10-04,RESID,Product supplied,-896
+2024-10-04,RESID,Balancing adjustment,2
+2024-10-11,RESID,Refiner and blender net production,2338
+2024-10-11,RESID,Imports,840
+2024-10-11,RESID,Exports,-406
+2024-10-11,RESID,Product supplied,-2485
+2024-10-11,RESID,Balancing adjustment,-1
+2024-10-18,RESID,Refiner and blender net production,2464
+2024-10-18,RESID,Imports,686
+2024-10-18,RESID,Exports,-427
+2024-10-18,RESID,Product supplied,-1932
+2024-10-18,RESID,Balancing adjustment,-2
+2024-10-25,RESID,Refiner and blender net production,2268
+2024-10-25,RESID,Imports,1099
+2024-10-25,RESID,Exports,-1071
+2024-10-25,RESID,Product supplied,-3276
+2024-10-25,RESID,Balancing adjustment,6
+2024-11-01,RESID,Refiner and blender net production,1981
+2024-11-01,RESID,Imports,1155
+2024-11-01,RESID,Exports,-1792
+2024-11-01,RESID,Product supplied,-2016
+2024-11-01,RESID,Balancing adjustment,-1
+2024-11-08,RESID,Refiner and blender net production,2121
+2024-11-08,RESID,Imports,966
+2024-11-08,RESID,Exports,-1421
+2024-11-08,RESID,Product supplied,-1491
+2024-11-15,RESID,Refiner and blender net production,1890
+2024-11-15,RESID,Imports,602
+2024-11-15,RESID,Exports,-1225
+2024-11-15,RESID,Product supplied,-1204
+2024-11-15,RESID,Balancing adjustment,-2
+2024-11-22,RESID,Refiner and blender net production,2338
+2024-11-22,RESID,Imports,798
+2024-11-22,RESID,Exports,-553
+2024-11-22,RESID,Product supplied,-3206
+2024-11-22,RESID,Balancing adjustment,-1
+2024-11-29,RESID,Refiner and blender net production,2478
+2024-11-29,RESID,Imports,616
+2024-11-29,RESID,Exports,-490
+2024-11-29,RESID,Product supplied,-2814
+2024-11-29,RESID,Balancing adjustment,2
+2024-12-06,RESID,Refiner and blender net production,2205
+2024-12-06,RESID,Imports,1092
+2024-12-06,RESID,Exports,-1631
+2024-12-06,RESID,Product supplied,-931
+2024-12-06,RESID,Balancing adjustment,7
+2024-12-13,RESID,Refiner and blender net production,2408
+2024-12-13,RESID,Imports,896
+2024-12-13,RESID,Exports,-308
+2024-12-13,RESID,Product supplied,-2345
+2024-12-13,RESID,Balancing adjustment,-4
+2024-12-20,RESID,Refiner and blender net production,2548
+2024-12-20,RESID,Imports,952
+2024-12-20,RESID,Exports,-693
+2024-12-20,RESID,Product supplied,-1491
+2024-12-20,RESID,Balancing adjustment,-3
+2024-12-27,RESID,Refiner and blender net production,2037
+2024-12-27,RESID,Imports,273
+2024-12-27,RESID,Exports,-1036
+2024-12-27,RESID,Product supplied,-2184
+2023-01-06,PROPANE,"Refiner, blender, and gas plant net production",16681
+2023-01-06,PROPANE,Imports,1225
+2023-01-06,PROPANE,Exports,-11459
+2023-01-06,PROPANE,Product supplied,-8547
+2023-01-06,PROPANE,Balancing adjustment,6
+2023-01-13,PROPANE,"Refiner, blender, and gas plant net production",16772
+2023-01-13,PROPANE,Imports,1260
+2023-01-13,PROPANE,Exports,-9373
+2023-01-13,PROPANE,Product supplied,-10626
+2023-01-13,PROPANE,Balancing adjustment,-1
+2023-01-20,PROPANE,"Refiner, blender, and gas plant net production",16625
+2023-01-20,PROPANE,Imports,1071
+2023-01-20,PROPANE,Exports,-11333
+2023-01-20,PROPANE,Product supplied,-7364
+2023-01-27,PROPANE,"Refiner, blender, and gas plant net production",16464
+2023-01-27,PROPANE,Imports,1197
+2023-01-27,PROPANE,Exports,-9723
+2023-01-27,PROPANE,Product supplied,-10374
+2023-01-27,PROPANE,Balancing adjustment,-1
+2023-02-03,PROPANE,"Refiner, blender, and gas plant net production",16758
+2023-02-03,PROPANE,Imports,1316
+2023-02-03,PROPANE,Exports,-9408
+2023-02-03,PROPANE,Product supplied,-12971
+2023-02-03,PROPANE,Balancing adjustment,-2
+2023-02-10,PROPANE,"Refiner, blender, and gas plant net production",16492
+2023-02-10,PROPANE,Imports,1071
+2023-02-10,PROPANE,Exports,-12915
+2023-02-10,PROPANE,Product supplied,-7224
+2023-02-10,PROPANE,Balancing adjustment,-1
+2023-02-17,PROPANE,"Refiner, blender, and gas plant net production",16828
+2023-02-17,PROPANE,Imports,1155
+2023-02-17,PROPANE,Exports,-11725
+2023-02-17,PROPANE,Product supplied,-9212
+2023-02-17,PROPANE,Balancing adjustment,-7
+2023-02-24,PROPANE,"Refiner, blender, and gas plant net production",16674
+2023-02-24,PROPANE,Imports,980
+2023-02-24,PROPANE,Exports,-10997
+2023-02-24,PROPANE,Product supplied,-9401
+2023-02-24,PROPANE,Balancing adjustment,-2
+2023-03-03,PROPANE,"Refiner, blender, and gas plant net production",16898
+2023-03-03,PROPANE,Imports,847
+2023-03-03,PROPANE,Exports,-9639
+2023-03-03,PROPANE,Product supplied,-8638
+2023-03-03,PROPANE,Balancing adjustment,-5
+2023-03-10,PROPANE,"Refiner, blender, and gas plant net production",17031
+2023-03-10,PROPANE,Imports,1169
+2023-03-10,PROPANE,Exports,-12292
+2023-03-10,PROPANE,Product supplied,-4991
+2023-03-17,PROPANE,"Refiner, blender, and gas plant net production",16800
+2023-03-17,PROPANE,Imports,805
+2023-03-17,PROPANE,Exports,-12628
+2023-03-17,PROPANE,Product supplied,-7238
+2023-03-17,PROPANE,Balancing adjustment,-6
+2023-03-24,PROPANE,"Refiner, blender, and gas plant net production",16590
+2023-03-24,PROPANE,Imports,1204
+2023-03-24,PROPANE,Exports,-12614
+2023-03-24,PROPANE,Product supplied,-7637
+2023-03-24,PROPANE,Balancing adjustment,-3
+2023-03-31,PROPANE,"Refiner, blender, and gas plant net production",16912
+2023-03-31,PROPANE,Imports,854
+2023-03-31,PROPANE,Exports,-9198
+2023-03-31,PROPANE,Product supplied,-9107
+2023-03-31,PROPANE,Balancing adjustment,4
+2023-04-07,PROPANE,"Refiner, blender, and gas plant net production",16765
+2023-04-07,PROPANE,Imports,728
+2023-04-07,PROPANE,Exports,-10199
+2023-04-07,PROPANE,Product supplied,-6825
+2023-04-14,PROPANE,"Refiner, blender, and gas plant net production",17577
+2023-04-14,PROPANE,Imports,742
+2023-04-14,PROPANE,Exports,-12957
+2023-04-14,PROPANE,Product supplied,-6083
+2023-04-21,PROPANE,"Refiner, blender, and gas plant net production",17241
+2023-04-21,PROPANE,Imports,644
+2023-04-21,PROPANE,Exports,-9716
+2023-04-21,PROPANE,Product supplied,-4732
+2023-04-21,PROPANE,Balancing adjustment,-4
+2023-04-28,PROPANE,"Refiner, blender, and gas plant net production",17360
+2023-04-28,PROPANE,Imports,546
+2023-04-28,PROPANE,Exports,-10766
+2023-04-28,PROPANE,Product supplied,-7735
+2023-04-28,PROPANE,Balancing adjustment,-2
+2023-05-05,PROPANE,"Refiner, blender, and gas plant net production",17213
+2023-05-05,PROPANE,Imports,567
+2023-05-05,PROPANE,Exports,-11494
+2023-05-05,PROPANE,Product supplied,-3178
+2023-05-05,PROPANE,Balancing adjustment,4
+2023-05-12,PROPANE,"Refiner, blender, and gas plant net production",17374
+2023-05-12,PROPANE,Imports,518
+2023-05-12,PROPANE,Exports,-11319
+2023-05-12,PROPANE,Product supplied,-4326
+2023-05-12,PROPANE,Balancing adjustment,4
+2023-05-19,PROPANE,"Refiner, blender, and gas plant net production",17290
+2023-05-19,PROPANE,Imports,616
+2023-05-19,PROPANE,Exports,-9121
+2023-05-19,PROPANE,Product supplied,-5726
+2023-05-26,PROPANE,"Refiner, blender, and gas plant net production",17633
+2023-05-26,PROPANE,Imports,504
+2023-05-26,PROPANE,Exports,-9373
+2023-05-26,PROPANE,Product supplied,-4809
+2023-05-26,PROPANE,Balancing adjustment,2
+2023-06-02,PROPANE,"Refiner, blender, and gas plant net production",17941
+2023-06-02,PROPANE,Imports,714
+2023-06-02,PROPANE,Exports,-10549
+2023-06-02,PROPANE,Product supplied,-6440
+2023-06-02,PROPANE,Balancing adjustment,5
+2023-06-09,PROPANE,"Refiner, blender, and gas plant net production",18116
+2023-06-09,PROPANE,Imports,532
+2023-06-09,PROPANE,Exports,-11543
+2023-06-09,PROPANE,Product supplied,-3990
+2023-06-09,PROPANE,Balancing adjustment,4
+2023-06-16,PROPANE,"Refiner, blender, and gas plant net production",17815
+2023-06-16,PROPANE,Imports,672
+2023-06-16,PROPANE,Exports,-9744
+2023-06-16,PROPANE,Product supplied,-7252
+2023-06-23,PROPANE,"Refiner, blender, and gas plant net production",17647
+2023-06-23,PROPANE,Imports,539
+2023-06-23,PROPANE,Exports,-13265
+2023-06-23,PROPANE,Product supplied,-2331
+2023-06-23,PROPANE,Balancing adjustment,5
+2023-06-30,PROPANE,"Refiner, blender, and gas plant net production",17976
+2023-06-30,PROPANE,Imports,427
+2023-06-30,PROPANE,Exports,-8750
+2023-06-30,PROPANE,Product supplied,-8078
+2023-06-30,PROPANE,Balancing adjustment,-3
+2023-07-07,PROPANE,"Refiner, blender, and gas plant net production",17710
+2023-07-07,PROPANE,Imports,637
+2023-07-07,PROPANE,Exports,-11284
+2023-07-07,PROPANE,Product supplied,-4382
+2023-07-07,PROPANE,Balancing adjustment,-7
+2023-07-14,PROPANE,"Refiner, blender, and gas plant net production",17591
+2023-07-14,PROPANE,Imports,658
+2023-07-14,PROPANE,Exports,-10948
+2023-07-14,PROPANE,Product supplied,-6412
+2023-07-14,PROPANE,Balancing adjustment,-2
+2023-07-21,PROPANE,"Refiner, blender, and gas plant net production",17878
+2023-07-21,PROPANE,Imports,462
+2023-07-21,PROPANE,Exports,-11480
+2023-07-21,PROPANE,Product supplied,-5838
+2023-07-21,PROPANE,Balancing adjustment,2
+2023-07-28,PROPANE,"Refiner, blender, and gas plant net production",17500
+2023-07-28,PROPANE,Imports,553
+2023-07-28,PROPANE,Exports,-8939
+2023-07-28,PROPANE,Product supplied,-6195
+2023-08-04,PROPANE,"Refiner, blender, and gas plant net production",18809
+2023-08-04,PROPANE,Imports,728
+2023-08-04,PROPANE,Exports,-12586
+2023-08-04,PROPANE,Product supplied,-5621
+2023-08-04,PROPANE,Balancing adjustment,-3
+2023-08-11,PROPANE,"Refiner, blender, and gas plant net production",18578
+2023-08-11,PROPANE,Imports,581
+2023-08-11,PROPANE,Exports,-9786
+2023-08-11,PROPANE,Product supplied,-8708
+2023-08-11,PROPANE,Balancing adjustment,6
+2023-08-18,PROPANE,"Refiner, blender, and gas plant net production",18256
+2023-08-18,PROPANE,Imports,448
+2023-08-18,PROPANE,Exports,-10220
+2023-08-18,PROPANE,Product supplied,-6818
+2023-08-18,PROPANE,Balancing adjustment,-1
+2023-08-25,PROPANE,"Refiner, blender, and gas plant net production",17773
+2023-08-25,PROPANE,Imports,707
+2023-08-25,PROPANE,Exports,-10829
+2023-08-25,PROPANE,Product supplied,-4473
+2023-08-25,PROPANE,Balancing adjustment,1
+2023-09-01,PROPANE,"Refiner, blender, and gas plant net production",18641
+2023-09-01,PROPANE,Imports,651
+2023-09-01,PROPANE,Exports,-11858
+2023-09-01,PROPANE,Product supplied,-6923
+2023-09-01,PROPANE,Balancing adjustment,1
+2023-09-08,PROPANE,"Refiner, blender, and gas plant net production",17899
+2023-09-08,PROPANE,Imports,427
+2023-09-08,PROPANE,Exports,-11676
+2023-09-08,PROPANE,Product supplied,-3514
+2023-09-15,PROPANE,"Refiner, blender, and gas plant net production",18060
+2023-09-15,PROPANE,Imports,840
+2023-09-15,PROPANE,Exports,-8603
+2023-09-15,PROPANE,Product supplied,-8715
+2023-09-15,PROPANE,Balancing adjustment,7
+2023-09-22,PROPANE,"Refiner, blender, and gas plant net production",18221
+2023-09-22,PROPANE,Imports,602
+2023-09-22,PROPANE,Exports,-14287
+2023-09-22,PROPANE,Product supplied,-3808
+2023-09-22,PROPANE,Balancing adjustment,3
+2023-09-29,PROPANE,"Refiner, blender, and gas plant net production",18382
+2023-09-29,PROPANE,Imports,497
+2023-09-29,PROPANE,Exports,-13839
+2023-09-29,PROPANE,Product supplied,-5068
+2023-09-29,PROPANE,Balancing adjustment,3
+2023-10-06,PROPANE,"Refiner, blender, and gas plant net production",18417
+2023-10-06,PROPANE,Imports,707
+2023-10-06,PROPANE,Exports,-14903
+2023-10-06,PROPANE,Product supplied,-4109
+2023-10-06,PROPANE,Balancing adjustment,-6
+2023-10-13,PROPANE,"Refiner, blender, and gas plant net production",18543
+2023-10-13,PROPANE,Imports,735
+2023-10-13,PROPANE,Exports,-8022
+2023-10-13,PROPANE,Product supplied,-10451
+2023-10-13,PROPANE,Balancing adjustment,1
+2023-10-20,PROPANE,"Refiner, blender, and gas plant net production",18067
+2023-10-20,PROPANE,Imports,728
+2023-10-20,PROPANE,Exports,-12901
+2023-10-20,PROPANE,Product supplied,-5782
+2023-10-20,PROPANE,Balancing adjustment,-1
+2023-10-27,PROPANE,"Refiner, blender, and gas plant net production",17864
+2023-10-27,PROPANE,Imports,714
+2023-10-27,PROPANE,Exports,-13251
+2023-10-27,PROPANE,Product supplied,-6559
+2023-11-03,PROPANE,"Refiner, blender, and gas plant net production",17962
+2023-11-03,PROPANE,Imports,595
+2023-11-03,PROPANE,Exports,-12271
+2023-11-03,PROPANE,Product supplied,-9037
+2023-11-10,PROPANE,"Refiner, blender, and gas plant net production",18403
+2023-11-10,PROPANE,Imports,483
+2023-11-10,PROPANE,Exports,-11613
+2023-11-10,PROPANE,Product supplied,-5978
+2023-11-10,PROPANE,Balancing adjustment,-1
+2023-11-17,PROPANE,"Refiner, blender, and gas plant net production",18179
+2023-11-17,PROPANE,Imports,735
+2023-11-17,PROPANE,Exports,-12509
+2023-11-17,PROPANE,Product supplied,-6874
+2023-11-17,PROPANE,Balancing adjustment,-1
+2023-11-24,PROPANE,"Refiner, blender, and gas plant net production",18515
+2023-11-24,PROPANE,Imports,616
+2023-11-24,PROPANE,Exports,-11158
+2023-11-24,PROPANE,Product supplied,-8505
+2023-11-24,PROPANE,Balancing adjustment,-2
+2023-12-01,PROPANE,"Refiner, blender, and gas plant net production",18431
+2023-12-01,PROPANE,Imports,826
+2023-12-01,PROPANE,Exports,-14042
+2023-12-01,PROPANE,Product supplied,-6986
+2023-12-08,PROPANE,"Refiner, blender, and gas plant net production",18424
+2023-12-08,PROPANE,Imports,910
+2023-12-08,PROPANE,Exports,-11977
+2023-12-08,PROPANE,Product supplied,-8400
+2023-12-08,PROPANE,Balancing adjustment,1
+2023-12-15,PROPANE,"Refiner, blender, and gas plant net production",18256
+2023-12-15,PROPANE,Imports,847
+2023-12-15,PROPANE,Exports,-12684
+2023-12-15,PROPANE,Product supplied,-8617
+2023-12-15,PROPANE,Balancing adjustment,3
+2023-12-22,PROPANE,"Refiner, blender, and gas plant net production",18466
+2023-12-22,PROPANE,Imports,791
+2023-12-22,PROPANE,Exports,-13174
+2023-12-22,PROPANE,Product supplied,-9779
+2023-12-22,PROPANE,Balancing adjustment,-5350
+2023-12-29,PROPANE,"Refiner, blender, and gas plant net production",18487
+2023-12-29,PROPANE,Imports,1022
+2023-12-29,PROPANE,Exports,-12040
+2023-12-29,PROPANE,Product supplied,-9506
+2024-01-05,PROPANE,"Refiner, blender, and gas plant net production",18459
+2024-01-05,PROPANE,Imports,777
+2024-01-05,PROPANE,Exports,-11683
+2024-01-05,PROPANE,Product supplied,-11137
+2024-01-12,PROPANE,"Refiner, blender, and gas plant net production",18228
+2024-01-12,PROPANE,Imports,1022
+2024-01-12,PROPANE,Exports,-12222
+2024-01-12,PROPANE,Product supplied,-9779
+2024-01-12,PROPANE,Balancing adjustment,-1
+2024-01-19,PROPANE,"Refiner, blender, and gas plant net production",15687
+2024-01-19,PROPANE,Imports,735
+2024-01-19,PROPANE,Exports,-14133
+2024-01-19,PROPANE,Product supplied,-10689
+2024-01-19,PROPANE,Balancing adjustment,1
+2024-01-26,PROPANE,"Refiner, blender, and gas plant net production",16996
+2024-01-26,PROPANE,Imports,987
+2024-01-26,PROPANE,Exports,-9786
+2024-01-26,PROPANE,Product supplied,-13517
+2024-01-26,PROPANE,Balancing adjustment,3
+2024-02-02,PROPANE,"Refiner, blender, and gas plant net production",17465
+2024-02-02,PROPANE,Imports,1029
+2024-02-02,PROPANE,Exports,-11830
+2024-02-02,PROPANE,Product supplied,-8680
+2024-02-02,PROPANE,Balancing adjustment,-2
+2024-02-09,PROPANE,"Refiner, blender, and gas plant net production",17381
+2024-02-09,PROPANE,Imports,854
+2024-02-09,PROPANE,Exports,-12579
+2024-02-09,PROPANE,Product supplied,-9331
+2024-02-09,PROPANE,Balancing adjustment,-2
+2024-02-16,PROPANE,"Refiner, blender, and gas plant net production",17276
+2024-02-16,PROPANE,Imports,1029
+2024-02-16,PROPANE,Exports,-13377
+2024-02-16,PROPANE,Product supplied,-7210
+2024-02-16,PROPANE,Balancing adjustment,-5
+2024-02-23,PROPANE,"Refiner, blender, and gas plant net production",17374
+2024-02-23,PROPANE,Imports,875
+2024-02-23,PROPANE,Exports,-11627
+2024-02-23,PROPANE,Product supplied,-10052
+2024-02-23,PROPANE,Balancing adjustment,-2
+2024-03-01,PROPANE,"Refiner, blender, and gas plant net production",17605
+2024-03-01,PROPANE,Imports,1267
+2024-03-01,PROPANE,Exports,-13006
+2024-03-01,PROPANE,Product supplied,-5873
+2024-03-01,PROPANE,Balancing adjustment,3
+2024-03-08,PROPANE,"Refiner, blender, and gas plant net production",18081
+2024-03-08,PROPANE,Imports,798
+2024-03-08,PROPANE,Exports,-9548
+2024-03-08,PROPANE,Product supplied,-8652
+2024-03-08,PROPANE,Balancing adjustment,-1
+2024-03-15,PROPANE,"Refiner, blender, and gas plant net production",18375
+2024-03-15,PROPANE,Imports,903
+2024-03-15,PROPANE,Exports,-12558
+2024-03-15,PROPANE,Product supplied,-6363
+2024-03-15,PROPANE,Balancing adjustment,-5
+2024-03-22,PROPANE,"Refiner, blender, and gas plant net production",18620
+2024-03-22,PROPANE,Imports,812
+2024-03-22,PROPANE,Exports,-14196
+2024-03-22,PROPANE,Product supplied,-5278
+2024-03-22,PROPANE,Balancing adjustment,-1
+2024-03-29,PROPANE,"Refiner, blender, and gas plant net production",18711
+2024-03-29,PROPANE,Imports,875
+2024-03-29,PROPANE,Exports,-9933
+2024-03-29,PROPANE,Product supplied,-10003
+2024-03-29,PROPANE,Balancing adjustment,-4
+2024-04-05,PROPANE,"Refiner, blender, and gas plant net production",18711
+2024-04-05,PROPANE,Imports,756
+2024-04-05,PROPANE,Exports,-10437
+2024-04-05,PROPANE,Product supplied,-9135
+2024-04-12,PROPANE,"Refiner, blender, and gas plant net production",19145
+2024-04-12,PROPANE,Imports,595
+2024-04-12,PROPANE,Exports,-11025
+2024-04-12,PROPANE,Product supplied,-4725
+2024-04-12,PROPANE,Balancing adjustment,-1
+2024-04-19,PROPANE,"Refiner, blender, and gas plant net production",19761
+2024-04-19,PROPANE,Imports,637
+2024-04-19,PROPANE,Exports,-16345
+2024-04-19,PROPANE,Product supplied,-3073
+2024-04-19,PROPANE,Balancing adjustment,1
+2024-04-26,PROPANE,"Refiner, blender, and gas plant net production",19572
+2024-04-26,PROPANE,Imports,581
+2024-04-26,PROPANE,Exports,-11823
+2024-04-26,PROPANE,Product supplied,-8085
+2024-04-26,PROPANE,Balancing adjustment,2
+2024-05-03,PROPANE,"Refiner, blender, and gas plant net production",19747
+2024-05-03,PROPANE,Imports,525
+2024-05-03,PROPANE,Exports,-12355
+2024-05-03,PROPANE,Product supplied,-5747
+2024-05-10,PROPANE,"Refiner, blender, and gas plant net production",19495
+2024-05-10,PROPANE,Imports,511
+2024-05-10,PROPANE,Exports,-13300
+2024-05-10,PROPANE,Product supplied,-3836
+2024-05-10,PROPANE,Balancing adjustment,5
+2024-05-17,PROPANE,"Refiner, blender, and gas plant net production",19502
+2024-05-17,PROPANE,Imports,770
+2024-05-17,PROPANE,Exports,-12383
+2024-05-17,PROPANE,Product supplied,-5642
+2024-05-17,PROPANE,Balancing adjustment,1
+2024-05-24,PROPANE,"Refiner, blender, and gas plant net production",19159
+2024-05-24,PROPANE,Imports,462
+2024-05-24,PROPANE,Exports,-14329
+2024-05-24,PROPANE,Product supplied,-3220
+2024-05-24,PROPANE,Balancing adjustment,1
+2024-05-31,PROPANE,"Refiner, blender, and gas plant net production",19418
+2024-05-31,PROPANE,Imports,525
+2024-05-31,PROPANE,Exports,-12544
+2024-05-31,PROPANE,Product supplied,-4858
+2024-05-31,PROPANE,Balancing adjustment,1
+2024-06-07,PROPANE,"Refiner, blender, and gas plant net production",19369
+2024-06-07,PROPANE,Imports,672
+2024-06-07,PROPANE,Exports,-13006
+2024-06-07,PROPANE,Product supplied,-6055
+2024-06-07,PROPANE,Balancing adjustment,-2
+2024-06-14,PROPANE,"Refiner, blender, and gas plant net production",18620
+2024-06-14,PROPANE,Imports,539
+2024-06-14,PROPANE,Exports,-12537
+2024-06-14,PROPANE,Product supplied,-4984
+2024-06-14,PROPANE,Balancing adjustment,-3
+2024-06-21,PROPANE,"Refiner, blender, and gas plant net production",18935
+2024-06-21,PROPANE,Imports,525
+2024-06-21,PROPANE,Exports,-10178
+2024-06-21,PROPANE,Product supplied,-7189
+2024-06-21,PROPANE,Balancing adjustment,-1
+2024-06-28,PROPANE,"Refiner, blender, and gas plant net production",19159
+2024-06-28,PROPANE,Imports,553
+2024-06-28,PROPANE,Exports,-12789
+2024-06-28,PROPANE,Product supplied,-4620
+2024-06-28,PROPANE,Balancing adjustment,-2
+2024-07-05,PROPANE,"Refiner, blender, and gas plant net production",19152
+2024-07-05,PROPANE,Imports,735
+2024-07-05,PROPANE,Exports,-11669
+2024-07-05,PROPANE,Product supplied,-6069
+2024-07-05,PROPANE,Balancing adjustment,2
+2024-07-12,PROPANE,"Refiner, blender, and gas plant net production",18585
+2024-07-12,PROPANE,Imports,567
+2024-07-12,PROPANE,Exports,-10724
+2024-07-12,PROPANE,Product supplied,-3801
+2024-07-19,PROPANE,"Refiner, blender, and gas plant net production",18403
+2024-07-19,PROPANE,Imports,588
+2024-07-19,PROPANE,Exports,-10017
+2024-07-19,PROPANE,Product supplied,-7126
+2024-07-19,PROPANE,Balancing adjustment,-2
+2024-07-26,PROPANE,"Refiner, blender, and gas plant net production",18676
+2024-07-26,PROPANE,Imports,756
+2024-07-26,PROPANE,Exports,-11487
+2024-07-26,PROPANE,Product supplied,-5012
+2024-07-26,PROPANE,Balancing adjustment,1
+2024-08-02,PROPANE,"Refiner, blender, and gas plant net production",18543
+2024-08-02,PROPANE,Imports,735
+2024-08-02,PROPANE,Exports,-11536
+2024-08-02,PROPANE,Product supplied,-7224
+2024-08-02,PROPANE,Balancing adjustment,-3
+2024-08-09,PROPANE,"Refiner, blender, and gas plant net production",18361
+2024-08-09,PROPANE,Imports,497
+2024-08-09,PROPANE,Exports,-10619
+2024-08-09,PROPANE,Product supplied,-6069
+2024-08-09,PROPANE,Balancing adjustment,3
+2024-08-16,PROPANE,"Refiner, blender, and gas plant net production",18550
+2024-08-16,PROPANE,Imports,511
+2024-08-16,PROPANE,Exports,-14063
+2024-08-16,PROPANE,Product supplied,-3003
+2024-08-16,PROPANE,Balancing adjustment,1
+2024-08-23,PROPANE,"Refiner, blender, and gas plant net production",18907
+2024-08-23,PROPANE,Imports,609
+2024-08-23,PROPANE,Exports,-11333
+2024-08-23,PROPANE,Product supplied,-7189
+2024-08-23,PROPANE,Balancing adjustment,-3
+2024-08-30,PROPANE,"Refiner, blender, and gas plant net production",18823
+2024-08-30,PROPANE,Imports,553
+2024-08-30,PROPANE,Exports,-11648
+2024-08-30,PROPANE,Product supplied,-5103
+2024-08-30,PROPANE,Balancing adjustment,-4
+2024-09-06,PROPANE,"Refiner, blender, and gas plant net production",18914
+2024-09-06,PROPANE,Imports,805
+2024-09-06,PROPANE,Exports,-12831
+2024-09-06,PROPANE,Product supplied,-5761
+2024-09-13,PROPANE,"Refiner, blender, and gas plant net production",18935
+2024-09-13,PROPANE,Imports,546
+2024-09-13,PROPANE,Exports,-12943
+2024-09-13,PROPANE,Product supplied,-4249
+2024-09-13,PROPANE,Balancing adjustment,1
+2024-09-20,PROPANE,"Refiner, blender, and gas plant net production",18704
+2024-09-20,PROPANE,Imports,721
+2024-09-20,PROPANE,Exports,-11648
+2024-09-20,PROPANE,Product supplied,-9324
+2024-09-27,PROPANE,"Refiner, blender, and gas plant net production",18809
+2024-09-27,PROPANE,Imports,602
+2024-09-27,PROPANE,Exports,-12999
+2024-09-27,PROPANE,Product supplied,-6153
+2024-09-27,PROPANE,Balancing adjustment,4
+2024-10-04,PROPANE,"Refiner, blender, and gas plant net production",18907
+2024-10-04,PROPANE,Imports,805
+2024-10-04,PROPANE,Exports,-10794
+2024-10-04,PROPANE,Product supplied,-6972
+2024-10-11,PROPANE,"Refiner, blender, and gas plant net production",18781
+2024-10-11,PROPANE,Imports,798
+2024-10-11,PROPANE,Exports,-10731
+2024-10-11,PROPANE,Product supplied,-5481
+2024-10-11,PROPANE,Balancing adjustment,-1
+2024-10-18,PROPANE,"Refiner, blender, and gas plant net production",18921
+2024-10-18,PROPANE,Imports,784
+2024-10-18,PROPANE,Exports,-13454
+2024-10-18,PROPANE,Product supplied,-7623
+2024-10-18,PROPANE,Balancing adjustment,3
+2024-10-25,PROPANE,"Refiner, blender, and gas plant net production",19278
+2024-10-25,PROPANE,Imports,700
+2024-10-25,PROPANE,Exports,-11046
+2024-10-25,PROPANE,Product supplied,-9170
+2024-10-25,PROPANE,Balancing adjustment,2
+2024-11-01,PROPANE,"Refiner, blender, and gas plant net production",19201
+2024-11-01,PROPANE,Imports,770
+2024-11-01,PROPANE,Exports,-16023
+2024-11-01,PROPANE,Product supplied,-4970
+2024-11-01,PROPANE,Balancing adjustment,1
+2024-11-08,PROPANE,"Refiner, blender, and gas plant net production",18739
+2024-11-08,PROPANE,Imports,833
+2024-11-08,PROPANE,Exports,-12481
+2024-11-08,PROPANE,Product supplied,-9233
+2024-11-08,PROPANE,Balancing adjustment,1
+2024-11-15,PROPANE,"Refiner, blender, and gas plant net production",18914
+2024-11-15,PROPANE,Imports,868
+2024-11-15,PROPANE,Exports,-15260
+2024-11-15,PROPANE,Product supplied,-5180
+2024-11-15,PROPANE,Balancing adjustment,-5
+2024-11-22,PROPANE,"Refiner, blender, and gas plant net production",19299
+2024-11-22,PROPANE,Imports,1071
+2024-11-22,PROPANE,Exports,-9583
+2024-11-22,PROPANE,Product supplied,-11795
+2024-11-22,PROPANE,Balancing adjustment,-3
+2024-11-29,PROPANE,"Refiner, blender, and gas plant net production",19656
+2024-11-29,PROPANE,Imports,791
+2024-11-29,PROPANE,Exports,-15330
+2024-11-29,PROPANE,Product supplied,-5775
+2024-11-29,PROPANE,Balancing adjustment,-4
+2024-12-06,PROPANE,"Refiner, blender, and gas plant net production",19194
+2024-12-06,PROPANE,Imports,882
+2024-12-06,PROPANE,Exports,-11277
+2024-12-06,PROPANE,Product supplied,-11781
+2024-12-06,PROPANE,Balancing adjustment,3
+2024-12-13,PROPANE,"Refiner, blender, and gas plant net production",18669
+2024-12-13,PROPANE,Imports,1253
+2024-12-13,PROPANE,Exports,-13909
+2024-12-13,PROPANE,Product supplied,-8967
+2024-12-20,PROPANE,"Refiner, blender, and gas plant net production",18739
+2024-12-20,PROPANE,Imports,875
+2024-12-20,PROPANE,Exports,-11977
+2024-12-20,PROPANE,Product supplied,-12138
+2024-12-20,PROPANE,Balancing adjustment,-3
+2024-12-27,PROPANE,"Refiner, blender, and gas plant net production",18851
+2024-12-27,PROPANE,Imports,1022
+2024-12-27,PROPANE,Exports,-14623
+2024-12-27,PROPANE,Product supplied,-5803
+2024-12-27,PROPANE,Balancing adjustment,1

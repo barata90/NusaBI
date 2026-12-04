@@ -604,6 +604,11 @@ async function dropAllTables(): Promise<void> {
 
 export async function newReport(): Promise<void> {
   if (isDirty() && !(await confirmAction(t('file.confirmNew')))) return;
+  await resetReport();
+}
+
+/** Mengosongkan model dan laporan tanpa konfirmasi (pemanggil sudah memastikan). */
+export async function resetReport(): Promise<void> {
   await dropAllTables();
   useModelStore.getState().reset();
   useReportStore.getState().reset(t('report.page', { n: 1 }));

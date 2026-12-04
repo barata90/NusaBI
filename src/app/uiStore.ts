@@ -33,6 +33,8 @@ interface UiState {
   toasts: Toast[];
   confirm: ConfirmRequest | null;
   saveOpen: boolean;
+  /** Dialog "Laporan dari template" (Sub-fase 3B). */
+  templateOpen: boolean;
   relink: RelinkRequest | null;
   busy: string | null;
   /** Pembatal proses yang sedang berjalan (mis. impor besar, T32); null bila tidak dapat dibatalkan. */
@@ -51,6 +53,7 @@ interface UiState {
   askConfirm(message: string, danger?: boolean): Promise<boolean>;
   closeConfirm(ok: boolean): void;
   setSaveOpen(open: boolean): void;
+  setTemplateOpen(open: boolean): void;
   setRelink(req: RelinkRequest | null): void;
   setBusy(message: string | null, cancel?: () => void): void;
   editMeasure(id: string | null): void;
@@ -67,6 +70,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   toasts: [],
   confirm: null,
   saveOpen: false,
+  templateOpen: false,
   relink: null,
   busy: null,
   busyCancel: null,
@@ -94,6 +98,7 @@ export const useUiStore = create<UiState>((set, get) => ({
     set({ confirm: null });
   },
   setSaveOpen: (saveOpen) => set({ saveOpen }),
+  setTemplateOpen: (templateOpen) => set({ templateOpen }),
   setRelink: (relink) => set({ relink }),
   setBusy: (busy, cancel) => set({ busy, busyCancel: busy && cancel ? cancel : null }),
   editMeasure: (measureEditorId) => set({ measureEditorId }),

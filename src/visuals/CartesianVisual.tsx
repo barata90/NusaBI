@@ -147,6 +147,8 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       axisLabel: {
         ...baseTextStyle(env),
         color: tokens.muted,
+        // Visual sempit (mis. bar horizontal di kolom kecil): label nilai yang bertumpuk disembunyikan.
+        hideOverlap: true,
         formatter: (v: number) => (percent ? `${Math.round(v * 100)}%` : formatCompact(v, env.locale)),
       },
       splitLine: { lineStyle: { color: tokens.grid, width: 1, type: 'solid' } },

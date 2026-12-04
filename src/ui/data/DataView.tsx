@@ -346,6 +346,9 @@ export function EmptyState({ onSample }: { onSample(): void }) {
           <button type="button" className="btn" onClick={onSample} data-testid="open-sample">
             <Icon name="report" size={16} /> {t('empty.sample')}
           </button>
+          <button type="button" className="btn" onClick={() => useUiStore.getState().setTemplateOpen(true)} data-testid="open-templates">
+            <Icon name="wand" size={16} /> {t('empty.template')}
+          </button>
           <button type="button" className="btn" onClick={() => document.querySelector<HTMLInputElement>('[data-testid="open-report-input"]')?.click()}>
             <Icon name="folder" size={16} /> {t('empty.open')}
           </button>

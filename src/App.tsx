@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { handleDroppedFiles, isDirty } from './app/actions';
 import { redo, undo } from './app/history';
 import { useUiStore, type View } from './app/uiStore';
@@ -16,6 +16,9 @@ import { RelinkDialog } from './ui/report/RelinkDialog';
 import { ReportView } from './ui/report/ReportView';
 import { SaveDialog } from './ui/report/SaveDialog';
 
+// Template laporan (definisi, perencana, dialog) dimuat saat dialognya pertama kali dibuka.
+const TemplateDialog = lazy(() => import('./ui/templates/TemplateDialog').then((m) => ({ default: m.TemplateDialog })));
+
 const NAV: Array<{ view: View; label: MessageKey; icon: IconName }> = [
   { view: 'report', label: 'nav.report', icon: 'report' },
   { view: 'data', label: 'nav.data', icon: 'table' },
@@ -26,6 +29,7 @@ export default function App() {
   const t = useT();
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
+  const templateOpen = useUiStore((s) => s.templateOpen);
   const mode = useReportStore((s) => s.theme.mode);
   const lang = useLangStore((s) => s.lang);
   const [dragging, setDragging] = useState(false);
@@ -158,6 +162,13 @@ export default function App() {
       <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setRelink(null)}>
         <RelinkDialog />
       </ErrorBoundary>
+      {templateOpen && (
+        <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setTemplateOpen(false)}>
+          <Suspense fallback={null}>
+            <TemplateDialog />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       <Overlays />
     </div>
   );
