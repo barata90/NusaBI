@@ -1,0 +1,6 @@
+product_code,product,stock_series
+CRUDE,Crude oil (including SPR),WCRSTUS1
+DIST,Distillate fuel oil,WDISTUS1
+JET,Kerosene-type jet fuel,WKJSTUS1
+RESID,Residual fuel oil,WRESTUS1
+PROPANE,Propane/propylene,WPRSTUS1

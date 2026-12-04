@@ -1,0 +1,46 @@
+{
+  "id": "keuangan-daerah-world-bank",
+  "judul": "Realisasi APBD 34 provinsi menurut jenis pendapatan dan belanja, 2012–2020",
+  "bidang": "Keuangan publik",
+  "jenis": "terbuka",
+  "sumber": "World Bank, Indonesia Database for Policy and Economic Research (INDO-DAPOER), API v2 sumber 45; data asli dari Kementerian Keuangan (DJPK)",
+  "url_sumber": "https://api.worldbank.org/v2/country/all/indicator/{kode}?source=45&format=json&date=2012:2020",
+  "lisensi": "CC BY 4.0 (katalog data World Bank untuk INDO-DAPOER: Creative Commons Attribution 4.0)",
+  "atribusi": "Sumber: World Bank, Indonesia Database for Policy and Economic Research (INDO-DAPOER).",
+  "pengolahan": "Hanya wilayah provinsi (nama berakhiran \", Prop.\"), tahun 2012–2020, lima jenis pendapatan dan empat jenis belanja menurut klasifikasi ekonomi; nilai dalam rupiah apa adanya. Total pendapatan dan total belanja yang dilaporkan disimpan terpisah untuk pemeriksaan.",
+  "diambil": "2026-12-04",
+  "berkas": [
+    {
+      "berkas": "datasets/terbuka/keuangan-daerah-world-bank/realisasi_apbd.csv",
+      "baris": 2736,
+      "kolom": [
+        "region",
+        "year",
+        "indicator_code",
+        "value_idr"
+      ],
+      "ukuran_byte": 150818
+    },
+    {
+      "berkas": "datasets/terbuka/keuangan-daerah-world-bank/indicators.csv",
+      "baris": 9,
+      "kolom": [
+        "indicator_code",
+        "indicator_name",
+        "category"
+      ],
+      "ukuran_byte": 550
+    },
+    {
+      "berkas": "datasets/terbuka/keuangan-daerah-world-bank/reported_totals.csv",
+      "baris": 304,
+      "kolom": [
+        "region",
+        "year",
+        "total_revenue_idr",
+        "total_expenditure_idr"
+      ],
+      "ukuran_byte": 18427
+    }
+  ]
+}

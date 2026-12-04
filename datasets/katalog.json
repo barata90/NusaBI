@@ -513,6 +513,136 @@
       ]
     },
     {
+      "id": "keuangan-daerah-world-bank",
+      "judul": "Realisasi APBD 34 provinsi menurut jenis pendapatan dan belanja, 2012–2020",
+      "bidang": "Keuangan publik",
+      "jenis": "terbuka",
+      "sumber": "World Bank, Indonesia Database for Policy and Economic Research (INDO-DAPOER), API v2 sumber 45; data asli dari Kementerian Keuangan (DJPK)",
+      "url_sumber": "https://api.worldbank.org/v2/country/all/indicator/{kode}?source=45&format=json&date=2012:2020",
+      "lisensi": "CC BY 4.0 (katalog data World Bank untuk INDO-DAPOER: Creative Commons Attribution 4.0)",
+      "atribusi": "Sumber: World Bank, Indonesia Database for Policy and Economic Research (INDO-DAPOER).",
+      "pengolahan": "Hanya wilayah provinsi (nama berakhiran \", Prop.\"), tahun 2012–2020, lima jenis pendapatan dan empat jenis belanja menurut klasifikasi ekonomi; nilai dalam rupiah apa adanya. Total pendapatan dan total belanja yang dilaporkan disimpan terpisah untuk pemeriksaan.",
+      "diambil": "2026-12-04",
+      "berkas": [
+        {
+          "berkas": "datasets/terbuka/keuangan-daerah-world-bank/realisasi_apbd.csv",
+          "baris": 2736,
+          "kolom": [
+            "region",
+            "year",
+            "indicator_code",
+            "value_idr"
+          ],
+          "ukuran_byte": 150818
+        },
+        {
+          "berkas": "datasets/terbuka/keuangan-daerah-world-bank/indicators.csv",
+          "baris": 9,
+          "kolom": [
+            "indicator_code",
+            "indicator_name",
+            "category"
+          ],
+          "ukuran_byte": 550
+        },
+        {
+          "berkas": "datasets/terbuka/keuangan-daerah-world-bank/reported_totals.csv",
+          "baris": 304,
+          "kolom": [
+            "region",
+            "year",
+            "total_revenue_idr",
+            "total_expenditure_idr"
+          ],
+          "ukuran_byte": 18427
+        }
+      ]
+    },
+    {
+      "id": "penjualan-online-retail-uci",
+      "judul": "Transaksi toko daring Online Retail II, enam negara Eropa, Desember 2009–Desember 2011",
+      "bidang": "Ritel dan e-commerce",
+      "jenis": "terbuka",
+      "sumber": "Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D",
+      "url_sumber": "https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip",
+      "lisensi": "CC BY 4.0 (halaman dataset UCI: \"This dataset is licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license\")",
+      "atribusi": "Chen, D. (2012). Online Retail II. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D",
+      "pengolahan": "Gabungan dua lembar (2009–2010 dan 2010–2011), hanya baris dengan Country Netherlands, Spain, Switzerland, Belgium, Portugal, Italy; nama dan urutan kolom asli dipertahankan; waktu dibulatkan ke detik. Faktur pembatalan (awalan C, Quantity negatif), ongkos kirim (StockCode POST), dan baris tanpa Customer ID tetap ada seperti di sumber.",
+      "diambil": "2026-12-04",
+      "berkas": [
+        {
+          "berkas": "datasets/terbuka/penjualan-online-retail-uci/transaksi.csv",
+          "baris": 19417,
+          "kolom": [
+            "Invoice",
+            "StockCode",
+            "Description",
+            "Quantity",
+            "InvoiceDate",
+            "Price",
+            "Customer ID",
+            "Country"
+          ],
+          "ukuran_byte": 1608691
+        }
+      ]
+    },
+    {
+      "id": "persediaan-minyak-eia",
+      "judul": "Stok dan arus mingguan minyak mentah dan empat produk BBM Amerika Serikat, 2023–2024",
+      "bidang": "Energi dan rantai pasok",
+      "jenis": "terbuka",
+      "sumber": "U.S. Energy Information Administration (EIA), Weekly Petroleum Status Report (API v2, rute seriesid)",
+      "url_sumber": "https://api.eia.gov/v2/seriesid/PET.{seri}.W?api_key={kunci}",
+      "lisensi": "Domain publik: karya Pemerintah Federal AS (17 U.S.C. § 105); kebijakan EIA mengizinkan pemakaian ulang dengan menyebut sumber",
+      "atribusi": "Sumber: U.S. Energy Information Administration, Weekly Petroleum Status Report.",
+      "pengolahan": "Minggu berakhir 6 Januari 2023 sampai 27 Desember 2024; arus (laju ribu barel per hari) dikali 7 menjadi volume mingguan dalam ribu barel, bertanda positif untuk masuk dan negatif untuk keluar. Baris \"Balancing adjustment\" = perubahan stok yang dilaporkan dikurangi arus bersih (hanya bila tidak nol). Stok awal = stok yang dilaporkan untuk minggu berakhir 30 Desember 2022.",
+      "diambil": "2026-12-04",
+      "berkas": [
+        {
+          "berkas": "datasets/terbuka/persediaan-minyak-eia/weekly_flows.csv",
+          "baris": 2542,
+          "kolom": [
+            "week_ending",
+            "product_code",
+            "flow",
+            "volume_kbbl"
+          ],
+          "ukuran_byte": 101104
+        },
+        {
+          "berkas": "datasets/terbuka/persediaan-minyak-eia/products.csv",
+          "baris": 5,
+          "kolom": [
+            "product_code",
+            "product",
+            "stock_series"
+          ],
+          "ukuran_byte": 213
+        },
+        {
+          "berkas": "datasets/terbuka/persediaan-minyak-eia/opening_stocks.csv",
+          "baris": 5,
+          "kolom": [
+            "as_of",
+            "product_code",
+            "stocks_kbbl"
+          ],
+          "ukuran_byte": 147
+        },
+        {
+          "berkas": "datasets/terbuka/persediaan-minyak-eia/weekly_stocks.csv",
+          "baris": 520,
+          "kolom": [
+            "week_ending",
+            "product_code",
+            "ending_stocks_kbbl"
+          ],
+          "ukuran_byte": 12119
+        }
+      ]
+    },
+    {
       "id": "wikipedia-pageviews",
       "judul": "Kunjungan harian sepuluh artikel Wikipedia bahasa Indonesia, 2023–2024",
       "bidang": "Media dan informasi publik",

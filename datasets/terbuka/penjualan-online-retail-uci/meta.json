@@ -1,0 +1,29 @@
+{
+  "id": "penjualan-online-retail-uci",
+  "judul": "Transaksi toko daring Online Retail II, enam negara Eropa, Desember 2009–Desember 2011",
+  "bidang": "Ritel dan e-commerce",
+  "jenis": "terbuka",
+  "sumber": "Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D",
+  "url_sumber": "https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip",
+  "lisensi": "CC BY 4.0 (halaman dataset UCI: \"This dataset is licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license\")",
+  "atribusi": "Chen, D. (2012). Online Retail II. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D",
+  "pengolahan": "Gabungan dua lembar (2009–2010 dan 2010–2011), hanya baris dengan Country Netherlands, Spain, Switzerland, Belgium, Portugal, Italy; nama dan urutan kolom asli dipertahankan; waktu dibulatkan ke detik. Faktur pembatalan (awalan C, Quantity negatif), ongkos kirim (StockCode POST), dan baris tanpa Customer ID tetap ada seperti di sumber.",
+  "diambil": "2026-12-04",
+  "berkas": [
+    {
+      "berkas": "datasets/terbuka/penjualan-online-retail-uci/transaksi.csv",
+      "baris": 19417,
+      "kolom": [
+        "Invoice",
+        "StockCode",
+        "Description",
+        "Quantity",
+        "InvoiceDate",
+        "Price",
+        "Customer ID",
+        "Country"
+      ],
+      "ukuran_byte": 1608691
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+indicator_code,indicator_name,category
+REV.OSRV.CR,Total Own Source Revenue/PAD (in IDR),Revenue
+REV.DAU.CR,Total General Allocation Grant/DAU (in IDR),Revenue
+REV.DAK.CR,Total Special Allocation Grant/DAK (in IDR),Revenue
+REV.RV.SHR.CR,Total Revenue Sharing,Revenue
+REV.OTHR.CR,Total Other Revenue (in IDR),Revenue
+EC.XPD.STAF.CR,Personnel expenditure (in IDR),Expenditure
+EC.XPD.GSR.CR,Goods and services expenditure (in IDR),Expenditure
+EC.XPD.CAP.CR,Capital expenditure (in IDR),Expenditure
+EC.XPD.OTHR.CR,Others expenditure (in IDR),Expenditure
