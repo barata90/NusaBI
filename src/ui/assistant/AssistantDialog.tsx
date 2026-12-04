@@ -161,9 +161,9 @@ function AssistantDialogBody() {
         )}
         <p className="rounded-md bg-[var(--accent-soft)] p-2" data-testid="assistant-privacy">
           {t('assistant.privacy', { provider: providerName(t, provider) })}
-          {provider === 'deepseek' && (
+          {provider && provider !== 'claude' && (
             <span className="mt-1 block" data-testid="assistant-provider-note">
-              {t('assistant.providerNote.deepseek')}
+              {t(`assistant.providerNote.${provider}`)}
             </span>
           )}
         </p>

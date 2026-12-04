@@ -1,7 +1,7 @@
-import type { AssistantErrorCode, AssistantProvider, AssistantResponse, AssistantStatusBody, AssistantUsage, Proposal } from '../contract';
+import type { AssistantErrorCode, AssistantProvider, AssistantResponse, AssistantStatusBody, AssistantUsage, Proposal } from '../contract.js';
 
 /**
- * Jawaban server asisten sebelum dibungkus menjadi `Response`. Penyedia (claude.ts, deepseek.ts)
+ * Jawaban server asisten sebelum dibungkus menjadi `Response`. Penyedia (claude.ts, deepseek.ts, openrouter.ts)
  * mengembalikan bentuk ini sehingga handler dan test tidak bergantung pada format API masing-masing.
  */
 export interface ProviderReply {

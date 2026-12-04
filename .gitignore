@@ -168,3 +168,6 @@ uji-data/*
 .wrangler/
 .dev.vars
 .dev.vars.*
+
+# Tautan proyek dan hasil build lokal Vercel CLI (vercel link / pull / build)
+.vercel/

@@ -1,8 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessage, MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import { parseProposal, PROPOSAL_SCHEMA, type AssistantRequest } from '../contract';
-import { contextText, questionText, SYSTEM_PROMPT } from './prompt';
-import { failReply, okReply, type ProviderReply } from './reply';
+import { parseProposal, PROPOSAL_SCHEMA, type AssistantRequest } from '../contract.js';
+import { contextText, questionText, SYSTEM_PROMPT } from './prompt.js';
+import { failReply, okReply, type ProviderReply } from './reply.js';
 
 /**
  * Penyedia Claude API (Sub-fase 3C). Satu-satunya modul yang mengimpor `@anthropic-ai/sdk`; diimpor hanya

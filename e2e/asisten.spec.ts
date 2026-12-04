@@ -157,7 +157,7 @@ test('usulan yang tetap gagal tidak dapat ditambahkan; galat server dijelaskan',
   await expect(dialog.getByTestId('assistant-apply')).toBeDisabled();
 
   await dialog.getByTestId('assistant-ask').click();
-  await expect(dialog.getByTestId('assistant-error')).toHaveText('Batas permintaan Claude API (Anthropic) tercapai. Coba lagi beberapa saat lagi.');
+  await expect(dialog.getByTestId('assistant-error')).toHaveText('Batas permintaan Claude API (Anthropic) tercapai. Coba lagi nanti.');
 });
 
 test('status asisten: belum dikonfigurasi, dan hosting statis tanpa Functions', async ({ page }) => {
@@ -173,7 +173,7 @@ test('status asisten: belum dikonfigurasi, dan hosting statis tanpa Functions', 
   await mockAssistant(page, [], []);
   await page.getByTestId('open-assistant').click();
   await expect(page.getByRole('dialog').getByTestId('assistant-status')).toContainText(
-    'Pengelola aplikasi perlu memasang secret ANTHROPIC_API_KEY (Claude) atau DEEPSEEK_API_KEY (DeepSeek)',
+    'Pengelola aplikasi perlu memasang secret ANTHROPIC_API_KEY (Claude), DEEPSEEK_API_KEY (DeepSeek), atau OPENROUTER_API_KEY (model gratis OpenRouter)',
   );
 });
 
@@ -225,4 +225,45 @@ test('dua penyedia: pilihan DeepSeek dikirim, catatan privasinya tampil, dan pil
   dialog = page.getByRole('dialog', { name: 'Tanya asisten' });
   await expect(dialog.getByTestId('assistant-provider')).toHaveValue('deepseek');
   await expect(dialog.getByTestId('assistant-provider-note')).toBeVisible();
+});
+
+test('varian gratis OpenRouter: catatan batas harian, model yang dipilih router, dan pesan batas permintaan', async ({ page }) => {
+  await openSample(page);
+  const requests = await mockAssistant(
+    page,
+    [
+      {
+        body: proposal(
+          'Penjualan Elektronik 2024',
+          'CALCULATE([Total Penjualan], Produk[kategori] = "Elektronik", Kalender[tahun] = 2024)',
+          'currency',
+          'Total penjualan produk kategori Elektronik pada tahun 2024.',
+          'openrouter',
+          'nvidia/nemotron-3.5-super-vl:free',
+        ),
+      },
+      { status: 429, body: { ok: false, code: 'rateLimited', message: 'Rate limit exceeded: free-models-per-day.', provider: 'openrouter' } },
+    ],
+    ['claude', 'deepseek', 'openrouter'],
+    'openrouter',
+  );
+  await page.getByTestId('open-assistant').click();
+  const dialog = page.getByRole('dialog', { name: 'Tanya asisten' });
+  const select = dialog.getByTestId('assistant-provider');
+  await expect(select).toHaveValue('openrouter');
+  await expect(select.locator('option')).toHaveText(['Claude API (Anthropic)', 'DeepSeek API', 'OpenRouter (model gratis)']);
+  await expect(dialog.getByTestId('assistant-privacy')).toContainText('Yang dikirim ke OpenRouter (model gratis) melalui server aplikasi ini');
+  await expect(dialog.getByTestId('assistant-provider-note')).toContainText('20 permintaan per menit dan 50 per hari');
+
+  await dialog.getByTestId('assistant-question').fill('Berapa penjualan kategori Elektronik tahun 2024?');
+  await dialog.getByTestId('assistant-ask').click();
+  const result = dialog.getByTestId('assistant-result');
+  await expect(result.getByTestId('assistant-value')).toHaveText('Rp 2,3 M');
+  await expect(result.getByTestId('assistant-usage')).toContainText('model nvidia/nemotron-3.5-super-vl:free.');
+  expect(requests[0]).toMatchObject({ version: 2, provider: 'openrouter' });
+
+  await dialog.getByTestId('assistant-ask').click();
+  await expect(dialog.getByTestId('assistant-error')).toHaveText(
+    'Batas permintaan OpenRouter (model gratis) tercapai. Coba lagi nanti. Rate limit exceeded: free-models-per-day.',
+  );
 });

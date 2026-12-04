@@ -1,8 +1,8 @@
 # Deploy NusaBI ke Cloudflare Pages dengan Cloudflare Access
 
-NusaBI adalah aplikasi statis: hasil `npm run build` (folder `dist/`) dapat disajikan oleh hosting statis mana pun. Satu-satunya bagian server adalah asisten bahasa alami yang opsional, berupa satu Cloudflare Pages Function di `functions/api/asisten.ts`. Dokumen ini menjelaskan deploy ke **Cloudflare Pages**, pembatasan akses berbasis undangan email dengan **Cloudflare Access** (bagian dari Cloudflare Zero Trust), dan pengaktifan asisten.
+NusaBI adalah aplikasi statis: hasil `npm run build` (folder `dist/`) dapat disajikan oleh hosting statis mana pun. Satu-satunya bagian server adalah asisten bahasa alami yang opsional, berupa satu Cloudflare Pages Function di `functions/api/asisten.ts`. Dokumen ini menjelaskan deploy ke **Cloudflare Pages**, pembatasan akses berbasis undangan email dengan **Cloudflare Access** (bagian dari Cloudflare Zero Trust), dan pengaktifan asisten. Deploy ke **Vercel** dijelaskan di `docs/DEPLOY-VERCEL.md`; asisten di sana memakai Vercel Function `api/asisten.ts` dengan handler dan variabel yang sama.
 
-Karena seluruh pengolahan data terjadi di browser, server hanya menyajikan file aplikasi. Baris data yang diimpor pengguna tidak pernah dikirim ke Cloudflare maupun ke server lain. Bila asisten diaktifkan, pertanyaan pengguna dan ringkasan model (nama tabel dan kolom, tipe, jumlah baris, relasi, dan *measure*) dikirim lewat Function itu ke penyedia yang dipilih, yaitu Claude API (Anthropic) atau DeepSeek API, hanya saat pengguna bertanya (rincian di bagian 5).
+Karena seluruh pengolahan data terjadi di browser, server hanya menyajikan file aplikasi. Baris data yang diimpor pengguna tidak pernah dikirim ke Cloudflare maupun ke server lain. Bila asisten diaktifkan, pertanyaan pengguna dan ringkasan model (nama tabel dan kolom, tipe, jumlah baris, relasi, dan *measure*) dikirim lewat Function itu ke penyedia yang dipilih, yaitu Claude API (Anthropic), DeepSeek API, atau model gratis di OpenRouter, hanya saat pengguna bertanya (rincian di bagian 5).
 
 ## Mengapa Cloudflare Access, bukan password di aplikasi
 
@@ -93,8 +93,9 @@ Asisten (**Tanya asisten** di header) membutuhkan sedikitnya satu kunci API peny
 |---|---|---|---|
 | Claude API (Anthropic) | `ANTHROPIC_API_KEY` | `claude-opus-5-5` | *Structured outputs* dengan skema, *refusal fallback* sisi server |
 | DeepSeek API | `DEEPSEEK_API_KEY` | `deepseek-flash` (dapat diganti dengan variabel `DEEPSEEK_MODEL`) | Mode JSON tanpa skema; jauh lebih murah, tetapi tidak gratis (bagian 5.2) |
+| OpenRouter (model gratis) | `OPENROUTER_API_KEY` | `openrouter/free`, router yang memilih satu model gratis per permintaan (dapat disematkan dengan variabel `OPENROUTER_MODEL`, hanya model berakhiran `:free`) | Gratis dengan batas 50 permintaan per hari; mutu jawaban berbeda antarmodel (bagian 5.3) |
 
-Bila kedua kunci terpasang, dialog menampilkan pilihan **Penyedia AI**. Pilihan pengguna disimpan di browser masing-masing; sebelum pengguna memilih, dipakai penyedia utama, yaitu nilai variabel `ASSISTANT_PROVIDER` (`claude` atau `deepseek`) bila kuncinya terpasang, selain itu Claude.
+Bila lebih dari satu kunci terpasang, dialog menampilkan pilihan **Penyedia AI**. Pilihan pengguna disimpan di browser masing-masing; sebelum pengguna memilih, dipakai penyedia utama, yaitu nilai variabel `ASSISTANT_PROVIDER` (`claude`, `deepseek`, atau `openrouter`) bila kuncinya terpasang, selain itu penyedia pertama yang kuncinya terpasang menurut urutan Claude, DeepSeek, OpenRouter. Tidak ada peralihan otomatis antarpenyedia: bila penyedia yang dipilih gagal, pesan galatnya ditampilkan dan pengguna dapat memilih penyedia lain, sehingga data tidak pernah terkirim ke penyedia yang tidak dipilih pengguna.
 
 ### 5.1 Claude API
 
@@ -120,16 +121,37 @@ npx wrangler pages secret put DEEPSEEK_API_KEY --project-name nusabi
 
 Pertimbangkan hal berikut sebelum mengaktifkan DeepSeek. DeepSeek API dioperasikan Hangzhou DeepSeek Artificial Intelligence Co., Ltd. Ketentuan Open Platform-nya (berlaku 29 April 2026) tunduk pada hukum Republik Rakyat Tiongkok, tidak memuat klausul tentang pemakaian masukan API untuk melatih model DeepSeek, dan merujuk ke kebijakan privasi untuk informasi pribadi. Kebijakan privasi DeepSeek (diperbarui 10 Februari 2026) menyatakan data pribadi dikumpulkan, diproses, dan disimpan di Republik Rakyat Tiongkok, dan masukan pengguna dapat dipakai untuk melatih dan meningkatkan model, dengan hak *opt-out* yang diajukan lewat email ke privacy@deepseek.com. Kebijakan itu juga menyebut bahwa data pengguna akhir aplikasi yang dibangun pengembang di atas Open Platform tidak diatur olehnya, sehingga cakupannya untuk pemakaian API seperti NusaBI tidak sepenuhnya jelas. Dialog asisten menampilkan ringkasan hal ini saat DeepSeek dipilih. Bagi data yang tunduk pada UU Pelindungan Data Pribadi atau aturan internal tentang transfer data ke luar negeri, nama tabel, kolom, *measure*, dan contoh nilai yang dikirim asisten perlu ikut dinilai.
 
-### 5.3 Deploy ulang dan uji
+### 5.3 OpenRouter (model gratis)
+
+Varian ini tidak membutuhkan saldo. OpenRouter adalah layanan perantara yang meneruskan permintaan ke banyak penyedia model; model berakhiran `:free` tidak ditagih. Pada 4 Desember 2026, daftar model OpenRouter (`https://openrouter.ai/api/v1/models`) memuat 470 model, termasuk 12 varian `:free` (4 di antaranya mendukung *structured outputs*), dan tidak satu pun model DeepSeek yang gratis. Daftar model gratis sering berubah, sehingga NusaBI memakai `openrouter/free` secara bawaan: router ini memilih acak satu model gratis yang mendukung fitur yang diminta, di sini *structured outputs*. Nama model yang menjawab tampil di baris pemakaian di bawah usulan.
+
+1. **Buat akun dan kunci API** di OpenRouter (https://openrouter.ai/settings/keys). Kredit tidak diperlukan untuk model gratis.
+2. **Simpan sebagai *secret*** bernama `OPENROUTER_API_KEY` dengan cara yang sama seperti bagian 5.1:
+
+```bash
+npx wrangler pages secret put OPENROUTER_API_KEY --project-name nusabi
+```
+
+3. **Variabel opsional** (jenis **Text**): `ASSISTANT_PROVIDER` = `openrouter` bila varian gratis ingin dijadikan penyedia utama, dan `OPENROUTER_MODEL` untuk menyematkan satu model gratis yang mendukung *structured outputs* (daftarnya di https://openrouter.ai/models?max_price=0&supported_parameters=structured_outputs), misalnya `nvidia/nemotron-3.5-super-vl:free`. Nilai yang bukan model gratis (tidak berakhiran `:free`) diabaikan dan diganti `openrouter/free`, sehingga varian ini tidak pernah memakai model berbayar walaupun akun memiliki saldo.
+
+Pertimbangkan hal berikut sebelum mengaktifkan varian gratis:
+
+- **Batas pemakaian.** Menurut dokumentasi OpenRouter, model gratis dibatasi 20 permintaan per menit dan 50 permintaan per hari untuk akun yang belum pernah membeli kredit, atau 1.000 per hari bila akun pernah membeli kredit minimal 10 dolar AS. Batas ini berlaku per akun, bukan per pengguna NusaBI, dan setiap pertanyaan memakai satu atau dua permintaan. Bila batas tercapai, dialog menampilkan pesan batas permintaan beserta penjelasan dari OpenRouter.
+- **Mutu jawaban.** Model gratis yang tersedia berbeda-beda ukuran dan kemampuannya, dan router dapat memilih model yang berbeda untuk pertanyaan yang sama. Usulan tetap diperiksa di browser (kompilasi *measure*, nama kolom, literal), sehingga usulan yang keliru ditolak, tetapi usulan yang lolos bisa lebih sederhana daripada usulan Claude. Menyematkan satu model dengan `OPENROUTER_MODEL` membuat hasil lebih konsisten.
+- **Skema jawaban.** Permintaan menyertakan skema usulan (`response_format` bertipe `json_schema`) dan `provider.require_parameters: true`, sehingga OpenRouter hanya memilih *endpoint* yang mendukung *structured outputs*. Bila model yang disematkan tidak mendukungnya, OpenRouter menolak dengan pesan bahwa tidak ada *endpoint* yang memenuhi parameter, dan pesan itu tampil di dialog.
+- **Data.** Menurut dokumentasi OpenRouter, OpenRouter sendiri tidak menyimpan isi permintaan kecuali akun ikut serta dalam pencatatan, tetapi setiap penyedia model memiliki kebijakan datanya sendiri, dan sebagian penyedia model gratis dapat menyimpan atau memakai masukan untuk pelatihan. Penyedia yang boleh dipakai diatur di pengaturan privasi akun (https://openrouter.ai/settings/privacy). Bila pengaturan itu menutup semua penyedia model gratis, permintaan ditolak dengan pesan bahwa tidak ada *endpoint* yang sesuai kebijakan data. Dialog asisten menampilkan ringkasan hal ini saat varian gratis dipilih.
+- **Header atribusi tidak dikirim.** OpenRouter menerima header opsional `HTTP-Referer` dan `X-OpenRouter-Title` untuk mencantumkan aplikasi di peringkat publiknya. NusaBI tidak mengirimnya agar nama dan alamat *deployment* tidak terpublikasi.
+
+### 5.4 Deploy ulang dan uji
 
 1. **Deploy ulang**. *Secret* dan variabel baru berlaku pada *deployment* berikutnya: push commit baru (Opsi A) atau jalankan ulang `wrangler pages deploy` (Opsi B).
-2. **Uji**. Buka aplikasi, klik **Buka laporan contoh**, lalu **Tanya asisten**. Dialog tidak lagi menampilkan pesan "belum dikonfigurasi"; bila dua kunci terpasang, pilih penyedianya di **Penyedia AI**. Ajukan pertanyaan seperti "Berapa penjualan kategori Elektronik tahun 2024?". Nilai yang dihitung harus 2.276.773.950 rupiah (tampil sebagai Rp 2,3 M bila *measure* usulan berformat mata uang ringkas). Baris pemakaian di bawah usulan menyebut model yang menjawab.
+2. **Uji**. Buka aplikasi, klik **Buka laporan contoh**, lalu **Tanya asisten**. Dialog tidak lagi menampilkan pesan "belum dikonfigurasi"; bila lebih dari satu kunci terpasang, pilih penyedianya di **Penyedia AI**. Ajukan pertanyaan seperti "Berapa penjualan kategori Elektronik tahun 2024?". Nilai yang dihitung harus 2.276.773.950 rupiah (tampil sebagai Rp 2,3 M bila *measure* usulan berformat mata uang ringkas). Baris pemakaian di bawah usulan menyebut model yang menjawab.
 
 Catatan:
 
-- Function berjalan di *runtime* Workers tanpa *flag* `nodejs_compat` (diperiksa dengan Wrangler 4.171.0, termasuk permintaan ke DeepSeek API dengan kunci palsu yang ditolak dan dipetakan menjadi `serverAuth`).
+- Function berjalan di *runtime* Workers tanpa *flag* `nodejs_compat` (diperiksa dengan Wrangler 4.171.0, termasuk permintaan ke DeepSeek API dan OpenRouter dengan kunci palsu yang ditolak dan dipetakan menjadi `serverAuth`). Jawaban model gratis dengan kunci asli belum diuji.
 - `/api/asisten` berada di domain yang sama dengan aplikasi, sehingga aplikasi Access di bagian 4 juga melindunginya. Tanpa Access, siapa pun yang mengetahui URL dapat memakai kuota kunci API.
-- Setiap pertanyaan memakai satu atau dua permintaan ke penyedia (dua bila usulan pertama perlu diperbaiki). Dialog menampilkan jumlah token masukan, token dari *cache*, token keluaran, dan permintaan untuk setiap pertanyaan. Biaya mengikuti harga penyedia untuk akun pemilik kunci. Pada DeepSeek, token keluaran termasuk token penalaran (*thinking mode*).
+- Setiap pertanyaan memakai satu atau dua permintaan ke penyedia (dua bila usulan pertama perlu diperbaiki). Dialog menampilkan jumlah token masukan, token dari *cache*, token keluaran, dan permintaan untuk setiap pertanyaan. Biaya mengikuti harga penyedia untuk akun pemilik kunci; varian OpenRouter tidak ditagih. Pada DeepSeek dan model gratis yang bernalar, token keluaran termasuk token penalaran.
 - Mencabut akses asisten: hapus *secret* atau cabut kuncinya di konsol penyedia. Perubahan *secret* berlaku pada *deployment* berikutnya, sedangkan kunci yang dicabut langsung ditolak.
 - Menguji Function secara lokal dengan Wrangler: simpan kunci di berkas `.dev.vars` di akar repo (sudah dikecualikan `.gitignore`), lalu jalankan `npx wrangler pages dev dist` setelah `npm run build`.
 
@@ -141,9 +163,9 @@ Catatan:
 
 ## 7. Catatan keamanan
 
-- CSP di `public/_headers` hanya mengizinkan sumber dari origin sendiri (`'self'`), `blob:` (wasm yang disatukan dari potongan dan ekspor), dan `data:`. Jangan menambah CDN pihak ketiga tanpa memperbarui CSP dan dokumen ini. Asisten tidak mengubah CSP karena browser hanya menghubungi `/api/asisten` di origin yang sama; hubungan ke Claude API maupun DeepSeek API dilakukan oleh Function.
-- Kunci Claude API dan DeepSeek API hanya ada di *secret* Pages dan tidak pernah dikirim ke browser. Jangan menaruhnya di variabel lingkungan build atau di kode, karena isi `dist/` dapat diunduh setiap pengguna yang diizinkan Access.
-- Yang dikirim asisten ke penyedia yang dipilih: pertanyaan, ringkasan model, dan contoh nilai kolom teks hanya bila pengguna mencentangnya. Pada putaran perbaikan, NusaBI dapat menyebut ejaan satu nilai yang sama (tanpa membedakan huruf besar-kecil) dengan nilai tulisan asisten beserta kolomnya. Rincian di `docs/ASSUMPTIONS.md` asumsi 194 sampai 203 dan 205 sampai 211.
+- CSP di `public/_headers` hanya mengizinkan sumber dari origin sendiri (`'self'`), `blob:` (wasm yang disatukan dari potongan dan ekspor), dan `data:`. Jangan menambah CDN pihak ketiga tanpa memperbarui CSP dan dokumen ini. Asisten tidak mengubah CSP karena browser hanya menghubungi `/api/asisten` di origin yang sama; hubungan ke Claude API, DeepSeek API, dan OpenRouter dilakukan oleh Function. `vercel.json` memuat header yang sama untuk Vercel, dan test unit `src/hosting.test.ts` memastikan keduanya tetap setara.
+- Kunci Claude API, DeepSeek API, dan OpenRouter hanya ada di *secret* Pages dan tidak pernah dikirim ke browser. Jangan menaruhnya di variabel lingkungan build atau di kode, karena isi `dist/` dapat diunduh setiap pengguna yang diizinkan Access.
+- Yang dikirim asisten ke penyedia yang dipilih: pertanyaan, ringkasan model, dan contoh nilai kolom teks hanya bila pengguna mencentangnya. Pada putaran perbaikan, NusaBI dapat menyebut ejaan satu nilai yang sama (tanpa membedakan huruf besar-kecil) dengan nilai tulisan asisten beserta kolomnya. Rincian di `docs/ASSUMPTIONS.md` asumsi 194 sampai 203 dan 205 sampai 217.
 - Aset di `/assets/*` di-*cache* setahun (nama berkas ber-*hash*); `index.html` tidak di-*cache* sehingga deploy baru langsung terpakai.
 - File laporan `.nusabi.json` yang menyertakan data berisi data mentah. Perlakukan file tersebut seperti file data sumbernya saat dibagikan.
 - Dataset contoh di `samples/` ikut tersaji sebagai aset statis. Data ini sintetis; hapus impornya dari `src/app/sample.ts` bila tidak ingin menyertakannya.
@@ -165,3 +187,10 @@ Catatan:
 - Kode galat DeepSeek API: https://api-docs.deepseek.com/quick_start/error_codes
 - Kebijakan privasi DeepSeek: https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html
 - Ketentuan DeepSeek Open Platform: https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html
+- Kunci OpenRouter: https://openrouter.ai/settings/keys
+- API OpenRouter: https://openrouter.ai/docs/api/reference/overview
+- Batas model gratis OpenRouter: https://openrouter.ai/docs/api/reference/limits
+- Router `openrouter/free`: https://openrouter.ai/docs/guides/routing/routers/free-router
+- *Structured outputs* OpenRouter: https://openrouter.ai/docs/guides/features/structured-outputs
+- Kode galat OpenRouter: https://openrouter.ai/docs/api/reference/errors-and-debugging
+- Privasi dan pencatatan OpenRouter: https://openrouter.ai/docs/guides/privacy/data-collection

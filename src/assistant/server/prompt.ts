@@ -1,4 +1,4 @@
-import { PROPOSAL_SCHEMA, type AssistantRequest } from '../contract';
+import { PROPOSAL_SCHEMA, type AssistantRequest } from '../contract.js';
 
 /**
  * Instruksi sistem asisten (Sub-fase 3C), dipakai semua penyedia. Teks ini stabil (tanpa tanggal, nama

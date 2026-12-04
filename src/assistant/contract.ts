@@ -11,13 +11,13 @@ export const ASSISTANT_PATH = '/api/asisten';
 export const CONTRACT_VERSION = 2;
 
 /** Penyedia model bahasa, dalam urutan pilihan bawaan bila server tidak menetapkan penyedia utama. */
-export const ASSISTANT_PROVIDERS = ['claude', 'deepseek'] as const;
+export const ASSISTANT_PROVIDERS = ['claude', 'deepseek', 'openrouter'] as const;
 export type AssistantProvider = (typeof ASSISTANT_PROVIDERS)[number];
 
 export const isAssistantProvider = (v: unknown): v is AssistantProvider => typeof v === 'string' && (ASSISTANT_PROVIDERS as readonly string[]).includes(v);
 
 /** Nama secret (variabel lingkungan server) yang mengaktifkan setiap penyedia. */
-export const PROVIDER_SECRETS = { claude: 'ANTHROPIC_API_KEY', deepseek: 'DEEPSEEK_API_KEY' } as const satisfies Record<AssistantProvider, string>;
+export const PROVIDER_SECRETS = { claude: 'ANTHROPIC_API_KEY', deepseek: 'DEEPSEEK_API_KEY', openrouter: 'OPENROUTER_API_KEY' } as const satisfies Record<AssistantProvider, string>;
 
 /** Jawaban GET /api/asisten: penyedia yang kuncinya terpasang di server. */
 export interface AssistantStatusBody {

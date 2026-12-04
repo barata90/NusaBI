@@ -4,15 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { FUNCTION_SIGNATURES } from '../../engine/measure/compiler';
 import { CONTRACT_VERSION, LIMITS, parseProposal, PROPOSAL_SCHEMA, type AssistantRequest, type AssistantResponse, type Proposal } from '../contract';
 import { buildClaudeParams as buildParams, CLAUDE_BETAS as BETAS, CLAUDE_MODEL as MODEL, type MessagesClient } from './claude';
-import {
-  buildDeepSeekBody,
-  DEEPSEEK_DEFAULT_MODEL,
-  DEEPSEEK_ENDPOINT,
-  DEEPSEEK_SYSTEM_PROMPT,
-  fillDefaults,
-  type FetchLike,
-} from './deepseek';
+import { CHAT_SYSTEM_PROMPT, fillDefaults, type FetchLike } from './chat';
+import { buildDeepSeekBody, DEEPSEEK_DEFAULT_MODEL, DEEPSEEK_ENDPOINT, DEEPSEEK_SYSTEM_PROMPT } from './deepseek';
 import { handleAssistantRequest, handleAssistantStatus, type AssistantEnv } from './handler';
+import { buildOpenRouterBody, OPENROUTER_DEFAULT_MODEL, OPENROUTER_ENDPOINT, openRouterModel } from './openrouter';
 import { JSON_REPLY_PROMPT, PROMPT_FUNCTIONS, SYSTEM_PROMPT } from './prompt';
 
 const proposal: Proposal = {
@@ -142,6 +137,12 @@ describe('handler /api/asisten', () => {
     // Penyedia utama yang kuncinya tidak terpasang diabaikan.
     expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: 'x', ASSISTANT_PROVIDER: 'deepseek' }).json()).toMatchObject({ default: 'claude' });
     expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: 'x', ASSISTANT_PROVIDER: 'gpt' }).json()).toMatchObject({ default: 'claude' });
+    expect(await handleAssistantStatus({ OPENROUTER_API_KEY: 'z' }).json()).toEqual({ configured: true, providers: ['openrouter'], default: 'openrouter' });
+    expect(await handleAssistantStatus({ ...both, OPENROUTER_API_KEY: 'z', ASSISTANT_PROVIDER: 'openrouter' }).json()).toEqual({
+      configured: true,
+      providers: ['claude', 'deepseek', 'openrouter'],
+      default: 'openrouter',
+    });
   });
 
   it('jawaban sukses: usulan, model, dan pemakaian token', async () => {
@@ -168,7 +169,7 @@ describe('handler /api/asisten', () => {
     expect((await call(post({ ...request, question: 'x'.repeat(LIMITS.question + 1) }), c)).body).toMatchObject({ code: 'badRequest' });
     expect((await call(post({ ...request, version: 99 }), c)).body).toMatchObject({ code: 'badRequest' });
     expect((await call(post({ ...request, lang: 'fr' }), c)).body).toMatchObject({ code: 'badRequest' });
-    expect((await call(post({ ...request, provider: 'gpt' }), c)).body).toMatchObject({ code: 'badRequest', message: 'provider must be one of claude, deepseek' });
+    expect((await call(post({ ...request, provider: 'gpt' }), c)).body).toMatchObject({ code: 'badRequest', message: 'provider must be one of claude, deepseek, openrouter' });
     expect((await call(post({ ...request, previous: { proposal: { status: 'ok' }, problems: [] } }), c)).body).toMatchObject({ code: 'badRequest', message: 'previous is malformed' });
     expect(await call(post({ ...request, context: 'x'.repeat(LIMITS.body) }), c)).toEqual({ status: 413, body: { ok: false, code: 'tooLarge' } });
     expect(calls).toHaveLength(0);
@@ -331,6 +332,129 @@ describe('handler /api/asisten dengan DeepSeek', () => {
   });
 });
 
+/** Jawaban Chat Completions OpenRouter tiruan (router openrouter/free melaporkan model yang dipilih). */
+function orCompletion(patch: { content?: string | null; finish_reason?: string; model?: string; usage?: Record<string, unknown>; choice?: Record<string, unknown> } = {}): Record<string, unknown> {
+  return {
+    id: 'gen-1',
+    object: 'chat.completion',
+    model: patch.model ?? 'nvidia/nemotron-3.5-super-vl:free',
+    provider: 'Nvidia',
+    choices: [
+      {
+        index: 0,
+        finish_reason: patch.finish_reason ?? 'stop',
+        native_finish_reason: 'stop',
+        message: { role: 'assistant', content: patch.content === undefined ? JSON.stringify(proposal) : patch.content, reasoning: 'pertimbangan' },
+        ...patch.choice,
+      },
+    ],
+    usage: patch.usage ?? { prompt_tokens: 5000, completion_tokens: 700, total_tokens: 5700, prompt_tokens_details: { cached_tokens: 4000 }, completion_tokens_details: { reasoning_tokens: 400 }, cost: 0 },
+  };
+}
+
+const OPENROUTER_ENV: AssistantEnv = { OPENROUTER_API_KEY: 'sk-or-test' };
+
+async function callOpenRouter(req: Request, f: FetchLike, env: AssistantEnv = OPENROUTER_ENV): Promise<{ status: number; body: AssistantResponse }> {
+  const res = await handleAssistantRequest(req, env, { fetch: f });
+  return { status: res.status, body: (await res.json()) as AssistantResponse };
+}
+
+const orErrorBody = (status: number, message: string, errorType?: string) =>
+  new Response(JSON.stringify({ error: { code: status, message, ...(errorType ? { metadata: { error_type: errorType } } : {}) } }), { status, headers: { 'content-type': 'application/json' } });
+
+describe('parameter permintaan OpenRouter (varian gratis)', () => {
+  it('structured outputs dengan skema kontrak, hanya endpoint yang mendukung semua parameter, pesan sama dengan DeepSeek', () => {
+    const body = buildOpenRouterBody(request, OPENROUTER_DEFAULT_MODEL);
+    expect(body).toMatchObject({
+      model: 'openrouter/free',
+      response_format: { type: 'json_schema', json_schema: { name: 'nusabi_proposal', strict: true, schema: PROPOSAL_SCHEMA } },
+      provider: { require_parameters: true },
+      stream: false,
+    });
+    expect(body.max_tokens).toBeGreaterThanOrEqual(8_000);
+    expect(body.messages).toEqual(buildDeepSeekBody(request, DEEPSEEK_DEFAULT_MODEL).messages);
+    expect(body.messages[0]).toEqual({ role: 'system', content: CHAT_SYSTEM_PROMPT });
+  });
+
+  it('hanya model gratis yang diterima dari OPENROUTER_MODEL', () => {
+    expect(openRouterModel({})).toBe('openrouter/free');
+    expect(openRouterModel({ OPENROUTER_MODEL: ' nvidia/nemotron-3.5-super-vl:free ' })).toBe('nvidia/nemotron-3.5-super-vl:free');
+    expect(openRouterModel({ OPENROUTER_MODEL: '~recursive/flint-latest:free' })).toBe('~recursive/flint-latest:free');
+    // Model berbayar diabaikan agar varian ini tidak pernah menghabiskan saldo.
+    expect(openRouterModel({ OPENROUTER_MODEL: 'mistralai/mistral-large' })).toBe('openrouter/free');
+    expect(openRouterModel({ OPENROUTER_MODEL: 'deepseek/deepseek-v4:freemium' })).toBe('openrouter/free');
+    expect(openRouterModel({ OPENROUTER_MODEL: ':free' })).toBe('openrouter/free');
+  });
+});
+
+describe('handler /api/asisten dengan OpenRouter', () => {
+  it('jawaban sukses: endpoint, kunci di header tanpa header atribusi, model yang dipilih router, dan token cache', async () => {
+    const calls: FetchCall[] = [];
+    const { status, body } = await callOpenRouter(post({ ...request, provider: 'openrouter' }), fakeFetch([orCompletion()], calls));
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      ok: true,
+      proposal,
+      provider: 'openrouter',
+      model: 'nvidia/nemotron-3.5-super-vl:free',
+      usage: { inputTokens: 1000, outputTokens: 700, cacheReadTokens: 4000, cacheWriteTokens: 0 },
+    });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.url).toBe(OPENROUTER_ENDPOINT);
+    const headers = new Headers(calls[0]!.init.headers);
+    expect(headers.get('authorization')).toBe('Bearer sk-or-test');
+    // Header atribusi (HTTP-Referer, X-Title) akan mencantumkan aplikasi di peringkat publik OpenRouter.
+    expect(headers.has('http-referer')).toBe(false);
+    expect(headers.has('x-title')).toBe(false);
+    expect(headers.has('x-openrouter-title')).toBe(false);
+    expect(calls[0]!.body).toEqual(JSON.parse(JSON.stringify(buildOpenRouterBody({ ...request, provider: 'openrouter' }, 'openrouter/free'))));
+  });
+
+  it('OPENROUTER_MODEL menyematkan model gratis; tanpa model di jawaban dipakai model permintaan', async () => {
+    const calls: FetchCall[] = [];
+    const answer = { ...orCompletion({ usage: { prompt_tokens: 300, completion_tokens: 50, prompt_tokens_details: { cached_tokens: 0, cache_write_tokens: 200 } } }), model: undefined };
+    const { body } = await callOpenRouter(post(request), fakeFetch([answer], calls), { ...OPENROUTER_ENV, OPENROUTER_MODEL: 'google/gemma-4-31b-it:free' });
+    expect(calls[0]!.body.model).toBe('google/gemma-4-31b-it:free');
+    expect(body).toMatchObject({ ok: true, model: 'google/gemma-4-31b-it:free', usage: { inputTokens: 100, cacheWriteTokens: 200, cacheReadTokens: 0, outputTokens: 50 } });
+  });
+
+  it('galat di badan jawaban 200, finish_reason, dan isi yang tidak sesuai kontrak', async () => {
+    const answer = async (data: Record<string, unknown> | Response) => (await callOpenRouter(post(request), fakeFetch([data]))).body;
+    expect(await answer({ error: { code: 502, message: 'Provider returned error', metadata: { error_type: 'provider_unavailable' } } })).toEqual({ ok: false, code: 'unavailable', provider: 'openrouter' });
+    expect(await answer({ error: { code: 429, message: 'Rate limit exceeded: free-models-per-day' } })).toEqual({ ok: false, code: 'rateLimited', message: 'Rate limit exceeded: free-models-per-day', provider: 'openrouter' });
+    expect(await answer(orCompletion({ finish_reason: 'error', content: '{"status"', choice: { error: { code: 503, message: 'overloaded' } } }))).toEqual({ ok: false, code: 'unavailable', provider: 'openrouter' });
+    expect(await answer(orCompletion({ finish_reason: 'error' }))).toEqual({ ok: false, code: 'unavailable', provider: 'openrouter' });
+    expect(await answer(orCompletion({ finish_reason: 'length', content: '' }))).toEqual({ ok: false, code: 'truncated', provider: 'openrouter' });
+    expect(await answer(orCompletion({ finish_reason: 'content_filter' }))).toEqual({ ok: false, code: 'refusal', provider: 'openrouter' });
+    expect(await answer(orCompletion({ content: null }))).toEqual({ ok: false, code: 'invalidOutput', provider: 'openrouter' });
+    expect(await answer(orCompletion({ content: 'Berikut usulannya: ...' }))).toEqual({ ok: false, code: 'invalidOutput', provider: 'openrouter' });
+    expect(await answer({ choices: [] })).toEqual({ ok: false, code: 'invalidOutput', provider: 'openrouter' });
+    expect(await answer(new Response('<html>', { status: 200 }))).toEqual({ ok: false, code: 'invalidOutput', provider: 'openrouter' });
+    // Properti yang hilang dilengkapi seperti pada DeepSeek.
+    expect(await answer(orCompletion({ content: '```json\n' + JSON.stringify({ ...proposal, clarification: undefined }) + '\n```' }))).toMatchObject({ ok: true, proposal });
+  });
+
+  it('kode galat HTTP OpenRouter dan koneksi putus dipetakan ke kode kontrak', async () => {
+    const answer = async (res: Response | Error) => callOpenRouter(post(request), fakeFetch([res]));
+    expect(await answer(orErrorBody(401, 'User not found.'))).toEqual({ status: 500, body: { ok: false, code: 'serverAuth', provider: 'openrouter' } });
+    expect(await answer(orErrorBody(402, 'Insufficient credits'))).toEqual({ status: 502, body: { ok: false, code: 'quota', provider: 'openrouter' } });
+    expect(await answer(orErrorBody(403, 'Input was flagged', 'content_policy_violation'))).toEqual({ status: 422, body: { ok: false, code: 'refusal', message: 'Input was flagged', provider: 'openrouter' } });
+    expect(await answer(orErrorBody(404, 'No endpoints found that can handle the requested parameters.'))).toEqual({
+      status: 502,
+      body: { ok: false, code: 'upstream', message: 'No endpoints found that can handle the requested parameters.', provider: 'openrouter' },
+    });
+    expect((await answer(orErrorBody(400, 'x'.repeat(1000)))).body).toMatchObject({ code: 'upstream', message: 'x'.repeat(300) });
+    expect(await answer(orErrorBody(408, 'Request timed out'))).toEqual({ status: 503, body: { ok: false, code: 'unavailable', provider: 'openrouter' } });
+    expect(await answer(orErrorBody(429, 'Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day', 'rate_limit_exceeded'))).toEqual({
+      status: 429,
+      body: { ok: false, code: 'rateLimited', message: 'Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day', provider: 'openrouter' },
+    });
+    expect((await answer(orErrorBody(503, 'No available model provider'))).body).toEqual({ ok: false, code: 'unavailable', provider: 'openrouter' });
+    expect((await answer(new Response('Bad Gateway', { status: 502 }))).body).toEqual({ ok: false, code: 'unavailable', provider: 'openrouter' });
+    expect((await answer(new TypeError('fetch failed'))).body).toEqual({ ok: false, code: 'unavailable', provider: 'openrouter' });
+  });
+});
+
 describe('pemilihan penyedia', () => {
   const both: AssistantEnv = { ANTHROPIC_API_KEY: 'a', DEEPSEEK_API_KEY: 'd' };
 
@@ -347,6 +471,14 @@ describe('pemilihan penyedia', () => {
     expect(await route(request, both)).toMatchObject({ body: { provider: 'claude' }, claude: 1, deepseek: 0 });
     expect(await route(request, { ...both, ASSISTANT_PROVIDER: 'deepseek' })).toMatchObject({ body: { provider: 'deepseek' }, claude: 0, deepseek: 1 });
     expect(await route(request, { DEEPSEEK_API_KEY: 'd' })).toMatchObject({ body: { provider: 'deepseek' }, claude: 0, deepseek: 1 });
+  });
+
+  it('openrouter memakai fetch ke endpoint OpenRouter dengan kuncinya sendiri', async () => {
+    const calls: FetchCall[] = [];
+    const res = await handleAssistantRequest(post({ ...request, provider: 'openrouter' }), { ...both, OPENROUTER_API_KEY: 'o' }, { claude: client(message()), fetch: fakeFetch([orCompletion()], calls) });
+    expect(res.status).toBe(200);
+    expect(calls.map((c) => [c.url, new Headers(c.init.headers).get('authorization')])).toEqual([[OPENROUTER_ENDPOINT, 'Bearer o']]);
+    expect(await route({ ...request, provider: 'openrouter' }, both)).toEqual({ status: 503, body: { ok: false, code: 'notConfigured', provider: 'openrouter' }, claude: 0, deepseek: 0 });
   });
 
   it('penyedia yang kuncinya tidak terpasang: 503 notConfigured tanpa memanggil penyedia lain', async () => {

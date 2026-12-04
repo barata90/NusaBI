@@ -4,7 +4,7 @@ Panduan kerja di repo ini.
 
 ## Ringkasan proyek
 
-NusaBI adalah aplikasi *Business Intelligence* (BI) yang berjalan penuh di browser, sebagai alternatif Power BI. Semua query SQL dijalankan oleh DuckDB-WASM di Web Worker; baris data pengguna tidak pernah dikirim ke server. Aplikasi statis dan ditujukan untuk di-deploy ke Cloudflare Pages di belakang Cloudflare Access (lihat `docs/DEPLOY.md`). Satu-satunya kode server adalah Pages Function asisten bahasa alami (`functions/api/asisten.ts`) yang opsional: Function itu meneruskan pertanyaan dan ringkasan model ke penyedia yang dipilih (Claude API atau DeepSeek API) dengan kunci yang disimpan sebagai *secret*.
+NusaBI adalah aplikasi *Business Intelligence* (BI) yang berjalan penuh di browser, sebagai alternatif Power BI. Semua query SQL dijalankan oleh DuckDB-WASM di Web Worker; baris data pengguna tidak pernah dikirim ke server. Aplikasi statis dan ditujukan untuk di-deploy ke Cloudflare Pages di belakang Cloudflare Access (lihat `docs/DEPLOY.md`), atau ke Vercel (lihat `docs/DEPLOY-VERCEL.md`). Satu-satunya kode server adalah fungsi asisten bahasa alami yang opsional, dalam dua pembungkus tipis atas handler yang sama: Pages Function (`functions/api/asisten.ts`) dan Vercel Function (`api/asisten.ts`). Fungsi itu meneruskan pertanyaan dan ringkasan model ke penyedia yang dipilih (Claude API, DeepSeek API, atau model gratis di OpenRouter) dengan kunci yang disimpan sebagai *secret*.
 
 Prioritas: kualitas data dan akurasi angka lebih dulu, tampilan sesudahnya. Antarmuka berbahasa Indonesia, dengan i18n bertipe sehingga bahasa lain mudah ditambahkan (bahasa Inggris sudah lengkap).
 
@@ -16,7 +16,7 @@ Status fase ada di `README.md`. Asumsi di `docs/ASSUMPTIONS.md`, keputusan tekni
 |---|---|
 | Instal dependensi | `npm install` (CI memakai `npm ci`) |
 | Server pengembangan | `npm run dev` (http://localhost:5173) |
-| Server pengembangan dengan asisten (`/api/asisten` dilayani *middleware* Vite) | `ANTHROPIC_API_KEY=... npm run dev`, `DEEPSEEK_API_KEY=... npm run dev`, atau keduanya (opsional `ASSISTANT_PROVIDER`, `DEEPSEEK_MODEL`) |
+| Server pengembangan dengan asisten (`/api/asisten` dilayani *middleware* Vite) | `ANTHROPIC_API_KEY=... npm run dev`, `DEEPSEEK_API_KEY=... npm run dev`, `OPENROUTER_API_KEY=... npm run dev`, atau gabungannya (opsional `ASSISTANT_PROVIDER`, `DEEPSEEK_MODEL`, `OPENROUTER_MODEL`) |
 | Test unit + integrasi DuckDB | `npm test` |
 | Test e2e (Playwright, build + CSP produksi) | `npm run test:e2e` |
 | Build produksi ke `dist/` | `npm run build` |
@@ -53,8 +53,9 @@ src/
                      model yang dikirim (context.ts), pemeriksaan usulan terhadap model draf (check.ts), alur tanya, perbaikan,
                      dan pratinjau (run.ts); semuanya tanpa store aplikasi
     server/          handler /api/asisten yang memilih penyedia (handler.ts), penyedia Claude (claude.ts, satu-satunya pemakai
-                     @anthropic-ai/sdk) dan DeepSeek (deepseek.ts, fetch tanpa SDK), bentuk jawaban bersama (reply.ts), serta
-                     instruksi sistem dan susunan pesan bersama (prompt.ts)
+                     @anthropic-ai/sdk), DeepSeek (deepseek.ts) dan OpenRouter (openrouter.ts) lewat bagian bersama format
+                     Chat Completions (chat.ts, fetch tanpa SDK), bentuk jawaban bersama (reply.ts), serta instruksi sistem dan
+                     susunan pesan bersama (prompt.ts); impor relatifnya berekstensi .js untuk Vercel
   templates/         template laporan (Sub-fase 3B): tipe definisi (types.ts), definisi penjualan/keuangan/persediaan
                      (defs/), saran pencocokan (match.ts), validasi di DuckDB (validate.ts), rencana model dan halaman
                      (plan.ts), dan penerapan pada engine beserta rollback (apply.ts); semuanya tanpa store aplikasi
@@ -68,6 +69,7 @@ src/
   test/              harness DuckDB untuk Node, pemuat laporan (loadReport.ts), impor CSV seperti aplikasi (importNode.ts), fixture, implementasi acuan statistik robust
                      (robustReference.ts), dan uji performa (perf.test.ts)
 functions/           Cloudflare Pages Functions (api/asisten.ts memanggil handler di src/assistant/server)
+api/                 Vercel Functions (asisten.ts memanggil handler yang sama; durasi dan header di vercel.json)
 e2e/                 test Playwright
   uji-lapangan/      uji lapangan (*.uji.ts, konfigurasi playwright.uji-lapangan.config.ts), data kecil, dan oracle
 samples/             dataset sintetis kecil (< 1 MB) dan laporan contoh
@@ -76,8 +78,8 @@ scripts/             generator sampel, server statis ber-header
   datasets/          pembangkit dataset sintetis, pengunduh dataset terbuka, penyusun katalog
   uji-lapangan/      pembangkit data uji dan oracle (Python), runner uji lapangan
 uji-data/            berkas asli pengguna, data bangkitan besar, dan hasil jalan uji lapangan (tidak di-commit)
-public/_headers      CSP dan header keamanan Cloudflare Pages
-docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
+public/_headers      CSP dan header keamanan Cloudflare Pages (vercel.json memuat salinannya; src/hosting.test.ts menjaga keduanya sama)
+docs/                ASSUMPTIONS, DECISIONS, DEPLOY, DEPLOY-VERCEL, MEASURES, screenshots
 ```
 
 ## Alur data inti
@@ -117,7 +119,7 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 - Test e2e yang mengklik posisi pada grafik menunggu `data-status="ready"` pada bingkai visual dan `data-chart-ready="true"` pada grafik, bukan waktu tunggu tetap.
 - *Insight* dan deteksi anomali: nilai *measure* selalu dari *planner* dengan filter visual yang sama; statistik dihitung di DuckDB dengan membungkus query *planner* (`src/insights/stats.ts`, kolom urutan lewat `PlanRequest.ordinal`), bukan di JavaScript. Jenis temuan baru diuji dengan angka manual dan dengan implementasi acuan terpisah (`src/test/robustReference.ts`), termasuk BLANK, nilai seri, MAD = 0, dan batas ambang. Setiap kartu menyebut angka, metode, dan ambangnya; data yang tidak dinilai (deret pendek, kunci BLANK, batas baris) dilaporkan lewat catatan.
 - Dataset demo baru: taruh di `datasets/sintetis` (dibangkitkan deterministik) atau `datasets/terbuka` (diunduh dengan rentang waktu tetap), tulis `meta.json` lewat skrip dan README berisi kolom, sumber, lisensi yang sudah diperiksa dari halaman resmi, serta langkah demo. Contoh *measure* di blok kode pertama README dan setiap angka atau temuan yang disebut README diuji di `src/test/datasets.test.ts`.
-- Asisten bahasa alami: browser tidak pernah memanggil Claude API maupun DeepSeek API langsung dan tidak pernah memegang kunci; semua panggilan lewat `/api/asisten`. Kode di `src/assistant/server` hanya boleh diimpor oleh `functions/`, `vite.config.ts`, dan test, agar SDK tidak masuk bundel klien (periksa `dist/` setelah build). Perubahan isi permintaan atau jawaban dilakukan di `src/assistant/contract.ts` bersama `CONTRACT_VERSION`, skema usulan tetap memenuhi syarat *structured outputs* (semua objek `additionalProperties: false`, semua properti wajib; diuji di `handler.test.ts`), dan ringkasan model tidak boleh memuat baris data kecuali contoh nilai yang disetujui pengguna. Fungsi *measure* baru ditambahkan juga ke `PROMPT_FUNCTIONS` (test gagal bila terlewat). Usulan selalu dikompilasi dan dihitung engine yang sama sebelum dapat diterapkan; jenis masalah baru diberi teks i18n karena teks yang sama dikirim pada putaran perbaikan. Penyedia baru ditambahkan sebagai modul di `src/assistant/server` yang mengembalikan `ProviderReply`, ditambah entri di `ASSISTANT_PROVIDERS` dan `PROVIDER_SECRETS` (`contract.ts`) dan teks `assistant.provider.<id>`; penyedia tanpa *structured outputs* berskema memakai `JSON_REPLY_PROMPT`, dan jawabannya tetap melewati `parseProposal`. Permintaan tidak boleh dialihkan otomatis ke penyedia yang tidak dipilih pengguna.
+- Asisten bahasa alami: browser tidak pernah memanggil Claude API maupun DeepSeek API langsung dan tidak pernah memegang kunci; semua panggilan lewat `/api/asisten`. Kode di `src/assistant/server` hanya boleh diimpor oleh `functions/`, `api/`, `vite.config.ts`, dan test, agar SDK tidak masuk bundel klien (periksa `dist/` setelah build). Impor relatif di `src/assistant/server`, `src/assistant/contract.ts`, dan `api/` ditulis dengan ekstensi `.js`, karena Vercel mengompilasi modul fungsi satu per satu tanpa *bundling* (test di `src/hosting.test.ts` gagal bila terlewat). Perubahan isi permintaan atau jawaban dilakukan di `src/assistant/contract.ts` bersama `CONTRACT_VERSION`, skema usulan tetap memenuhi syarat *structured outputs* (semua objek `additionalProperties: false`, semua properti wajib; diuji di `handler.test.ts`), dan ringkasan model tidak boleh memuat baris data kecuali contoh nilai yang disetujui pengguna. Fungsi *measure* baru ditambahkan juga ke `PROMPT_FUNCTIONS` (test gagal bila terlewat). Usulan selalu dikompilasi dan dihitung engine yang sama sebelum dapat diterapkan; jenis masalah baru diberi teks i18n karena teks yang sama dikirim pada putaran perbaikan. Penyedia baru ditambahkan sebagai modul di `src/assistant/server` yang mengembalikan `ProviderReply`, ditambah entri di `ASSISTANT_PROVIDERS` dan `PROVIDER_SECRETS` (`contract.ts`) dan teks `assistant.provider.<id>`; penyedia berformat Chat Completions memakai bagian bersama di `chat.ts` (pesan dengan `JSON_REPLY_PROMPT`, `postChat`, `proposalFromContent`), dan jawabannya tetap melewati `parseProposal`. Header keamanan diubah di `public/_headers` dan `vercel.json` sekaligus. Permintaan tidak boleh dialihkan otomatis ke penyedia yang tidak dipilih pengguna.
 - Template laporan: definisi memakai id internal dan teks dua bahasa (`Text2`); rujukan di ekspresi *measure* ditulis sebagai penanda `{t:tabel}`, `{c:tabel.kolom}`, `{m:measure}`, dan `{s:kategori}` yang diganti saat penerapan. Template atau visual baru diuji di `src/templates/templates.test.ts`: definisi diperiksa statis (rujukan, teks dua bahasa tanpa tanda pisah, tata letak di dalam 24 kolom tanpa tumpang tindih), lalu diterapkan pada data contoh dengan jalur impor aplikasi, angka *measure* dibandingkan dengan SQL langsung pada data mentah, dan setiap visual halaman hasil harus dapat dihitung. Perubahan pada tabel pengguna selalu berupa langkah transformasi berlabel, bukan penulisan ulang data.
 - Query yang bergantung pada pilihan *runtime* (mis. "Jelaskan" pada visual Insight) diberi nama yang memuat pilihan itu, agar hasil lama tidak dipakai untuk pilihan baru selama query berjalan.
 - Aksesibilitas: setiap kontrol punya label, dapat dioperasikan dengan keyboard, fokus terlihat.

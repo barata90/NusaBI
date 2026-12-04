@@ -7,24 +7,28 @@ import {
   type AssistantErrorCode,
   type AssistantProvider,
   type AssistantRequest,
-} from '../contract';
-import { askClaude, type MessagesClient } from './claude';
-import { askDeepSeek, type DeepSeekEnv, type FetchLike } from './deepseek';
-import { failReply, jsonResponse, toResponse } from './reply';
+} from '../contract.js';
+import { askClaude, type MessagesClient } from './claude.js';
+import type { FetchLike } from './chat.js';
+import { askDeepSeek, type DeepSeekEnv } from './deepseek.js';
+import { askOpenRouter, type OpenRouterEnv } from './openrouter.js';
+import { failReply, jsonResponse, toResponse, type ProviderReply } from './reply.js';
 
 /**
- * Handler `/api/asisten` (Cloudflare Pages Function, lihat functions/api/asisten.ts). Murni terhadap
- * Request/Response Web standar sehingga dapat diuji dengan klien tiruan dan dipasang di server dev Vite.
+ * Handler `/api/asisten` (Cloudflare Pages Function di functions/api/asisten.ts, Vercel Function di
+ * api/asisten.ts). Murni terhadap Request/Response Web standar sehingga dapat diuji dengan klien tiruan
+ * dan dipasang di server dev Vite.
  *
- * Penyedia yang tersedia ditentukan oleh kunci yang terpasang: ANTHROPIC_API_KEY (Claude) dan
- * DEEPSEEK_API_KEY (DeepSeek). Browser memilih penyedia per permintaan; tanpa pilihan, dipakai
- * ASSISTANT_PROVIDER bila kuncinya terpasang, selain itu penyedia pertama menurut ASSISTANT_PROVIDERS.
+ * Penyedia yang tersedia ditentukan oleh kunci yang terpasang: ANTHROPIC_API_KEY (Claude),
+ * DEEPSEEK_API_KEY (DeepSeek), dan OPENROUTER_API_KEY (model gratis OpenRouter). Browser memilih
+ * penyedia per permintaan; tanpa pilihan, dipakai ASSISTANT_PROVIDER bila kuncinya terpasang, selain itu
+ * penyedia pertama menurut ASSISTANT_PROVIDERS.
  * Kunci hanya ada di server, dan server tidak menyimpan pertanyaan maupun jawaban.
  */
 
-export interface AssistantEnv extends DeepSeekEnv {
+export interface AssistantEnv extends DeepSeekEnv, OpenRouterEnv {
   ANTHROPIC_API_KEY?: string;
-  /** Penyedia utama: "claude" atau "deepseek". */
+  /** Penyedia utama: "claude", "deepseek", atau "openrouter". */
   ASSISTANT_PROVIDER?: string;
 }
 
@@ -35,6 +39,12 @@ export interface AssistantDeps {
 }
 
 const hasKey = (v: string | undefined): v is string => Boolean(v?.trim());
+
+const ASK: Record<AssistantProvider, (req: AssistantRequest, env: AssistantEnv, deps: AssistantDeps) => Promise<ProviderReply>> = {
+  claude: (req, env, deps) => askClaude(req, env.ANTHROPIC_API_KEY!.trim(), deps.claude),
+  deepseek: (req, env, deps) => askDeepSeek(req, env, deps.fetch),
+  openrouter: (req, env, deps) => askOpenRouter(req, env, deps.fetch),
+};
 
 export function configuredProviders(env: AssistantEnv): AssistantProvider[] {
   return ASSISTANT_PROVIDERS.filter((p) => hasKey(env[PROVIDER_SECRETS[p]]));
@@ -74,6 +84,5 @@ export async function handleAssistantRequest(request: Request, env: AssistantEnv
   const req = body as AssistantRequest;
   const provider = req.provider ?? defaultProvider(env)!;
   if (!available.includes(provider)) return fail(503, 'notConfigured', undefined, provider);
-  const reply = provider === 'claude' ? await askClaude(req, env.ANTHROPIC_API_KEY!.trim(), deps.claude) : await askDeepSeek(req, env, deps.fetch);
-  return toResponse(reply);
+  return toResponse(await ASK[provider](req, env, deps));
 }
