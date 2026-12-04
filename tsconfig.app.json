@@ -21,6 +21,6 @@
     "noUncheckedSideEffectImports": true,
     "resolveJsonModule": true
   },
-  "include": ["src"],
+  "include": ["src", "functions"],
   "exclude": ["src/**/*.test.ts", "src/test"]
 }
