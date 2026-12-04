@@ -1,6 +1,6 @@
 # NusaBI
 
-NusaBI adalah aplikasi *Business Intelligence* yang berjalan penuh di browser, sebagai alternatif Power BI untuk analis data. Semua pengolahan data dilakukan oleh DuckDB-WASM di perangkat pengguna; baris data tidak pernah dikirim ke server. Aplikasi bersifat statis, sehingga cukup di-deploy ke hosting statis seperti Cloudflare Pages dan dibatasi aksesnya dengan Cloudflare Access. Asisten bahasa alami yang opsional memakai satu Cloudflare Pages Function dan hanya mengirim pertanyaan serta ringkasan model (skema dan *measure*) ke Claude API saat pengguna bertanya.
+NusaBI adalah aplikasi *Business Intelligence* yang berjalan penuh di browser, sebagai alternatif Power BI untuk analis data. Semua pengolahan data dilakukan oleh DuckDB-WASM di perangkat pengguna; baris data tidak pernah dikirim ke server. Aplikasi bersifat statis, sehingga cukup di-deploy ke hosting statis seperti Cloudflare Pages dan dibatasi aksesnya dengan Cloudflare Access; konfigurasi untuk Vercel juga tersedia. Asisten bahasa alami yang opsional memakai satu fungsi server (Cloudflare Pages Function atau Vercel Function) dan hanya mengirim pertanyaan serta ringkasan model (skema dan *measure*) ke penyedia yang dipilih, yaitu Claude API, DeepSeek API, atau model gratis di OpenRouter, saat pengguna bertanya.
 
 Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Fase 3 berjalan dengan Sub-fase 3A (deteksi anomali dan *insight* otomatis), 3B (template laporan), dan 3C (asisten bahasa alami), ketiganya selesai; sisa rencananya ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
 
@@ -34,10 +34,18 @@ Untuk mencoba fungsi *measure* lanjutan: buka laporan contoh, pilih halaman **Fu
 
 Untuk mencoba deteksi anomali dan *insight* otomatis: buka laporan contoh, pilih halaman **Insight**. Visual **Insight otomatis** menampilkan kartu periode terakhir, penyumbang perubahan per dimensi, anomali, dan pencilan, masing-masing dengan angka, metode, dan ambangnya. Klik **Jelaskan** pada kartu anomali Desember 2023 untuk melihat penyumbang perubahan November → Desember 2023, lalu pilih pulau di slicer dan lihat semua kartu dihitung ulang. Kedua grafik garis menampilkan pita rentang harapan dan penanda segitiga untuk titik anomali; tombol tabel di sudut grafik menampilkan nilai harapan, rentang, dan skor-z setiap titik. Pilih grafik garis atau area mana pun, lalu di panel **Format** → **Analitik** aktifkan **Deteksi anomali** dan ubah ambang atau lebar jendelanya. Visual Insight baru ditambahkan dari panel **Visualisasi**: isi sumur **Nilai** (measure), **Waktu** (kolom tanggal), dan **Dimensi**.
 
-Untuk mencoba asisten bahasa alami: buat kunci API di Claude Console (https://platform.claude.com/settings/keys), lalu jalankan server pengembangan dengan kunci itu di variabel lingkungan `ANTHROPIC_API_KEY`. Buka laporan contoh, klik **Tanya asisten**, dan tanyakan, misalnya, "Berapa penjualan kategori Elektronik tahun 2024?" (jawaban acuan 2.276.773.950 rupiah) atau pertanyaan lain dari [set tanya-jawab NusaMart](datasets/sintetis/tanya-jawab-nusamart). Usulan *measure* dan visual tampil bersama ekspresinya dan nilai yang dihitung di browser; **Tambahkan ke laporan** memasangnya sebagai satu langkah *undo*. Tanpa kunci, dialog menyatakan asisten belum dikonfigurasi dan fitur lain tetap berjalan.
+Untuk mencoba asisten bahasa alami: buat kunci API di Claude Console (https://platform.claude.com/settings/keys), di DeepSeek Platform (https://platform.deepseek.com/api_keys, berbayar dengan saldo prabayar, tetapi tarifnya jauh lebih rendah), atau di OpenRouter (https://openrouter.ai/settings/keys, gratis untuk model `:free` dengan batas 50 permintaan per hari), lalu jalankan server pengembangan dengan kunci itu di variabel lingkungan `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, atau `OPENROUTER_API_KEY`. Bila lebih dari satu kunci dipasang, dialog menampilkan pilihan penyedia. Buka laporan contoh, klik **Tanya asisten**, dan tanyakan, misalnya, "Berapa penjualan kategori Elektronik tahun 2024?" (jawaban acuan 2.276.773.950 rupiah) atau pertanyaan lain dari [set tanya-jawab NusaMart](datasets/sintetis/tanya-jawab-nusamart). Usulan *measure* dan visual tampil bersama ekspresinya dan nilai yang dihitung di browser; **Tambahkan ke laporan** memasangnya sebagai satu langkah *undo*. Tanpa kunci, dialog menyatakan asisten belum dikonfigurasi dan fitur lain tetap berjalan.
 
 ```bash
 ANTHROPIC_API_KEY=isi-kunci-anda npm run dev
+```
+
+```bash
+DEEPSEEK_API_KEY=isi-kunci-anda npm run dev
+```
+
+```bash
+OPENROUTER_API_KEY=isi-kunci-anda npm run dev
 ```
 
 Perintah lain:
@@ -58,7 +66,7 @@ npm run build
 npm run perf
 ```
 
-Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 dan Sub-fase 3A atas 1 juta baris sintetis (hasilnya dicatat di [docs/DECISIONS.md](docs/DECISIONS.md) butir 55 dan 67). Panduan deploy dengan akses terbatas (undangan berbasis email) dan pengaktifan asisten (*secret* `ANTHROPIC_API_KEY` di Cloudflare Pages) ada di [docs/DEPLOY.md](docs/DEPLOY.md).
+Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 dan Sub-fase 3A atas 1 juta baris sintetis (hasilnya dicatat di [docs/DECISIONS.md](docs/DECISIONS.md) butir 55 dan 67). Panduan deploy dengan akses terbatas (undangan berbasis email) dan pengaktifan asisten (*secret* kunci API di Cloudflare Pages) ada di [docs/DEPLOY.md](docs/DEPLOY.md); deploy ke Vercel, beserta ketentuan paket Hobby yang perlu dipertimbangkan, ada di [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md).
 
 ## Fitur
 
@@ -286,12 +294,13 @@ Menu **File** → **Laporan dari template…** (atau tombol **Laporan dari templ
 
 ### Sub-fase 3C: asisten bahasa alami (selesai)
 
-Tombol **Tanya asisten** di header membuka dialog untuk bertanya dengan bahasa sehari-hari, dalam bahasa Indonesia atau Inggris mengikuti bahasa antarmuka. Claude API (model `claude-opus-5-5`) mengusulkan *measure* dalam bahasa *measure* NusaBI dan satu visual, lalu NusaBI memeriksa usulan itu dan menghitung nilainya di browser sebelum pengguna menambahkannya ke laporan. Rincian aturan ada di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) asumsi 194 sampai 204 dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 72 sampai 74.
+Tombol **Tanya asisten** di header membuka dialog untuk bertanya dengan bahasa sehari-hari, dalam bahasa Indonesia atau Inggris mengikuti bahasa antarmuka. Penyedia model bahasa yang dipilih, yaitu Claude API (model `claude-opus-5-5`), DeepSeek API (model `deepseek-flash`), atau model gratis di OpenRouter (router `openrouter/free`), mengusulkan *measure* dalam bahasa *measure* NusaBI dan satu visual, lalu NusaBI memeriksa usulan itu dan menghitung nilainya di browser sebelum pengguna menambahkannya ke laporan. Rincian aturan ada di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) asumsi 194 sampai 217 dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 72 sampai 78.
 
 **Yang dikirim**
 - Pertanyaan dan ringkasan model: nama tabel dan kolom beserta tipenya, jumlah baris, relasi, dan *measure*. Ringkasan dapat dibuka di dialog sebelum bertanya. Baris data tidak dikirim.
 - Contoh nilai kolom teks hanya bila pengguna mencentangnya (paling banyak 20 nilai per kolom, hanya kolom dengan paling banyak 50 nilai unik). Pada putaran perbaikan, NusaBI dapat menyebut ejaan satu nilai yang sama (tanpa membedakan huruf besar-kecil) dengan nilai tulisan asisten beserta kolomnya; hal ini disebut di dialog.
-- Permintaan menuju `/api/asisten` di origin yang sama, yaitu Cloudflare Pages Function yang memegang kunci API sebagai *secret*. CSP tidak berubah dan kunci tidak pernah ada di browser.
+- Permintaan menuju `/api/asisten` di origin yang sama, yaitu Cloudflare Pages Function atau Vercel Function yang memegang kunci API sebagai *secret*. CSP tidak berubah dan kunci tidak pernah ada di browser.
+- Tujuan pengiriman mengikuti penyedia yang dipilih di dialog dan disebut di teks privasinya. Saat DeepSeek dipilih, dialog juga menyebut bahwa menurut kebijakan privasi DeepSeek data diproses dan disimpan di Republik Rakyat Tiongkok dan dapat dipakai untuk melatih model. Saat varian gratis OpenRouter dipilih, dialog menyebut bahwa model dipilih OpenRouter, kebijakan data mengikuti penyedia model, dan batas pemakaiannya. Permintaan tidak pernah dialihkan sendiri ke penyedia lain.
 
 **Pemeriksaan sebelum dipakai**
 - Setiap ekspresi dikompilasi dengan kompilator *measure* yang sama dengan editor. Nama yang bentrok, rujukan kolom atau *measure* yang tidak ada, sumur visual wajib yang kosong, dan bagian tanggal pada kolom bukan tanggal dilaporkan sebagai masalah.
@@ -303,13 +312,16 @@ Tombol **Tanya asisten** di header membuka dialog untuk bertanya dengan bahasa s
 
 **Pemakaian**: dialog menampilkan token masukan (termasuk yang dibaca dari *cache*), token keluaran, jumlah permintaan, dan nama model untuk setiap pertanyaan. Satu pertanyaan memakai satu permintaan, atau dua bila usulan pertama perlu diperbaiki.
 
-**Mengaktifkan**: lokal dengan `ANTHROPIC_API_KEY` saat `npm run dev` (bagian [Menjalankan](#menjalankan)); produksi dengan *secret* Pages `ANTHROPIC_API_KEY` ([docs/DEPLOY.md](docs/DEPLOY.md) bagian 5). Hosting statis tanpa Functions tetap menjalankan semua fitur lain, dan dialog menyatakan asisten tidak tersedia.
+**Mengaktifkan**: lokal dengan `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, dan/atau `OPENROUTER_API_KEY` saat `npm run dev` (bagian [Menjalankan](#menjalankan)); produksi dengan *secret* bernama sama di Cloudflare Pages ([docs/DEPLOY.md](docs/DEPLOY.md) bagian 5) atau di Vercel ([docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md) bagian 2). Variabel opsional `ASSISTANT_PROVIDER` menentukan penyedia utama, `DEEPSEEK_MODEL` mengganti model DeepSeek, dan `OPENROUTER_MODEL` menyematkan satu model gratis OpenRouter. Hosting statis tanpa Functions tetap menjalankan semua fitur lain, dan dialog menyatakan asisten tidak tersedia.
 
 **Pengujian**
 - Handler server diuji dengan klien tiruan: parameter permintaan (model, *structured outputs*, *prompt caching*, *fallback*), validasi permintaan, penolakan model, jawaban terpotong, keluaran yang tidak sesuai skema, dan pemetaan galat API.
+- Penyedia DeepSeek diuji dengan `fetch` tiruan: isi permintaan (mode JSON, *thinking*, urutan pesan untuk *context caching*), pembacaan jawaban dan pemakaian token, properti yang dilengkapi, pemetaan kode galat HTTP dan `finish_reason`, serta pemilihan penyedia. Panggilan dengan kunci DeepSeek sungguhan belum dijalankan.
+- Penyedia OpenRouter diuji dengan `fetch` tiruan: skema usulan dan `require_parameters`, penolakan model berbayar, model pilihan router dan token *cache*, galat di badan jawaban berstatus 200, serta pemetaan kode galat. Panggilan dengan kunci OpenRouter sungguhan belum dijalankan.
 - Ke-13 pertanyaan set evaluasi NusaMart dijalankan melalui alur asisten dengan usulan tiruan berisi ekspresi acuan, dan setiap nilai sama dengan jawaban yang dihitung langsung dari CSV. Putaran perbaikan diuji dengan usulan yang memfilter "kopi" di kolom yang salah.
-- E2E Playwright di bawah CSP produksi dengan `/api/asisten` tiruan: isi permintaan (tanpa baris data), perbaikan, galat server, status hosting, penerapan, dan *undo*.
-- Function disusun dan dijalankan di workerd dengan Wrangler (tanpa `nodejs_compat`).
+- E2E Playwright di bawah CSP produksi dengan `/api/asisten` tiruan: isi permintaan (tanpa baris data), perbaikan, galat server, status hosting, penerapan, *undo*, serta pilihan penyedia, catatan privasi DeepSeek, dan catatan batas harian varian gratis.
+- Function disusun dan dijalankan di workerd dengan Wrangler (tanpa `nodejs_compat`); permintaan ke DeepSeek API dan OpenRouter dengan kunci palsu ditolak dan dipetakan menjadi galat kunci.
+- Vercel Function dibangun dengan `vercel build` lokal lalu dijalankan di Node dengan kunci OpenRouter palsu, dengan hasil yang sama. `src/hosting.test.ts` memastikan header `vercel.json` sama dengan `public/_headers` dan impor di rantai fungsi Vercel memakai ekstensi `.js`.
 - Mutu jawaban model sungguhan belum dievaluasi otomatis, karena evaluasi itu membutuhkan kunci API dan berbiaya.
 
 **Penyimpanan**: format laporan tetap versi 9.
@@ -328,7 +340,9 @@ Tombol **Tanya asisten** di header membuka dialog untuk bertanya dengan bahasa s
 - Penerapan template tidak dapat di-*undo* (riwayat dikosongkan seperti saat membuka laporan). Langkah template dapat dinonaktifkan di editor transformasi, dan *measure*, relasi, serta halaman dapat dihapus satu per satu; simpan laporan sebelum menerapkan bila perlu kembali.
 - Satu tabel data hanya dapat menjadi sumber satu tabel template, karena tabel diubah di tempat. Angka teks dibaca dengan format lokal otomatis hanya bila semua nilainya terbaca; bila ada nilai seperti "n/a", pilih format angka di dialog pencocokan.
 - Template persediaan menghitung stok akhir dari stok awal ditambah kumulatif mutasi; mutasi bertanggal sebelum tanggal stok awal tidak dikoreksi.
-- Asisten bahasa alami membutuhkan Cloudflare Pages Functions (atau server pengembangan) dan kunci Claude API; tanpa keduanya dialog hanya menampilkan status.
+- Asisten bahasa alami membutuhkan Cloudflare Pages Functions, Vercel Functions, atau server pengembangan, ditambah kunci Claude API, DeepSeek API, atau OpenRouter; tanpa kunci dialog hanya menampilkan status. Claude dan DeepSeek berbayar (DeepSeek tidak menyediakan kuota gratis menurut halaman harganya); varian OpenRouter gratis tetapi dibatasi 50 permintaan per hari per akun (1.000 bila akun pernah membeli kredit minimal 10 dolar AS).
+- Model gratis OpenRouter dipilih acak oleh router, sehingga mutu usulan dapat berbeda antarpertanyaan; usulan yang keliru tetap ditolak pemeriksaan di browser. Mutunya belum dievaluasi dengan kunci sungguhan.
+- DeepSeek hanya menjamin jawaban berupa JSON, tanpa skema, sehingga jawabannya lebih sering ditolak sebagai format tidak sesuai dibanding Claude; mutu usulannya belum dievaluasi dengan kunci sungguhan.
 - Setiap pertanyaan asisten berdiri sendiri tanpa riwayat percakapan, dan usulan hanya berupa *measure* baru dan satu visual baru. Asisten belum mengubah visual, filter, slicer, tabel, atau relasi yang sudah ada.
 - Pratinjau nilai asisten dihitung tanpa filter laporan, sedangkan visual yang ditambahkan mengikuti filter halaman.
 - Pemeriksaan asisten menjamin usulan dapat dihitung, tetapi tidak menjamin usulan sesuai maksud pertanyaan. Baca penjelasan dan ekspresinya sebelum menambahkannya ke laporan.
@@ -371,10 +385,10 @@ Fitur berikut sengaja belum dibangun di Fase 2 dan belum dijadwalkan; daftar ini
 
 #### Kandidat *backlog* dari Sub-fase 3C
 
-- Evaluasi otomatis dengan panggilan Claude API sungguhan atas set tanya-jawab NusaMart, dijalankan atas persetujuan karena berbiaya, ditambah pertanyaan yang sengaja ambigu atau di luar kemampuan bahasa *measure*.
+- Evaluasi otomatis dengan panggilan Claude API, DeepSeek API, dan model gratis OpenRouter sungguhan atas set tanya-jawab NusaMart, dijalankan atas persetujuan karena berbiaya (kecuali OpenRouter, yang dibatasi kuota harian), ditambah pertanyaan yang sengaja ambigu atau di luar kemampuan bahasa *measure*. Untuk DeepSeek, uji pertama juga memastikan kombinasi *thinking mode* dan mode JSON diterima API; untuk OpenRouter, bahwa router memilih model yang mendukung `json_schema` dan menerima `max_tokens` 16.000.
 - Percakapan lanjutan yang membawa pertanyaan dan usulan sebelumnya, serta usulan yang mengubah visual yang ada (jenis visual, field, filter).
 - Pratinjau yang mengikuti filter halaman aktif, dan pratinjau per kategori untuk visual selain kartu.
-- Batas pemakaian per pengguna di Function (mis. berdasarkan identitas Cloudflare Access) dan penyedia lain di balik kontrak yang sama.
+- Batas pemakaian per pengguna di Function (mis. berdasarkan identitas Cloudflare Access) dan penyedia lain di balik kontrak yang sama (lapisan penyedia sudah ada sejak penyedia DeepSeek, lihat [docs/DECISIONS.md](docs/DECISIONS.md) butir 75).
 
 ## Tangkapan layar
 
@@ -411,6 +425,7 @@ Dialog **Tanya asisten** atas laporan contoh: pertanyaan "Berapa unit kopi yang 
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): asumsi yang diambil.
 - [docs/DECISIONS.md](docs/DECISIONS.md): keputusan teknis dan alasannya.
 - [docs/DEPLOY.md](docs/DEPLOY.md): deploy ke Cloudflare Pages dengan Cloudflare Access.
+- [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md): deploy ke Vercel dan ketentuan paket Hobby.
 - [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md): hasil uji lapangan otomatis (impor, model, *measure*, dashboard, simpan dan ekspor, skala, lintas browser, ketahanan), dijalankan ulang dengan `npm run uji:lapangan`.
 
 ## Dataset demo

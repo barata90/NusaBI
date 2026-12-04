@@ -1,0 +1,21 @@
+# Berkas yang tidak diunggah saat deploy lewat Vercel CLI (`vercel` / `vercel --prod`).
+# Deploy dari Git hanya memakai berkas yang di-commit, sehingga daftar ini terutama
+# mencegah secret lokal dan hasil kerja lokal ikut terunggah.
+
+# Secret lokal
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+*.local
+
+# Hasil build dan test lokal (Vercel membangun ulang dari sumber)
+dist/
+test-results/
+playwright-report/
+blob-report/
+.wrangler/
+
+# Data uji lapangan milik pengguna
+uji-data/*
+!uji-data/BACA-DULU.md

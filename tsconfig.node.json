@@ -17,5 +17,5 @@
     "noFallthroughCasesInSwitch": true,
     "resolveJsonModule": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "playwright.uji-lapangan.config.ts", "scripts/*.ts", "e2e", "src/**/*.test.ts", "src/test"]
+  "include": ["api", "vite.config.ts", "playwright.config.ts", "playwright.uji-lapangan.config.ts", "scripts/*.ts", "e2e", "src/**/*.test.ts", "src/test"]
 }

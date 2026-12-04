@@ -1,11 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { applyAssistantPlan, askAssistant, assistantContext, assistantSamples, assistantStatus, describeProblem, type AssistantStatus } from '../../app/assistant';
+import {
+  applyAssistantPlan,
+  askAssistant,
+  assistantContext,
+  assistantSamples,
+  assistantStatus,
+  describeProblem,
+  savedProvider,
+  saveProvider,
+  type AssistantAvailability,
+} from '../../app/assistant';
 import { useUiStore } from '../../app/uiStore';
 import type { AssistantPlan } from '../../assistant/check';
-import { LIMITS } from '../../assistant/contract';
+import { LIMITS, PROVIDER_SECRETS, type AssistantProvider } from '../../assistant/contract';
 import type { AssistantOutcome, MeasurePreview } from '../../assistant/run';
 import { columnRefText } from '../../engine/measure/compiler';
-import { useLangStore, useLocale, useT, type MessageKey } from '../../i18n';
+import { useLangStore, useLocale, useT, type MessageKey, type TFunction } from '../../i18n';
 import { useModelStore } from '../../model/store';
 import type { Measure } from '../../model/types';
 import type { FieldRef, WellId } from '../../report/types';
@@ -14,8 +24,9 @@ import { Dialog } from '../common/Dialog';
 import { Icon } from '../common/Icon';
 
 /**
- * Dialog asisten bahasa alami (Sub-fase 3C): pertanyaan, ringkasan yang dikirim, usulan yang sudah
- * diperiksa di browser beserta nilai totalnya, lalu "Tambahkan ke laporan" (satu langkah undo).
+ * Dialog asisten bahasa alami (Sub-fase 3C): pilihan penyedia (bila server memasang lebih dari satu),
+ * pertanyaan, ringkasan yang dikirim, usulan yang sudah diperiksa di browser beserta nilai totalnya, lalu
+ * "Tambahkan ke laporan" (satu langkah undo).
  */
 export function AssistantDialog() {
   const open = useUiStore((s) => s.assistantOpen);
@@ -25,12 +36,16 @@ export function AssistantDialog() {
 
 type Phase = 'idle' | 'asking' | 'done';
 
+const providerName = (t: TFunction, provider: AssistantProvider | null | undefined): string =>
+  provider ? t(`assistant.provider.${provider}`) : t('assistant.provider.none');
+
 function AssistantDialogBody() {
   const t = useT();
   const lang = useLangStore((s) => s.lang);
   const close = () => useUiStore.getState().setAssistantOpen(false);
   const hasTables = useModelStore((s) => s.tables.length > 0);
-  const [status, setStatus] = useState<AssistantStatus | 'checking'>('checking');
+  const [availability, setAvailability] = useState<AssistantAvailability | null>(null);
+  const [provider, setProvider] = useState<AssistantProvider | null>(null);
   const [question, setQuestion] = useState('');
   const [includeSamples, setIncludeSamples] = useState(false);
   const [showContext, setShowContext] = useState(false);
@@ -41,7 +56,12 @@ function AssistantDialogBody() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    void assistantStatus(ctrl.signal).then((s) => !ctrl.signal.aborted && setStatus(s));
+    void assistantStatus(ctrl.signal).then((a) => {
+      if (ctrl.signal.aborted) return;
+      setAvailability(a);
+      // Pilihan terakhir pengguna di browser ini didahulukan, selama penyedianya masih terpasang di server.
+      setProvider(savedProvider(a.providers) ?? a.defaultProvider);
+    });
     return () => {
       ctrl.abort();
       abortRef.current?.abort();
@@ -61,7 +81,8 @@ function AssistantDialogBody() {
     };
   }, [showContext, includeSamples]);
 
-  const ready = status === 'ready' && hasTables;
+  const status = availability?.status ?? 'checking';
+  const ready = status === 'ready' && hasTables && provider !== null;
   const canAsk = ready && phase !== 'asking' && question.trim().length > 0;
 
   const ask = async () => {
@@ -72,7 +93,7 @@ function AssistantDialogBody() {
     setOutcome(null);
     try {
       const samples = includeSamples ? await assistantSamples() : undefined;
-      const result = await askAssistant(question, lang, samples, ctrl.signal);
+      const result = await askAssistant(question, lang, provider!, samples, ctrl.signal);
       if (ctrl.signal.aborted) return;
       setOutcome(result);
       setPhase('done');
@@ -113,8 +134,38 @@ function AssistantDialogBody() {
     >
       <div className="space-y-3 text-sm">
         <p className="text-[var(--text-secondary)]">{t('assistant.intro')}</p>
+        {availability && availability.providers.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="label" htmlFor="assistant-provider">
+              {t('assistant.provider')}
+            </label>
+            <select
+              id="assistant-provider"
+              className="input h-8"
+              value={provider ?? ''}
+              disabled={phase === 'asking'}
+              onChange={(e) => {
+                const next = e.target.value as AssistantProvider;
+                setProvider(next);
+                saveProvider(next);
+              }}
+              data-testid="assistant-provider"
+            >
+              {availability.providers.map((p) => (
+                <option key={p} value={p}>
+                  {providerName(t, p)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
         <p className="rounded-md bg-[var(--accent-soft)] p-2" data-testid="assistant-privacy">
-          {t('assistant.privacy')}
+          {t('assistant.privacy', { provider: providerName(t, provider) })}
+          {provider && provider !== 'claude' && (
+            <span className="mt-1 block" data-testid="assistant-provider-note">
+              {t(`assistant.providerNote.${provider}`)}
+            </span>
+          )}
         </p>
         {status === 'checking' && <p className="text-[var(--text-muted)]">{t('assistant.checking')}</p>}
         {status === 'notConfigured' && (
@@ -200,9 +251,10 @@ function OutcomeView({ outcome }: { outcome: AssistantOutcome }) {
   const locale = useLocale();
   const n = (v: number) => new Intl.NumberFormat(locale).format(v);
   if (outcome.kind === 'error') {
+    const secret = outcome.provider ? PROVIDER_SECRETS[outcome.provider] : Object.values(PROVIDER_SECRETS).join(' / ');
     return (
       <p className="rounded-md bg-[var(--danger-soft)] p-2 text-[var(--danger)]" role="alert" data-testid="assistant-error">
-        {t(`assistant.error.${outcome.code}`, { message: outcome.message ?? '' }).trim()}
+        {t(`assistant.error.${outcome.code}`, { message: outcome.message ?? '', provider: providerName(t, outcome.provider), secret }).trim()}
       </p>
     );
   }

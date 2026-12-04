@@ -11,6 +11,7 @@ import {
   LIMITS,
   type AssistantErrorCode,
   type AssistantLang,
+  type AssistantProvider,
   type AssistantRequest,
   type AssistantResponse,
   type AssistantUsage,
@@ -46,11 +47,13 @@ export type AssistantOutcome =
       problems: Problem[];
       previews: Record<string, MeasurePreview>;
       usage: AssistantUsage;
+      /** Penyedia yang menjawab putaran terakhir. */
+      provider: AssistantProvider;
       model: string;
       /** Jumlah permintaan ke server (1, atau 2 bila ada putaran perbaikan). */
       rounds: number;
     }
-  | { kind: 'error'; code: AssistantErrorCode | 'contextTooLarge' | 'network'; message?: string };
+  | { kind: 'error'; code: AssistantErrorCode | 'contextTooLarge' | 'network'; message?: string; provider?: AssistantProvider };
 
 /** Putaran perbaikan maksimum setelah permintaan pertama. */
 export const REPAIR_ROUNDS = 1;
@@ -138,20 +141,27 @@ async function checkAll(proposal: Proposal, model: ModelSnapshot, deps: Assistan
 }
 
 export async function runAssistant(
-  input: { question: string; lang: AssistantLang; model: ModelSnapshot; samples?: SampleValues },
+  input: { question: string; lang: AssistantLang; model: ModelSnapshot; samples?: SampleValues; provider?: AssistantProvider },
   deps: AssistantDeps & { describeError(e: unknown): string },
 ): Promise<AssistantOutcome> {
+  const { provider: requested } = input;
   const context = buildModelContext(input.model, input.samples);
-  if (context.length > LIMITS.context) return { kind: 'error', code: 'contextTooLarge' };
-  const base: AssistantRequest = { version: CONTRACT_VERSION, lang: input.lang, question: input.question.trim().slice(0, LIMITS.question), context };
+  if (context.length > LIMITS.context) return { kind: 'error', code: 'contextTooLarge', provider: requested };
+  const base: AssistantRequest = {
+    version: CONTRACT_VERSION,
+    lang: input.lang,
+    ...(requested ? { provider: requested } : {}),
+    question: input.question.trim().slice(0, LIMITS.question),
+    context,
+  };
   let res: AssistantResponse;
   try {
     res = await deps.send(base);
   } catch (e) {
-    return { kind: 'error', code: 'network', message: deps.describeError(e) };
+    return { kind: 'error', code: 'network', message: deps.describeError(e), provider: requested };
   }
-  if (!res.ok) return { kind: 'error', code: res.code, message: res.message };
-  let { proposal, usage } = res;
+  if (!res.ok) return { kind: 'error', code: res.code, message: res.message, provider: res.provider ?? requested };
+  let { proposal, usage, provider } = res;
   let model = res.model;
   let rounds = 1;
   let { plan, problems } = await checkAll(proposal, input.model, deps);
@@ -167,9 +177,10 @@ export async function runAssistant(
     if (!retry.ok) break;
     proposal = retry.proposal;
     usage = addUsage(usage, retry.usage);
+    provider = retry.provider;
     model = retry.model;
     ({ plan, problems } = await checkAll(proposal, input.model, deps));
   }
   const previews = plan && !problems.some((p) => p.code === 'measureError') ? await computePreviews(plan, deps.query, deps.describeError) : {};
-  return { kind: 'proposal', proposal, plan, problems, previews, usage, model, rounds };
+  return { kind: 'proposal', proposal, plan, problems, previews, usage, provider, model, rounds };
 }

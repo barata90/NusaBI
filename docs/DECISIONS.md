@@ -508,6 +508,61 @@ Dialog asisten dimuat malas dan memakai modul yang juga dipakai bundel utama (la
 
 Dependensi baru: `@anthropic-ai/sdk` 1.17.0 (versi dikunci tepat) beserta enam dependensi turunannya (`@opentelemetry/api`, `@stablelib/base64`, `fast-sha256`, `json-schema-to-ts`, `standardwebhooks`, `ts-algebra`). SDK hanya diimpor kode server (`src/assistant/server`, `functions/`, dan *middleware* pengembangan di `vite.config.ts`). Bundel klien tidak memuatnya; hal ini diperiksa dengan mencari nama paket dan host API di `dist/`. Hasil `npm audit` sama sebelum dan sesudah SDK ditambahkan (11 temuan, tidak satu pun dari SDK). Ada dua temuan lama yang perlu ditindaklanjuti terpisah. Pertama, `dompurify` sampai 3.4.18 (*high*), dependensi `jspdf` untuk metode `html()` yang tidak dipakai NusaBI. Kedua, `cross-spawn` 7.0.0 sampai 7.0.6 (*critical*), dependensi alat lint, dan celahnya hanya berlaku di Windows. `npm audit fix` tersedia untuk keduanya, tetapi juga mengubah banyak isi *lockfile* lain, sehingga tidak digabung dengan sub-fase ini.
 
+## 75. Penyedia kedua: DeepSeek API lewat `fetch`, dipilih per permintaan
+
+Permintaan pemilik proyek: menambah penyedia gratis seperti DeepSeek di samping Claude. Dokumentasi resmi DeepSeek yang diperiksa pada 4 Desember 2026 menunjukkan DeepSeek API berbayar dengan saldo prabayar dan tidak menyebut kuota gratis, tetapi tarifnya jauh lebih rendah (rincian di `docs/DEPLOY.md` bagian 5.2). DeepSeek tetap ditambahkan sebagai penyedia kedua. Varian `:free` di OpenRouter (50 permintaan per hari untuk akun tanpa kredit) tidak dipakai, karena ketersediaan model DeepSeek gratis di sana tidak dapat dipastikan dan jalur itu menambah satu pihak ketiga lagi.
+
+Lapisan penyedia yang disiapkan di butir 72 diwujudkan di server. `handler.ts` memeriksa permintaan dan memilih penyedia; `claude.ts` berisi kode Claude yang sebelumnya ada di handler tanpa perubahan parameter dan tetap menjadi satu-satunya pemakai `@anthropic-ai/sdk`; `deepseek.ts` memanggil `https://api.deepseek.com/chat/completions` dengan `fetch` standar; `reply.ts` berisi bentuk jawaban bersama; `prompt.ts` berisi instruksi sistem dan susunan pesan yang dipakai keduanya. DeepSeek tidak memakai SDK: API-nya berupa HTTP JSON yang terdokumentasi, `fetch` tersedia di Workers tanpa `nodejs_compat`, dan tidak ada dependensi baru. Penyedia lain dapat ditambahkan dengan pola yang sama: satu modul yang mengembalikan `ProviderReply`, satu entri di `ASSISTANT_PROVIDERS` dan `PROVIDER_SECRETS`, dan teks `assistant.provider.<id>`.
+
+Kontrak naik ke versi 2 (asumsi 211). Browser memilih penyedia per permintaan dari daftar yang dilaporkan GET `/api/asisten`, dan tidak ada peralihan otomatis antarpenyedia (asumsi 206).
+
+Parameter DeepSeek: model bawaan `deepseek-flash`, karena `deepseek-chat` dan `deepseek-reasoner` sudah dipensiunkan pada Juli 2026; `DEEPSEEK_MODEL` disediakan agar pergantian nama model berikutnya tidak membutuhkan perubahan kode. *Thinking mode* dipakai dengan `reasoning_effort` `high` (bawaan API; nilai `medium` dipetakan API ke `high`), karena menulis ekspresi bahasa *measure* yang lolos kompilasi membutuhkan penalaran. DeepSeek tidak mendukung *structured outputs* berskema, hanya `response_format` `json_object` yang mensyaratkan kata "json" dan contoh bentuk jawaban di prompt. Skema `PROPOSAL_SCHEMA` dan satu contoh jawaban ditulis di akhir instruksi sistem, dan test memastikan contoh itu lolos `parseProposal`. Properti yang tidak ada dilengkapi sebelum `parseProposal` (asumsi 208), sedangkan nilai bertipe salah tetap ditolak. Jawaban yang tidak dapat diurai tidak dicoba ulang di server, agar satu putaran tetap satu permintaan seperti pada Claude dan jumlah permintaan di dialog sesuai tagihan. DeepSeek tidak punya *refusal fallback*; `content_filter` dilaporkan sebagai penolakan.
+
+Pengujian: `handler.test.ts` menguji isi permintaan DeepSeek (urutan pesan untuk *context caching*, mode JSON, *thinking*, model dari variabel), pembacaan jawaban (pemakaian token, baris kosong *keep-alive* sebelum JSON, pagar kode, properti yang dilengkapi, isi kosong), pemetaan setiap kode galat HTTP dan `finish_reason`, serta pemilihan penyedia, semuanya dengan `fetch` tiruan. E2E Playwright menguji pilihan penyedia di dialog, catatan privasi DeepSeek, galat saldo, dan pilihan yang diingat. Function dijalankan di workerd dengan `wrangler pages dev` (Wrangler 4.171.0) memakai kunci palsu: GET melaporkan kedua penyedia, dan permintaan DeepSeek sampai ke `api.deepseek.com`, ditolak dengan 401, lalu dipetakan menjadi `serverAuth`. Panggilan dengan kunci DeepSeek sungguhan belum dijalankan, sehingga dua hal belum terverifikasi: apakah DeepSeek menerima kombinasi *thinking mode* dan `json_object` tanpa galat 400/422, dan mutu usulannya atas set tanya-jawab NusaMart. Keduanya perlu diuji pertama kali setelah kunci dipasang (kandidat *backlog*).
+
+## 76. Ukuran build setelah penyedia DeepSeek
+
+| Berkas build | Sesudah 3C | Sesudah penyedia DeepSeek |
+|---|---|---|
+| Entri `index-*.js` | 709,91 kB (203,91 kB gzip) | 709,91 kB (203,91 kB gzip) |
+| *Chunk* `services-*.js` (memuat teks antarmuka dua bahasa) | 432,71 kB | 434,31 kB (118,66 kB gzip) |
+| Dialog asisten `AssistantDialog-*.js` | 21,14 kB (7,14 kB gzip) | 22,84 kB (7,66 kB gzip) |
+| Seluruh `dist/` | 42,16 MB dalam 60 berkas | 42,17 MB dalam 60 berkas |
+| Bundel Pages Function (`wrangler pages functions build`) | 1,5 MB (235 KB gzip) | 1.435.303 byte (229.639 byte gzip) |
+
+Tidak ada dependensi baru. Kode server tetap di luar bundel klien: `dist/` tidak memuat `@anthropic-ai`, `api.anthropic.com`, `api.deepseek.com`, maupun instruksi sistem DeepSeek (diperiksa dengan `grep` setelah build).
+
+## 77. Varian gratis: model `:free` di OpenRouter
+
+Permintaan pemilik proyek: menyediakan varian yang benar-benar gratis, dengan menerima batasannya (batas harian, satu pihak ketiga tambahan). Daftar model OpenRouter yang diambil pada 4 Desember 2026 memuat 470 model, termasuk 12 varian `:free`, dan tidak ada model DeepSeek gratis. Penyedia ketiga `openrouter` ditambahkan dengan pola butir 75: modul `openrouter.ts`, satu entri di `ASSISTANT_PROVIDERS` dan `PROVIDER_SECRETS` (`OPENROUTER_API_KEY`), dan teks antarmuka. Kontrak tetap versi 2 karena perubahannya hanya menambah satu nilai penyedia.
+
+Model bawaan adalah router `openrouter/free`. Menyematkan satu model `:free` lebih konsisten, tetapi daftar model gratis berubah dari waktu ke waktu, dan model yang hilang membuat asisten gagal sampai variabel diganti. Router memilih acak di antara model gratis yang mendukung fitur permintaan, dan dokumentasinya menyebut *structured outputs* sebagai salah satu fitur yang disaring. `OPENROUTER_MODEL` tetap disediakan untuk menyematkan model, tetapi hanya model gratis yang diterima (asumsi 212), karena tujuan varian ini adalah tidak pernah menimbulkan tagihan.
+
+Berbeda dengan DeepSeek, OpenRouter menerima `response_format` bertipe `json_schema`, sehingga skema usulan dikirim sebagai skema, bukan hanya teks di prompt. `provider.require_parameters: true` dipasang karena dokumentasi *provider routing* OpenRouter menyatakan parameter yang tidak didukung penyedia diabaikan tanpa galat bila opsi itu tidak dipasang. Instruksi sistem dengan skema dan contoh JSON tetap sama dengan DeepSeek, untuk model yang hanya menganggap skema sebagai petunjuk. Parameter `reasoning` tidak dikirim: dengan `require_parameters`, parameter tambahan mempersempit *endpoint* yang memenuhi syarat, dan model bernalar tetap bernalar dengan pengaturan bawaannya. Header atribusi tidak dikirim (asumsi 213).
+
+Kode bersama format Chat Completions (susunan pesan, `fetch`, pembacaan galat `{"error": ...}`, pelengkap properti, pagar kode) dipindah dari `deepseek.ts` ke `chat.ts`. Pemetaan galat, `finish_reason`, dan token tetap per penyedia karena berbeda: OpenRouter dapat mengirim galat di badan jawaban berstatus 200, memakai 403 untuk moderasi, dan melaporkan *cache* di `prompt_tokens_details` (asumsi 214 dan 215).
+
+Pengujian: `handler.test.ts` menguji isi permintaan (skema, `require_parameters`, pesan yang sama dengan DeepSeek, tanpa header atribusi), penolakan model berbayar di `OPENROUTER_MODEL`, pembacaan jawaban (model pilihan router, token *cache*), galat di badan jawaban 200, `finish_reason`, setiap kode galat HTTP, dan pemilihan penyedia. E2E menguji tiga penyedia di dialog, catatan batas harian, nama model gratis di baris pemakaian, dan pesan batas permintaan dari OpenRouter. Dengan kunci palsu, Pages Function di workerd (`wrangler pages dev`, Wrangler 4.171.0) dan Vercel Function hasil `vercel build` sama-sama sampai ke OpenRouter, menerima 401 `{"error":{"message":"User not found.","code":401}}`, lalu memetakannya menjadi `serverAuth`. Panggilan dengan kunci OpenRouter sungguhan belum dijalankan, sehingga belum terverifikasi: apakah router benar menyaring model yang mendukung `json_schema` saat `require_parameters` dipasang, apakah `max_tokens` 16.000 diterima semua model gratis yang terpilih, dan mutu usulannya atas set tanya-jawab NusaMart (kandidat *backlog*).
+
+## 78. Dukungan hosting Vercel di samping Cloudflare Pages
+
+Permintaan pemilik proyek: kemungkinan meluncurkan NusaBI dengan akun Vercel miliknya. Konfigurasi disiapkan tanpa deploy: `vercel.json` (build, durasi fungsi 300 detik, header keamanan), `api/asisten.ts` (Vercel Function dengan handler yang sama), dan `.vercelignore`. Dokumen `docs/DEPLOY-VERCEL.md` mencatat ketentuan paket Hobby yang relevan: hanya untuk pemakaian pribadi atau nonkomersial, konten dapat dipakai untuk pelatihan model kecuali pemilik akun memilih keluar, Vercel Authentication dengan cakupan *All Deployments* tersedia di semua paket tetapi akun Hobby tidak memiliki anggota tim, dan *Password Protection* tidak tersedia di Hobby. Cloudflare Pages dengan Cloudflare Access tetap menjadi jalur yang disarankan bila aplikasi dipakai bersama orang lain.
+
+`vercel build` (Vercel CLI 68.6.0) dijalankan lokal pada salinan repo. Percobaan pertama berhasil di-*build*, tetapi fungsinya gagal dimuat Node dengan `ERR_MODULE_NOT_FOUND`: Vercel mengompilasi `api/asisten.ts` dan setiap modul yang diimpornya menjadi ES module satu per satu tanpa *bundling*, dan `package.json` memakai `"type": "module"`, sedangkan impor relatif di kode NusaBI ditulis tanpa ekstensi (Vite, Vitest, dan Wrangler menerimanya karena memakai *bundler*). Dua pilihan dipertimbangkan: membangun sendiri keluaran Build Output API (`.vercel/output`) dengan *bundler*, atau menulis ekstensi `.js` pada impor relatif di rantai modul fungsi (sembilan berkas; `moduleResolution` `bundler` memetakan `.js` ke `.ts`). Pilihan kedua dipakai karena tidak mengubah cara build Vercel maupun Cloudflare dan perubahannya kecil. `src/hosting.test.ts` menelusuri rantai impor dari `api/asisten.ts` dan gagal bila ada impor relatif tanpa `.js` (diperiksa dengan menghapus satu ekstensi), memastikan header `vercel.json` sama dengan `public/_headers`, dan memastikan durasi fungsi lebih panjang dari batas waktu penyedia tetapi tidak melebihi 300 detik.
+
+Ukuran setelah butir 77 dan 78:
+
+| Berkas build | Sesudah penyedia DeepSeek | Sesudah OpenRouter dan Vercel |
+|---|---|---|
+| Entri `index-*.js` | 709,91 kB (203,91 kB gzip) | 709,91 kB (203,91 kB gzip) |
+| *Chunk* `services-*.js` | 434,31 kB (118,66 kB gzip) | 435,68 kB (119,16 kB gzip) |
+| Dialog asisten `AssistantDialog-*.js` | 22,84 kB (7,66 kB gzip) | 22,88 kB (7,70 kB gzip) |
+| Seluruh `dist/` | 42,17 MB dalam 60 berkas | 42,17 MB dalam 60 berkas |
+| Bundel Pages Function | 1.435.303 byte (229.639 byte gzip) | 1.440.636 byte (230.775 byte gzip) |
+| Vercel Function (`.vercel/output/functions/api/asisten.func`, termasuk `@anthropic-ai/sdk`) | tidak ada | 3.882.443 byte |
+
+Tidak ada dependensi baru. `dist/` tidak memuat `openrouter.ai`, `api.deepseek.com`, `api.anthropic.com`, `@anthropic-ai`, maupun instruksi format JSON (diperiksa dengan `grep` setelah build).
+
 ## Penyimpangan dan tambahan
 
 - **SheetJS (`xlsx`) tidak dipakai.** Versi di npm (0.18.5) tidak lagi diperbarui dan memiliki kerentanan yang diketahui; distribusi resminya ada di CDN SheetJS yang tidak dapat dijangkau dari lingkungan build ini. `read-excel-file` dipakai sebagai gantinya.

@@ -42,8 +42,10 @@ function splitDuckdbWasm(): Plugin {
 
 /**
  * Server pengembangan: /api/asisten dijalankan oleh handler yang sama dengan Pages Function
- * (functions/api/asisten.ts). Kunci API dibaca dari variabel lingkungan ANTHROPIC_API_KEY shell
- * yang menjalankan `npm run dev`; tanpa kunci, asisten melaporkan belum dikonfigurasi.
+ * (functions/api/asisten.ts). Kunci API dibaca dari variabel lingkungan shell yang menjalankan
+ * `npm run dev` (ANTHROPIC_API_KEY, DEEPSEEK_API_KEY, dan/atau OPENROUTER_API_KEY, ditambah
+ * ASSISTANT_PROVIDER, DEEPSEEK_MODEL, dan OPENROUTER_MODEL yang opsional); tanpa kunci, asisten
+ * melaporkan belum dikonfigurasi.
  */
 function assistantDevApi(): Plugin {
   return {
@@ -53,7 +55,8 @@ function assistantDevApi(): Plugin {
       server.middlewares.use('/api/asisten', (req, res, next) => {
         void (async () => {
           const handler = (await server.ssrLoadModule('/src/assistant/server/handler.ts')) as typeof AssistantHandler;
-          const env = { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY };
+          const { ANTHROPIC_API_KEY, DEEPSEEK_API_KEY, DEEPSEEK_MODEL, OPENROUTER_API_KEY, OPENROUTER_MODEL, ASSISTANT_PROVIDER } = process.env;
+          const env = { ANTHROPIC_API_KEY, DEEPSEEK_API_KEY, DEEPSEEK_MODEL, OPENROUTER_API_KEY, OPENROUTER_MODEL, ASSISTANT_PROVIDER };
           let response: Response;
           if (req.method === 'GET') {
             response = handler.handleAssistantStatus(env);
