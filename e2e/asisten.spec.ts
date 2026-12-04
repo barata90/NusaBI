@@ -20,12 +20,14 @@ async function openSample(page: Page) {
 
 type Body = Record<string, unknown> & { question: string; context: string; lang: string; previous?: { problems: string[] } };
 
-/** Meniru Pages Function: GET melaporkan status, POST dijawab `answer` (berurutan). */
-async function mockAssistant(page: Page, answers: Array<{ status?: number; body: unknown }>, configured = true): Promise<Body[]> {
+/** Meniru Pages Function: GET melaporkan penyedia yang terpasang, POST dijawab `answer` (berurutan). */
+async function mockAssistant(page: Page, answers: Array<{ status?: number; body: unknown }>, providers: string[] = ['claude'], defaultProvider = providers[0] ?? null): Promise<Body[]> {
   const requests: Body[] = [];
   await page.route('**/api/asisten', async (route: Route) => {
     const req = route.request();
-    if (req.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ configured }) });
+    if (req.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ configured: providers.length > 0, providers, default: defaultProvider }) });
+    }
     requests.push(req.postDataJSON() as Body);
     const next = answers.shift() ?? { status: 500, body: { ok: false, code: 'upstream', message: 'tidak ada jawaban tiruan' } };
     return route.fulfill({ status: next.status ?? 200, contentType: 'application/json', body: JSON.stringify(next.body) });
@@ -35,10 +37,11 @@ async function mockAssistant(page: Page, answers: Array<{ status?: number; body:
 
 const usage = { inputTokens: 180, outputTokens: 420, cacheReadTokens: 5200, cacheWriteTokens: 0 };
 
-function proposal(name: string, expression: string, format: string, explanation: string) {
+function proposal(name: string, expression: string, format: string, explanation: string, provider = 'claude', model = 'claude-opus-5-5') {
   return {
     ok: true,
-    model: 'claude-opus-5-5',
+    provider,
+    model,
     usage,
     proposal: {
       status: 'ok',
@@ -69,7 +72,11 @@ test('pertanyaan → usulan yang diperiksa → nilai → tambahkan ke laporan �
   ]);
   await page.getByTestId('open-assistant').click();
   const dialog = page.getByRole('dialog', { name: 'Tanya asisten' });
+  await expect(dialog.getByTestId('assistant-privacy')).toContainText('Yang dikirim ke Claude API (Anthropic) melalui server aplikasi ini');
   await expect(dialog.getByTestId('assistant-privacy')).toContainText('Baris data tidak dikirim.');
+  // Hanya satu penyedia terpasang: tanpa pilihan penyedia dan tanpa catatan DeepSeek.
+  await expect(dialog.getByTestId('assistant-provider')).toHaveCount(0);
+  await expect(dialog.getByTestId('assistant-provider-note')).toHaveCount(0);
   // Ringkasan yang akan dikirim dapat dilihat sebelum bertanya: skema dan measure, tanpa isi data.
   await dialog.getByText('Lihat ringkasan yang akan dikirim').click();
   const context = dialog.getByTestId('assistant-context');
@@ -92,7 +99,7 @@ test('pertanyaan → usulan yang diperiksa → nilai → tambahkan ke laporan �
   await expect(result.getByTestId('assistant-problems')).toHaveCount(0);
 
   expect(requests).toHaveLength(1);
-  expect(requests[0]).toMatchObject({ version: 1, lang: 'id', question: 'Berapa penjualan kategori Elektronik tahun 2024?' });
+  expect(requests[0]).toMatchObject({ version: 2, lang: 'id', provider: 'claude', question: 'Berapa penjualan kategori Elektronik tahun 2024?' });
   expect(requests[0]!.previous).toBeUndefined();
   expect(requests[0]!.context).toBe(await context.textContent());
   expect(requests[0]!.context).not.toContain('Kopi');
@@ -150,7 +157,7 @@ test('usulan yang tetap gagal tidak dapat ditambahkan; galat server dijelaskan',
   await expect(dialog.getByTestId('assistant-apply')).toBeDisabled();
 
   await dialog.getByTestId('assistant-ask').click();
-  await expect(dialog.getByTestId('assistant-error')).toHaveText('Batas permintaan Claude API tercapai. Coba lagi beberapa saat lagi.');
+  await expect(dialog.getByTestId('assistant-error')).toHaveText('Batas permintaan Claude API (Anthropic) tercapai. Coba lagi beberapa saat lagi.');
 });
 
 test('status asisten: belum dikonfigurasi, dan hosting statis tanpa Functions', async ({ page }) => {
@@ -163,7 +170,59 @@ test('status asisten: belum dikonfigurasi, dan hosting statis tanpa Functions', 
   await expect(dialog.getByTestId('assistant-ask')).toBeDisabled();
   await dialog.getByRole('button', { name: 'Tutup' }).last().click();
 
-  await mockAssistant(page, [], false);
+  await mockAssistant(page, [], []);
   await page.getByTestId('open-assistant').click();
-  await expect(page.getByRole('dialog').getByTestId('assistant-status')).toContainText('Pengelola aplikasi perlu memasang secret ANTHROPIC_API_KEY');
+  await expect(page.getByRole('dialog').getByTestId('assistant-status')).toContainText(
+    'Pengelola aplikasi perlu memasang secret ANTHROPIC_API_KEY (Claude) atau DEEPSEEK_API_KEY (DeepSeek)',
+  );
+});
+
+test('dua penyedia: pilihan DeepSeek dikirim, catatan privasinya tampil, dan pilihan diingat', async ({ page }) => {
+  await openSample(page);
+  const requests = await mockAssistant(
+    page,
+    [
+      {
+        body: proposal(
+          'Penjualan Elektronik 2024',
+          'CALCULATE([Total Penjualan], Produk[kategori] = "Elektronik", Kalender[tahun] = 2024)',
+          'currency',
+          'Total penjualan produk kategori Elektronik pada tahun 2024.',
+          'deepseek',
+          'deepseek-flash',
+        ),
+      },
+      { status: 502, body: { ok: false, code: 'quota', provider: 'deepseek' } },
+    ],
+    ['claude', 'deepseek'],
+    'claude',
+  );
+  await page.getByTestId('open-assistant').click();
+  let dialog = page.getByRole('dialog', { name: 'Tanya asisten' });
+  const select = dialog.getByTestId('assistant-provider');
+  // Penyedia utama server dipilih selama pengguna belum pernah memilih.
+  await expect(select).toHaveValue('claude');
+  await expect(dialog.getByTestId('assistant-provider-note')).toHaveCount(0);
+  await select.selectOption('deepseek');
+  await expect(dialog.getByTestId('assistant-privacy')).toContainText('Yang dikirim ke DeepSeek API melalui server aplikasi ini');
+  await expect(dialog.getByTestId('assistant-provider-note')).toContainText('data diproses dan disimpan di Republik Rakyat Tiongkok');
+
+  await dialog.getByTestId('assistant-question').fill('Berapa penjualan kategori Elektronik tahun 2024?');
+  await dialog.getByTestId('assistant-ask').click();
+  const result = dialog.getByTestId('assistant-result');
+  await expect(result.getByTestId('assistant-value')).toHaveText('Rp 2,3 M');
+  await expect(result.getByTestId('assistant-usage')).toContainText('model deepseek-flash.');
+  expect(requests[0]).toMatchObject({ version: 2, provider: 'deepseek' });
+
+  await dialog.getByTestId('assistant-ask').click();
+  await expect(dialog.getByTestId('assistant-error')).toHaveText(
+    'Saldo akun DeepSeek API milik pengelola aplikasi tidak mencukupi. Pengelola perlu mengisi saldo, atau pilih penyedia lain bila tersedia.',
+  );
+  await dialog.getByRole('button', { name: 'Tutup' }).last().click();
+
+  // Pilihan disimpan di browser ini dan dipakai lagi saat dialog dibuka kembali.
+  await page.getByTestId('open-assistant').click();
+  dialog = page.getByRole('dialog', { name: 'Tanya asisten' });
+  await expect(dialog.getByTestId('assistant-provider')).toHaveValue('deepseek');
+  await expect(dialog.getByTestId('assistant-provider-note')).toBeVisible();
 });

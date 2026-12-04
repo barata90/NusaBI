@@ -1,7 +1,10 @@
+import { PROPOSAL_SCHEMA, type AssistantRequest } from '../contract';
+
 /**
- * Instruksi sistem asisten (Sub-fase 3C). Teks ini stabil (tanpa tanggal, nama pengguna, atau data
- * laporan) agar dapat di-*cache* oleh prompt caching; bagian yang berubah per laporan dikirim di pesan
- * pengguna. Ditulis dalam bahasa Inggris; bahasa jawaban mengikuti bahasa antarmuka pengguna.
+ * Instruksi sistem asisten (Sub-fase 3C), dipakai semua penyedia. Teks ini stabil (tanpa tanggal, nama
+ * pengguna, atau data laporan) agar dapat di-*cache* (prompt caching Claude, context caching DeepSeek);
+ * bagian yang berubah per laporan dikirim di pesan pengguna. Ditulis dalam bahasa Inggris; bahasa
+ * jawaban mengikuti bahasa antarmuka pengguna.
  *
  * Daftar fungsi di bawah harus sama dengan FUNCTION_SIGNATURES di kompilator measure
  * (diperiksa oleh test), agar asisten tidak menyarankan fungsi yang tidak didukung.
@@ -67,3 +70,58 @@ BLANK semantics: BLANK() + 5 = 5, BLANK() * 5 = BLANK, the / operator returns BL
 Tables are listed with their row count, followed by one line per column: name and type (text, integer, decimal, boolean, date, datetime, time). "date table" marks a table whose date column drives time intelligence. "hidden" marks fields hidden from the report field list; they can still be used in measures. Relationships are written Many[column] -> One[column]; "(inactive)" marks inactive ones. Existing measures are written [Name] = expression, followed by their format. Sample values, when present, list up to 20 frequent values of low-cardinality text columns and may be incomplete.`;
 
 export const LANG_NAMES = { id: 'Indonesian', en: 'English' } as const;
+
+/**
+ * Tambahan instruksi sistem untuk penyedia tanpa *structured outputs* berskema (DeepSeek memakai mode
+ * `json_object`, yang hanya menjamin JSON yang dapat diurai). Skema ditulis apa adanya agar bentuk
+ * jawaban sama dengan Claude; teksnya tetap stabil sehingga awalan permintaan tetap dapat di-*cache*.
+ */
+export const JSON_REPLY_PROMPT = `# JSON reply format
+
+The reply is read by a json parser: write one JSON object and nothing else, with no markdown, no code fences and no text before or after it. The object must match this JSON Schema. Every property is required; use "", [] or null as described above when a field does not apply.
+
+<schema>
+${JSON.stringify(PROPOSAL_SCHEMA)}
+</schema>
+
+Example of the shape for a question that names a category and a year (names come from the example model, not from the user's model):
+${JSON.stringify({
+  status: 'ok',
+  explanation: 'Total sales of products in the Electronics category in 2024.',
+  clarification: '',
+  measures: [
+    {
+      name: 'Sales Electronics 2024',
+      expression: 'CALCULATE([Total Sales], Product[category] = "Electronics", Calendar[year] = 2024)',
+      format: 'currency',
+      table: 'Sales',
+      description: 'Sales of the Electronics category in 2024.',
+    },
+  ],
+  answer: 'Sales Electronics 2024',
+  visual: { type: 'card', title: 'Sales Electronics 2024', category: [], series: [], values: ['Sales Electronics 2024'] },
+})}`;
+
+/** Blok ringkasan model (sama untuk semua pertanyaan atas laporan yang sama, sehingga dapat di-*cache*). */
+export function contextText(req: AssistantRequest): string {
+  return `<model>\n${req.context.trim()}\n</model>`;
+}
+
+/** Bagian pesan pengguna yang berubah per pertanyaan: bahasa, pertanyaan, dan putaran perbaikan. */
+export function questionText(req: AssistantRequest): string {
+  const lines = [`Requested language for explanation, names, descriptions and titles: ${LANG_NAMES[req.lang]}.`, '', `Question: ${req.question.trim()}`];
+  if (req.previous) {
+    lines.push(
+      '',
+      'Your previous proposal for this question failed the checks in the browser.',
+      '<previous_proposal>',
+      JSON.stringify(req.previous.proposal),
+      '</previous_proposal>',
+      '<problems>',
+      ...req.previous.problems.map((p) => `- ${p}`),
+      '</problems>',
+      'Return a corrected proposal.',
+    );
+  }
+  return lines.join('\n');
+}

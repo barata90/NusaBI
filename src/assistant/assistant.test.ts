@@ -54,7 +54,7 @@ function deps(responses: AssistantResponse[], sent: AssistantRequest[] = []): As
 }
 
 const usage = { inputTokens: 100, outputTokens: 50, cacheReadTokens: 4000, cacheWriteTokens: 0 };
-const ok = (proposal: Proposal): AssistantResponse => ({ ok: true, proposal, model: 'claude-opus-5-5', usage });
+const ok = (proposal: Proposal): AssistantResponse => ({ ok: true, proposal, provider: 'claude', model: 'claude-opus-5-5', usage });
 const card = (name: string): ProposalVisual => ({ type: 'card', title: name, category: [], series: [], values: [name] });
 
 function single(name: string, expression: string, format: Proposal['measures'][number]['format'] = 'currency'): Proposal {
@@ -262,6 +262,17 @@ describe('pemeriksaan usulan', () => {
   it('galat server dan jaringan diteruskan sebagai kode', async () => {
     expect(await runAssistant({ question: 'x', lang: 'id', model }, deps([{ ok: false, code: 'notConfigured' }]))).toEqual({ kind: 'error', code: 'notConfigured', message: undefined });
     expect(await runAssistant({ question: 'x', lang: 'id', model }, deps([]))).toMatchObject({ kind: 'error', code: 'network' });
+  });
+
+  it('penyedia pilihan pengguna ikut dikirim dan dilaporkan bersama hasil atau galat', async () => {
+    const unclear: Proposal = { status: 'unclear', explanation: '', clarification: 'Penjualan bruto atau neto?', measures: [], answer: '', visual: null };
+    const sent: AssistantRequest[] = [];
+    const outcome = await runAssistant({ question: 'Penjualan?', lang: 'id', model, provider: 'deepseek' }, deps([{ ok: true, proposal: unclear, provider: 'deepseek', model: 'deepseek-flash', usage }], sent));
+    expect(sent[0]).toMatchObject({ version: CONTRACT_VERSION, provider: 'deepseek' });
+    expect(outcome).toMatchObject({ kind: 'proposal', provider: 'deepseek', model: 'deepseek-flash' });
+    // Galat tanpa penyedia di jawaban server tetap menyebut penyedia yang diminta.
+    expect(await runAssistant({ question: 'x', lang: 'id', model, provider: 'deepseek' }, deps([{ ok: false, code: 'quota' }]))).toEqual({ kind: 'error', code: 'quota', message: undefined, provider: 'deepseek' });
+    expect(await runAssistant({ question: 'x', lang: 'id', model, provider: 'deepseek' }, deps([]))).toMatchObject({ kind: 'error', code: 'network', provider: 'deepseek' });
   });
 
   it('parseProposal menolak bentuk yang tidak sesuai kontrak', () => {

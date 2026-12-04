@@ -2,7 +2,7 @@
 
 NusaBI adalah aplikasi statis: hasil `npm run build` (folder `dist/`) dapat disajikan oleh hosting statis mana pun. Satu-satunya bagian server adalah asisten bahasa alami yang opsional, berupa satu Cloudflare Pages Function di `functions/api/asisten.ts`. Dokumen ini menjelaskan deploy ke **Cloudflare Pages**, pembatasan akses berbasis undangan email dengan **Cloudflare Access** (bagian dari Cloudflare Zero Trust), dan pengaktifan asisten.
 
-Karena seluruh pengolahan data terjadi di browser, server hanya menyajikan file aplikasi. Baris data yang diimpor pengguna tidak pernah dikirim ke Cloudflare maupun ke server lain. Bila asisten diaktifkan, pertanyaan pengguna dan ringkasan model (nama tabel dan kolom, tipe, jumlah baris, relasi, dan *measure*) dikirim ke Claude API (Anthropic) lewat Function itu, hanya saat pengguna bertanya (rincian di bagian 5).
+Karena seluruh pengolahan data terjadi di browser, server hanya menyajikan file aplikasi. Baris data yang diimpor pengguna tidak pernah dikirim ke Cloudflare maupun ke server lain. Bila asisten diaktifkan, pertanyaan pengguna dan ringkasan model (nama tabel dan kolom, tipe, jumlah baris, relasi, dan *measure*) dikirim lewat Function itu ke penyedia yang dipilih, yaitu Claude API (Anthropic) atau DeepSeek API, hanya saat pengguna bertanya (rincian di bagian 5).
 
 ## Mengapa Cloudflare Access, bukan password di aplikasi
 
@@ -87,7 +87,16 @@ curl -sI https://nusabi.pages.dev/ | head -5
 
 ## 5. Mengaktifkan asisten bahasa alami (opsional)
 
-Asisten (**Tanya asisten** di header) membutuhkan kunci Claude API sebagai *secret* proyek Pages. Tanpa *secret* itu, dialog asisten menyatakan asisten belum dikonfigurasi dan fitur lain tetap berjalan.
+Asisten (**Tanya asisten** di header) membutuhkan sedikitnya satu kunci API penyedia model bahasa sebagai *secret* proyek Pages. Tanpa kunci apa pun, dialog asisten menyatakan asisten belum dikonfigurasi dan fitur lain tetap berjalan.
+
+| Penyedia | *Secret* | Model | Catatan |
+|---|---|---|---|
+| Claude API (Anthropic) | `ANTHROPIC_API_KEY` | `claude-opus-5-5` | *Structured outputs* dengan skema, *refusal fallback* sisi server |
+| DeepSeek API | `DEEPSEEK_API_KEY` | `deepseek-flash` (dapat diganti dengan variabel `DEEPSEEK_MODEL`) | Mode JSON tanpa skema; jauh lebih murah, tetapi tidak gratis (bagian 5.2) |
+
+Bila kedua kunci terpasang, dialog menampilkan pilihan **Penyedia AI**. Pilihan pengguna disimpan di browser masing-masing; sebelum pengguna memilih, dipakai penyedia utama, yaitu nilai variabel `ASSISTANT_PROVIDER` (`claude` atau `deepseek`) bila kuncinya terpasang, selain itu Claude.
+
+### 5.1 Claude API
 
 1. **Buat kunci API** di Claude Console (https://platform.claude.com/settings/keys). Sebaiknya pakai kunci khusus NusaBI di *workspace* tersendiri dengan batas pengeluaran, agar pemakaian mudah dipantau dan kunci mudah dicabut.
 2. **Simpan sebagai *secret***. Di dasbor Cloudflare, buka proyek Pages → **Settings** → **Variables and Secrets** → **Add**, pilih jenis **Secret**, isi nama `ANTHROPIC_API_KEY` dan nilainya, untuk lingkungan **Production** (dan **Preview** bila *preview deployment* juga perlu asisten). Dari terminal, perintah berikut menanyakan nilainya tanpa menampilkannya:
@@ -96,15 +105,33 @@ Asisten (**Tanya asisten** di header) membutuhkan kunci Claude API sebagai *secr
 npx wrangler pages secret put ANTHROPIC_API_KEY --project-name nusabi
 ```
 
-3. **Deploy ulang**. *Secret* baru berlaku pada *deployment* berikutnya: push commit baru (Opsi A) atau jalankan ulang `wrangler pages deploy` (Opsi B).
-4. **Uji**. Buka aplikasi, klik **Buka laporan contoh**, lalu **Tanya asisten**. Dialog tidak lagi menampilkan pesan "belum dikonfigurasi"; ajukan pertanyaan seperti "Berapa penjualan kategori Elektronik tahun 2024?". Nilai yang dihitung harus 2.276.773.950 rupiah (tampil sebagai Rp 2,3 M bila *measure* usulan berformat mata uang ringkas).
+### 5.2 DeepSeek API
+
+DeepSeek API berbayar per token dengan saldo prabayar. Halaman harga resminya (diperiksa 4 Desember 2026) tidak menyebut kuota gratis. Tarif `deepseek-flash` di luar jam sibuk per 1 juta token: USD 0,003 untuk masukan dari *cache*, USD 0,15 untuk masukan bukan-*cache*, dan USD 0,60 untuk keluaran; pada jam sibuk (Senin sampai Jumat pukul 01.00 sampai 04.00 dan 06.00 sampai 10.00 UTC) tarifnya dua kali lipat. Sebagai pembanding, Claude Opus 5.5 bertarif USD 4 per 1 juta token masukan dan USD 20 per 1 juta token keluaran. Periksa kembali halaman harga sebelum memutuskan, karena tarif dan nama model DeepSeek sering berubah (`deepseek-chat` dan `deepseek-reasoner` dipensiunkan pada Juli 2026).
+
+1. **Buat akun dan kunci API** di DeepSeek Platform (https://platform.deepseek.com/api_keys), lalu isi saldo. Tanpa saldo, permintaan ditolak dengan kode 402 dan dialog menampilkan pesan saldo tidak mencukupi.
+2. **Simpan sebagai *secret*** bernama `DEEPSEEK_API_KEY` dengan cara yang sama seperti bagian 5.1:
+
+```bash
+npx wrangler pages secret put DEEPSEEK_API_KEY --project-name nusabi
+```
+
+3. **Variabel opsional** (jenis **Text**, bukan *secret*): `ASSISTANT_PROVIDER` = `deepseek` bila DeepSeek ingin dijadikan penyedia utama, dan `DEEPSEEK_MODEL` bila model lain ingin dipakai (mis. `deepseek-v4-pro`). Tanpa `DEEPSEEK_MODEL`, dipakai `deepseek-flash`.
+
+Pertimbangkan hal berikut sebelum mengaktifkan DeepSeek. DeepSeek API dioperasikan Hangzhou DeepSeek Artificial Intelligence Co., Ltd. Ketentuan Open Platform-nya (berlaku 29 April 2026) tunduk pada hukum Republik Rakyat Tiongkok, tidak memuat klausul tentang pemakaian masukan API untuk melatih model DeepSeek, dan merujuk ke kebijakan privasi untuk informasi pribadi. Kebijakan privasi DeepSeek (diperbarui 10 Februari 2026) menyatakan data pribadi dikumpulkan, diproses, dan disimpan di Republik Rakyat Tiongkok, dan masukan pengguna dapat dipakai untuk melatih dan meningkatkan model, dengan hak *opt-out* yang diajukan lewat email ke privacy@deepseek.com. Kebijakan itu juga menyebut bahwa data pengguna akhir aplikasi yang dibangun pengembang di atas Open Platform tidak diatur olehnya, sehingga cakupannya untuk pemakaian API seperti NusaBI tidak sepenuhnya jelas. Dialog asisten menampilkan ringkasan hal ini saat DeepSeek dipilih. Bagi data yang tunduk pada UU Pelindungan Data Pribadi atau aturan internal tentang transfer data ke luar negeri, nama tabel, kolom, *measure*, dan contoh nilai yang dikirim asisten perlu ikut dinilai.
+
+### 5.3 Deploy ulang dan uji
+
+1. **Deploy ulang**. *Secret* dan variabel baru berlaku pada *deployment* berikutnya: push commit baru (Opsi A) atau jalankan ulang `wrangler pages deploy` (Opsi B).
+2. **Uji**. Buka aplikasi, klik **Buka laporan contoh**, lalu **Tanya asisten**. Dialog tidak lagi menampilkan pesan "belum dikonfigurasi"; bila dua kunci terpasang, pilih penyedianya di **Penyedia AI**. Ajukan pertanyaan seperti "Berapa penjualan kategori Elektronik tahun 2024?". Nilai yang dihitung harus 2.276.773.950 rupiah (tampil sebagai Rp 2,3 M bila *measure* usulan berformat mata uang ringkas). Baris pemakaian di bawah usulan menyebut model yang menjawab.
 
 Catatan:
 
-- Function berjalan di *runtime* Workers tanpa *flag* `nodejs_compat` (diperiksa dengan Wrangler 4.171.0).
+- Function berjalan di *runtime* Workers tanpa *flag* `nodejs_compat` (diperiksa dengan Wrangler 4.171.0, termasuk permintaan ke DeepSeek API dengan kunci palsu yang ditolak dan dipetakan menjadi `serverAuth`).
 - `/api/asisten` berada di domain yang sama dengan aplikasi, sehingga aplikasi Access di bagian 4 juga melindunginya. Tanpa Access, siapa pun yang mengetahui URL dapat memakai kuota kunci API.
-- Setiap pertanyaan memakai satu atau dua permintaan ke Claude API (dua bila usulan pertama perlu diperbaiki). Dialog menampilkan jumlah token masukan, token keluaran, dan permintaan untuk setiap pertanyaan. Biaya mengikuti harga Claude API untuk akun pemilik kunci.
-- Mencabut akses asisten: hapus *secret* atau cabut kuncinya di Claude Console. Perubahan *secret* berlaku pada *deployment* berikutnya, sedangkan kunci yang dicabut langsung ditolak.
+- Setiap pertanyaan memakai satu atau dua permintaan ke penyedia (dua bila usulan pertama perlu diperbaiki). Dialog menampilkan jumlah token masukan, token dari *cache*, token keluaran, dan permintaan untuk setiap pertanyaan. Biaya mengikuti harga penyedia untuk akun pemilik kunci. Pada DeepSeek, token keluaran termasuk token penalaran (*thinking mode*).
+- Mencabut akses asisten: hapus *secret* atau cabut kuncinya di konsol penyedia. Perubahan *secret* berlaku pada *deployment* berikutnya, sedangkan kunci yang dicabut langsung ditolak.
+- Menguji Function secara lokal dengan Wrangler: simpan kunci di berkas `.dev.vars` di akar repo (sudah dikecualikan `.gitignore`), lalu jalankan `npx wrangler pages dev dist` setelah `npm run build`.
 
 ## 6. Mengelola akses
 
@@ -114,9 +141,9 @@ Catatan:
 
 ## 7. Catatan keamanan
 
-- CSP di `public/_headers` hanya mengizinkan sumber dari origin sendiri (`'self'`), `blob:` (wasm yang disatukan dari potongan dan ekspor), dan `data:`. Jangan menambah CDN pihak ketiga tanpa memperbarui CSP dan dokumen ini. Asisten tidak mengubah CSP karena browser hanya menghubungi `/api/asisten` di origin yang sama; hubungan ke Claude API dilakukan oleh Function.
-- Kunci Claude API hanya ada di *secret* Pages dan tidak pernah dikirim ke browser. Jangan menaruhnya di variabel lingkungan build atau di kode, karena isi `dist/` dapat diunduh setiap pengguna yang diizinkan Access.
-- Yang dikirim asisten ke Claude API: pertanyaan, ringkasan model, dan contoh nilai kolom teks hanya bila pengguna mencentangnya. Pada putaran perbaikan, NusaBI dapat menyebut ejaan satu nilai yang sama (tanpa membedakan huruf besar-kecil) dengan nilai tulisan asisten beserta kolomnya. Rincian di `docs/ASSUMPTIONS.md` asumsi 194 sampai 203.
+- CSP di `public/_headers` hanya mengizinkan sumber dari origin sendiri (`'self'`), `blob:` (wasm yang disatukan dari potongan dan ekspor), dan `data:`. Jangan menambah CDN pihak ketiga tanpa memperbarui CSP dan dokumen ini. Asisten tidak mengubah CSP karena browser hanya menghubungi `/api/asisten` di origin yang sama; hubungan ke Claude API maupun DeepSeek API dilakukan oleh Function.
+- Kunci Claude API dan DeepSeek API hanya ada di *secret* Pages dan tidak pernah dikirim ke browser. Jangan menaruhnya di variabel lingkungan build atau di kode, karena isi `dist/` dapat diunduh setiap pengguna yang diizinkan Access.
+- Yang dikirim asisten ke penyedia yang dipilih: pertanyaan, ringkasan model, dan contoh nilai kolom teks hanya bila pengguna mencentangnya. Pada putaran perbaikan, NusaBI dapat menyebut ejaan satu nilai yang sama (tanpa membedakan huruf besar-kecil) dengan nilai tulisan asisten beserta kolomnya. Rincian di `docs/ASSUMPTIONS.md` asumsi 194 sampai 203 dan 205 sampai 211.
 - Aset di `/assets/*` di-*cache* setahun (nama berkas ber-*hash*); `index.html` tidak di-*cache* sehingga deploy baru langsung terpakai.
 - File laporan `.nusabi.json` yang menyertakan data berisi data mentah. Perlakukan file tersebut seperti file data sumbernya saat dibagikan.
 - Dataset contoh di `samples/` ikut tersaji sebagai aset statis. Data ini sintetis; hapus impornya dari `src/app/sample.ts` bila tidak ingin menyertakannya.
@@ -132,3 +159,9 @@ Catatan:
 - Variabel dan *secret* Pages Functions: https://developers.cloudflare.com/pages/functions/bindings/
 - Kunci Claude API: https://platform.claude.com/settings/keys
 - Penolakan dan *fallback* Claude API: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback
+- Kunci DeepSeek API: https://platform.deepseek.com/api_keys
+- Model dan harga DeepSeek API: https://api-docs.deepseek.com/quick_start/pricing
+- Mode JSON DeepSeek: https://api-docs.deepseek.com/guides/json_mode
+- Kode galat DeepSeek API: https://api-docs.deepseek.com/quick_start/error_codes
+- Kebijakan privasi DeepSeek: https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html
+- Ketentuan DeepSeek Open Platform: https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html

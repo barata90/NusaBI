@@ -164,5 +164,7 @@ playwright/.cache/
 uji-data/*
 !uji-data/BACA-DULU.md
 
-# Keadaan lokal Wrangler (wrangler pages dev / deploy)
+# Keadaan lokal Wrangler (wrangler pages dev / deploy) dan secret lokalnya
 .wrangler/
+.dev.vars
+.dev.vars.*

@@ -508,6 +508,30 @@ Dialog asisten dimuat malas dan memakai modul yang juga dipakai bundel utama (la
 
 Dependensi baru: `@anthropic-ai/sdk` 1.17.0 (versi dikunci tepat) beserta enam dependensi turunannya (`@opentelemetry/api`, `@stablelib/base64`, `fast-sha256`, `json-schema-to-ts`, `standardwebhooks`, `ts-algebra`). SDK hanya diimpor kode server (`src/assistant/server`, `functions/`, dan *middleware* pengembangan di `vite.config.ts`). Bundel klien tidak memuatnya; hal ini diperiksa dengan mencari nama paket dan host API di `dist/`. Hasil `npm audit` sama sebelum dan sesudah SDK ditambahkan (11 temuan, tidak satu pun dari SDK). Ada dua temuan lama yang perlu ditindaklanjuti terpisah. Pertama, `dompurify` sampai 3.4.18 (*high*), dependensi `jspdf` untuk metode `html()` yang tidak dipakai NusaBI. Kedua, `cross-spawn` 7.0.0 sampai 7.0.6 (*critical*), dependensi alat lint, dan celahnya hanya berlaku di Windows. `npm audit fix` tersedia untuk keduanya, tetapi juga mengubah banyak isi *lockfile* lain, sehingga tidak digabung dengan sub-fase ini.
 
+## 75. Penyedia kedua: DeepSeek API lewat `fetch`, dipilih per permintaan
+
+Permintaan pemilik proyek: menambah penyedia gratis seperti DeepSeek di samping Claude. Dokumentasi resmi DeepSeek yang diperiksa pada 4 Desember 2026 menunjukkan DeepSeek API berbayar dengan saldo prabayar dan tidak menyebut kuota gratis, tetapi tarifnya jauh lebih rendah (rincian di `docs/DEPLOY.md` bagian 5.2). DeepSeek tetap ditambahkan sebagai penyedia kedua. Varian `:free` di OpenRouter (50 permintaan per hari untuk akun tanpa kredit) tidak dipakai, karena ketersediaan model DeepSeek gratis di sana tidak dapat dipastikan dan jalur itu menambah satu pihak ketiga lagi.
+
+Lapisan penyedia yang disiapkan di butir 72 diwujudkan di server. `handler.ts` memeriksa permintaan dan memilih penyedia; `claude.ts` berisi kode Claude yang sebelumnya ada di handler tanpa perubahan parameter dan tetap menjadi satu-satunya pemakai `@anthropic-ai/sdk`; `deepseek.ts` memanggil `https://api.deepseek.com/chat/completions` dengan `fetch` standar; `reply.ts` berisi bentuk jawaban bersama; `prompt.ts` berisi instruksi sistem dan susunan pesan yang dipakai keduanya. DeepSeek tidak memakai SDK: API-nya berupa HTTP JSON yang terdokumentasi, `fetch` tersedia di Workers tanpa `nodejs_compat`, dan tidak ada dependensi baru. Penyedia lain dapat ditambahkan dengan pola yang sama: satu modul yang mengembalikan `ProviderReply`, satu entri di `ASSISTANT_PROVIDERS` dan `PROVIDER_SECRETS`, dan teks `assistant.provider.<id>`.
+
+Kontrak naik ke versi 2 (asumsi 211). Browser memilih penyedia per permintaan dari daftar yang dilaporkan GET `/api/asisten`, dan tidak ada peralihan otomatis antarpenyedia (asumsi 206).
+
+Parameter DeepSeek: model bawaan `deepseek-flash`, karena `deepseek-chat` dan `deepseek-reasoner` sudah dipensiunkan pada Juli 2026; `DEEPSEEK_MODEL` disediakan agar pergantian nama model berikutnya tidak membutuhkan perubahan kode. *Thinking mode* dipakai dengan `reasoning_effort` `high` (bawaan API; nilai `medium` dipetakan API ke `high`), karena menulis ekspresi bahasa *measure* yang lolos kompilasi membutuhkan penalaran. DeepSeek tidak mendukung *structured outputs* berskema, hanya `response_format` `json_object` yang mensyaratkan kata "json" dan contoh bentuk jawaban di prompt. Skema `PROPOSAL_SCHEMA` dan satu contoh jawaban ditulis di akhir instruksi sistem, dan test memastikan contoh itu lolos `parseProposal`. Properti yang tidak ada dilengkapi sebelum `parseProposal` (asumsi 208), sedangkan nilai bertipe salah tetap ditolak. Jawaban yang tidak dapat diurai tidak dicoba ulang di server, agar satu putaran tetap satu permintaan seperti pada Claude dan jumlah permintaan di dialog sesuai tagihan. DeepSeek tidak punya *refusal fallback*; `content_filter` dilaporkan sebagai penolakan.
+
+Pengujian: `handler.test.ts` menguji isi permintaan DeepSeek (urutan pesan untuk *context caching*, mode JSON, *thinking*, model dari variabel), pembacaan jawaban (pemakaian token, baris kosong *keep-alive* sebelum JSON, pagar kode, properti yang dilengkapi, isi kosong), pemetaan setiap kode galat HTTP dan `finish_reason`, serta pemilihan penyedia, semuanya dengan `fetch` tiruan. E2E Playwright menguji pilihan penyedia di dialog, catatan privasi DeepSeek, galat saldo, dan pilihan yang diingat. Function dijalankan di workerd dengan `wrangler pages dev` (Wrangler 4.171.0) memakai kunci palsu: GET melaporkan kedua penyedia, dan permintaan DeepSeek sampai ke `api.deepseek.com`, ditolak dengan 401, lalu dipetakan menjadi `serverAuth`. Panggilan dengan kunci DeepSeek sungguhan belum dijalankan, sehingga dua hal belum terverifikasi: apakah DeepSeek menerima kombinasi *thinking mode* dan `json_object` tanpa galat 400/422, dan mutu usulannya atas set tanya-jawab NusaMart. Keduanya perlu diuji pertama kali setelah kunci dipasang (kandidat *backlog*).
+
+## 76. Ukuran build setelah penyedia DeepSeek
+
+| Berkas build | Sesudah 3C | Sesudah penyedia DeepSeek |
+|---|---|---|
+| Entri `index-*.js` | 709,91 kB (203,91 kB gzip) | 709,91 kB (203,91 kB gzip) |
+| *Chunk* `services-*.js` (memuat teks antarmuka dua bahasa) | 432,71 kB | 434,31 kB (118,66 kB gzip) |
+| Dialog asisten `AssistantDialog-*.js` | 21,14 kB (7,14 kB gzip) | 22,84 kB (7,66 kB gzip) |
+| Seluruh `dist/` | 42,16 MB dalam 60 berkas | 42,17 MB dalam 60 berkas |
+| Bundel Pages Function (`wrangler pages functions build`) | 1,5 MB (235 KB gzip) | 1.435.303 byte (229.639 byte gzip) |
+
+Tidak ada dependensi baru. Kode server tetap di luar bundel klien: `dist/` tidak memuat `@anthropic-ai`, `api.anthropic.com`, `api.deepseek.com`, maupun instruksi sistem DeepSeek (diperiksa dengan `grep` setelah build).
+
 ## Penyimpangan dan tambahan
 
 - **SheetJS (`xlsx`) tidak dipakai.** Versi di npm (0.18.5) tidak lagi diperbarui dan memiliki kerentanan yang diketahui; distribusi resminya ada di CDN SheetJS yang tidak dapat dijangkau dari lingkungan build ini. `read-excel-file` dipakai sebagai gantinya.

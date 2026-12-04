@@ -2,12 +2,30 @@
  * Kontrak asisten bahasa alami (Sub-fase 3C), dipakai bersama oleh klien dan Pages Function.
  *
  * Klien mengirim pertanyaan dan ringkasan model (nama tabel, kolom, relasi, measure); baris data tidak
- * pernah dikirim. Server meneruskannya ke Claude dan mengembalikan usulan berbentuk JSON yang skemanya
- * dikunci lewat *structured outputs*. Usulan selalu diperiksa ulang di browser sebelum dipakai.
+ * pernah dikirim. Server meneruskannya ke penyedia yang dipilih (Claude atau DeepSeek) dan mengembalikan
+ * usulan berbentuk JSON menurut skema yang sama. Usulan selalu diperiksa ulang di browser sebelum dipakai.
  */
 
 export const ASSISTANT_PATH = '/api/asisten';
-export const CONTRACT_VERSION = 1;
+/** Versi 2: pilihan penyedia di permintaan, daftar penyedia di status, penyedia di jawaban. */
+export const CONTRACT_VERSION = 2;
+
+/** Penyedia model bahasa, dalam urutan pilihan bawaan bila server tidak menetapkan penyedia utama. */
+export const ASSISTANT_PROVIDERS = ['claude', 'deepseek'] as const;
+export type AssistantProvider = (typeof ASSISTANT_PROVIDERS)[number];
+
+export const isAssistantProvider = (v: unknown): v is AssistantProvider => typeof v === 'string' && (ASSISTANT_PROVIDERS as readonly string[]).includes(v);
+
+/** Nama secret (variabel lingkungan server) yang mengaktifkan setiap penyedia. */
+export const PROVIDER_SECRETS = { claude: 'ANTHROPIC_API_KEY', deepseek: 'DEEPSEEK_API_KEY' } as const satisfies Record<AssistantProvider, string>;
+
+/** Jawaban GET /api/asisten: penyedia yang kuncinya terpasang di server. */
+export interface AssistantStatusBody {
+  configured: boolean;
+  providers: AssistantProvider[];
+  /** Penyedia yang dipakai bila permintaan tidak menyebut penyedia; null bila tidak ada yang terpasang. */
+  default: AssistantProvider | null;
+}
 
 /** Batas ukuran permintaan (karakter), diperiksa di klien dan di server. */
 export const LIMITS = {
@@ -70,6 +88,8 @@ export interface Proposal {
 export interface AssistantRequest {
   version: number;
   lang: AssistantLang;
+  /** Penyedia yang diminta; bila tidak ada, server memakai penyedia utamanya. */
+  provider?: AssistantProvider;
   question: string;
   /** Ringkasan model dalam teks (lihat context.ts); ditampilkan apa adanya kepada pengguna. */
   context: string;
@@ -89,6 +109,7 @@ export type AssistantErrorCode =
   | 'badRequest'
   | 'tooLarge'
   | 'rateLimited'
+  | 'quota'
   | 'serverAuth'
   | 'refusal'
   | 'truncated'
@@ -96,9 +117,23 @@ export type AssistantErrorCode =
   | 'unavailable'
   | 'upstream';
 
+export const ASSISTANT_ERROR_CODES: readonly AssistantErrorCode[] = [
+  'notConfigured',
+  'badRequest',
+  'tooLarge',
+  'rateLimited',
+  'quota',
+  'serverAuth',
+  'refusal',
+  'truncated',
+  'invalidOutput',
+  'unavailable',
+  'upstream',
+];
+
 export type AssistantResponse =
-  | { ok: true; proposal: Proposal; model: string; usage: AssistantUsage }
-  | { ok: false; code: AssistantErrorCode; message?: string };
+  | { ok: true; proposal: Proposal; provider: AssistantProvider; model: string; usage: AssistantUsage }
+  | { ok: false; code: AssistantErrorCode; message?: string; provider?: AssistantProvider };
 
 const fieldSchema = {
   type: 'object',
@@ -110,7 +145,10 @@ const fieldSchema = {
   additionalProperties: false,
 } as const;
 
-/** Skema JSON usulan untuk `output_config.format` (tanpa batasan angka/panjang yang tidak didukung). */
+/**
+ * Skema JSON usulan. Claude menerimanya lewat `output_config.format` (*structured outputs*, tanpa batasan
+ * angka/panjang yang tidak didukung); DeepSeek menerimanya sebagai teks di instruksi sistem.
+ */
 export const PROPOSAL_SCHEMA = {
   type: 'object',
   properties: {
@@ -200,6 +238,7 @@ export function requestProblem(v: unknown): string | null {
   if (!isObj(v)) return 'body must be a JSON object';
   if (v.version !== CONTRACT_VERSION) return `version must be ${CONTRACT_VERSION}`;
   if (v.lang !== 'id' && v.lang !== 'en') return 'lang must be "id" or "en"';
+  if (v.provider !== undefined && !isAssistantProvider(v.provider)) return `provider must be one of ${ASSISTANT_PROVIDERS.join(', ')}`;
   if (!isStr(v.question) || !v.question.trim()) return 'question is required';
   if (v.question.length > LIMITS.question) return `question exceeds ${LIMITS.question} characters`;
   if (!isStr(v.context) || !v.context.trim()) return 'context is required';
