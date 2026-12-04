@@ -18,6 +18,8 @@ import { SaveDialog } from './ui/report/SaveDialog';
 
 // Template laporan (definisi, perencana, dialog) dimuat saat dialognya pertama kali dibuka.
 const TemplateDialog = lazy(() => import('./ui/templates/TemplateDialog').then((m) => ({ default: m.TemplateDialog })));
+// Asisten bahasa alami (Sub-fase 3C) dimuat saat dialognya pertama kali dibuka.
+const AssistantDialog = lazy(() => import('./ui/assistant/AssistantDialog').then((m) => ({ default: m.AssistantDialog })));
 
 const NAV: Array<{ view: View; label: MessageKey; icon: IconName }> = [
   { view: 'report', label: 'nav.report', icon: 'report' },
@@ -30,6 +32,7 @@ export default function App() {
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
   const templateOpen = useUiStore((s) => s.templateOpen);
+  const assistantOpen = useUiStore((s) => s.assistantOpen);
   const mode = useReportStore((s) => s.theme.mode);
   const lang = useLangStore((s) => s.lang);
   const [dragging, setDragging] = useState(false);
@@ -166,6 +169,13 @@ export default function App() {
         <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setTemplateOpen(false)}>
           <Suspense fallback={null}>
             <TemplateDialog />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+      {assistantOpen && (
+        <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setAssistantOpen(false)}>
+          <Suspense fallback={null}>
+            <AssistantDialog />
           </Suspense>
         </ErrorBoundary>
       )}

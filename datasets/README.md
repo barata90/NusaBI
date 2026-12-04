@@ -16,13 +16,13 @@ Di GitHub, buka berkas lalu klik **Download raw file** untuk mengunduh satu berk
 
 | Dataset | Bidang | Jenis | Isi | Lisensi | Fitur yang didemokan |
 |---|---|---|---|---|---|
-| [NusaMart (laporan contoh)](../samples) | Ritel | riwayat | 6.211 transaksi 2023–2024, 27 produk, 12 toko, target, GeoJSON | CC0 (sintetis) | Semua fitur Fase 1 sampai 3A lewat **Buka laporan contoh** |
+| [NusaMart (laporan contoh)](../samples) | Ritel | riwayat | 6.211 transaksi 2023–2024, 27 produk, 12 toko, target, GeoJSON | CC0 (sintetis) | Semua fitur Fase 1 sampai 3A dan asisten bahasa alami (3C) lewat **Buka laporan contoh** |
 | [Impor tiga format](../e2e/data) | Uji impor | riwayat | Excel, JSON, Parquet kecil | CC0 (sintetis) | Impor Excel/JSON/Parquet di build produksi |
 | [Uji lapangan](../e2e/uji-lapangan/data) | Kualitas data | riwayat | Format Indonesia, data kotor, ID panjang, relasi, oracle | CC0 (sintetis) | Impor angka/tanggal Indonesia, deteksi relasi, kualitas data |
 | [Kunjungan situs](sintetis/kunjungan-situs) | Analitik web | sintetis | 7.310 baris harian per kanal dan perangkat, 7 peristiwa berlabel | CC0 (sintetis) | Deteksi anomali, *insight*, kunci jawaban anomali (Sub-fase 3A) |
 | [Keuangan](sintetis/keuangan) | Akuntansi | sintetis | Bagan akun, 5 unit, 4.648 baris jurnal, anggaran bulanan | CC0 (sintetis) | Laba rugi, realisasi vs anggaran; template keuangan (jurnal debit/kredit dengan anggaran) |
 | [Persediaan](sintetis/persediaan) | Rantai pasok | sintetis | 16 barang, 4 gudang, stok awal, 9.595 mutasi | CC0 (sintetis) | Saldo stok, perputaran, susut; template persediaan (masuk/keluar, stok awal, gudang) |
-| [Tanya-jawab NusaMart](sintetis/tanya-jawab-nusamart) | Ritel | sintetis | 13 pertanyaan dengan ekspresi *measure* dan jawaban | CC0 (sintetis) | Evaluasi asisten bahasa alami (rencana) |
+| [Tanya-jawab NusaMart](sintetis/tanya-jawab-nusamart) | Ritel | sintetis | 13 pertanyaan dengan ekspresi *measure* dan jawaban | CC0 (sintetis) | Jawaban acuan asisten bahasa alami (Sub-fase 3C) |
 | [Gempa Indonesia](terbuka/gempa-indonesia-usgs) | Kebencanaan | terbuka | 9.561 gempa M ≥ 4,5, 2014–2024 | Domain publik (USGS) | Deret waktu, pencilan, transformasi teks lokasi |
 | [Cuaca tujuh kota](terbuka/cuaca-kota-open-meteo) | Iklim | terbuka | 15.344 hari-kota, 2019–2024 | CC BY 4.0 (Open-Meteo) | Deteksi anomali curah hujan, perbandingan kota |
 | [Indikator ASEAN](terbuka/indikator-asean-world-bank) | Ekonomi | terbuka | 9 indikator, 6 negara, 1990–2024 | CC BY 4.0 (World Bank) | Format panjang, *pivot*, pertumbuhan YoY |

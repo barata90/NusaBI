@@ -1,6 +1,6 @@
 # Persediaan: barang, gudang, stok awal, dan mutasi
 
-Data sintetis persediaan perusahaan kopi fiktif: 16 barang (bahan baku, kemasan, produk jadi) di empat gudang (Jakarta, Surabaya, Medan, Makassar), 2023–2024. Stok disimulasikan per hari: permintaan acak, pesanan ulang saat stok mencapai titik pesan ulang (tiba 3 sampai 7 hari kemudian), retur pelanggan sesekali, dan susut akhir bulan. Pengeluaran penjualan dicatat per minggu (hari Minggu), penerimaan dan susut per hari. Stok tidak pernah negatif (diperiksa test). Disiapkan untuk template laporan persediaan (rencana Fase 3).
+Data sintetis persediaan perusahaan kopi fiktif: 16 barang (bahan baku, kemasan, produk jadi) di empat gudang (Jakarta, Surabaya, Medan, Makassar), 2023–2024. Stok disimulasikan per hari: permintaan acak, pesanan ulang saat stok mencapai titik pesan ulang (tiba 3 sampai 7 hari kemudian), retur pelanggan sesekali, dan susut akhir bulan. Pengeluaran penjualan dicatat per minggu (hari Minggu), penerimaan dan susut per hari. Stok tidak pernah negatif (diperiksa test). Dipakai template laporan persediaan (Sub-fase 3B).
 
 ## Berkas
 
