@@ -251,6 +251,33 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 dan Sub-fase 3A
 
 **Penyimpanan**: format laporan versi 9; laporan versi 1 sampai 8 tetap terbuka dengan SQL dan angka yang sama.
 
+### Sub-fase 3B: template laporan (selesai)
+
+Menu **File** → **Laporan dari template…** (atau tombol **Laporan dari template** di layar awal) membuka galeri tiga template: **Penjualan**, **Keuangan**, dan **Persediaan**. Setiap template adalah model bintang (tabel fakta, tabel dimensi, tabel tanggal) beserta relasi, *measure*, dan halaman laporan. Nama tabel, kolom, *measure*, dan halaman mengikuti bahasa antarmuka saat template diterapkan. Rincian aturan ada di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) asumsi 180 sampai 193 dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 69 sampai 71.
+
+**Mencoba**
+- **Coba dengan data contoh** membuka laporan baru berisi data riil: Online Retail II (UCI) untuk Penjualan, realisasi APBD 34 provinsi 2012 sampai 2020 (World Bank INDO-DAPOER) untuk Keuangan, dan neraca stok minyak mingguan AS 2023 sampai 2024 (EIA) untuk Persediaan. Dialog pencocokan langsung terbuka dengan pasangan kolom yang disarankan; tekan **Terapkan template**.
+- **Pakai data saya** memakai tabel yang sudah diimpor. Pilih tabel sumber untuk setiap tabel template, periksa pasangan kolom dan statusnya (cocok, diubah tipenya, dibentuk dari kolom lain, tidak tersedia), lalu terapkan.
+
+**Pencocokan kolom**
+- Tabel dan kolom disarankan menurut sinonim nama (bahasa Indonesia dan Inggris) dan kecocokan tipe; setiap saran dapat diganti.
+- Tabel dimensi bersumber dari tabel pengguna atau dibentuk dari nilai unik kolom kunci di tabel fakta. Kolom yang tidak ada dapat dibentuk dari kolom lain: nilai penjualan = jumlah × harga satuan, tanggal dari tahun dan bulan, nilai jurnal = debit − kredit, mutasi bersih = masuk − keluar, atau masuk dan keluar dari jumlah bertanda.
+- Kolom tanggal dan angka bertipe teks dikonversi dengan format yang dapat dipilih per kolom; kolom kategori (jenis akun Pendapatan/Beban) dipetakan per nilai.
+
+**Validasi sebelum penerapan** (di DuckDB, tanpa mengubah data)
+- Galat yang menghalangi penerapan: tabel fakta wajib tanpa sumber, kolom wajib yang tidak ada dan tidak dapat dibentuk, tipe yang tidak kompatibel, satu kolom untuk dua kolom template, satu tabel untuk dua tabel template, kunci dimensi yang tidak unik, dan kolom kategori tanpa nilai terpetakan.
+- Peringatan dengan contoh nilai: nilai yang gagal dikonversi, jam yang dibuang, baris fakta tanpa pasangan di dimensi, kunci kosong, atribut ganda per kunci pada dimensi yang dibentuk dari fakta, dan nilai tanpa kategori. Kolom pengguna yang tidak dipakai template disebut per tabel.
+- Pratinjau menyebut jumlah halaman, visual, *measure*, dan relasi yang akan dibuat, serta bagian template yang dilewati karena datanya tidak ada (mis. visual per toko tanpa tabel toko, halaman anggaran tanpa tabel anggaran).
+
+**Penerapan**
+- Tabel pengguna mendapat langkah transformasi berlabel (ganti nama kolom, ubah tipe, kolom kategori, kolom turunan) yang dapat diperiksa dan diubah di editor transformasi. Tabel dimensi dari fakta, tabel tanggal, relasi, *measure*, dan halaman dibuat baru; relasi diperiksa dengan aturan dialog relasi dan *measure* dikompilasi terhadap model akhir.
+- Halaman template menggantikan laporan kosong atau ditambahkan sesudah halaman yang ada. Bila visual dilewati, visual lain di barisnya dilebarkan menutup celah.
+- Bila penerapan gagal di tengah jalan, tabel baru dibuang dan tabel pengguna dikembalikan ke data semula. Ringkasan hasil menyebut halaman, tabel, relasi, dan *measure* yang dibuat beserta bagian yang dilewati.
+
+**Pengujian**: setiap template diterapkan di test pada data sintetis dan data riil dengan jalur impor aplikasi. Angka *measure* sama dengan SQL langsung pada data mentah; total pendapatan dan belanja per provinsi per tahun sama dengan total yang dilaporkan World Bank (608 nilai); stok akhir setiap produk setiap minggu sama dengan stok mingguan yang dilaporkan EIA (520 nilai); dan setiap visual halaman hasil dapat dihitung tanpa galat.
+
+**Penyimpanan**: format laporan tetap versi 9, karena hasil template hanya memakai bagian laporan yang sudah ada.
+
 ### Batasan yang diketahui
 
 - Diuji di Chromium dan WebKit (*build* Playwright untuk Linux). Safari macOS asli dan Firefox belum diuji.
@@ -262,6 +289,9 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 dan Sub-fase 3A
 - Lapisan teks PDF hanya memuat teks yang tampil sebagai teks di kanvas (judul, kartu, tabel, matriks, slicer); label di dalam grafik tetap berupa gambar.
 - Deteksi anomali dan *insight* tidak memodelkan musiman: bulan yang selalu tinggi (mis. Desember) dapat ditandai bila jauh dari median bergerak di sekitarnya. Penandaan berarti skor-z melewati ambang, bukan uji signifikansi statistik.
 - Pada deret harian berekor tebal (curah hujan, kunjungan halaman), ambang 3,5 menandai banyak titik (mis. 415 dari 2.192 hari hujan di Jakarta pada dataset demo). Untuk data seperti ini pakai satuan bulan atau ambang yang lebih tinggi; kartu Insight tetap mengurutkan anomali menurut skor-z terbesar.
+- Penerapan template tidak dapat di-*undo* (riwayat dikosongkan seperti saat membuka laporan). Langkah template dapat dinonaktifkan di editor transformasi, dan *measure*, relasi, serta halaman dapat dihapus satu per satu; simpan laporan sebelum menerapkan bila perlu kembali.
+- Satu tabel data hanya dapat menjadi sumber satu tabel template, karena tabel diubah di tempat. Angka teks dibaca dengan format lokal otomatis hanya bila semua nilainya terbaca; bila ada nilai seperti "n/a", pilih format angka di dialog pencocokan.
+- Template persediaan menghitung stok akhir dari stok awal ditambah kumulatif mutasi; mutasi bertanggal sebelum tanggal stok awal tidak dikoreksi.
 - Deteksi anomali belum tersedia untuk grafik batang dan kolom, grafik dengan legenda, dan area 100%. Penyumbang perubahan hanya membandingkan dua periode bernilai berurutan (atau periode pilihan "Jelaskan" dengan periode sebelumnya), dan pilihan "Jelaskan" tidak disimpan di laporan atau bookmark.
 
 ### Fase 3 (rencana)
@@ -269,7 +299,7 @@ Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 dan Sub-fase 3A
 - **Asisten bahasa alami**: lapisan penyedia LLM yang dapat diganti (tanpa kunci di sisi klien; dipanggil lewat layanan yang dikonfigurasi pemilik *deployment*), yang menerjemahkan pertanyaan menjadi visual atau *measure* dengan bahasa *measure* NusaBI. Setiap usulan tampil sebagai ekspresi yang dapat diperiksa dan dijalankan engine yang sama sebelum dipakai; data mentah tidak dikirim, hanya skema dan contoh nilai yang disetujui pengguna.
 - **Deteksi anomali dan *insight* otomatis**: selesai di Sub-fase 3A (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3A.
 - **Kolaborasi hanya-lihat lewat tautan**: laporan (opsional dengan data tertanam) dibuka dari tautan dalam mode baca, tetap statis dan di belakang Cloudflare Access; penyimpanan dan masa berlaku tautan dirancang bersama fase autentikasi.
-- **Template laporan**: laporan contoh siap pakai (penjualan, keuangan, persediaan) yang memetakan kolom data pengguna ke model template lewat dialog pencocokan, dengan validasi tipe dan laporan kolom yang tidak cocok.
+- **Template laporan**: selesai di Sub-fase 3B (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3B.
 - Autentikasi sungguhan tetap dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access.
 
 #### Kandidat *backlog* dari Fase 2
@@ -292,6 +322,13 @@ Fitur berikut sengaja belum dibangun di Fase 2 dan belum dijadwalkan; daftar ini
 - Penjelasan anomali terhadap nilai harapan (saat ini terhadap periode bernilai sebelumnya).
 - Kartu insight sebagai sumber *cross-filter*, dan pilihan "Jelaskan" yang ikut tersimpan di bookmark.
 
+#### Kandidat *backlog* dari Sub-fase 3B
+
+- Template buatan pengguna: menyimpan model dan halaman laporan sendiri sebagai template yang dapat dipakai ulang dengan dialog pencocokan yang sama.
+- Satu tabel pengguna sebagai sumber beberapa tabel template (mis. satu berkas datar berisi transaksi dan atribut produk tanpa membentuk dimensi dari fakta).
+- *Undo* penerapan template, yang membutuhkan cuplikan tabel fisik DuckDB.
+- Template tambahan (mis. SDM, proyek, layanan pelanggan) dan stok awal per tanggal pada template persediaan.
+
 ## Tangkapan layar
 
 | Matriks dan grafik sebar (mode gelap) | Model dan editor measure |
@@ -310,6 +347,12 @@ Halaman **Insight**: visual Insight otomatis dengan kartu periode terakhir, peny
 
 ![Halaman Insight](docs/screenshots/insight.jpg)
 
+Template **Penjualan** dengan data contoh Online Retail II: kartu, tren bulanan dengan penjualan tahun lalu, produk teratas, dan penjualan per wilayah dan per tahun (visual per toko dilewati karena data toko tidak ada, dan visual di sebelahnya dilebarkan). Dialog pencocokan template **Keuangan**: tabel akun bersumber dari tabel indikator, nilai kolom kategori dipetakan ke Pendapatan dan Beban, dan tabel unit dibentuk dari tabel transaksi.
+
+| Halaman hasil template Penjualan | Dialog pencocokan template Keuangan |
+|---|---|
+| ![Halaman hasil template Penjualan](docs/screenshots/template-penjualan.jpg) | ![Dialog pencocokan kolom template Keuangan](docs/screenshots/template-pencocokan.jpg) |
+
 ## Dokumentasi
 
 - [docs/PANDUAN-PENGEMBANGAN.md](docs/PANDUAN-PENGEMBANGAN.md): ringkasan proyek, perintah, struktur folder, konvensi kode.
@@ -321,7 +364,7 @@ Halaman **Insight**: visual Insight otomatis dengan kartu periode terakhir, peny
 
 ## Dataset demo
 
-Folder [`datasets/`](datasets/README.md) mengumpulkan dataset untuk demonstrasi: data dari fase sebelumnya (laporan contoh, uji impor, uji lapangan), data sintetis untuk deteksi anomali dengan kunci jawabannya, data keuangan dan persediaan untuk template laporan yang direncanakan, tanya-jawab untuk asisten bahasa alami, serta data terbuka berbagai bidang: gempa bumi (USGS), cuaca tujuh kota (Open-Meteo), indikator pembangunan ASEAN (World Bank), emisi CO2 (Our World in Data), dan kunjungan artikel Wikipedia. Setiap dataset menyebut sumber, lisensi, dan langkah demo; test mengimpor setiap CSV dengan jalur impor aplikasi dan memeriksa contoh *measure* serta temuan anomali yang ditulis di README-nya.
+Folder [`datasets/`](datasets/README.md) mengumpulkan dataset untuk demonstrasi: data dari fase sebelumnya (laporan contoh, uji impor, uji lapangan), data sintetis untuk deteksi anomali dengan kunci jawabannya, data keuangan dan persediaan untuk template laporan, data riil untuk tombol **Coba dengan data contoh** di galeri template (Online Retail II, realisasi APBD INDO-DAPOER, dan stok minyak EIA), tanya-jawab untuk asisten bahasa alami, serta data terbuka berbagai bidang: gempa bumi (USGS), cuaca tujuh kota (Open-Meteo), indikator pembangunan ASEAN (World Bank), emisi CO2 (Our World in Data), dan kunjungan artikel Wikipedia. Setiap dataset menyebut sumber, lisensi, dan langkah demo; test mengimpor setiap CSV dengan jalur impor aplikasi dan memeriksa contoh *measure* serta temuan anomali yang ditulis di README-nya.
 
 ## Dataset contoh
 

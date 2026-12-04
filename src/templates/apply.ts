@@ -2,6 +2,7 @@ import { MeasureCompiler } from '../engine/measure/compiler';
 import { dependencyOrder, dependentsOf } from '../engine/transform/deps';
 import { materializeTable, separateRaw, type MaterializeEngine } from '../engine/transform/materialize';
 import { checkRelationship, judgeRelationship } from '../model/relationships';
+import { quoteIdent } from '../engine/sql';
 import { isGeneratedTable, type Measure, type Relationship, type StepIssue, type TableMeta } from '../model/types';
 import type { SkippedItem, TemplatePlan } from './plan';
 
@@ -23,25 +24,37 @@ export interface AppliedTemplate {
   skipped: SkippedItem[];
 }
 
-export async function materializePlan(engine: MaterializeEngine, plan: TemplatePlan, existing: { relationships: Relationship[]; measures: Measure[] }): Promise<AppliedTemplate> {
+export async function materializePlan(
+  engine: MaterializeEngine,
+  plan: TemplatePlan,
+  existing: { tables: TableMeta[]; relationships: Relationship[]; measures: Measure[] },
+): Promise<AppliedTemplate> {
   let tables = plan.tables.map((t) => ({ ...t }));
   const update = (id: string, patch: Partial<TableMeta>) => {
     tables = tables.map((t) => (t.id === id ? { ...t, ...patch } : t));
   };
-  for (const id of plan.modified) {
-    const meta = tables.find((t) => t.id === id);
-    if (!meta || isGeneratedTable(meta) || meta.rawSqlName || !meta.steps?.length) continue;
-    update(id, await separateRaw(engine, meta, tables));
-  }
+  const separated: Array<{ sqlName: string; raw: string }> = [];
   const affected = new Set([...plan.modified, ...plan.created, ...plan.modified.flatMap((id) => dependentsOf(id, tables))]);
   const issues: AppliedTemplate['issues'] = [];
-  for (const id of dependencyOrder(tables).order) {
-    if (!affected.has(id)) continue;
-    const meta = tables.find((t) => t.id === id)!;
-    const outcome = await materializeTable(engine, meta, tables);
-    update(id, outcome.patch);
-    const own = outcome.patch.stepIssues ?? [];
-    if (own.length) issues.push({ tableId: id, issues: own });
+  try {
+    for (const id of plan.modified) {
+      const meta = tables.find((t) => t.id === id);
+      if (!meta || isGeneratedTable(meta) || meta.rawSqlName || !meta.steps?.length) continue;
+      const patch = await separateRaw(engine, meta, tables);
+      if (patch.rawSqlName) separated.push({ sqlName: meta.sqlName, raw: patch.rawSqlName });
+      update(id, patch);
+    }
+    for (const id of dependencyOrder(tables).order) {
+      if (!affected.has(id)) continue;
+      const meta = tables.find((t) => t.id === id)!;
+      const outcome = await materializeTable(engine, meta, tables);
+      update(id, outcome.patch);
+      const own = outcome.patch.stepIssues ?? [];
+      if (own.length) issues.push({ tableId: id, issues: own });
+    }
+  } catch (e) {
+    await rollback(engine, plan, existing.tables, separated, affected);
+    throw e;
   }
 
   const skipped = [...plan.skipped];
@@ -82,4 +95,26 @@ export async function materializePlan(engine: MaterializeEngine, plan: TemplateP
     }
   }
   return { tables, relationships, measures, issues, skipped };
+}
+
+/**
+ * Mengembalikan tabel fisik ke keadaan sebelum penerapan: tabel baru dibuang, data mentah yang dipisahkan
+ * dikembalikan ke nama semula, dan tabel lama yang sempat dibangun ulang dimaterialisasi dengan metadata lama.
+ */
+async function rollback(engine: MaterializeEngine, plan: TemplatePlan, before: TableMeta[], separated: Array<{ sqlName: string; raw: string }>, affected: Set<string>): Promise<void> {
+  const ignore = () => undefined;
+  for (const id of plan.created) {
+    const t = plan.tables.find((x) => x.id === id);
+    if (t) await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(t.sqlName)}`).catch(ignore);
+  }
+  for (const s of separated) {
+    await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(s.sqlName)}`).catch(ignore);
+    await engine.exec(`ALTER TABLE ${quoteIdent(s.raw)} RENAME TO ${quoteIdent(s.sqlName)}`).catch(ignore);
+  }
+  const restored = new Set(separated.map((s) => s.sqlName));
+  for (const id of dependencyOrder(before).order) {
+    const meta = before.find((t) => t.id === id);
+    if (!meta || !affected.has(id) || restored.has(meta.sqlName)) continue;
+    await materializeTable(engine, meta, before).catch(ignore);
+  }
 }

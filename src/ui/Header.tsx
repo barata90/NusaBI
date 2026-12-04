@@ -23,6 +23,7 @@ export function Header() {
   const theme = useReportStore((s) => s.theme);
   const setTheme = useReportStore((s) => s.setTheme);
   const setSaveOpen = useUiStore((s) => s.setSaveOpen);
+  const setTemplateOpen = useUiStore((s) => s.setTemplateOpen);
   const status = useEngineStatus();
   const openInput = useRef<HTMLInputElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
@@ -47,6 +48,7 @@ export function Header() {
           'separator',
           { label: t('file.import'), onSelect: () => importInput.current?.click(), icon: <Icon name="upload" size={16} /> },
           { label: t('file.sample'), onSelect: () => void loadSample(), icon: <Icon name="report" size={16} /> },
+          { label: t('file.template'), onSelect: () => setTemplateOpen(true), icon: <Icon name="wand" size={16} /> },
           'separator',
           { label: t('file.exportPng'), onSelect: () => void exportPage('png'), icon: <Icon name="image" size={16} /> },
           { label: t('file.exportPdf'), onSelect: () => void exportPage('pdf'), icon: <Icon name="download" size={16} /> },

@@ -1,16 +1,19 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { DEMO_URLS } from '../app/templateDemo';
 import { quoteIdent } from '../engine/sql';
 import type { Scalar } from '../model/filters';
 import type { ModelSnapshot, TableMeta } from '../model/types';
 import { VISUALS } from '../visuals/registry';
 import { VisualQueryBuilder } from '../visuals/query';
 import { createTestDb, type TestDb } from '../test/duckdbNode';
-import { importCsvLikeApp } from '../test/importNode';
+import { importCsvLikeApp, ROOT } from '../test/importNode';
 import { nodeEngine } from '../test/loadReport';
 import { materializePlan, type AppliedTemplate } from './apply';
 import { TEMPLATES, templateById } from './index';
 import { normalizeName, suggestMapping } from './match';
-import { planTemplate, type TemplatePlan } from './plan';
+import { fillRows, planTemplate, type TemplatePlan } from './plan';
 import type { TemplateDef, TemplateLocale, TemplateMapping, Text2 } from './types';
 import { validateMapping, type ValidationResult } from './validate';
 
@@ -60,7 +63,7 @@ async function run(templateId: string, files: string[], locale: TemplateLocale, 
     pageNames: [],
     newId: (p) => `${p}_${++n}`,
   });
-  const applied = await materializePlan(nodeEngine(db), plan, { relationships: [], measures: [] });
+  const applied = await materializePlan(nodeEngine(db), plan, { tables: before, relationships: [], measures: [] });
   const model: ModelSnapshot = { tables: applied.tables, relationships: applied.relationships, measures: applied.measures };
   const builder = new VisualQueryBuilder(model);
   const measureId = (id: string) => model.measures.find((m) => m.name === tpl.measures.find((x) => x.id === id)!.name[locale])!.id;
@@ -197,6 +200,78 @@ describe('definisi template', () => {
       }
     }
   });
+});
+
+describe('aset demo dan tata letak', () => {
+  it('setiap berkas demo template ada di datasets/ dan terdaftar sebagai aset statis', () => {
+    for (const tpl of TEMPLATES) {
+      expect(tpl.demo, tpl.id).toBeDefined();
+      for (const f of tpl.demo!.files) {
+        expect(existsSync(join(ROOT, f)), f).toBe(true);
+        expect(DEMO_URLS[f], f).toBeTruthy();
+      }
+    }
+  });
+
+  it('visual yang dilewati: visual sebaris dilebarkan mengisi rentang baris, tanpa tumpang tindih', () => {
+    // Baris tiga visual (8 + 8 + 8), visual tengah dilewati.
+    const a = { x: 0, y: 14, w: 8, h: 10 };
+    const c = { x: 16, y: 14, w: 8, h: 10 };
+    fillRows([a, c], [{ x: 8, y: 14, w: 8, h: 10 }]);
+    expect([a, c]).toEqual([
+      { x: 0, y: 14, w: 12, h: 10 },
+      { x: 12, y: 14, w: 12, h: 10 },
+    ]);
+    // Visual pertama dilewati; satu-satunya visual tersisa mengisi seluruh baris.
+    const m = { x: 14, y: 0, w: 10, h: 12 };
+    fillRows([m], [{ x: 0, y: 0, w: 14, h: 12 }]);
+    expect(m).toEqual({ x: 0, y: 0, w: 24, h: 12 });
+    // Visual tinggi dari baris lain menempati celah: baris dibiarkan.
+    const left = { x: 0, y: 4, w: 8, h: 4 };
+    const tall = { x: 8, y: 0, w: 8, h: 12 };
+    const right = { x: 16, y: 4, w: 8, h: 4 };
+    fillRows([left, tall, right], [{ x: 8, y: 4, w: 8, h: 4 }]);
+    expect(left).toEqual({ x: 0, y: 4, w: 8, h: 4 });
+    expect(right).toEqual({ x: 16, y: 4, w: 8, h: 4 });
+  });
+});
+
+describe('kegagalan saat materialisasi', () => {
+  it('tabel baru dibuang dan tabel pengguna kembali ke nama fisik dan isi semula', async () => {
+    const db = await createTestDb();
+    const before: TableMeta[] = [];
+    for (const f of ['samples/penjualan.csv', 'samples/produk.csv', 'samples/toko.csv']) before.push(await importCsvLikeApp(db, f, before, f.split('/').pop()!));
+    const tpl = templateById('sales')!;
+    const mapping = suggestMapping(tpl, before, 'id');
+    const validation = await validateMapping(db, tpl, mapping, before);
+    let n = 0;
+    const plan = planTemplate({ tpl, mapping, columns: validation.columns, categories: validation.categories, tables: before, relationships: [], measures: [], pageNames: [], newId: (p) => `${p}_${++n}` });
+    expect(plan.modified.length).toBe(3);
+    const calendar = plan.tables.find((t) => plan.created.includes(t.id) && t.source.format === 'calendar')!;
+
+    const physical = () => db.run(`SELECT table_name FROM duckdb_tables() ORDER BY 1`).rows.map((r) => String(r[0]));
+    const content = (t: TableMeta) => ({ columns: db.run(`DESCRIBE ${quoteIdent(t.sqlName)}`).rows.map((r) => `${String(r[0])}:${String(r[1])}`), rows: db.run(`SELECT * FROM ${quoteIdent(t.sqlName)} ORDER BY ALL`).rows });
+    const namesBefore = physical();
+    const contentBefore = before.map(content);
+
+    // Engine gagal saat tabel tanggal dibuat: tabel pengguna sudah dipisah dan dimaterialisasi ulang.
+    const engine = nodeEngine(db);
+    let failed = false;
+    const failing = {
+      ...engine,
+      exec: async (sql: string) => {
+        if (sql.includes(quoteIdent(calendar.sqlName)) && /CREATE/i.test(sql)) {
+          failed = true;
+          throw new Error('gagal uji');
+        }
+        return engine.exec(sql);
+      },
+    };
+    await expect(materializePlan(failing, plan, { tables: before, relationships: [], measures: [] })).rejects.toThrow('gagal uji');
+    expect(failed).toBe(true);
+    expect(physical()).toEqual(namesBefore);
+    expect(before.map(content)).toEqual(contentBefore);
+  }, 60_000);
 });
 
 // -----------------------------------------------------------------------------

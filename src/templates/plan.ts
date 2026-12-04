@@ -4,7 +4,7 @@ import { CALENDAR_TEXT, calendarColumns } from '../engine/transform/calendar';
 import { physicalNames } from '../engine/transform/materialize';
 import type { TransformStep, TypeChange } from '../engine/transform/types';
 import type { ColumnMeta, DataType, Measure, Relationship, TableMeta } from '../model/types';
-import type { ConditionalFormat, FieldRef, FilterCard, Page, VisualConfig, VisualType, WellId } from '../report/types';
+import type { ConditionalFormat, FieldRef, FilterCard, GridLayout, Page, VisualConfig, VisualType, WellId } from '../report/types';
 import { VISUALS } from '../visuals/registry';
 import { categoryKey, columnAvailability, type CategoryValue, type ColumnCheck } from './validate';
 import type { TemplateDef, TemplateFieldRef, TemplateLocale, TemplateMapping, TemplateTable } from './types';
@@ -413,6 +413,7 @@ export function planTemplate(input: PlanInput): TemplatePlan {
       continue;
     }
     const visuals: VisualConfig[] = [];
+    const dropped: GridLayout[] = [];
     for (const v of p.visuals) {
       const missing: string[] = [];
       const fields: Partial<Record<WellId, FieldRef[]>> = {};
@@ -426,6 +427,7 @@ export function planTemplate(input: PlanInput): TemplatePlan {
       const title = v.title?.[L];
       if (requiredEmpty) {
         skipped.push({ kind: 'visual', name: title ?? '', page: pageName, visualType: v.type, missing: [...new Set(missing)] });
+        dropped.push(v.layout);
         continue;
       }
       const cfs: ConditionalFormat[] = [];
@@ -451,6 +453,7 @@ export function planTemplate(input: PlanInput): TemplatePlan {
         ...(filters.length ? { filters } : {}),
       });
     }
+    fillRows(visuals.map((v) => v.layout), dropped);
     // Halaman yang hanya berisi slicer/tombol tidak berguna tanpa visual data.
     if (!visuals.some((v) => v.type !== 'slicer' && v.type !== 'button')) {
       skipped.push({ kind: 'page', name: p.name[L], missing: [] });
@@ -475,4 +478,35 @@ export function planTemplate(input: PlanInput): TemplatePlan {
 /** Tabel template yang tersedia setelah pemetaan (untuk ringkasan dialog). */
 export function availableTables(tpl: TemplateDef, mapping: TemplateMapping): TemplateTable[] {
   return tpl.tables.filter((t) => mapping.tables[t.id]?.source.kind && mapping.tables[t.id]!.source.kind !== 'none');
+}
+
+const overlaps = (a: GridLayout, b: GridLayout) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * Visual yang dilewati meninggalkan celah di barisnya. Visual lain pada baris yang sama (posisi y dan tinggi
+ * sama) dilebarkan secara proporsional sampai menutupi rentang baris semula. Bila hasilnya bertumpuk dengan
+ * visual lain (mis. visual tinggi dari baris di atasnya), baris itu dibiarkan seperti semula. Mengubah
+ * `kept` di tempat.
+ */
+export function fillRows(kept: GridLayout[], dropped: GridLayout[]): void {
+  const rows = new Map<string, GridLayout[]>();
+  for (const d of dropped) rows.set(`${d.y}:${d.h}`, [...(rows.get(`${d.y}:${d.h}`) ?? []), d]);
+  for (const gaps of rows.values()) {
+    const { y, h } = gaps[0]!;
+    const row = kept.filter((l) => l.y === y && l.h === h).sort((a, b) => a.x - b.x);
+    if (!row.length) continue;
+    const all = [...row, ...gaps];
+    const start = Math.min(...all.map((l) => l.x));
+    const span = Math.max(...all.map((l) => l.x + l.w)) - start;
+    const total = row.reduce((s, l) => s + l.w, 0);
+    const before = row.map((l) => ({ ...l }));
+    let x = start;
+    row.forEach((l, i) => {
+      const w = i === row.length - 1 ? start + span - x : Math.max(2, Math.round((l.w / total) * span));
+      Object.assign(l, { x, w });
+      x += w;
+    });
+    const others = kept.filter((l) => !row.includes(l));
+    if (row.some((l) => others.some((o) => overlaps(l, o)))) row.forEach((l, i) => Object.assign(l, before[i]));
+  }
 }

@@ -42,7 +42,7 @@ async function apply(tpl: TemplateDef, mapping: TemplateMapping, tables: TableMe
     pageNames: existing.pageNames ?? [],
     newId: (p) => `${p}_${seq}_${++n}`,
   });
-  const applied = await materializePlan(nodeEngine(db), plan, { relationships: [], measures: existing.measures ?? [] });
+  const applied = await materializePlan(nodeEngine(db), plan, { tables, relationships: [], measures: existing.measures ?? [] });
   const model = { tables: applied.tables, relationships: applied.relationships, measures: [...(existing.measures ?? []), ...applied.measures] };
   const b = new VisualQueryBuilder(model);
   const value = (name: string) => Number(db.run(b.plan([], [b.compile(b.resolve({ kind: 'measure', measureId: model.measures.find((m) => m.name === name)!.id }))], []).sql).rows[0]![0]);

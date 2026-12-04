@@ -48,12 +48,16 @@ src/
   insights/          statistik robust di DuckDB (stats.ts: anomali deret waktu, perubahan antarperiode, pencilan kategori,
                      kontribusi per dimensi), penyusun query insight dan anomali (queries.ts), model kartu (cards.ts), dan
                      teks kartu (text.ts)
+  templates/         template laporan (Sub-fase 3B): tipe definisi (types.ts), definisi penjualan/keuangan/persediaan
+                     (defs/), saran pencocokan (match.ts), validasi di DuckDB (validate.ts), rencana model dan halaman
+                     (plan.ts), dan penerapan pada engine beserta rollback (apply.ts); semuanya tanpa store aplikasi
   report/            tipe laporan, store halaman/visual, konteks filter, kartu panel Filter (filterPane.ts), slicer sinkron
                      (sync.ts), interaksi, bookmark, serialisasi dan migrasi .nusabi.json
-  ui/                komponen antarmuka (common, data, model, report, transform)
-  app/               aksi aplikasi (impor, simpan, buka, ekspor), riwayat undo/redo (history.ts), store UI (mode edit/baca), laporan contoh
+  ui/                komponen antarmuka (common, data, model, report, templates, transform)
+  app/               aksi aplikasi (impor, simpan, buka, ekspor), riwayat undo/redo (history.ts), store UI (mode edit/baca), laporan contoh,
+                     penerapan template ke store (templates.ts) dan aset data contoh template (templateDemo.ts)
   i18n/              kamus id (sumber kunci) dan en
-  test/              harness DuckDB untuk Node, pemuat laporan (loadReport.ts), fixture, implementasi acuan statistik robust
+  test/              harness DuckDB untuk Node, pemuat laporan (loadReport.ts), impor CSV seperti aplikasi (importNode.ts), fixture, implementasi acuan statistik robust
                      (robustReference.ts), dan uji performa (perf.test.ts)
 e2e/                 test Playwright
   uji-lapangan/      uji lapangan (*.uji.ts, konfigurasi playwright.uji-lapangan.config.ts), data kecil, dan oracle
@@ -104,6 +108,7 @@ docs/                ASSUMPTIONS, DECISIONS, DEPLOY, MEASURES, screenshots
 - Test e2e yang mengklik posisi pada grafik menunggu `data-status="ready"` pada bingkai visual dan `data-chart-ready="true"` pada grafik, bukan waktu tunggu tetap.
 - *Insight* dan deteksi anomali: nilai *measure* selalu dari *planner* dengan filter visual yang sama; statistik dihitung di DuckDB dengan membungkus query *planner* (`src/insights/stats.ts`, kolom urutan lewat `PlanRequest.ordinal`), bukan di JavaScript. Jenis temuan baru diuji dengan angka manual dan dengan implementasi acuan terpisah (`src/test/robustReference.ts`), termasuk BLANK, nilai seri, MAD = 0, dan batas ambang. Setiap kartu menyebut angka, metode, dan ambangnya; data yang tidak dinilai (deret pendek, kunci BLANK, batas baris) dilaporkan lewat catatan.
 - Dataset demo baru: taruh di `datasets/sintetis` (dibangkitkan deterministik) atau `datasets/terbuka` (diunduh dengan rentang waktu tetap), tulis `meta.json` lewat skrip dan README berisi kolom, sumber, lisensi yang sudah diperiksa dari halaman resmi, serta langkah demo. Contoh *measure* di blok kode pertama README dan setiap angka atau temuan yang disebut README diuji di `src/test/datasets.test.ts`.
+- Template laporan: definisi memakai id internal dan teks dua bahasa (`Text2`); rujukan di ekspresi *measure* ditulis sebagai penanda `{t:tabel}`, `{c:tabel.kolom}`, `{m:measure}`, dan `{s:kategori}` yang diganti saat penerapan. Template atau visual baru diuji di `src/templates/templates.test.ts`: definisi diperiksa statis (rujukan, teks dua bahasa tanpa tanda pisah, tata letak di dalam 24 kolom tanpa tumpang tindih), lalu diterapkan pada data contoh dengan jalur impor aplikasi, angka *measure* dibandingkan dengan SQL langsung pada data mentah, dan setiap visual halaman hasil harus dapat dihitung. Perubahan pada tabel pengguna selalu berupa langkah transformasi berlabel, bukan penulisan ulang data.
 - Query yang bergantung pada pilihan *runtime* (mis. "Jelaskan" pada visual Insight) diberi nama yang memuat pilihan itu, agar hasil lama tidak dipakai untuk pilihan baru selama query berjalan.
 - Aksesibilitas: setiap kontrol punya label, dapat dioperasikan dengan keyboard, fokus terlihat.
 - Komentar kode dan dokumentasi berbahasa Indonesia; istilah teknis tetap dalam bahasa asli.
