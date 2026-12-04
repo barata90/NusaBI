@@ -5,6 +5,7 @@ import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { arrowTanpaEval, pemeriksaEval } from './scripts/cspTanpaEval.ts';
+import type * as AssistantHandler from './src/assistant/server/handler.ts';
 
 const require = createRequire(import.meta.url);
 
@@ -39,9 +40,43 @@ function splitDuckdbWasm(): Plugin {
   };
 }
 
+/**
+ * Server pengembangan: /api/asisten dijalankan oleh handler yang sama dengan Pages Function
+ * (functions/api/asisten.ts). Kunci API dibaca dari variabel lingkungan ANTHROPIC_API_KEY shell
+ * yang menjalankan `npm run dev`; tanpa kunci, asisten melaporkan belum dikonfigurasi.
+ */
+function assistantDevApi(): Plugin {
+  return {
+    name: 'nusabi:asisten-dev',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/api/asisten', (req, res, next) => {
+        void (async () => {
+          const handler = (await server.ssrLoadModule('/src/assistant/server/handler.ts')) as typeof AssistantHandler;
+          const env = { ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY };
+          let response: Response;
+          if (req.method === 'GET') {
+            response = handler.handleAssistantStatus(env);
+          } else {
+            const chunks: Buffer[] = [];
+            for await (const chunk of req) chunks.push(chunk as Buffer);
+            const headers = new Headers();
+            for (const [key, value] of Object.entries(req.headers)) if (typeof value === 'string') headers.set(key, value);
+            const request = new Request(`http://localhost/api/asisten`, { method: req.method, headers, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined });
+            response = await handler.handleAssistantRequest(request, env);
+          }
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => res.setHeader(key, value));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        })().catch(next);
+      });
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   // arrowTanpaEval dan pemeriksaEval: kode produksi tidak boleh membutuhkan 'unsafe-eval' (T01, DECISIONS.md butir 57).
-  plugins: [arrowTanpaEval(), react(), tailwindcss(), splitDuckdbWasm(), pemeriksaEval()],
+  plugins: [arrowTanpaEval(), react(), tailwindcss(), splitDuckdbWasm(), pemeriksaEval(), assistantDevApi()],
   define: {
     __DUCKDB_WASM_PARTS__: JSON.stringify(command === 'build' ? wasmParts : 0),
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.0'),

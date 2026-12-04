@@ -7,13 +7,13 @@
  *   (2023–2024) dengan peristiwa yang disisipkan dan dicatat (peristiwa.csv), untuk demo deteksi
  *   anomali dan insight (Sub-fase 3A) beserta kunci jawabannya.
  * - keuangan: bagan akun, unit, jurnal umum berpasangan (debit = kredit per nomor jurnal), dan
- *   anggaran bulanan, untuk template laporan keuangan (rencana Fase 3).
+ *   anggaran bulanan, untuk template laporan keuangan (Sub-fase 3B).
  * - persediaan: barang, gudang, stok awal, dan mutasi stok hasil simulasi harian (penerimaan dan
  *   susut per hari, pengeluaran penjualan per minggu; stok tidak pernah negatif), untuk template
- *   laporan persediaan (rencana Fase 3).
+ *   laporan persediaan (Sub-fase 3B).
  * - tanya-jawab-nusamart: pertanyaan berbahasa Indonesia atas laporan contoh NusaMart beserta
  *   ekspresi measure dan jawaban yang dihitung langsung dari CSV, untuk demo dan evaluasi asisten
- *   bahasa alami (rencana Fase 3).
+ *   bahasa alami (Sub-fase 3C).
  *
  * Semua nama perusahaan, toko, dan orang bersifat fiktif.
  */

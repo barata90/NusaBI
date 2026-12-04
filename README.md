@@ -1,8 +1,8 @@
 # NusaBI
 
-NusaBI adalah aplikasi *Business Intelligence* yang berjalan penuh di browser, sebagai alternatif Power BI untuk analis data. Semua pengolahan data dilakukan oleh DuckDB-WASM di perangkat pengguna; data tidak pernah dikirim ke server. Aplikasi bersifat statis, sehingga cukup di-deploy ke hosting statis seperti Cloudflare Pages dan dibatasi aksesnya dengan Cloudflare Access.
+NusaBI adalah aplikasi *Business Intelligence* yang berjalan penuh di browser, sebagai alternatif Power BI untuk analis data. Semua pengolahan data dilakukan oleh DuckDB-WASM di perangkat pengguna; baris data tidak pernah dikirim ke server. Aplikasi bersifat statis, sehingga cukup di-deploy ke hosting statis seperti Cloudflare Pages dan dibatasi aksesnya dengan Cloudflare Access. Asisten bahasa alami yang opsional memakai satu Cloudflare Pages Function dan hanya mengirim pertanyaan serta ringkasan model (skema dan *measure*) ke Claude API saat pengguna bertanya.
 
-Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Fase 3 dimulai dengan Sub-fase 3A (deteksi anomali dan *insight* otomatis, selesai); sisa rencananya ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
+Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Fase 3 berjalan dengan Sub-fase 3A (deteksi anomali dan *insight* otomatis), 3B (template laporan), dan 3C (asisten bahasa alami), ketiganya selesai; sisa rencananya ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
 
 ![Laporan contoh NusaBI](docs/screenshots/laporan.jpg)
 
@@ -34,6 +34,12 @@ Untuk mencoba fungsi *measure* lanjutan: buka laporan contoh, pilih halaman **Fu
 
 Untuk mencoba deteksi anomali dan *insight* otomatis: buka laporan contoh, pilih halaman **Insight**. Visual **Insight otomatis** menampilkan kartu periode terakhir, penyumbang perubahan per dimensi, anomali, dan pencilan, masing-masing dengan angka, metode, dan ambangnya. Klik **Jelaskan** pada kartu anomali Desember 2023 untuk melihat penyumbang perubahan November → Desember 2023, lalu pilih pulau di slicer dan lihat semua kartu dihitung ulang. Kedua grafik garis menampilkan pita rentang harapan dan penanda segitiga untuk titik anomali; tombol tabel di sudut grafik menampilkan nilai harapan, rentang, dan skor-z setiap titik. Pilih grafik garis atau area mana pun, lalu di panel **Format** → **Analitik** aktifkan **Deteksi anomali** dan ubah ambang atau lebar jendelanya. Visual Insight baru ditambahkan dari panel **Visualisasi**: isi sumur **Nilai** (measure), **Waktu** (kolom tanggal), dan **Dimensi**.
 
+Untuk mencoba asisten bahasa alami: buat kunci API di Claude Console (https://platform.claude.com/settings/keys), lalu jalankan server pengembangan dengan kunci itu di variabel lingkungan `ANTHROPIC_API_KEY`. Buka laporan contoh, klik **Tanya asisten**, dan tanyakan, misalnya, "Berapa penjualan kategori Elektronik tahun 2024?" (jawaban acuan 2.276.773.950 rupiah) atau pertanyaan lain dari [set tanya-jawab NusaMart](datasets/sintetis/tanya-jawab-nusamart). Usulan *measure* dan visual tampil bersama ekspresinya dan nilai yang dihitung di browser; **Tambahkan ke laporan** memasangnya sebagai satu langkah *undo*. Tanpa kunci, dialog menyatakan asisten belum dikonfigurasi dan fitur lain tetap berjalan.
+
+```bash
+ANTHROPIC_API_KEY=isi-kunci-anda npm run dev
+```
+
 Perintah lain:
 
 ```bash
@@ -52,7 +58,7 @@ npm run build
 npm run perf
 ```
 
-Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 dan Sub-fase 3A atas 1 juta baris sintetis (hasilnya dicatat di [docs/DECISIONS.md](docs/DECISIONS.md) butir 55 dan 67). Panduan deploy dengan akses terbatas (undangan berbasis email) ada di [docs/DEPLOY.md](docs/DEPLOY.md).
+Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 dan Sub-fase 3A atas 1 juta baris sintetis (hasilnya dicatat di [docs/DECISIONS.md](docs/DECISIONS.md) butir 55 dan 67). Panduan deploy dengan akses terbatas (undangan berbasis email) dan pengaktifan asisten (*secret* `ANTHROPIC_API_KEY` di Cloudflare Pages) ada di [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Fitur
 
@@ -278,6 +284,36 @@ Menu **File** → **Laporan dari template…** (atau tombol **Laporan dari templ
 
 **Penyimpanan**: format laporan tetap versi 9, karena hasil template hanya memakai bagian laporan yang sudah ada.
 
+### Sub-fase 3C: asisten bahasa alami (selesai)
+
+Tombol **Tanya asisten** di header membuka dialog untuk bertanya dengan bahasa sehari-hari, dalam bahasa Indonesia atau Inggris mengikuti bahasa antarmuka. Claude API (model `claude-opus-5-5`) mengusulkan *measure* dalam bahasa *measure* NusaBI dan satu visual, lalu NusaBI memeriksa usulan itu dan menghitung nilainya di browser sebelum pengguna menambahkannya ke laporan. Rincian aturan ada di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) asumsi 194 sampai 204 dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 72 sampai 74.
+
+**Yang dikirim**
+- Pertanyaan dan ringkasan model: nama tabel dan kolom beserta tipenya, jumlah baris, relasi, dan *measure*. Ringkasan dapat dibuka di dialog sebelum bertanya. Baris data tidak dikirim.
+- Contoh nilai kolom teks hanya bila pengguna mencentangnya (paling banyak 20 nilai per kolom, hanya kolom dengan paling banyak 50 nilai unik). Pada putaran perbaikan, NusaBI dapat menyebut ejaan satu nilai yang sama (tanpa membedakan huruf besar-kecil) dengan nilai tulisan asisten beserta kolomnya; hal ini disebut di dialog.
+- Permintaan menuju `/api/asisten` di origin yang sama, yaitu Cloudflare Pages Function yang memegang kunci API sebagai *secret*. CSP tidak berubah dan kunci tidak pernah ada di browser.
+
+**Pemeriksaan sebelum dipakai**
+- Setiap ekspresi dikompilasi dengan kompilator *measure* yang sama dengan editor. Nama yang bentrok, rujukan kolom atau *measure* yang tidak ada, sumur visual wajib yang kosong, dan bagian tanggal pada kolom bukan tanggal dilaporkan sebagai masalah.
+- Nilai teks pada filter (mis. `Produk[kategori] = "kopi"`) dicari di data. Bila tidak ada, NusaBI mencari ejaan yang sama tanpa membedakan huruf besar-kecil di kolom itu dan di kolom teks lain, lalu menyebut kolom dan ejaan yang ditemukan.
+- Masalah dikirim kembali ke asisten satu kali untuk diperbaiki. Usulan yang tetap bermasalah ditampilkan beserta masalahnya dan tidak dapat ditambahkan.
+- Nilai *measure* baru dan *measure* jawaban dihitung DuckDB di browser, sebagai total tanpa filter laporan.
+
+**Penerapan**: **Tambahkan ke laporan** memasang *measure* baru dan visual usulan (kartu, batang, kolom, garis, area, pai, tabel, atau matriks) di halaman aktif sebagai satu langkah *undo*.
+
+**Pemakaian**: dialog menampilkan token masukan (termasuk yang dibaca dari *cache*), token keluaran, jumlah permintaan, dan nama model untuk setiap pertanyaan. Satu pertanyaan memakai satu permintaan, atau dua bila usulan pertama perlu diperbaiki.
+
+**Mengaktifkan**: lokal dengan `ANTHROPIC_API_KEY` saat `npm run dev` (bagian [Menjalankan](#menjalankan)); produksi dengan *secret* Pages `ANTHROPIC_API_KEY` ([docs/DEPLOY.md](docs/DEPLOY.md) bagian 5). Hosting statis tanpa Functions tetap menjalankan semua fitur lain, dan dialog menyatakan asisten tidak tersedia.
+
+**Pengujian**
+- Handler server diuji dengan klien tiruan: parameter permintaan (model, *structured outputs*, *prompt caching*, *fallback*), validasi permintaan, penolakan model, jawaban terpotong, keluaran yang tidak sesuai skema, dan pemetaan galat API.
+- Ke-13 pertanyaan set evaluasi NusaMart dijalankan melalui alur asisten dengan usulan tiruan berisi ekspresi acuan, dan setiap nilai sama dengan jawaban yang dihitung langsung dari CSV. Putaran perbaikan diuji dengan usulan yang memfilter "kopi" di kolom yang salah.
+- E2E Playwright di bawah CSP produksi dengan `/api/asisten` tiruan: isi permintaan (tanpa baris data), perbaikan, galat server, status hosting, penerapan, dan *undo*.
+- Function disusun dan dijalankan di workerd dengan Wrangler (tanpa `nodejs_compat`).
+- Mutu jawaban model sungguhan belum dievaluasi otomatis, karena evaluasi itu membutuhkan kunci API dan berbiaya.
+
+**Penyimpanan**: format laporan tetap versi 9.
+
 ### Batasan yang diketahui
 
 - Diuji di Chromium dan WebKit (*build* Playwright untuk Linux). Safari macOS asli dan Firefox belum diuji.
@@ -292,11 +328,15 @@ Menu **File** → **Laporan dari template…** (atau tombol **Laporan dari templ
 - Penerapan template tidak dapat di-*undo* (riwayat dikosongkan seperti saat membuka laporan). Langkah template dapat dinonaktifkan di editor transformasi, dan *measure*, relasi, serta halaman dapat dihapus satu per satu; simpan laporan sebelum menerapkan bila perlu kembali.
 - Satu tabel data hanya dapat menjadi sumber satu tabel template, karena tabel diubah di tempat. Angka teks dibaca dengan format lokal otomatis hanya bila semua nilainya terbaca; bila ada nilai seperti "n/a", pilih format angka di dialog pencocokan.
 - Template persediaan menghitung stok akhir dari stok awal ditambah kumulatif mutasi; mutasi bertanggal sebelum tanggal stok awal tidak dikoreksi.
+- Asisten bahasa alami membutuhkan Cloudflare Pages Functions (atau server pengembangan) dan kunci Claude API; tanpa keduanya dialog hanya menampilkan status.
+- Setiap pertanyaan asisten berdiri sendiri tanpa riwayat percakapan, dan usulan hanya berupa *measure* baru dan satu visual baru. Asisten belum mengubah visual, filter, slicer, tabel, atau relasi yang sudah ada.
+- Pratinjau nilai asisten dihitung tanpa filter laporan, sedangkan visual yang ditambahkan mengikuti filter halaman.
+- Pemeriksaan asisten menjamin usulan dapat dihitung, tetapi tidak menjamin usulan sesuai maksud pertanyaan. Baca penjelasan dan ekspresinya sebelum menambahkannya ke laporan.
 - Deteksi anomali belum tersedia untuk grafik batang dan kolom, grafik dengan legenda, dan area 100%. Penyumbang perubahan hanya membandingkan dua periode bernilai berurutan (atau periode pilihan "Jelaskan" dengan periode sebelumnya), dan pilihan "Jelaskan" tidak disimpan di laporan atau bookmark.
 
 ### Fase 3 (rencana)
 
-- **Asisten bahasa alami**: lapisan penyedia LLM yang dapat diganti (tanpa kunci di sisi klien; dipanggil lewat layanan yang dikonfigurasi pemilik *deployment*), yang menerjemahkan pertanyaan menjadi visual atau *measure* dengan bahasa *measure* NusaBI. Setiap usulan tampil sebagai ekspresi yang dapat diperiksa dan dijalankan engine yang sama sebelum dipakai; data mentah tidak dikirim, hanya skema dan contoh nilai yang disetujui pengguna.
+- **Asisten bahasa alami**: selesai di Sub-fase 3C (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3C.
 - **Deteksi anomali dan *insight* otomatis**: selesai di Sub-fase 3A (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3A.
 - **Kolaborasi hanya-lihat lewat tautan**: laporan (opsional dengan data tertanam) dibuka dari tautan dalam mode baca, tetap statis dan di belakang Cloudflare Access; penyimpanan dan masa berlaku tautan dirancang bersama fase autentikasi.
 - **Template laporan**: selesai di Sub-fase 3B (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3B.
@@ -329,6 +369,13 @@ Fitur berikut sengaja belum dibangun di Fase 2 dan belum dijadwalkan; daftar ini
 - *Undo* penerapan template, yang membutuhkan cuplikan tabel fisik DuckDB.
 - Template tambahan (mis. SDM, proyek, layanan pelanggan) dan stok awal per tanggal pada template persediaan.
 
+#### Kandidat *backlog* dari Sub-fase 3C
+
+- Evaluasi otomatis dengan panggilan Claude API sungguhan atas set tanya-jawab NusaMart, dijalankan atas persetujuan karena berbiaya, ditambah pertanyaan yang sengaja ambigu atau di luar kemampuan bahasa *measure*.
+- Percakapan lanjutan yang membawa pertanyaan dan usulan sebelumnya, serta usulan yang mengubah visual yang ada (jenis visual, field, filter).
+- Pratinjau yang mengikuti filter halaman aktif, dan pratinjau per kategori untuk visual selain kartu.
+- Batas pemakaian per pengguna di Function (mis. berdasarkan identitas Cloudflare Access) dan penyedia lain di balik kontrak yang sama.
+
 ## Tangkapan layar
 
 | Matriks dan grafik sebar (mode gelap) | Model dan editor measure |
@@ -352,6 +399,10 @@ Template **Penjualan** dengan data contoh Online Retail II: kartu, tren bulanan 
 | Halaman hasil template Penjualan | Dialog pencocokan template Keuangan |
 |---|---|
 | ![Halaman hasil template Penjualan](docs/screenshots/template-penjualan.jpg) | ![Dialog pencocokan kolom template Keuangan](docs/screenshots/template-pencocokan.jpg) |
+
+Dialog **Tanya asisten** atas laporan contoh: pertanyaan "Berapa unit kopi yang terjual tahun 2024?", usulan *measure* yang sudah diperbaiki satu kali (filter "kopi" di `Produk[kategori]` diganti "Kopi" di `Produk[subkategori]` setelah pemeriksaan nilai teks), nilai 1.719 unit yang dihitung di browser dan cocok dengan hitungan langsung dari CSV, visual kolom per bulan, serta pemakaian token. Jawaban asisten pada gambar ini adalah jawaban tiruan (tanpa kunci API); pemeriksaan, putaran perbaikan, dan nilainya dihitung NusaBI.
+
+![Dialog Tanya asisten](docs/screenshots/asisten.jpg)
 
 ## Dokumentasi
 

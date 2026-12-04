@@ -1,8 +1,8 @@
 # Deploy NusaBI ke Cloudflare Pages dengan Cloudflare Access
 
-NusaBI adalah aplikasi statis: hasil `npm run build` (folder `dist/`) dapat disajikan oleh hosting statis mana pun. Dokumen ini menjelaskan deploy ke **Cloudflare Pages** dan pembatasan akses berbasis undangan email dengan **Cloudflare Access** (bagian dari Cloudflare Zero Trust).
+NusaBI adalah aplikasi statis: hasil `npm run build` (folder `dist/`) dapat disajikan oleh hosting statis mana pun. Satu-satunya bagian server adalah asisten bahasa alami yang opsional, berupa satu Cloudflare Pages Function di `functions/api/asisten.ts`. Dokumen ini menjelaskan deploy ke **Cloudflare Pages**, pembatasan akses berbasis undangan email dengan **Cloudflare Access** (bagian dari Cloudflare Zero Trust), dan pengaktifan asisten.
 
-Karena seluruh pengolahan data terjadi di browser, server hanya menyajikan file aplikasi. Data yang diimpor pengguna tidak pernah dikirim ke Cloudflare maupun ke server lain.
+Karena seluruh pengolahan data terjadi di browser, server hanya menyajikan file aplikasi. Baris data yang diimpor pengguna tidak pernah dikirim ke Cloudflare maupun ke server lain. Bila asisten diaktifkan, pertanyaan pengguna dan ringkasan model (nama tabel dan kolom, tipe, jumlah baris, relasi, dan *measure*) dikirim ke Claude API (Anthropic) lewat Function itu, hanya saat pengguna bertanya (rincian di bagian 5).
 
 ## Mengapa Cloudflare Access, bukan password di aplikasi
 
@@ -29,6 +29,8 @@ Isi `dist/` yang relevan:
 - `index.html` dan `assets/` (JS, CSS, CSV contoh, potongan `duckdb-eh-*.wasm.partN`).
 - `_headers`: CSP dan header keamanan yang dibaca otomatis oleh Cloudflare Pages.
 
+Pages Function asisten tidak ada di `dist/`. Cloudflare Pages menyusunnya sendiri dari folder `functions/` di akar repo, baik pada build Git (Opsi A) maupun saat `wrangler pages deploy` dijalankan dari akar repo (Opsi B).
+
 Cloudflare Pages menolak file > 25 MiB. Berkas wasm DuckDB (±36 MB) sudah dipecah otomatis menjadi potongan ≤ 20 MiB saat build, jadi tidak perlu langkah tambahan.
 
 Uji hasil build secara lokal dengan header produksi:
@@ -47,7 +49,7 @@ node scripts/serve-dist.mjs 4173
    - *Build command*: `npm run build`
    - *Build output directory*: `dist`
    - *Environment variable*: `NODE_VERSION` = `22`
-3. Simpan. Setiap push ke branch produksi (`main`) memicu deploy; branch lain menjadi *preview deployment* dengan URL tersendiri.
+3. Simpan. Setiap push ke branch produksi (`main`) memicu deploy; branch lain menjadi *preview deployment* dengan URL tersendiri. Folder `functions/` disusun otomatis menjadi Pages Function `/api/asisten`.
 
 ### Opsi B: unggah hasil build dengan Wrangler
 
@@ -59,7 +61,7 @@ npx wrangler pages project create nusabi --production-branch main
 npx wrangler pages deploy dist --project-name nusabi
 ```
 
-Setelah deploy pertama, aplikasi tersedia di `https://nusabi.pages.dev` (nama dapat berbeda bila sudah dipakai). Domain kustom dapat ditambahkan di tab **Custom domains** proyek.
+Jalankan perintah di atas dari akar repo agar Wrangler menemukan folder `functions/` (Wrangler mencari `./functions` relatif terhadap direktori kerja). Setelah deploy pertama, aplikasi tersedia di `https://nusabi.pages.dev` (nama dapat berbeda bila sudah dipakai). Domain kustom dapat ditambahkan di tab **Custom domains** proyek.
 
 ## 4. Memasang Cloudflare Access (undangan berbasis email)
 
@@ -83,15 +85,38 @@ Pemeriksaan cepat dari terminal (tanpa sesi login, permintaan harus dialihkan ke
 curl -sI https://nusabi.pages.dev/ | head -5
 ```
 
-## 5. Mengelola akses
+## 5. Mengaktifkan asisten bahasa alami (opsional)
+
+Asisten (**Tanya asisten** di header) membutuhkan kunci Claude API sebagai *secret* proyek Pages. Tanpa *secret* itu, dialog asisten menyatakan asisten belum dikonfigurasi dan fitur lain tetap berjalan.
+
+1. **Buat kunci API** di Claude Console (https://platform.claude.com/settings/keys). Sebaiknya pakai kunci khusus NusaBI di *workspace* tersendiri dengan batas pengeluaran, agar pemakaian mudah dipantau dan kunci mudah dicabut.
+2. **Simpan sebagai *secret***. Di dasbor Cloudflare, buka proyek Pages → **Settings** → **Variables and Secrets** → **Add**, pilih jenis **Secret**, isi nama `ANTHROPIC_API_KEY` dan nilainya, untuk lingkungan **Production** (dan **Preview** bila *preview deployment* juga perlu asisten). Dari terminal, perintah berikut menanyakan nilainya tanpa menampilkannya:
+
+```bash
+npx wrangler pages secret put ANTHROPIC_API_KEY --project-name nusabi
+```
+
+3. **Deploy ulang**. *Secret* baru berlaku pada *deployment* berikutnya: push commit baru (Opsi A) atau jalankan ulang `wrangler pages deploy` (Opsi B).
+4. **Uji**. Buka aplikasi, klik **Buka laporan contoh**, lalu **Tanya asisten**. Dialog tidak lagi menampilkan pesan "belum dikonfigurasi"; ajukan pertanyaan seperti "Berapa penjualan kategori Elektronik tahun 2024?". Nilai yang dihitung harus 2.276.773.950 rupiah (tampil sebagai Rp 2,3 M bila *measure* usulan berformat mata uang ringkas).
+
+Catatan:
+
+- Function berjalan di *runtime* Workers tanpa *flag* `nodejs_compat` (diperiksa dengan Wrangler 4.171.0).
+- `/api/asisten` berada di domain yang sama dengan aplikasi, sehingga aplikasi Access di bagian 4 juga melindunginya. Tanpa Access, siapa pun yang mengetahui URL dapat memakai kuota kunci API.
+- Setiap pertanyaan memakai satu atau dua permintaan ke Claude API (dua bila usulan pertama perlu diperbaiki). Dialog menampilkan jumlah token masukan, token keluaran, dan permintaan untuk setiap pertanyaan. Biaya mengikuti harga Claude API untuk akun pemilik kunci.
+- Mencabut akses asisten: hapus *secret* atau cabut kuncinya di Claude Console. Perubahan *secret* berlaku pada *deployment* berikutnya, sedangkan kunci yang dicabut langsung ditolak.
+
+## 6. Mengelola akses
 
 - **Mengundang pengguna baru**: tambahkan email ke kebijakan *Include* aplikasi Access.
 - **Mencabut akses**: hapus email dari kebijakan, lalu cabut sesi aktif pengguna tersebut (fitur *revoke* di halaman pengguna/aplikasi Zero Trust).
 - **Audit**: log autentikasi Access mencatat siapa yang masuk dan kapan.
 
-## 6. Catatan keamanan
+## 7. Catatan keamanan
 
-- CSP di `public/_headers` hanya mengizinkan sumber dari origin sendiri (`'self'`), `blob:` (wasm yang disatukan dari potongan dan ekspor), dan `data:`. Jangan menambah CDN pihak ketiga tanpa memperbarui CSP dan dokumen ini.
+- CSP di `public/_headers` hanya mengizinkan sumber dari origin sendiri (`'self'`), `blob:` (wasm yang disatukan dari potongan dan ekspor), dan `data:`. Jangan menambah CDN pihak ketiga tanpa memperbarui CSP dan dokumen ini. Asisten tidak mengubah CSP karena browser hanya menghubungi `/api/asisten` di origin yang sama; hubungan ke Claude API dilakukan oleh Function.
+- Kunci Claude API hanya ada di *secret* Pages dan tidak pernah dikirim ke browser. Jangan menaruhnya di variabel lingkungan build atau di kode, karena isi `dist/` dapat diunduh setiap pengguna yang diizinkan Access.
+- Yang dikirim asisten ke Claude API: pertanyaan, ringkasan model, dan contoh nilai kolom teks hanya bila pengguna mencentangnya. Pada putaran perbaikan, NusaBI dapat menyebut ejaan satu nilai yang sama (tanpa membedakan huruf besar-kecil) dengan nilai tulisan asisten beserta kolomnya. Rincian di `docs/ASSUMPTIONS.md` asumsi 194 sampai 203.
 - Aset di `/assets/*` di-*cache* setahun (nama berkas ber-*hash*); `index.html` tidak di-*cache* sehingga deploy baru langsung terpakai.
 - File laporan `.nusabi.json` yang menyertakan data berisi data mentah. Perlakukan file tersebut seperti file data sumbernya saat dibagikan.
 - Dataset contoh di `samples/` ikut tersaji sebagai aset statis. Data ini sintetis; hapus impornya dari `src/app/sample.ts` bila tidak ingin menyertakannya.
@@ -103,3 +128,7 @@ curl -sI https://nusabi.pages.dev/ | head -5
 - Header kustom (`_headers`): https://developers.cloudflare.com/pages/configuration/headers/
 - Cloudflare Access untuk aplikasi self-hosted: https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-apps/
 - One-time PIN: https://developers.cloudflare.com/cloudflare-one/identity/one-time-pin/
+- Pages Functions: https://developers.cloudflare.com/pages/functions/
+- Variabel dan *secret* Pages Functions: https://developers.cloudflare.com/pages/functions/bindings/
+- Kunci Claude API: https://platform.claude.com/settings/keys
+- Penolakan dan *fallback* Claude API: https://platform.claude.com/docs/en/build-with-claude/refusals-and-fallback

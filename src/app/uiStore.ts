@@ -35,6 +35,8 @@ interface UiState {
   saveOpen: boolean;
   /** Dialog "Laporan dari template" (Sub-fase 3B). */
   templateOpen: boolean;
+  /** Dialog asisten bahasa alami (Sub-fase 3C). */
+  assistantOpen: boolean;
   relink: RelinkRequest | null;
   busy: string | null;
   /** Pembatal proses yang sedang berjalan (mis. impor besar, T32); null bila tidak dapat dibatalkan. */
@@ -54,6 +56,7 @@ interface UiState {
   closeConfirm(ok: boolean): void;
   setSaveOpen(open: boolean): void;
   setTemplateOpen(open: boolean): void;
+  setAssistantOpen(open: boolean): void;
   setRelink(req: RelinkRequest | null): void;
   setBusy(message: string | null, cancel?: () => void): void;
   editMeasure(id: string | null): void;
@@ -71,6 +74,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   confirm: null,
   saveOpen: false,
   templateOpen: false,
+  assistantOpen: false,
   relink: null,
   busy: null,
   busyCancel: null,
@@ -99,6 +103,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   },
   setSaveOpen: (saveOpen) => set({ saveOpen }),
   setTemplateOpen: (templateOpen) => set({ templateOpen }),
+  setAssistantOpen: (assistantOpen) => set({ assistantOpen }),
   setRelink: (relink) => set({ relink }),
   setBusy: (busy, cancel) => set({ busy, busyCancel: busy && cancel ? cancel : null }),
   editMeasure: (measureEditorId) => set({ measureEditorId }),

@@ -24,6 +24,7 @@ export function Header() {
   const setTheme = useReportStore((s) => s.setTheme);
   const setSaveOpen = useUiStore((s) => s.setSaveOpen);
   const setTemplateOpen = useUiStore((s) => s.setTemplateOpen);
+  const setAssistantOpen = useUiStore((s) => s.setAssistantOpen);
   const status = useEngineStatus();
   const openInput = useRef<HTMLInputElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
@@ -83,6 +84,9 @@ export function Header() {
       />
       <HistoryButtons />
       <ModeToggle />
+      <button type="button" className="btn h-8" onClick={() => setAssistantOpen(true)} data-testid="open-assistant">
+        <Icon name="vInsight" size={16} /> {t('header.assistant')}
+      </button>
       <div className="flex-1" />
       <EngineBadge status={status} />
       <label className="sr-only" htmlFor="palette-select">

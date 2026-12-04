@@ -2,7 +2,8 @@
 # - Semua aset dimuat dari origin yang sama; tidak ada CDN pihak ketiga.
 # - 'wasm-unsafe-eval' diperlukan untuk menginstansiasi DuckDB-WASM.
 # - blob: diperlukan karena wasm disatukan dari beberapa potongan menjadi Blob URL.
-# - connect-src hanya 'self' + blob/data: data pengguna tidak dikirim ke mana pun.
+# - connect-src hanya 'self' + blob/data: baris data pengguna tidak dikirim ke mana pun. Asisten bahasa alami
+#   memanggil /api/asisten di origin yang sama; Pages Function itulah yang menghubungi Claude API.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' blob: data:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff

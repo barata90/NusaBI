@@ -1,6 +1,6 @@
 # Keuangan: jurnal umum, bagan akun, dan anggaran
 
-Data sintetis pembukuan perusahaan kopi fiktif dengan lima unit (Kantor Pusat Jakarta dan cabang Bandung, Surabaya, Medan, Makassar), 2023–2024. Jurnal memakai pembukuan berpasangan: setiap nomor jurnal seimbang (jumlah debit = jumlah kredit). Dataset ini disiapkan untuk template laporan keuangan (rencana Fase 3) dan sudah dapat dipakai sekarang untuk laba rugi serta realisasi terhadap anggaran.
+Data sintetis pembukuan perusahaan kopi fiktif dengan lima unit (Kantor Pusat Jakarta dan cabang Bandung, Surabaya, Medan, Makassar), 2023–2024. Jurnal memakai pembukuan berpasangan: setiap nomor jurnal seimbang (jumlah debit = jumlah kredit). Dataset ini dipakai template laporan keuangan (Sub-fase 3B) dan dapat dipakai langsung untuk laba rugi serta realisasi terhadap anggaran.
 
 ## Berkas
 
