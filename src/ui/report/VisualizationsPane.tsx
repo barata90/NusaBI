@@ -11,6 +11,7 @@ import type {
   ButtonStyle,
   AnomalyOptions,
   ColorScaleId,
+  ForecastOptions,
   FieldRef,
   InsightGrain,
   InsightOptions,
@@ -34,6 +35,8 @@ import { isTemporalType, type DatePart } from '../../model/types';
 
 const DATE_PARTS: DatePart[] = ['year', 'quarter', 'month', 'day'];
 import { DEFAULT_THRESHOLD, DEFAULT_WINDOW, THRESHOLD_MAX, THRESHOLD_MIN, WINDOW_MAX, WINDOW_MIN } from '../../insights/stats';
+import { FORECAST_FAMILIES, INTERVAL_LEVELS, type ForecastFamily, type ForecastScale, type IntervalLevel } from '../../forecast/select';
+import { MAX_HORIZON, MAX_SEASON } from '../../visuals/forecastData';
 
 export const VISUAL_ICON: Record<VisualType, IconName> = {
   card: 'vCard',
@@ -345,7 +348,153 @@ function AnomalySettings({ visual }: { visual: VisualConfig }) {
       </label>
       <p className="text-xs text-[var(--text-muted)]">{t('opt.anomalyHint')}</p>
       {anomaly.enabled && <RobustFields value={anomaly} onChange={(v) => set({ ...anomaly, ...v })} testId="anomaly" />}
+      <ForecastSettings visual={visual} />
     </fieldset>
+  );
+}
+
+/** Garis dan area: peramalan measure pertama (Sub-fase 3D). Isian kosong = nilai otomatis. */
+function ForecastSettings({ visual }: { visual: VisualConfig }) {
+  const t = useT();
+  const update = useReportStore((s) => s.updateOptions);
+  const forecast = visual.options.forecast ?? { enabled: false };
+  const set = (next: ForecastOptions) => update(visual.id, { forecast: next });
+  const horizonId = useId();
+  const seasonId = useId();
+  const modelId = useId();
+  const scaleId = useId();
+  const levelId = useId();
+  const ignoreId = useId();
+  const parseInt = (raw: string, min: number, max: number) => {
+    if (raw.trim() === '') return undefined;
+    const n = Math.round(Number(raw));
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : undefined;
+  };
+  const auto = t('opt.forecastAuto');
+  return (
+    <div className="space-y-1.5 border-t border-[var(--border)] pt-1.5" data-testid="forecast-settings">
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={forecast.enabled} onChange={(e) => set({ ...forecast, enabled: e.target.checked })} data-testid="opt-forecast" />
+        {t('opt.forecast')}
+      </label>
+      <p className="text-xs text-[var(--text-muted)]">{t('opt.forecastHint')}</p>
+      {forecast.enabled && (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="label" htmlFor={horizonId}>
+                {t('opt.forecastHorizon')}
+              </label>
+              <input
+                id={horizonId}
+                type="number"
+                min={1}
+                max={MAX_HORIZON}
+                step={1}
+                className="input h-8"
+                placeholder={auto}
+                value={forecast.horizon ?? ''}
+                onChange={(e) => set({ ...forecast, horizon: parseInt(e.target.value, 1, MAX_HORIZON) })}
+                data-testid="forecast-horizon"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor={seasonId}>
+                {t('opt.forecastSeason')}
+              </label>
+              <input
+                id={seasonId}
+                type="number"
+                min={1}
+                max={MAX_SEASON}
+                step={1}
+                className="input h-8"
+                placeholder={auto}
+                value={forecast.season ?? ''}
+                onChange={(e) => set({ ...forecast, season: parseInt(e.target.value, 1, MAX_SEASON) })}
+                data-testid="forecast-season"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="label" htmlFor={modelId}>
+              {t('opt.forecastModel')}
+            </label>
+            <select
+              id={modelId}
+              className="input h-8"
+              value={forecast.model ?? 'auto'}
+              onChange={(e) => set({ ...forecast, model: e.target.value === 'auto' ? undefined : (e.target.value as ForecastFamily) })}
+              data-testid="forecast-model"
+            >
+              <option value="auto">{t('opt.forecastModelAuto')}</option>
+              {FORECAST_FAMILIES.map((f) => (
+                <option key={f} value={f}>
+                  {t(`forecast.model.${f}` as MessageKey)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="label" htmlFor={scaleId}>
+                {t('opt.forecastScale')}
+              </label>
+              <select
+                id={scaleId}
+                className="input h-8"
+                value={forecast.scale ?? 'auto'}
+                onChange={(e) => set({ ...forecast, scale: e.target.value === 'auto' ? undefined : (e.target.value as ForecastScale) })}
+                data-testid="forecast-scale"
+              >
+                <option value="auto">{t('opt.forecastScaleAuto')}</option>
+                <option value="linear">{t('opt.forecastScaleLinear')}</option>
+                <option value="log">{t('opt.forecastScaleLog')}</option>
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor={levelId}>
+                {t('opt.forecastLevel')}
+              </label>
+              <select
+                id={levelId}
+                className="input h-8"
+                value={String(forecast.level ?? 95)}
+                onChange={(e) => set({ ...forecast, level: Number(e.target.value) as IntervalLevel })}
+                data-testid="forecast-level"
+              >
+                {[0 as IntervalLevel, ...INTERVAL_LEVELS].map((l) => (
+                  <option key={l} value={String(l)}>
+                    {l === 0 ? t('opt.forecastLevelNone') : `${l}%`}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label className="label" htmlFor={ignoreId}>
+              {t('opt.forecastIgnore')}
+            </label>
+            <input
+              id={ignoreId}
+              type="number"
+              min={0}
+              max={MAX_HORIZON}
+              step={1}
+              className="input h-8"
+              placeholder="0"
+              value={forecast.ignoreLast ?? ''}
+              onChange={(e) => {
+                const n = parseInt(e.target.value, 0, MAX_HORIZON);
+                set({ ...forecast, ignoreLast: n === 0 ? undefined : n });
+              }}
+              data-testid="forecast-ignore"
+            />
+          </div>
+          <p className="text-xs text-[var(--text-muted)]">{t('opt.forecastSettingsHint')}</p>
+        </>
+      )}
+    </div>
   );
 }
 

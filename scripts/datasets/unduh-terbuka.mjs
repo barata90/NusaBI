@@ -17,8 +17,12 @@
  * - Wikimedia Pageviews: CC0 1.0.
  * - UCI Machine Learning Repository, Online Retail II: CC BY 4.0.
  * - World Bank, Indonesia Database for Policy and Economic Research (INDO-DAPOER): CC BY 4.0.
- * - U.S. Energy Information Administration (EIA), Weekly Petroleum Supply: domain publik (karya Pemerintah
- *   Federal AS). API EIA memakai kunci di EIA_API_KEY (bawaan DEMO_KEY, dibatasi jumlah permintaan per jam).
+ * - U.S. Energy Information Administration (EIA), Weekly Petroleum Supply dan Electric Power Monthly
+ *   (penjualan listrik eceran): domain publik (karya Pemerintah Federal AS). API EIA memakai kunci di
+ *   EIA_API_KEY (bawaan DEMO_KEY, dibatasi jumlah permintaan per jam).
+ * - NOAA Global Monitoring Laboratory, CO2 bulanan Mauna Loa: karya Pemerintah Federal AS, disediakan
+ *   bebas untuk publik (catatan "USE OF NOAA GML DATA" di berkas sumber); hanya pengukuran NOAA sejak
+ *   Mei 1974 yang diambil.
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -429,4 +433,113 @@ if (want('persediaan-minyak-eia')) {
     files,
   );
   console.log(`eia: ${arus.length} baris arus`);
+}
+
+// -----------------------------------------------------------------------------
+// 9. CO2 atmosfer bulanan Mauna Loa, Mei 1974–Des 2025 (NOAA GML)
+if (want('co2-mauna-loa-noaa')) {
+  const url = 'https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.csv';
+  const text = (await get(url))
+    .split('\n')
+    .filter((l) => !l.startsWith('#'))
+    .join('\n');
+  const pad = (n) => String(n).padStart(2, '0');
+  // Pengukuran NOAA dimulai Mei 1974; data sebelumnya milik Scripps Institution of Oceanography.
+  const rows = parseCsv(text).filter((r) => {
+    const ym = `${r.year}-${pad(r.month)}`;
+    return ym >= '1974-05' && ym <= '2025-12';
+  });
+  const out = rows.map((r) => {
+    const ym = `${r.year}-${pad(r.month)}`;
+    const neg = (v) => (Number(v) < 0 ? '' : Number(v));
+    // Bulan tanpa pengukuran diinterpolasi NOAA dan ditandai simpangan baku negatif.
+    const interpolasi = Number(r.sdev) < 0;
+    // Erupsi Mauna Loa: Des 2022 sampai 4 Juli 2023 diukur di Maunakea (sekitar 21 mil di utara).
+    const stasiun = ym >= '2022-12' && ym <= '2023-06' ? 'Maunakea' : ym === '2023-07' ? 'Maunakea dan Mauna Loa' : 'Mauna Loa';
+    return [ym, `${ym}-01`, Number(r.year), Number(r.month), Number(r.average), Number(r.deseasonalized), Number(r.ndays) < 0 ? '' : Number(r.ndays), neg(r.sdev), neg(r.unc), interpolasi, stasiun];
+  });
+  for (let i = 1; i < out.length; i++) {
+    const [y0, m0] = [out[i - 1][2], out[i - 1][3]];
+    if (out[i][2] * 12 + out[i][3] !== y0 * 12 + m0 + 1) throw new Error(`co2: bulan terlewati sesudah ${out[i - 1][0]}`);
+  }
+  const dir = 'co2-mauna-loa-noaa';
+  const f = writeCsv(
+    join(OUT, dir, 'co2_bulanan.csv'),
+    ['tahun_bulan', 'tanggal', 'tahun', 'bulan', 'co2_ppm', 'co2_tanpa_musim_ppm', 'hari_ukur', 'simpangan_baku_ppm', 'ketidakpastian_ppm', 'diinterpolasi', 'stasiun'],
+    out,
+  );
+  writeMeta(
+    dir,
+    {
+      id: dir,
+      judul: 'Konsentrasi CO2 atmosfer bulanan di Mauna Loa, Mei 1974–Desember 2025',
+      bidang: 'Iklim dan atmosfer',
+      jenis: 'terbuka',
+      sumber: 'NOAA Global Monitoring Laboratory (GML), Trends in Atmospheric Carbon Dioxide, rata-rata bulanan Mauna Loa',
+      url_sumber: url,
+      lisensi: 'Domain publik: karya Pemerintah Federal AS (17 U.S.C. § 105); berkas sumber menyatakan data "made freely available to the public and the scientific community" dan meminta sitasi',
+      atribusi: 'Dr. Xin Lan, NOAA/GML (gml.noaa.gov/ccgg/trends/) dan Dr. Ralph Keeling, Scripps Institution of Oceanography (scrippsco2.ucsd.edu/).',
+      pengolahan:
+        'Baris komentar (#) dibuang; hanya Mei 1974–Desember 2025 (pengukuran NOAA) yang diambil. Nilai negatif penanda "tidak ada informasi" pada hari_ukur, simpangan_baku_ppm, dan ketidakpastian_ppm dikosongkan; bulan yang diinterpolasi NOAA (simpangan baku negatif) ditandai di kolom diinterpolasi. Desember 2022–Juni 2023 diukur di Maunakea karena erupsi Mauna Loa (kolom stasiun).',
+    },
+    [f],
+  );
+  console.log(`co2 mauna loa: ${out.length} bulan`);
+}
+
+// -----------------------------------------------------------------------------
+// 10. Penjualan listrik eceran Amerika Serikat per sektor, bulanan 2001–2024 (EIA)
+if (want('listrik-eceran-eia')) {
+  const key = process.env.EIA_API_KEY ?? 'DEMO_KEY';
+  const sektor = [
+    ['RES', 'Residential', 'Rumah tangga'],
+    ['COM', 'Commercial', 'Komersial'],
+    ['IND', 'Industrial', 'Industri'],
+    ['TRA', 'Transportation', 'Transportasi'],
+    ['OTH', 'Other', 'Lainnya'],
+  ];
+  const seri = new Map();
+  for (const kode of ['ALL', ...sektor.map((x) => x[0])]) {
+    const d = await get(`https://api.eia.gov/v2/seriesid/ELEC.SALES.US-${kode}.M?api_key=${key}`, 'json');
+    if (!d.response) throw new Error(`EIA ${kode}: ${JSON.stringify(d).slice(0, 200)}`);
+    seri.set(kode, new Map(d.response.data.filter((r) => r.sales !== null).map((r) => [r.period, Number(r.sales)])));
+    await sleep(key === 'DEMO_KEY' ? 4000 : 300);
+  }
+  const bulan = [...seri.get('ALL').keys()].filter((p) => p >= '2001-01' && p <= '2024-12').sort();
+  if (bulan.length !== 288) throw new Error(`listrik: ${bulan.length} bulan, harus 288`);
+  const out = [];
+  for (const p of bulan) {
+    let jumlah = 0;
+    for (const [kode] of sektor) {
+      const v = seri.get(kode).get(p);
+      if (v === undefined) throw new Error(`listrik ${kode} ${p}: kosong`);
+      jumlah += v;
+      // Juta kWh = GWh; lima desimal seperti sumber.
+      out.push([p, `${p}-01`, kode, Math.round(v * 1e5) / 1e5]);
+    }
+    // Total semua sektor dari EIA harus sama dengan jumlah per sektor (selisih pembulatan saja).
+    if (Math.abs(jumlah - seri.get('ALL').get(p)) > 1e-3) throw new Error(`listrik ${p}: jumlah sektor ${jumlah} ≠ total ${seri.get('ALL').get(p)}`);
+  }
+  const dir = 'listrik-eceran-eia';
+  const files = [
+    writeCsv(join(OUT, dir, 'penjualan_listrik.csv'), ['tahun_bulan', 'tanggal', 'kode_sektor', 'penjualan_gwh'], out),
+    writeCsv(join(OUT, dir, 'sektor.csv'), ['kode_sektor', 'sector', 'sektor'], sektor),
+  ];
+  writeMeta(
+    dir,
+    {
+      id: dir,
+      judul: 'Penjualan listrik eceran Amerika Serikat per sektor, bulanan 2001–2024',
+      bidang: 'Energi',
+      jenis: 'terbuka',
+      sumber: 'U.S. Energy Information Administration (EIA), Electric Power Monthly: Retail sales of electricity (API v2, rute seriesid ELEC.SALES.US-{sektor}.M)',
+      url_sumber: 'https://api.eia.gov/v2/seriesid/ELEC.SALES.US-{sektor}.M?api_key={kunci}',
+      lisensi: 'Domain publik: karya Pemerintah Federal AS (17 U.S.C. § 105); kebijakan EIA mengizinkan pemakaian ulang dengan menyebut sumber',
+      atribusi: 'Sumber: U.S. Energy Information Administration, Electric Power Monthly.',
+      pengolahan:
+        'Januari 2001 sampai Desember 2024, lima sektor (rumah tangga, komersial, industri, transportasi, lainnya); satuan juta kWh (= GWh), dibulatkan ke lima desimal. Jumlah kelima sektor diperiksa sama dengan seri total EIA (ELEC.SALES.US-ALL.M) untuk setiap bulan.',
+    },
+    files,
+  );
+  console.log(`listrik eia: ${out.length} baris`);
 }

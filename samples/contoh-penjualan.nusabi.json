@@ -1,6 +1,6 @@
 {
   "format": "nusabi-report",
-  "version": 9,
+  "version": 10,
   "app": "NusaBI 0.1.0",
   "savedAt": "2026-11-20T00:00:00.000Z",
   "name": "Contoh Penjualan NusaMart",
@@ -3440,6 +3440,118 @@
               }
             },
             "title": "Insight Rata-rata per Transaksi per kuartal (measure tidak aditif)"
+          }
+        ]
+      },
+      {
+        "id": "pg_peramalan",
+        "name": "Peramalan",
+        "visuals": [
+          {
+            "id": "fc_bulan",
+            "type": "line",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 11
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tahun_bulan"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 500,
+              "forecast": {
+                "enabled": true,
+                "horizon": 6,
+                "ignoreLast": 3
+              }
+            },
+            "title": "Penjualan bulanan: ramalan 6 bulan, uji balik 3 bulan terakhir"
+          },
+          {
+            "id": "fc_kuartal",
+            "type": "area",
+            "layout": {
+              "x": 12,
+              "y": 0,
+              "w": 12,
+              "h": 11
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "periode_kuartal"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx"
+                }
+              ]
+            },
+            "options": {
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 500,
+              "forecast": {
+                "enabled": true,
+                "level": 80
+              }
+            },
+            "title": "Transaksi per kuartal: ramalan otomatis, interval 80%"
+          },
+          {
+            "id": "fc_harian",
+            "type": "line",
+            "layout": {
+              "x": 0,
+              "y": 11,
+              "w": 24,
+              "h": 12
+            },
+            "fields": {
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tanggal"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx"
+                }
+              ]
+            },
+            "options": {
+              "showLegend": true,
+              "sort": "axisAsc",
+              "maxCategories": 800,
+              "forecast": {
+                "enabled": true,
+                "horizon": 28
+              }
+            },
+            "title": "Transaksi harian: ramalan 28 hari (musim mingguan otomatis)"
           }
         ]
       }

@@ -4,13 +4,15 @@ import { tableToIPC, type Table } from 'apache-arrow';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { defaultTableName, importCsv, previewCsv, tableColumns, type ImportEngine } from '../engine/import/importer';
 import { quoteIdent } from '../engine/sql';
+import { forecastSeries, type ForecastResult } from '../forecast/select';
 import { buildInsightView } from '../insights/cards';
 import { ANOMALY_PLAN } from '../insights/queries';
 import { readSeriesStats } from '../insights/stats';
 import type { ColumnFilter } from '../model/filters';
 import { IMPORT_RULES, type Measure, type ModelSnapshot, type Relationship, type TableMeta } from '../model/types';
 import { parseReportText } from '../report/serialize';
-import type { VisualConfig } from '../report/types';
+import type { ForecastOptions, VisualConfig } from '../report/types';
+import { forecastInput } from '../visuals/forecastData';
 import { VisualQueryBuilder } from '../visuals/query';
 import { createTestDb, type TestDb } from './duckdbNode';
 import { loadReportIntoDb, SAMPLES_DIR } from './loadReport';
@@ -302,6 +304,26 @@ describe('contoh measure dan langkah demo di README dataset sintetis', () => {
 });
 
 /** Anomali pada kartu Insight (tiga teratas menurut |skor-z|) dan semua titik anomali deret. */
+/** Peramalan grafik garis seperti di aplikasi: query visual, masukan dari hasil query, lalu mesin peramalan. */
+function forecastLine(b: VisualQueryBuilder, m: ModelSnapshot, measureName: string, axis: [string, string], forecast: ForecastOptions, filters: ColumnFilter[] = []): { result: ForecastResult; keys: unknown[]; values: number[] } {
+  const measure = m.measures.find((x) => x.name === measureName)!;
+  const v: VisualConfig = {
+    id: 'fc',
+    type: 'line',
+    layout: { x: 0, y: 0, w: 1, h: 1 },
+    fields: { axis: [{ kind: 'column', tableId: axis[0], column: axis[1] }], values: [{ kind: 'measure', measureId: measure.id }] },
+    options: { sort: 'axisAsc', maxCategories: 1000, forecast },
+  };
+  const q = b.build(v, filters, undefined, {});
+  const results = Object.fromEntries(Object.entries(q.plans).map(([k, p]) => [k, db.run(p.sql)]));
+  const input = forecastInput(q, results);
+  if (input?.status !== 'ok') throw new Error(`peramalan: ${input?.status}`);
+  return { result: forecastSeries(input.values, input.settings), keys: input.keys, values: input.values };
+}
+
+const family = (r: ForecastResult) => `${r.chosen!.candidate.family}${r.chosen!.candidate.log ? ' log' : ''}`;
+const cvOf = (r: ForecastResult, f: string) => r.candidates.find((c) => c.candidate.family === f && !c.candidate.log)!.cv!;
+
 const anomalyCards = (view: ReturnType<typeof buildInsightView>) => view.cards.flatMap((c) => (c.kind === 'anomaly' ? [[...c.point.keys, c.point.anomaly]] : []));
 const anomalyPoints = (view: ReturnType<typeof buildInsightView>) => view.series!.points.filter((p) => p.anomaly !== null).map((p) => [...p.keys, p.anomaly]);
 const pick = (table: string, column: string, values: Array<string | number>): ColumnFilter => ({ target: { tableId: table, column }, predicate: { kind: 'in', values } });
@@ -360,6 +382,60 @@ describe('contoh measure dan langkah demo di README dataset terbuka', () => {
     expect(porsi).toBeCloseTo(Number(one(`SELECT coal_co2 / co2 FROM ${c} WHERE country = 'Indonesia' AND year = 2023`)), 12);
   });
 
+  it('CO2 Mauna Loa: angka acuan README; peramalan musiman dengan uji balik 24 bulan sesuai langkah demo', async () => {
+    const dir = 'datasets/terbuka/co2-mauna-loa-noaa';
+    const { model, builder } = await demoModel(dir, ['co2_bulanan.csv'], []);
+    expect(model.tables[0]!.name).toBe('Co2 bulanan');
+    const c = table(`${dir}/co2_bulanan.csv`);
+    expect(db.run(`SELECT tahun, round(avg(co2_ppm), 2) FROM ${c} WHERE tahun IN (1975, 2025) GROUP BY 1 ORDER BY 1`).rows).toEqual([
+      [1975, 331.13],
+      [2025, 427.35],
+    ]);
+    expect(one(`SELECT max(co2_ppm) FROM ${c}`)).toBe(430.51);
+    expect(db.run(`SELECT tahun_bulan FROM ${c} WHERE diinterpolasi ORDER BY 1`).rows.flat()).toEqual(['1975-12', '1984-04']);
+    const { result, keys } = forecastLine(builder, model, 'CO2 (ppm)', ['co2_bulanan.csv', 'tahun_bulan'], { enabled: true, horizon: 24, ignoreLast: 24 });
+    expect(keys).toHaveLength(620);
+    expect([keys[0], keys.at(-1)]).toEqual(['1974-05', '2025-12']);
+    expect(result.settings.season).toBe(12);
+    expect(result.candidates).toHaveLength(14);
+    expect([result.folds, result.cvHorizon]).toEqual([5, 48]);
+    expect(family(result)).toBe('hw log');
+    expect(result.chosen!.cv!.mase!.toFixed(2)).toBe('0.28');
+    expect(cvOf(result, 'snaive').mase!.toFixed(2)).toBe('3.35');
+    const bt = result.backtest!;
+    expect([bt.count, bt.mae.toFixed(2), bt.mape!.toFixed(2), bt.covered]).toEqual([24, '0.71', '0.17', 24]);
+  });
+
+  it('listrik EIA: angka acuan README; peramalan 12 bulan hampir sama dengan naive musiman, uji balik 2024', async () => {
+    const dir = 'datasets/terbuka/listrik-eceran-eia';
+    const { model, builder } = await demoModel(dir, ['penjualan_listrik.csv', 'sektor.csv'], [['penjualan_listrik.csv', 'sektor.csv', 'kode_sektor']]);
+    expect(model.tables.map((t) => t.name)).toEqual(['Penjualan listrik', 'Sektor']);
+    const p = table(`${dir}/penjualan_listrik.csv`);
+    expect(db.run(`SELECT left(tahun_bulan, 4), round(sum(penjualan_gwh)) FROM ${p} WHERE left(tahun_bulan, 4) IN ('2001', '2024') GROUP BY 1 ORDER BY 1`).rows).toEqual([
+      ['2001', 3394458],
+      ['2024', 3975382],
+    ]);
+    const share = (y: number) => Number(db.run(builder.plan([], [builder.compileExpression(`CALCULATE(${model.measures.find((x) => x.name === 'Porsi Rumah Tangga')!.expression}, 'Penjualan listrik'[tanggal] >= DATE(${y}, 1, 1), 'Penjualan listrik'[tanggal] <= DATE(${y}, 12, 31))`)], []).sql).rows[0]![0]);
+    expect(share(2024).toFixed(3)).toBe('0.373');
+    // Sektor "lainnya" hanya sampai 2002 dan transportasi mulai 2003 (klasifikasi sumber).
+    expect(db.run(`SELECT kode_sektor, min(tahun_bulan), max(tahun_bulan) FROM ${p} WHERE penjualan_gwh <> 0 AND kode_sektor IN ('OTH', 'TRA') GROUP BY 1 ORDER BY 1`).rows).toEqual([
+      ['OTH', '2001-01', '2002-12'],
+      ['TRA', '2003-01', '2024-12'],
+    ]);
+    const { result, keys } = forecastLine(builder, model, 'Penjualan Listrik (GWh)', ['penjualan_listrik.csv', 'tahun_bulan'], { enabled: true, horizon: 12, ignoreLast: 12 });
+    expect(keys).toHaveLength(288);
+    expect([result.folds, result.cvHorizon]).toEqual([5, 24]);
+    expect(family(result)).toBe('hwDamped');
+    expect(result.chosen!.cv!.mase!.toFixed(2)).toBe('1.02');
+    expect(cvOf(result, 'snaive').mase!.toFixed(2)).toBe('1.03');
+    const bt = result.backtest!;
+    expect([bt.count, bt.mape!.toFixed(2), bt.covered]).toEqual([12, '2.83', 12]);
+    // Slicer sektor: deret rumah tangga saja tetap dapat diramal.
+    const res = forecastLine(builder, model, 'Penjualan Listrik (GWh)', ['penjualan_listrik.csv', 'tahun_bulan'], { enabled: true, horizon: 12 }, [pick('sektor.csv', 'sektor', ['Rumah tangga'])]);
+    expect(res.values[0]).toBeCloseTo(Number(one(`SELECT penjualan_gwh FROM ${p} WHERE tahun_bulan = '2001-01' AND kode_sektor = 'RES'`)), 6);
+    expect(res.result.status).toBe('ok');
+  });
+
   it('pageviews: anomali dengan skor-z terbesar sesuai peristiwa (pemungutan suara, pelantikan, Imlek, Natal)', async () => {
     const dir = 'datasets/terbuka/wikipedia-pageviews';
     const { model, builder } = await demoModel(dir, ['kunjungan_artikel.csv'], []);
@@ -398,6 +474,14 @@ describe('isi dataset terbuka', () => {
     expect(one(`SELECT count(DISTINCT kode_indikator) FROM ${n}`)).toBe(9);
     expect(one(`SELECT min(tahun) >= 1990 AND max(tahun) <= 2024 FROM ${n}`)).toBe(true);
     expect(one(`SELECT count(*) FROM (SELECT kode_negara, kode_indikator, tahun FROM ${n} GROUP BY ALL HAVING count(*) > 1)`)).toBe(0);
+  });
+
+  it('CO2 Mauna Loa dan listrik EIA: bulan berurutan tanpa celah, nilai positif', () => {
+    const c = table('datasets/terbuka/co2-mauna-loa-noaa/co2_bulanan.csv');
+    expect(one(`SELECT count(*) = count(DISTINCT tahun_bulan) AND min(co2_ppm) > 300 AND count(co2_ppm) = count(*) FROM ${c}`)).toBe(true);
+    expect(one(`SELECT max(date_diff('month', lag, tanggal)) FROM (SELECT tanggal, lag(tanggal) OVER (ORDER BY tanggal) AS lag FROM ${c})`)).toBe(1);
+    const p = table('datasets/terbuka/listrik-eceran-eia/penjualan_listrik.csv');
+    expect(db.run(`SELECT count(DISTINCT tahun_bulan), count(DISTINCT kode_sektor), min(penjualan_gwh) >= 0 FROM ${p}`).rows[0]).toEqual([288, 5, true]);
   });
 
   it('CO2 OWID dan pageviews Wikipedia: cakupan sesuai keterangan', () => {

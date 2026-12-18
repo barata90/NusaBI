@@ -9,12 +9,29 @@ import { useReportStore } from '../report/store';
 import type { VisualConfig } from '../report/types';
 import { VisualQueryBuilder, VisualQueryError, type RuntimeOptions, type VisualQueries } from './query';
 import { topNFilter, topNSql } from './topN';
+import { forecastInput, forecastKey, type VisualDerived } from './forecastData';
+import { computeForecast } from '../forecast/client';
 
 export type VisualDataState =
   | { status: 'needsFields' }
   | { status: 'error'; error: unknown }
-  | { status: 'loading'; queries: VisualQueries; results: Record<string, QueryResult> | null }
-  | { status: 'ready'; queries: VisualQueries; results: Record<string, QueryResult> };
+  | { status: 'loading'; queries: VisualQueries; results: Record<string, QueryResult> | null; derived?: VisualDerived }
+  | { status: 'ready'; queries: VisualQueries; results: Record<string, QueryResult>; derived?: VisualDerived };
+
+/**
+ * Hasil turunan yang dihitung sesudah query (peramalan di Web Worker). Galat peramalan disimpan di
+ * hasilnya sendiri sehingga visual tetap tampil dengan catatan.
+ */
+async function deriveResults(queries: VisualQueries, results: Record<string, QueryResult>): Promise<VisualDerived> {
+  const input = forecastInput(queries, results);
+  if (!input || input.status !== 'ok') return {};
+  const key = forecastKey(input);
+  try {
+    return { forecast: { key, result: await computeForecast(input.values, input.settings) } };
+  } catch (e) {
+    return { forecast: { key, error: e instanceof Error ? e.message : String(e) } };
+  }
+}
 
 const DEBOUNCE_MS = 60;
 
@@ -112,14 +129,17 @@ export function useVisualData(visual: VisualConfig, runtime: RuntimeOptions = {}
   const waiting = filters === null;
   // Opsi runtime ikut tanda tangan: query lanjutan (mis. kontribusi visual Insight) bergantung padanya
   // walaupun SQL query utama tidak berubah.
-  const signature = 'queries' in built && !waiting ? JSON.stringify([Object.entries(built.queries.plans).map(([k, p]) => [k, p.sql]), runtimeKey]) : '';
-  const [state, setState] = useState<{ signature: string; version: number; results: Record<string, QueryResult> | null; error: unknown }>({
+  // Pengaturan peramalan ikut tanda tangan: hasil turunan berubah walaupun SQL tidak.
+  const signature =
+    'queries' in built && !waiting ? JSON.stringify([Object.entries(built.queries.plans).map(([k, p]) => [k, p.sql]), runtimeKey, built.queries.forecast ?? null]) : '';
+  const [state, setState] = useState<{ signature: string; version: number; results: Record<string, QueryResult> | null; derived?: VisualDerived; error: unknown }>({
     signature: '',
     version: -1,
     results: null,
     error: null,
   });
   const lastResults = useRef<Record<string, QueryResult> | null>(null);
+  const lastDerived = useRef<VisualDerived | undefined>(undefined);
 
   useEffect(() => {
     if (!('queries' in built) || !signature) return;
@@ -136,9 +156,11 @@ export function useVisualData(visual: VisualConfig, runtime: RuntimeOptions = {}
             const extra = await Promise.all(Object.entries(more).map(async ([name, plan]) => [name, await runQuery(plan.sql)] as const));
             results = { ...results, ...Object.fromEntries(extra) };
           }
+          const derived = await deriveResults(built.queries, results);
           if (cancelled) return;
           lastResults.current = results;
-          setState({ signature, version: dataVersion, results, error: null });
+          lastDerived.current = derived;
+          setState({ signature, version: dataVersion, results, derived, error: null });
         })
         .catch((error: unknown) => {
           if (!cancelled) setState({ signature, version: dataVersion, results: null, error });
@@ -159,6 +181,6 @@ export function useVisualData(visual: VisualConfig, runtime: RuntimeOptions = {}
   if (topN.status === 'error') return { status: 'error', error: topN.error };
   const fresh = state.signature === signature && state.version === dataVersion;
   if (fresh && state.error) return { status: 'error', error: state.error };
-  if (fresh && state.results) return { status: 'ready', queries: built.queries, results: state.results };
-  return { status: 'loading', queries: built.queries, results: lastResults.current };
+  if (fresh && state.results) return { status: 'ready', queries: built.queries, results: state.results, derived: state.derived };
+  return { status: 'loading', queries: built.queries, results: lastResults.current, derived: lastDerived.current };
 }

@@ -1,0 +1,32 @@
+{
+  "id": "co2-mauna-loa-noaa",
+  "judul": "Konsentrasi CO2 atmosfer bulanan di Mauna Loa, Mei 1974–Desember 2025",
+  "bidang": "Iklim dan atmosfer",
+  "jenis": "terbuka",
+  "sumber": "NOAA Global Monitoring Laboratory (GML), Trends in Atmospheric Carbon Dioxide, rata-rata bulanan Mauna Loa",
+  "url_sumber": "https://gml.noaa.gov/webdata/ccgg/trends/co2/co2_mm_mlo.csv",
+  "lisensi": "Domain publik: karya Pemerintah Federal AS (17 U.S.C. § 105); berkas sumber menyatakan data \"made freely available to the public and the scientific community\" dan meminta sitasi",
+  "atribusi": "Dr. Xin Lan, NOAA/GML (gml.noaa.gov/ccgg/trends/) dan Dr. Ralph Keeling, Scripps Institution of Oceanography (scrippsco2.ucsd.edu/).",
+  "pengolahan": "Baris komentar (#) dibuang; hanya Mei 1974–Desember 2025 (pengukuran NOAA) yang diambil. Nilai negatif penanda \"tidak ada informasi\" pada hari_ukur, simpangan_baku_ppm, dan ketidakpastian_ppm dikosongkan; bulan yang diinterpolasi NOAA (simpangan baku negatif) ditandai di kolom diinterpolasi. Desember 2022–Juni 2023 diukur di Maunakea karena erupsi Mauna Loa (kolom stasiun).",
+  "diambil": "2026-12-18",
+  "berkas": [
+    {
+      "berkas": "datasets/terbuka/co2-mauna-loa-noaa/co2_bulanan.csv",
+      "baris": 620,
+      "kolom": [
+        "tahun_bulan",
+        "tanggal",
+        "tahun",
+        "bulan",
+        "co2_ppm",
+        "co2_tanpa_musim_ppm",
+        "hari_ukur",
+        "simpangan_baku_ppm",
+        "ketidakpastian_ppm",
+        "diinterpolasi",
+        "stasiun"
+      ],
+      "ukuran_byte": 42782
+    }
+  ]
+}

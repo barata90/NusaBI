@@ -37,8 +37,12 @@
  *   sebagai Dimensi; `options.insight`) dan deteksi anomali garis/area (`options.anomaly`). Semua
  *   bagian baru opsional, sehingga migrasi v8 → v9 tidak mengubah isi berkas; aplikasi versi 8
  *   menolak berkas v9 karena tidak mengenal visual Insight dan tidak akan menampilkan anomali.
+ * - 10 (Sub-fase 3D): peramalan garis/area (`options.forecast`: horizon, panjang musim, model, skala,
+ *   interval prediksi, dan uji balik). Bagian baru opsional dan ketiadaannya berarti tanpa peramalan,
+ *   sehingga migrasi v9 → v10 tidak mengubah isi berkas; aplikasi versi 9 menolak berkas v10 karena
+ *   tidak akan menampilkan ramalan.
  */
-export const LATEST_REPORT_VERSION = 9;
+export const LATEST_REPORT_VERSION = 10;
 
 type Obj = Record<string, unknown>;
 
@@ -121,6 +125,14 @@ function v8ToV9(report: Obj): void {
   void report;
 }
 
+/**
+ * v9 → v10: tidak ada perubahan struktur. Peramalan bersifat opsional dan tidak diaktifkan otomatis,
+ * sehingga SQL dan angka setiap visual tidak berubah.
+ */
+function v9ToV10(report: Obj): void {
+  void report;
+}
+
 /** Menaikkan objek laporan ke versi terbaru. Objek yang bukan laporan dikembalikan apa adanya. */
 export function migrateReport(raw: unknown): unknown {
   if (!isObj(raw)) return raw;
@@ -135,6 +147,7 @@ export function migrateReport(raw: unknown): unknown {
   if (version < 7) v6ToV7(out);
   if (version < 8) v7ToV8(out);
   if (version < 9) v8ToV9(out);
+  if (version < 10) v9ToV10(out);
   out.version = LATEST_REPORT_VERSION;
   return out;
 }

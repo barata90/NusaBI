@@ -411,7 +411,7 @@ function VisualContent({
     </div>
   );
   if (!data.results) return spinner;
-  const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, onPoint };
+  const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, onPoint, derived: data.derived };
   const main = data.results.main;
   const empty = main && main.rows.length === 0 && !['card', 'kpi', 'slicer', 'gauge', 'insight'].includes(visual.type);
   let body;
@@ -480,7 +480,10 @@ function VisualContent({
 /** Tampilan tabel alternatif untuk grafik (aksesibilitas dan verifikasi angka). */
 function DataTableView(props: VisualBodyProps) {
   const geo = useReportStore((s) => s.geo);
-  const spec = useMemo(() => tableSpec2c2(props.visual, props.queries, props.results, props.env, geo), [props.visual, props.queries, props.results, props.env, geo]);
+  const spec = useMemo(
+    () => tableSpec2c2(props.visual, props.queries, props.results, props.env, geo, props.derived),
+    [props.visual, props.queries, props.results, props.env, geo, props.derived],
+  );
   if (spec) {
     const { visual, env } = props;
     return (
@@ -508,6 +511,31 @@ function DataTableView(props: VisualBodyProps) {
             ))}
           </tbody>
         </table>
+        {spec.sections?.map((sec, si) => (
+          <table key={si} className="mt-3 min-w-full" data-testid={sec.testId}>
+            <caption className="px-2 pb-1 text-left text-xs font-semibold text-[var(--text-secondary)]">{sec.caption}</caption>
+            <thead className="text-left text-[var(--text-secondary)]">
+              <tr>
+                {sec.columns.map((c, i) => (
+                  <th key={i} scope="col" className={`border-b border-[var(--border-strong)] px-2 py-1 font-medium ${c.numeric ? 'text-right' : ''}`}>
+                    {c.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {sec.rows.map((r, ri) => (
+                <tr key={ri} className="border-b border-[var(--border)]">
+                  {r.map((cell, i) => (
+                    <td key={i} className={`px-2 py-1 ${sec.columns[i]?.numeric ? 'text-right tabular-nums' : ''}`}>
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
       </div>
     );
   }
