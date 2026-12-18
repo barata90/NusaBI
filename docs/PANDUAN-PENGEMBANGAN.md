@@ -52,13 +52,16 @@ src/
   forecast/          peramalan (Sub-fase 3D) dalam JavaScript murni: Nelder-Mead (optimize.ts), ETS aditif bentuk inovasi
                      (ets.ts), kandidat, validasi silang, interval, dan uji balik (select.ts), langkah sumbu dan musim otomatis
                      (axis.ts), Web Worker (worker.ts) dan klien bertembolok (client.ts)
-  assistant/         asisten bahasa alami (Sub-fase 3C): kontrak permintaan/jawaban dan skema usulan (contract.ts), ringkasan
-                     model yang dikirim (context.ts), pemeriksaan usulan terhadap model draf (check.ts), alur tanya, perbaikan,
-                     dan pratinjau (run.ts); semuanya tanpa store aplikasi
-    server/          handler /api/asisten yang memilih penyedia (handler.ts), penyedia Claude (claude.ts, satu-satunya pemakai
-                     @anthropic-ai/sdk), DeepSeek (deepseek.ts) dan OpenRouter (openrouter.ts) lewat bagian bersama format
-                     Chat Completions (chat.ts, fetch tanpa SDK), bentuk jawaban bersama (reply.ts), serta instruksi sistem dan
-                     susunan pesan bersama (prompt.ts); impor relatifnya berekstensi .js untuk Vercel
+  assistant/         asisten agentik (Sub-fase 3E): kontrak percakapan dan batas (contract.ts), definisi 15 alat berskema
+                     strict (toolSchemas.ts), pemeriksaan argumen terhadap skema (validate.ts), loop agen yang hanya menambah
+                     pesan di akhir (agent.ts), eksekutor alat atas store laporan dan model (tools.ts), ringkasan model
+                     (context.ts), contoh nilai, pencarian nilai, dan nilai total (data.ts), serta pemeriksaan ekspresi dan
+                     nilai teks (check.ts); store percakapan di src/app/assistant.ts dan panel di src/ui/assistant/
+    server/          handler /api/asisten yang memilih penyedia dan menjalankan satu langkah model per permintaan
+                     (handler.ts), penyedia Claude (claude.ts, satu-satunya pemakai @anthropic-ai/sdk), DeepSeek (deepseek.ts)
+                     dan OpenRouter (openrouter.ts) lewat bagian bersama format Chat Completions (chat.ts, fetch tanpa SDK),
+                     bentuk jawaban bersama (reply.ts), dan instruksi sistem agen (prompt.ts); impor relatifnya berekstensi
+                     .js untuk Vercel
   templates/         template laporan (Sub-fase 3B): tipe definisi (types.ts), definisi penjualan/keuangan/persediaan
                      (defs/), saran pencocokan (match.ts), validasi di DuckDB (validate.ts), rencana model dan halaman
                      (plan.ts), dan penerapan pada engine beserta rollback (apply.ts); semuanya tanpa store aplikasi

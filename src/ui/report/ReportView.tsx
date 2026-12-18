@@ -29,7 +29,16 @@ export function ReportView() {
       return { visuals: true, fields: true, bookmarks: false, filters: false };
     }
   });
-  const togglePane = (key: 'visuals' | 'fields' | 'bookmarks' | 'filters') =>
+  // Selama panel asisten terbuka, panel Visualisasi dan Data disembunyikan lebih dulu agar kanvas tetap
+  // lapang; pengguna tetap dapat membukanya. Pilihan ini tidak mengubah pengaturan panel yang disimpan.
+  const assistantOpen = useUiStore((s) => s.assistantOpen);
+  const [assistPanes, setAssistPanes] = useState({ visuals: false, fields: false });
+  const shown = assistantOpen ? { ...panes, ...assistPanes } : panes;
+  const togglePane = (key: 'visuals' | 'fields' | 'bookmarks' | 'filters') => {
+    if (assistantOpen && (key === 'visuals' || key === 'fields')) {
+      setAssistPanes((p) => ({ ...p, [key]: !p[key] }));
+      return;
+    }
     setPanes((p) => {
       const next = { ...p, [key]: !p[key] };
       try {
@@ -39,6 +48,7 @@ export function ReportView() {
       }
       return next;
     });
+  };
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor));
 
   const onDragStart = (e: DragStartEvent) => setDragging((e.active.data.current as { field: DragField }).field);
@@ -74,29 +84,29 @@ export function ReportView() {
               <PageTabs />
             </div>
             <div className="flex shrink-0 gap-1 px-2">
-              <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.filters} onClick={() => togglePane('filters')} data-testid="toggle-filters">
+              <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={shown.filters} onClick={() => togglePane('filters')} data-testid="toggle-filters">
                 {t('pane.filters')}
               </button>
               {!reading && (
                 <>
-                  <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.visuals} onClick={() => togglePane('visuals')}>
+                  <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={shown.visuals} onClick={() => togglePane('visuals')}>
                     {t('pane.visuals')}
                   </button>
-                  <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.fields} onClick={() => togglePane('fields')}>
+                  <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={shown.fields} onClick={() => togglePane('fields')}>
                     {t('pane.fields')}
                   </button>
                 </>
               )}
-              <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={panes.bookmarks} onClick={() => togglePane('bookmarks')} data-testid="toggle-bookmarks">
+              <button type="button" className="btn h-7 px-2 text-xs" aria-pressed={shown.bookmarks} onClick={() => togglePane('bookmarks')} data-testid="toggle-bookmarks">
                 {t('pane.bookmarks')}
               </button>
             </div>
           </div>
         </div>
-        {panes.filters && <FiltersPane />}
-        {panes.bookmarks && <BookmarksPane />}
-        {panes.visuals && !reading && <VisualizationsPane />}
-        {panes.fields && !reading && <FieldsPane />}
+        {shown.filters && <FiltersPane />}
+        {shown.bookmarks && <BookmarksPane />}
+        {shown.visuals && !reading && <VisualizationsPane />}
+        {shown.fields && !reading && <FieldsPane />}
       </div>
       <DragOverlay dropAnimation={null}>
         {dragging && (

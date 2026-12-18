@@ -592,6 +592,51 @@ Kenaikan entri (25 kB) berasal dari pengaturan peramalan di panel Format, penghu
 
 Performa (`npm run perf`, 1 juta baris sintetis, Node): query grafik garis harian dengan peramalan aktif 18 ms, peramalan otomatis 1.096 titik (musim 7, 14 kandidat, 5 lipatan) 164 ms. Pada laporan contoh, peramalan bulanan 24 titik 7 ms, kuartalan 8 titik 2 ms, dan harian 731 titik 121 ms; CO2 Mauna Loa 620 bulan 93 ms.
 
+## 83. Asisten agentik: loop manual di browser, fungsi server tanpa keadaan
+
+Permintaan pemilik proyek: asisten yang percakapannya berlanjut dan dapat mengubah visual, filter, dan halaman yang sudah ada atau menyusun satu halaman utuh, dengan setiap langkah diperiksa dan dapat diurungkan. Data dan engine ada di browser (DuckDB-WASM), sehingga alat agen harus berjalan di browser. Tiga pilihan dipertimbangkan. Pertama, loop di fungsi server: setiap alat harus kembali ke browser lewat permintaan terpisah, dan fungsi harus menyimpan keadaan percakapan. Kedua, Claude Managed Agents: Anthropic menjalankan loop dan menyimpan riwayat sesi, tetapi alat NusaBI tetap harus dijalankan browser sebagai *custom tool*, dan jalur itu hanya melayani Claude, sedangkan NusaBI juga memakai DeepSeek dan OpenRouter. Ketiga, loop manual di browser (pola *manual loop* Messages API): satu POST ke `/api/asisten` adalah satu langkah model, browser menjalankan alat yang dipanggil, lalu mengirim hasilnya pada langkah berikutnya. Pilihan ketiga dipakai: fungsi server tetap tanpa keadaan dan hanya menambahkan kunci API, alat berjalan di tempat data berada, persetujuan pengguna dapat disisipkan sebelum alat dijalankan, dan satu kontrak melayani tiga penyedia. Karena setiap langkah adalah permintaan sendiri, giliran panjang juga tidak terkena batas durasi fungsi (300 detik di Vercel).
+
+Biayanya, seluruh percakapan dikirim pada setiap langkah. Hal ini ditekan dengan *prompt caching*: Claude memakai titik *cache* pada instruksi sistem (bersama daftar alat), ringkasan model, dan *cache* otomatis atas blok terakhir; DeepSeek membaca awalan yang sama dari *context caching*. Syaratnya, percakapan hanya bertambah di akhir. Syarat yang sama diminta penyedia: blok *thinking* Claude terikat pada awalan percakapan yang menghasilkannya, dan DeepSeek mewajibkan `reasoning_content` dikirim kembali pada giliran yang memanggil alat. Browser menyimpan isi asli setiap pesan asisten (`raw`) dan mengirimnya kembali tanpa diubah; test unit dan E2E memastikan setiap permintaan memuat permintaan sebelumnya sebagai awalan.
+
+Kontrak naik ke versi 3 (asumsi 245). Modul baru: `src/assistant/agent.ts` (loop), `tools.ts` (eksekutor alat), `toolSchemas.ts` (definisi alat), `validate.ts` (pemeriksaan skema), `data.ts` (contoh nilai, pencarian nilai, nilai total), `src/app/assistant.ts` (store percakapan), dan panel `src/ui/assistant/AssistantPanel.tsx`. Dialog `AssistantDialog.tsx` dan alur usulan `run.ts` dari Sub-fase 3C dihapus.
+
+## 84. Alat agen: skema strict, pemeriksaan di browser, persetujuan, dan grup riwayat
+
+Lima belas alat didefinisikan sekali di `toolSchemas.ts` dan dipakai ketiga penyedia. Skema mengikuti subset *strict tool use* Claude (setiap objek tertutup, setiap properti wajib), sehingga nilai "tidak diubah" ditulis sebagai string kosong, angka 0, atau enum `keep`. Dengan Claude, argumen dijamin sesuai skema; DeepSeek dan model OpenRouter menerima skema yang sama sebagai *function calling* biasa tanpa jaminan, sehingga `validate.ts` memeriksa setiap argumen di browser sebelum alat dijalankan (asumsi 236). Deskripsi alat ditulis dalam bahasa Inggris dan tidak memuat data laporan, agar daftar alat ikut di-*cache*; alat `query` hanya ditawarkan bila izin hasil agregat diberikan, dan izin itu tetap selama percakapan agar daftar alat tidak berubah di tengah percakapan.
+
+Alat mengubah laporan lewat aksi store yang sama dengan antarmuka, sehingga validasi, riwayat *undo*, dan tampilan mengikuti jalur yang sudah diuji. Ekspresi *measure* dikompilasi `MeasureCompiler` yang sama dengan editor, nilai teks dicari di data, dan field visual diperiksa terhadap definisi sumur `VISUALS` (test memastikan `AGENT_WELLS` sama dengan sumur yang dipakai `VISUALS`). Alat `query` menerima *measure* dan kolom, lalu menyusun query lewat *planner* yang sama dengan visual; tidak ada SQL dari model yang dijalankan.
+
+Persetujuan hanya diminta untuk perubahan atas isi yang sudah ada sebelum percakapan dan yang dampaknya tidak terlihat di satu tempat (asumsi 237). Meminta persetujuan untuk setiap tindakan akan membuat penyusunan satu halaman membutuhkan belasan klik, sedangkan semua perubahan satu giliran sudah dapat diurungkan sekaligus. Untuk itu `src/app/history.ts` mendapat grup riwayat (`beginHistoryGroup`, `endHistoryGroup`, `topHistoryGroup`): selama grup aktif, perubahan beruntun dicatat sebagai satu langkah riwayat. Setiap pemanggilan alat selalu mendapat hasil, termasuk saat pengguna menolak atau menghentikan giliran, agar percakapan tetap sah untuk langkah berikutnya.
+
+## 85. Parameter permintaan Claude untuk agen
+
+Model `claude-opus-5-5`, `max_tokens` 16.000, `output_config.effort` `medium` (ditulis eksplisit; nilai ini juga bawaan model tersebut). Satu langkah agen biasanya berupa beberapa pemanggilan alat dengan argumen pendek, dan pekerjaan yang lebih panjang dibagi ke beberapa langkah. `effort` yang lebih tinggi belum diukur manfaatnya untuk tugas ini dan dapat dinaikkan setelah evaluasi dengan kunci sungguhan (kandidat *backlog*).
+
+`thinking` `adaptive` dengan `display: "updates"` (beta `thinking-display-updates-2026-08-18`): catatan kemajuan model di antara pemanggilan alat dikembalikan sebagai ringkasan pendek dan ditampilkan di log aksi, sedangkan penalaran lengkap tidak ditampilkan. `block_binding.prefix_mismatch_behavior: "drop_block"` (beta `thinking-binding-controls-2026-08-01`): bila pemeriksaan awalan blok *thinking* gagal, misalnya karena instruksi sistem berubah oleh *deployment* baru saat percakapan masih terbuka di browser, blok itu dibuang dan permintaan tetap berjalan, tanpa galat 400. `fallbacks: "default"` (beta `server-side-fallback-2026-07-01`) tetap aktif seperti pada butir 73. Model ini menolak `tool_choice` yang memaksa alat, sehingga parameter itu tidak dikirim (bawaan `auto`) dan instruksi sistem yang mengarahkan pemakaian alat.
+
+Adaptor Claude menggabungkan pesan pengguna yang berurutan (terjadi bila giliran sebelumnya terhenti sesudah hasil alat atau sebelum model menjawab) menjadi satu pesan, sehingga hasil alat tetap berada di awal pesan sesudah pemanggilan alat dan permintaan tidak bergantung pada penggabungan oleh API.
+
+## 86. DeepSeek dan OpenRouter sebagai agen
+
+Kedua penyedia memakai format Chat Completions di `chat.ts`: daftar alat bertipe `function` dengan skema yang sama, `tool_choice: "auto"`, hasil alat sebagai pesan `tool` (galat diberi awalan "Error: " karena format ini tidak memiliki penanda galat), dan pesan asisten yang dikirim kembali apa adanya. Argumen alat yang bukan JSON menjadi masukan kosong, sehingga browser mengembalikan galat ke model dan model dapat mengulanginya.
+
+DeepSeek: *thinking mode* aktif dengan `reasoning_effort` `high` dan `max_tokens` 32.000 (termasuk token penalaran), seperti pada butir 75. Menurut dokumentasi DeepSeek, `reasoning_content` pada giliran yang memanggil alat harus dikirim kembali; hal ini dipenuhi karena pesan asisten dikirim apa adanya. Mode *strict* DeepSeek memerlukan *endpoint* beta dan tidak dipakai, sehingga skema tidak ditegakkan di sisi DeepSeek.
+
+OpenRouter: daftar alat dikirim di setiap permintaan, dan `provider.require_parameters: true` membatasi router pada *endpoint* yang mendukung semua parameter, termasuk pemanggilan alat. Setiap langkah agen memakai satu permintaan dari kuota harian, dan catatan penyedia di panel menyebutnya.
+
+Panggilan dengan kunci sungguhan belum dijalankan untuk kedua penyedia, sehingga dua hal belum terverifikasi: apakah DeepSeek menerima *thinking mode* bersama pemanggilan alat dan `reasoning_content` yang dikirim kembali tanpa galat, dan apakah model gratis yang dipilih router mampu memakai 15 alat dengan argumen yang sah (kandidat *backlog*).
+
+## 87. Ukuran build Sub-fase 3E
+
+| Berkas build | Sesudah 3D | Sesudah 3E |
+|---|---|---|
+| Entri `index-*.js` | 734,89 kB (212,32 kB gzip) | 733,81 kB (213,06 kB gzip) |
+| *Chunk* `services-*.js` (memuat teks antarmuka dua bahasa) | 446,48 kB (122,11 kB gzip) | 464,50 kB (127,12 kB gzip) |
+| Asisten, dimuat saat pertama dibuka | dialog `AssistantDialog-*.js` 22,88 kB (7,70 kB gzip) | panel `AssistantPanel-*.js` 54,28 kB (17,65 kB gzip) |
+| Seluruh `dist/` | 42,22 MB dalam 61 berkas | 42,26 MB dalam 60 berkas |
+
+Panel memuat loop agen, definisi dan eksekutor alat, pemeriksaan skema, dan log aksi; deskripsi alat ikut di *chunk* ini karena browser memeriksa argumen terhadap skema yang sama. *Chunk* `services` naik 18,02 kB, terutama karena 117 teks antarmuka agen dalam dua bahasa. Tidak ada dependensi baru. `dist/` tidak memuat instruksi sistem agen, `api.anthropic.com`, `api.deepseek.com`, `openrouter.ai/api`, maupun `@anthropic-ai` (diperiksa dengan `grep` setelah build). Bundel fungsi server tidak diukur ulang karena Wrangler dan Vercel CLI tidak tersedia di lingkungan build sub-fase ini; rantai impornya tetap diperiksa `src/hosting.test.ts`.
+
 ## Penyimpangan dan tambahan
 
 - **SheetJS (`xlsx`) tidak dipakai.** Versi di npm (0.18.5) tidak lagi diperbarui dan memiliki kerentanan yang diketahui; distribusi resminya ada di CDN SheetJS yang tidak dapat dijangkau dari lingkungan build ini. `read-excel-file` dipakai sebagai gantinya.

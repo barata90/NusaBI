@@ -55,6 +55,8 @@ interface Entry {
   /** Halaman aktif saat perubahan dibuat; undo/redo kembali ke halaman ini. */
   pageId: string;
   at: number;
+  /** Grup perubahan (satu giliran agen) yang dicatat sebagai satu langkah. */
+  group?: string;
 }
 
 interface HistoryState {
@@ -75,6 +77,8 @@ let baseline: UndoState | null = null;
 let scheduled = false;
 let restoring = false;
 let unsubscribe: (() => void) | null = null;
+/** Grup yang sedang berjalan; `recorded` menandai bahwa langkahnya sudah masuk riwayat. */
+let group: { id: string; recorded: boolean } | null = null;
 
 function tableUndo(t: TableMeta): TableUndo {
   return { name: t.name, steps: t.steps, dateTable: t.dateTable, hidden: t.hidden, hiddenColumns: t.hiddenColumns, sortBy: t.sortBy };
@@ -191,7 +195,15 @@ function check(): void {
     return;
   }
   const change = describeChange(baseline, current);
-  if (change) {
+  if (change && group) {
+    // Semua perubahan grup menjadi satu langkah: cuplikan sebelum perubahan pertama grup.
+    if (!group.recorded) {
+      const { past } = useHistoryStore.getState();
+      const entry: Entry = { state: baseline, kind: change.kind, key: `group:${group.id}`, pageId: baseline.activePageId, at: deps.now(), group: group.id };
+      useHistoryStore.setState({ past: [...past, entry].slice(-HISTORY_LIMIT), future: [] });
+      group.recorded = true;
+    } else if (useHistoryStore.getState().future.length) useHistoryStore.setState({ future: [] });
+  } else if (change) {
     const now = deps.now();
     const { past } = useHistoryStore.getState();
     const last = past[past.length - 1];
@@ -230,11 +242,45 @@ export function flushHistory(): void {
   if (scheduled) check();
 }
 
+/**
+ * Memulai grup: semua perubahan sampai `endHistoryGroup` dicatat sebagai satu langkah undo (dipakai
+ * agen, yang mengubah laporan lewat banyak alat dalam satu giliran). Perubahan pengguna selama grup
+ * berjalan ikut masuk ke langkah yang sama.
+ */
+export function beginHistoryGroup(id: string): void {
+  flushHistory();
+  group = { id, recorded: false };
+}
+
+export function endHistoryGroup(): void {
+  flushHistory();
+  group = null;
+}
+
+/** Grup langkah teratas riwayat undo, bila langkah itu berasal dari sebuah grup. */
+export function topHistoryGroup(): string | null {
+  const { past } = useHistoryStore.getState();
+  return past[past.length - 1]?.group ?? null;
+}
+
+const clearListeners = new Set<() => void>();
+
+/**
+ * Pendengar yang dipanggil setiap kali riwayat dikosongkan, yaitu saat laporan diganti (baru, dibuka,
+ * contoh dimuat, template diterapkan). Dipakai agen untuk memulai percakapan baru. Mengembalikan fungsi
+ * pelepas.
+ */
+export function onHistoryCleared(listener: () => void): () => void {
+  clearListeners.add(listener);
+  return () => clearListeners.delete(listener);
+}
+
 /** Mengosongkan riwayat (laporan baru/dibuka/contoh dimuat). */
 export function clearHistory(): void {
   flushHistory();
   baseline = captureUndoState();
   useHistoryStore.setState({ past: [], future: [] });
+  for (const listener of clearListeners) listener();
 }
 
 /**
@@ -307,6 +353,8 @@ async function restore(target: UndoState, pageId: string): Promise<void> {
     scheduled = false;
     baseline = captureUndoState();
     restoring = false;
+    // Undo/redo di tengah grup: perubahan grup berikutnya menjadi langkah baru.
+    if (group) group.recorded = false;
   }
   if (rematerialize.length) await deps.rematerialize(rematerialize);
 }

@@ -3,7 +3,22 @@ import { useModelStore } from '../model/store';
 import { useReportStore } from '../report/store';
 import type { Page } from '../report/types';
 import { MODEL } from '../test/fixtures';
-import { canRedo, canUndo, clearHistory, flushHistory, HISTORY_LIMIT, initHistory, redo, undo, useHistoryStore, withoutHistory } from './history';
+import {
+  beginHistoryGroup,
+  canRedo,
+  canUndo,
+  clearHistory,
+  endHistoryGroup,
+  flushHistory,
+  HISTORY_LIMIT,
+  initHistory,
+  onHistoryCleared,
+  redo,
+  topHistoryGroup,
+  undo,
+  useHistoryStore,
+  withoutHistory,
+} from './history';
 
 /** Riwayat undo/redo diuji per jenis perubahan (laporan, model, langkah transformasi). */
 
@@ -266,5 +281,53 @@ describe('batas riwayat', () => {
     step();
     await undo();
     expect(report().pages[0]!.visuals[0]!.layout.y).toBe(3);
+  });
+
+  it('Sub-fase 3E: grup riwayat (satu giliran agen) menjadi satu langkah undo', async () => {
+    report().updateVisual('c1', { title: 'Sebelum' });
+    step();
+    beginHistoryGroup('g1');
+    const pageId = report().addPage('Agen');
+    step();
+    report().setActivePage(pageId);
+    report().addVisual('card');
+    step();
+    model().upsertMeasure({ id: 'm_agen', name: 'Agen', tableId: 'penjualan', expression: '1', format: { kind: 'auto' } });
+    step();
+    report().updateVisual('c1', { title: 'Sesudah' });
+    step();
+    endHistoryGroup();
+    expect(kinds()).toHaveLength(2);
+    expect(topHistoryGroup()).toBe('g1');
+    await undo();
+    expect(report().pages.map((p) => p.id)).toEqual(['p1', 'p2']);
+    expect(model().measures.some((m) => m.id === 'm_agen')).toBe(false);
+    expect(report().pages[0]!.visuals[0]!.title).toBe('Sebelum');
+    expect(topHistoryGroup()).toBeNull();
+    await redo();
+    expect(report().pages).toHaveLength(3);
+    expect(model().measures.some((m) => m.id === 'm_agen')).toBe(true);
+    // Perubahan biasa sesudah grup menjadi langkah sendiri.
+    report().updateVisual('c1', { title: 'Lain' });
+    step();
+    expect(topHistoryGroup()).toBeNull();
+    expect(kinds()).toHaveLength(3);
+  });
+
+  it('grup tanpa perubahan tidak menambah langkah', () => {
+    beginHistoryGroup('kosong');
+    endHistoryGroup();
+    expect(canUndo()).toBe(false);
+    expect(topHistoryGroup()).toBeNull();
+  });
+
+  it('pendengar dipanggil saat riwayat dikosongkan (laporan diganti), sampai dilepas', () => {
+    let calls = 0;
+    const off = onHistoryCleared(() => calls++);
+    clearHistory();
+    expect(calls).toBe(1);
+    off();
+    clearHistory();
+    expect(calls).toBe(1);
   });
 });

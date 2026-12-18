@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { confirmAction, useUiStore } from '../../app/uiStore';
 import { useT } from '../../i18n';
 import { useReportStore } from '../../report/store';
@@ -18,13 +18,19 @@ export function PageTabs() {
   const goBack = useReportStore((s) => s.goBack);
   const [editing, setEditing] = useState<string | null>(null);
   const reading = useUiStore((s) => s.reportMode === 'read');
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  // Tab halaman aktif digulir ke dalam pandangan, termasuk halaman baru di akhir daftar (dibuat pengguna atau agen).
+  useEffect(() => {
+    listRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [activeId, pages.length]);
 
   return (
     <div className="flex h-10 shrink-0 items-center gap-1 overflow-x-auto px-2">
       <button type="button" className="icon-btn shrink-0" disabled={!canGoBack} onClick={() => goBack()} aria-label={t('report.back')} title={t('report.back')} data-testid="page-back">
         <Icon name="arrowLeft" size={16} />
       </button>
-      <div className="flex items-center gap-1" role="tablist" aria-label={t('report.pages')}>
+      <div ref={listRef} className="flex items-center gap-1" role="tablist" aria-label={t('report.pages')}>
         {pages.map((p) => {
           const active = p.id === activeId;
           return (

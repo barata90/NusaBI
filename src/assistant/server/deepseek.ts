@@ -1,5 +1,5 @@
-import type { AssistantRequest, AssistantUsage } from '../contract.js';
-import { chatMessages, CHAT_SYSTEM_PROMPT, isObj, MESSAGE_LIMIT, num, postChat, proposalFromContent, type FetchLike } from './chat.js';
+import type { AgentRequest, AssistantUsage } from '../contract.js';
+import { chatMessages, chatRawProblem, chatTools, chatTurn, isObj, MESSAGE_LIMIT, num, postChat, type FetchLike } from './chat.js';
 import { failReply, okReply, type ProviderReply } from './reply.js';
 
 /**
@@ -8,20 +8,19 @@ import { failReply, okReply, type ProviderReply } from './reply.js';
  * Kunci API dari secret DEEPSEEK_API_KEY; model dapat diganti lewat DEEPSEEK_MODEL karena nama model
  * DeepSeek berganti lebih sering (deepseek-chat dan deepseek-reasoner dipensiunkan pada Juli 2026).
  *
- * Perbedaan dengan Claude: DeepSeek hanya mendukung `response_format: json_object` (JSON yang dapat
- * diurai, tanpa skema), sehingga skema usulan ditulis di instruksi sistem dan jawaban diperiksa
- * `parseProposal` seperti biasa. Tidak ada *refusal fallback*; `content_filter` dilaporkan sebagai penolakan.
+ * Agen (Sub-fase 3E) memakai *tool calls* berformat OpenAI. Mode *strict* DeepSeek hanya tersedia di
+ * endpoint beta, sehingga argumen alat tidak dijamin sesuai skema; browser memeriksa setiap argumen
+ * sebelum alat dijalankan. Dengan thinking mode dan alat, `reasoning_content` wajib dikirim kembali pada
+ * setiap permintaan berikutnya; pesan asisten dikirim apa adanya sehingga syarat ini terpenuhi.
+ * Tidak ada *refusal fallback*; `content_filter` dilaporkan sebagai penolakan.
  */
 
 export const DEEPSEEK_ENDPOINT = 'https://api.deepseek.com/chat/completions';
 export const DEEPSEEK_DEFAULT_MODEL = 'deepseek-flash';
-/** Termasuk token penalaran (thinking mode); bawaan API 64K, cukup dibatasi lebih rendah untuk usulan ini. */
+/** Termasuk token penalaran (thinking mode); bawaan API 64K, cukup dibatasi lebih rendah untuk satu langkah agen. */
 const MAX_TOKENS = 32_000;
 /** Server DeepSeek menutup koneksi bila inferensi belum mulai setelah 10 menit; kita berhenti lebih dulu. */
 export const DEEPSEEK_TIMEOUT_MS = 240_000;
-
-/** Instruksi sistem DeepSeek: sama dengan penyedia Chat Completions lain. Tetap, sehingga ikut context caching. */
-export const DEEPSEEK_SYSTEM_PROMPT = CHAT_SYSTEM_PROMPT;
 
 export interface DeepSeekEnv {
   DEEPSEEK_API_KEY?: string;
@@ -30,15 +29,16 @@ export interface DeepSeekEnv {
 
 export const deepSeekModel = (env: DeepSeekEnv): string => env.DEEPSEEK_MODEL?.trim() || DEEPSEEK_DEFAULT_MODEL;
 
-/** Isi permintaan ke DeepSeek. Diekspor untuk test (urutan pesan untuk cache, mode JSON, thinking). */
-export function buildDeepSeekBody(req: AssistantRequest, model: string) {
+/** Isi permintaan ke DeepSeek. Diekspor untuk test (urutan pesan untuk cache, alat, thinking). */
+export function buildDeepSeekBody(req: AgentRequest, model: string) {
   return {
     model,
-    // Awalan yang sama (instruksi, lalu ringkasan model) dipakai ulang oleh context caching DeepSeek.
+    // Awalan yang sama (instruksi, ringkasan model, lalu percakapan) dipakai ulang oleh context caching DeepSeek.
     messages: chatMessages(req),
+    tools: chatTools(req),
+    tool_choice: 'auto',
     thinking: { type: 'enabled' },
     reasoning_effort: 'high',
-    response_format: { type: 'json_object' },
     max_tokens: MAX_TOKENS,
     stream: false,
   };
@@ -57,9 +57,8 @@ export function readCompletion(data: unknown, requestedModel: string): ProviderR
     case 'aborted':
       return failReply(503, 'unavailable', undefined, 'deepseek');
   }
-  // Dokumentasi DeepSeek: keluaran yang tidak dikenali sebagai JSON diganti spasi, sehingga content tampak kosong.
-  const proposal = proposalFromContent(isObj(choice.message) ? choice.message.content : undefined);
-  if (!proposal) return failReply(502, 'invalidOutput', undefined, 'deepseek');
+  const turn = chatTurn(choice.message);
+  if (!turn) return failReply(502, 'invalidOutput', undefined, 'deepseek');
   const u = isObj(data.usage) ? data.usage : {};
   const hit = num(u.prompt_cache_hit_tokens);
   const usage: AssistantUsage = {
@@ -69,7 +68,7 @@ export function readCompletion(data: unknown, requestedModel: string): ProviderR
     cacheReadTokens: hit,
     cacheWriteTokens: 0,
   };
-  return okReply('deepseek', proposal, typeof data.model === 'string' && data.model ? data.model : requestedModel, usage);
+  return okReply('deepseek', turn, typeof data.model === 'string' && data.model ? data.model : requestedModel, usage);
 }
 
 /** Kode galat HTTP DeepSeek (https://api-docs.deepseek.com/quick_start/error_codes) ke kode kontrak. */
@@ -82,7 +81,9 @@ export function deepSeekError(status: number, message?: string): ProviderReply {
   return failReply(502, 'upstream', detail, 'deepseek');
 }
 
-export async function askDeepSeek(req: AssistantRequest, env: DeepSeekEnv, fetchFn?: FetchLike): Promise<ProviderReply> {
+export async function askDeepSeek(req: AgentRequest, env: DeepSeekEnv, fetchFn?: FetchLike): Promise<ProviderReply> {
+  const problem = chatRawProblem(req);
+  if (problem) return failReply(400, 'badRequest', problem, 'deepseek');
   const model = deepSeekModel(env);
   const result = await postChat(DEEPSEEK_ENDPOINT, env.DEEPSEEK_API_KEY?.trim() ?? '', buildDeepSeekBody(req, model), DEEPSEEK_TIMEOUT_MS, fetchFn);
   if (result.kind === 'network') return failReply(503, 'unavailable', undefined, 'deepseek');

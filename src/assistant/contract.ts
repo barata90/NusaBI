@@ -1,14 +1,17 @@
 /**
- * Kontrak asisten bahasa alami (Sub-fase 3C), dipakai bersama oleh klien dan Pages Function.
+ * Kontrak asisten agentik (Sub-fase 3E), dipakai bersama oleh klien dan server (/api/asisten).
  *
- * Klien mengirim pertanyaan dan ringkasan model (nama tabel, kolom, relasi, measure); baris data tidak
- * pernah dikirim. Server meneruskannya ke penyedia yang dipilih (Claude atau DeepSeek) dan mengembalikan
- * usulan berbentuk JSON menurut skema yang sama. Usulan selalu diperiksa ulang di browser sebelum dipakai.
+ * Browser memegang percakapan dan menjalankan semua alat; server hanya meneruskan satu langkah model
+ * per permintaan (tanpa status), sehingga kunci API tetap di server dan isi laporan tetap di browser.
+ * Percakapan disimpan dalam bentuk netral penyedia: pesan pengguna berisi teks dan hasil alat, pesan
+ * asisten berisi jawaban asli penyedia (`raw`) yang dikirim kembali apa adanya pada langkah berikutnya.
+ * Dengan begitu blok penalaran (thinking Claude, reasoning_content DeepSeek) dan urutan percakapan
+ * tidak pernah diubah, sesuai syarat API masing-masing penyedia.
  */
 
 export const ASSISTANT_PATH = '/api/asisten';
-/** Versi 2: pilihan penyedia di permintaan, daftar penyedia di status, penyedia di jawaban. */
-export const CONTRACT_VERSION = 2;
+/** Versi 3: percakapan agen dengan alat (menggantikan usulan sekali jawab versi 2). */
+export const CONTRACT_VERSION = 3;
 
 /** Penyedia model bahasa, dalam urutan pilihan bawaan bila server tidak menetapkan penyedia utama. */
 export const ASSISTANT_PROVIDERS = ['claude', 'deepseek', 'openrouter'] as const;
@@ -27,74 +30,86 @@ export interface AssistantStatusBody {
   default: AssistantProvider | null;
 }
 
-/** Batas ukuran permintaan (karakter), diperiksa di klien dan di server. */
+/** Batas ukuran (karakter, kecuali `body`), diperiksa di klien dan di server. */
 export const LIMITS = {
-  question: 500,
+  /** Satu pesan pengguna. */
+  message: 2000,
+  /** Ringkasan model di awal percakapan. */
   context: 60_000,
-  previous: 20_000,
-  /** Ukuran badan permintaan maksimum (byte) yang diterima server. */
-  body: 128 * 1024,
+  /** Satu hasil alat yang dikirim ke model. */
+  toolResult: 30_000,
+  /** Jumlah pesan dalam satu percakapan. */
+  messages: 600,
+  /** Ukuran badan permintaan maksimum (byte) yang diterima server. Batas Vercel Functions 4,5 MB. */
+  body: 3 * 1024 * 1024,
 } as const;
+
+/** Langkah model maksimum dalam satu giliran pengguna (satu langkah = satu permintaan ke server). */
+export const MAX_STEPS = 24;
 
 export type AssistantLang = 'id' | 'en';
 
-export const PROPOSAL_FORMATS = ['auto', 'number', 'currency', 'percent'] as const;
-export type ProposalFormat = (typeof PROPOSAL_FORMATS)[number];
-
-export const PROPOSAL_VISUALS = ['card', 'bar', 'column', 'line', 'area', 'pie', 'table', 'matrix'] as const;
-export type ProposalVisualType = (typeof PROPOSAL_VISUALS)[number];
-
-export const PROPOSAL_DATE_PARTS = ['none', 'year', 'quarter', 'month', 'day'] as const;
-export type ProposalDatePart = (typeof PROPOSAL_DATE_PARTS)[number];
-
-export interface ProposalMeasure {
-  name: string;
-  expression: string;
-  format: ProposalFormat;
-  /** Tabel rumah measure (nama tabel model). */
-  table: string;
-  description: string;
+/** Izin yang dipilih pengguna di awal percakapan dan tetap selama percakapan itu. */
+export interface AgentPermissions {
+  /** Model boleh membaca hasil agregat (alat `query` dan nilai total measure). */
+  aggregates: boolean;
 }
 
-export interface ProposalField {
-  /** Referensi kolom berbentuk Tabel[kolom] atau 'Nama Tabel'[kolom]. */
-  column: string;
-  date_part: ProposalDatePart;
+export interface AgentTextPart {
+  type: 'text';
+  text: string;
 }
 
-export interface ProposalVisual {
-  type: ProposalVisualType;
-  title: string;
-  /** Sumbu/kategori (grafik), kolom (tabel), atau baris (matriks). */
-  category: ProposalField[];
-  /** Legenda (grafik) atau kolom matriks; kosong bila tidak dipakai. */
-  series: ProposalField[];
-  /** Nama measure (baru atau yang sudah ada). */
-  values: string[];
+export interface AgentToolResultPart {
+  type: 'tool_result';
+  tool_call_id: string;
+  content: string;
+  is_error: boolean;
 }
 
-export interface Proposal {
-  status: 'ok' | 'unclear' | 'unsupported';
-  /** Penjelasan singkat dalam bahasa antarmuka. */
-  explanation: string;
-  /** Pertanyaan balik bila status `unclear`; selain itu string kosong. */
-  clarification: string;
-  measures: ProposalMeasure[];
-  /** Measure yang menjawab pertanyaan (baru atau yang sudah ada); kosong bila tidak ada. */
-  answer: string;
-  visual: ProposalVisual | null;
+export type AgentUserPart = AgentTextPart | AgentToolResultPart;
+
+export interface AgentUserMessage {
+  role: 'user';
+  /** Hasil alat lebih dulu (urutan pemanggilan), lalu teks. */
+  content: AgentUserPart[];
 }
 
-export interface AssistantRequest {
+export interface AgentAssistantMessage {
+  role: 'assistant';
+  /** Jawaban asli penyedia (konten pesan Claude atau objek pesan Chat Completions), dikirim kembali apa adanya. */
+  raw: unknown;
+}
+
+export type AgentMessage = AgentUserMessage | AgentAssistantMessage;
+
+export interface AgentRequest {
   version: number;
-  lang: AssistantLang;
-  /** Penyedia yang diminta; bila tidak ada, server memakai penyedia utamanya. */
+  /** Penyedia percakapan; tetap sejak pesan pertama karena `raw` berformat penyedia. */
   provider?: AssistantProvider;
-  question: string;
-  /** Ringkasan model dalam teks (lihat context.ts); ditampilkan apa adanya kepada pengguna. */
+  permissions: AgentPermissions;
+  /** Ringkasan model saat percakapan dimulai (lihat context.ts); tetap sepanjang percakapan agar dapat di-*cache*. */
   context: string;
-  /** Putaran perbaikan: usulan sebelumnya dan masalah yang ditemukan pemeriksaan di browser. */
-  previous?: { proposal: Proposal; problems: string[] };
+  messages: AgentMessage[];
+}
+
+export interface AgentToolCall {
+  id: string;
+  name: string;
+  /** Argumen yang sudah diurai; null bila model menulis JSON yang tidak dapat diurai. */
+  input: unknown;
+}
+
+/** Satu langkah model. */
+export interface AgentTurn {
+  /** Teks untuk pengguna (dapat kosong saat model langsung memanggil alat). */
+  text: string;
+  /** Catatan kemajuan singkat di antara pemanggilan alat (Claude: thinking.display "updates"). */
+  updates: string[];
+  toolCalls: AgentToolCall[];
+  raw: unknown;
+  /** `tool_use`: menunggu hasil alat; `end`: giliran selesai. */
+  stop: 'tool_use' | 'end';
 }
 
 export interface AssistantUsage {
@@ -131,122 +146,53 @@ export const ASSISTANT_ERROR_CODES: readonly AssistantErrorCode[] = [
   'upstream',
 ];
 
-export type AssistantResponse =
-  | { ok: true; proposal: Proposal; provider: AssistantProvider; model: string; usage: AssistantUsage }
+export type AgentResponse =
+  | { ok: true; provider: AssistantProvider; model: string; usage: AssistantUsage; turn: AgentTurn }
   | { ok: false; code: AssistantErrorCode; message?: string; provider?: AssistantProvider };
-
-const fieldSchema = {
-  type: 'object',
-  properties: {
-    column: { type: 'string', description: "Column reference such as Table[column] or 'Table Name'[column]." },
-    date_part: { type: 'string', enum: [...PROPOSAL_DATE_PARTS], description: 'Date part for date columns; "none" otherwise.' },
-  },
-  required: ['column', 'date_part'],
-  additionalProperties: false,
-} as const;
-
-/**
- * Skema JSON usulan. Claude menerimanya lewat `output_config.format` (*structured outputs*, tanpa batasan
- * angka/panjang yang tidak didukung); DeepSeek menerimanya sebagai teks di instruksi sistem.
- */
-export const PROPOSAL_SCHEMA = {
-  type: 'object',
-  properties: {
-    status: { type: 'string', enum: ['ok', 'unclear', 'unsupported'] },
-    explanation: { type: 'string' },
-    clarification: { type: 'string' },
-    measures: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          name: { type: 'string' },
-          expression: { type: 'string' },
-          format: { type: 'string', enum: [...PROPOSAL_FORMATS] },
-          table: { type: 'string' },
-          description: { type: 'string' },
-        },
-        required: ['name', 'expression', 'format', 'table', 'description'],
-        additionalProperties: false,
-      },
-    },
-    answer: { type: 'string' },
-    visual: {
-      anyOf: [
-        {
-          type: 'object',
-          properties: {
-            type: { type: 'string', enum: [...PROPOSAL_VISUALS] },
-            title: { type: 'string' },
-            category: { type: 'array', items: fieldSchema },
-            series: { type: 'array', items: fieldSchema },
-            values: { type: 'array', items: { type: 'string' } },
-          },
-          required: ['type', 'title', 'category', 'series', 'values'],
-          additionalProperties: false,
-        },
-        { type: 'null' },
-      ],
-    },
-  },
-  required: ['status', 'explanation', 'clarification', 'measures', 'answer', 'visual'],
-  additionalProperties: false,
-} as const;
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === 'string';
-const oneOf = <T extends string>(list: readonly T[], v: unknown): v is T => isStr(v) && (list as readonly string[]).includes(v);
 
-function parseField(v: unknown): ProposalField | null {
-  if (!isObj(v) || !isStr(v.column) || !oneOf(PROPOSAL_DATE_PARTS, v.date_part)) return null;
-  return { column: v.column, date_part: v.date_part };
-}
-
-function parseFields(v: unknown): ProposalField[] | null {
-  if (!Array.isArray(v)) return null;
-  const out = v.map(parseField);
-  return out.every((f): f is ProposalField => f !== null) ? out : null;
-}
-
-/**
- * Memeriksa bentuk usulan (dari server atau dari putaran sebelumnya). Structured outputs sudah
- * menjamin skema, tetapi data dari jaringan tetap diperiksa sebelum dipakai.
- */
-export function parseProposal(v: unknown): Proposal | null {
-  if (!isObj(v)) return null;
-  if (!oneOf(['ok', 'unclear', 'unsupported'] as const, v.status)) return null;
-  if (!isStr(v.explanation) || !isStr(v.clarification) || !isStr(v.answer) || !Array.isArray(v.measures)) return null;
-  const measures: ProposalMeasure[] = [];
-  for (const m of v.measures) {
-    if (!isObj(m) || !isStr(m.name) || !isStr(m.expression) || !oneOf(PROPOSAL_FORMATS, m.format) || !isStr(m.table) || !isStr(m.description)) return null;
-    measures.push({ name: m.name, expression: m.expression, format: m.format, table: m.table, description: m.description });
+function userMessageProblem(m: Record<string, unknown>, index: number): string | null {
+  if (!Array.isArray(m.content) || m.content.length === 0) return `messages[${index}].content must be a non-empty array`;
+  let text = false;
+  for (const part of m.content) {
+    if (!isObj(part)) return `messages[${index}] has a malformed part`;
+    if (part.type === 'text') {
+      if (!isStr(part.text) || !part.text.trim()) return `messages[${index}] has an empty text part`;
+      if (part.text.length > LIMITS.message * 2) return `messages[${index}] text exceeds ${LIMITS.message * 2} characters`;
+      text = true;
+    } else if (part.type === 'tool_result') {
+      // Hasil alat selalu mendahului teks (syarat urutan Claude: tool_result di awal pesan pengguna).
+      if (text) return `messages[${index}] has a tool result after text`;
+      if (!isStr(part.tool_call_id) || !part.tool_call_id || !isStr(part.content) || typeof part.is_error !== 'boolean') return `messages[${index}] has a malformed tool result`;
+      if (part.content.length > LIMITS.toolResult) return `messages[${index}] tool result exceeds ${LIMITS.toolResult} characters`;
+    } else return `messages[${index}] has an unknown part type`;
   }
-  let visual: ProposalVisual | null = null;
-  if (v.visual !== null) {
-    const x = v.visual;
-    if (!isObj(x) || !oneOf(PROPOSAL_VISUALS, x.type) || !isStr(x.title) || !Array.isArray(x.values) || !x.values.every(isStr)) return null;
-    const category = parseFields(x.category);
-    const series = parseFields(x.series);
-    if (!category || !series) return null;
-    visual = { type: x.type, title: x.title, category, series, values: x.values };
-  }
-  return { status: v.status, explanation: v.explanation, clarification: v.clarification, measures, answer: v.answer, visual };
+  return null;
 }
 
 /** Memeriksa bentuk dan ukuran permintaan; mengembalikan pesan galat atau null. */
 export function requestProblem(v: unknown): string | null {
   if (!isObj(v)) return 'body must be a JSON object';
   if (v.version !== CONTRACT_VERSION) return `version must be ${CONTRACT_VERSION}`;
-  if (v.lang !== 'id' && v.lang !== 'en') return 'lang must be "id" or "en"';
   if (v.provider !== undefined && !isAssistantProvider(v.provider)) return `provider must be one of ${ASSISTANT_PROVIDERS.join(', ')}`;
-  if (!isStr(v.question) || !v.question.trim()) return 'question is required';
-  if (v.question.length > LIMITS.question) return `question exceeds ${LIMITS.question} characters`;
+  if (!isObj(v.permissions) || typeof v.permissions.aggregates !== 'boolean') return 'permissions.aggregates must be a boolean';
   if (!isStr(v.context) || !v.context.trim()) return 'context is required';
   if (v.context.length > LIMITS.context) return `context exceeds ${LIMITS.context} characters`;
-  if (v.previous !== undefined) {
-    const p = v.previous;
-    if (!isObj(p) || !parseProposal(p.proposal) || !Array.isArray(p.problems) || !p.problems.every(isStr)) return 'previous is malformed';
-    if (JSON.stringify(p).length > LIMITS.previous) return `previous exceeds ${LIMITS.previous} characters`;
+  const messages = v.messages;
+  if (!Array.isArray(messages) || messages.length === 0) return 'messages must be a non-empty array';
+  if (messages.length > LIMITS.messages) return `messages exceed ${LIMITS.messages}`;
+  for (const [i, m] of messages.entries()) {
+    if (!isObj(m)) return `messages[${i}] must be an object`;
+    if (m.role === 'user') {
+      const problem = userMessageProblem(m, i);
+      if (problem) return problem;
+    } else if (m.role === 'assistant') {
+      if (m.raw === undefined || m.raw === null || typeof m.raw !== 'object') return `messages[${i}].raw must be an object or array`;
+    } else return `messages[${i}].role must be "user" or "assistant"`;
   }
+  if (messages[0].role !== 'user') return 'the first message must come from the user';
+  if (messages[messages.length - 1].role !== 'user') return 'the last message must come from the user';
   return null;
 }
