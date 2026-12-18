@@ -1,6 +1,6 @@
 # Dataset demo NusaBI
 
-Folder ini mengumpulkan dataset untuk mendemonstrasikan NusaBI: data dari fase-fase sebelumnya, data untuk deteksi anomali dan *insight* (Sub-fase 3A), data untuk template laporan penjualan, keuangan, dan persediaan (Sub-fase 3B), data untuk fitur yang direncanakan (asisten bahasa alami), dan data terbuka dari berbagai bidang. Semua berkas berupa CSV UTF-8 berpemisah koma dengan titik desimal, sehingga terimpor tanpa pengaturan tambahan.
+Folder ini mengumpulkan dataset untuk mendemonstrasikan NusaBI: data dari fase-fase sebelumnya, data untuk deteksi anomali dan *insight* (Sub-fase 3A), data untuk template laporan penjualan, keuangan, dan persediaan (Sub-fase 3B), data untuk asisten bahasa alami (Sub-fase 3C), deret musiman untuk peramalan (Sub-fase 3D), dan data terbuka dari berbagai bidang. Semua berkas berupa CSV UTF-8 berpemisah koma dengan titik desimal, sehingga terimpor tanpa pengaturan tambahan.
 
 Setiap dataset di `sintetis/` dan `terbuka/` punya `README.md` (isi kolom, sumber, lisensi, dan langkah demo) serta `meta.json`. Daftar lengkap yang dapat dibaca mesin ada di [`katalog.json`](katalog.json). Test `src/test/datasets.test.ts` mengimpor setiap CSV di folder ini dengan jalur impor aplikasi (pratinjau, opsi yang terdeteksi, aturan impor terbaru) dan memastikan jumlah baris, nama kolom, dan tipe kolomnya sesuai katalog.
 
@@ -16,7 +16,7 @@ Di GitHub, buka berkas lalu klik **Download raw file** untuk mengunduh satu berk
 
 | Dataset | Bidang | Jenis | Isi | Lisensi | Fitur yang didemokan |
 |---|---|---|---|---|---|
-| [NusaMart (laporan contoh)](../samples) | Ritel | riwayat | 6.211 transaksi 2023–2024, 27 produk, 12 toko, target, GeoJSON | CC0 (sintetis) | Semua fitur Fase 1 sampai 3A dan asisten bahasa alami (3C) lewat **Buka laporan contoh** |
+| [NusaMart (laporan contoh)](../samples) | Ritel | riwayat | 6.211 transaksi 2023–2024, 27 produk, 12 toko, target, GeoJSON | CC0 (sintetis) | Semua fitur Fase 1 sampai 3A, asisten bahasa alami (3C), dan peramalan (3D) lewat **Buka laporan contoh** |
 | [Impor tiga format](../e2e/data) | Uji impor | riwayat | Excel, JSON, Parquet kecil | CC0 (sintetis) | Impor Excel/JSON/Parquet di build produksi |
 | [Uji lapangan](../e2e/uji-lapangan/data) | Kualitas data | riwayat | Format Indonesia, data kotor, ID panjang, relasi, oracle | CC0 (sintetis) | Impor angka/tanggal Indonesia, deteksi relasi, kualitas data |
 | [Kunjungan situs](sintetis/kunjungan-situs) | Analitik web | sintetis | 7.310 baris harian per kanal dan perangkat, 7 peristiwa berlabel | CC0 (sintetis) | Deteksi anomali, *insight*, kunci jawaban anomali (Sub-fase 3A) |
@@ -31,6 +31,8 @@ Di GitHub, buka berkas lalu klik **Download raw file** untuk mengunduh satu berk
 | [Online Retail II](terbuka/penjualan-online-retail-uci) | Ritel | terbuka | 19.417 baris faktur, 6 negara Eropa, 2009–2011 | CC BY 4.0 (UCI) | Template penjualan: nilai dari jumlah × harga, produk dibentuk dari transaksi |
 | [Realisasi APBD provinsi](terbuka/keuangan-daerah-world-bank) | Keuangan publik | terbuka | 34 provinsi, 5 jenis pendapatan, 4 jenis belanja, 2012–2020 | CC BY 4.0 (World Bank) | Template keuangan: tanggal dari tahun, pemetaan jenis akun, dicocokkan dengan total resmi |
 | [Stok minyak AS](terbuka/persediaan-minyak-eia) | Energi | terbuka | Arus dan stok mingguan 5 produk, 2023–2024 | Domain publik (EIA) | Template persediaan: jumlah bertanda, stok akhir dicocokkan dengan stok resmi |
+| [CO2 Mauna Loa](terbuka/co2-mauna-loa-noaa) | Iklim | terbuka | 620 bulan, Mei 1974–Des 2025 | Domain publik (NOAA) | Peramalan dengan musiman, uji balik 24 bulan, interval prediksi (Sub-fase 3D) |
+| [Listrik eceran AS](terbuka/listrik-eceran-eia) | Energi | terbuka | 288 bulan × 5 sektor, 2001–2024 | Domain publik (EIA) | Peramalan dibandingkan dengan naive musiman, slicer sektor (Sub-fase 3D) |
 
 Dataset riwayat tetap berada di tempat asalnya karena dipakai aplikasi dan test (laporan contoh dimuat dari `samples/`); folder ini hanya merujuknya. Data uji skala besar (200 ribu sampai 3 juta baris) tidak disimpan di repo; bangkitkan dengan `python3 scripts/uji-lapangan/bangkit_besar.py` (hasil di `uji-data/generated/`, lihat [docs/TEMUAN-UJI-LAPANGAN.md](../docs/TEMUAN-UJI-LAPANGAN.md)).
 
@@ -63,6 +65,7 @@ Data sintetis NusaBI (semua dataset berjenis riwayat dan sintetis) dilepas denga
 | UCI Machine Learning Repository (Online Retail II) | CC BY 4.0 | Halaman dataset UCI: "This dataset is licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license"; sitasi Chen (2012), DOI 10.24432/C5CG6D |
 | World Bank INDO-DAPOER | CC BY 4.0 | Katalog data World Bank untuk Indonesia Database for Policy and Economic Research |
 | U.S. EIA | Domain publik | Karya Pemerintah Federal AS (17 U.S.C. § 105); kebijakan hak cipta EIA mengizinkan pemakaian ulang dengan menyebut EIA sebagai sumber |
+| NOAA GML (CO2 Mauna Loa) | Domain publik | Karya Pemerintah Federal AS (17 U.S.C. § 105); catatan "USE OF NOAA GML DATA" di berkas sumber: *"made freely available to the public and the scientific community"*, dengan permintaan sitasi. Data Scripps 1958–1974 di berkas yang sama tidak diambil. |
 | USGS ComCat | Domain publik | Karya Pemerintah Federal AS (17 U.S.C. § 105); hanya kejadian dari jaringan `us` (USGS NEIC). Halaman kebijakan hak cipta USGS tidak dapat dibuka dari lingkungan pembuatan, jadi pemeriksaan ulang terhadap halaman itu dianjurkan sebelum distribusi komersial. |
 
-Lisensi diperiksa pada 20 November 2026 (UCI, INDO-DAPOER, dan EIA pada 4 Desember 2026) dari halaman resmi masing-masing sumber.
+Lisensi diperiksa pada 20 November 2026 (UCI, INDO-DAPOER, dan EIA pada 4 Desember 2026; NOAA GML pada 18 Desember 2026) dari halaman resmi masing-masing sumber.

@@ -14,6 +14,7 @@ import { treemapLevels } from './treemapData';
 import { isNumericType } from '../model/types';
 import { robustOptions, type RobustOptions } from '../insights/stats';
 import { ANOMALY_PLAN, insightPlans, MAX_DIMENSIONS, seriesPlan, type InsightQueryInfo } from '../insights/queries';
+import type { ForecastInfo } from './forecastData';
 
 /**
  * Menerjemahkan konfigurasi visual menjadi satu atau beberapa query bernama.
@@ -59,6 +60,8 @@ export interface VisualQueries {
   insight?: InsightQueryInfo;
   /** Deteksi anomali garis/area (query `anomaly`), atau alasan tidak dijalankan. */
   anomaly?: AnomalyInfo;
+  /** Peramalan garis/area (Sub-fase 3D): dihitung dari query utama sesudah query selesai. */
+  forecast?: ForecastInfo;
 }
 
 export interface AnomalyInfo {
@@ -233,6 +236,7 @@ export class VisualQueryBuilder {
     let followUp: VisualQueries['followUp'];
     let insight: InsightQueryInfo | undefined;
     let anomaly: AnomalyInfo | undefined;
+    let forecast: ForecastInfo | undefined;
     /** Query nilai "Lainnya": measure atas kategori level teratas yang tidak tampil (dihitung engine). */
     const othersFollowUp = (info: OthersInfo, key: ResolvedField, measure: CompiledMeasure): VisualQueries['followUp'] => (results) => {
       const sel = othersSelectionFor(info, results);
@@ -299,6 +303,17 @@ export class VisualQueryBuilder {
             anomaly = { options };
             plans[ANOMALY_PLAN] = seriesPlan(this, [axis], compiled[0]!, filters, options);
           }
+        }
+        // Peramalan (garis/area): deret query utama, sehingga kategori ramalan menyambung kategori grafik.
+        if ((visual.type === 'line' || visual.type === 'area') && opts.forecast?.enabled) {
+          const options = opts.forecast;
+          const sortOk = opts.sort === undefined || opts.sort === 'axisAsc';
+          if (legend) forecast = { options, unavailable: 'legend' };
+          else if (!isNumericType(values[0]!.dataType)) forecast = { options, unavailable: 'nonNumeric' };
+          else if (visual.type === 'area' && opts.stacking === 'percent') forecast = { options, unavailable: 'percent' };
+          else if (axis.datePart && axis.datePart !== 'year') forecast = { options, unavailable: 'datePart' };
+          else if (!sortOk) forecast = { options, unavailable: 'sort' };
+          else forecast = { options };
         }
         break;
       }
@@ -516,6 +531,7 @@ export class VisualQueryBuilder {
       ...(others ? { others } : {}),
       ...(insight ? { insight } : {}),
       ...(anomaly ? { anomaly } : {}),
+      ...(forecast ? { forecast } : {}),
     };
   }
 }

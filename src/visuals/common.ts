@@ -1,3 +1,4 @@
+import type { VisualDerived } from './forecastData';
 import type { QueryResult } from '../engine/result';
 import type { Scalar } from '../model/filters';
 import type { VisualConfig } from '../report/types';
@@ -17,6 +18,8 @@ export interface VisualBodyProps {
   /** Kunci (JSON array nilai) yang sedang dipilih sebagai cross-filter oleh visual ini. */
   selectedKeys: Set<string> | null;
   onPoint(keys: PointKey[], multi: boolean): void;
+  /** Hasil turunan sesudah query (peramalan, Sub-fase 3D). */
+  derived?: VisualDerived;
 }
 
 /** Escape HTML untuk teks yang berasal dari data pengguna (dipakai di tooltip ECharts). */

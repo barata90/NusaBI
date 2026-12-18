@@ -7,6 +7,14 @@ import { expect, test, type Page } from './csp';
 
 const SAMPLES = join(dirname(fileURLToPath(import.meta.url)), '..', 'samples');
 
+// Halaman baru diberi nama menurut jumlah halaman laporan contoh, dan laporan disimpan dengan versi format terbaru
+// (sama dengan versi laporan contoh hasil scripts/generate-samples.mjs).
+const SAMPLE = JSON.parse(readFileSync(join(SAMPLES, 'contoh-penjualan.nusabi.json'), 'utf8')) as {
+  version: number;
+  report: { pages: unknown[] };
+};
+const NEW_PAGE = `Halaman ${SAMPLE.report.pages.length + 1}`;
+
 async function ready(page: Page) {
   await page.goto('/');
   await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready', { timeout: 60_000 });
@@ -107,7 +115,7 @@ test('peta choropleth dari GeoJSON contoh: impor, pencocokan, laporan tidak coco
   await page.locator('#palette-select').selectOption('laut');
   await chartReady(map);
 
-  await exportPage(page, 'Halaman 11');
+  await exportPage(page, NEW_PAGE);
 
   // Simpan tanpa GeoJSON: metadata tetap tersimpan, peta meminta berkas diimpor ulang setelah dibuka.
   await page.keyboard.press('Control+s');
@@ -115,7 +123,7 @@ test('peta choropleth dari GeoJSON contoh: impor, pencocokan, laporan tidak coco
   await page.getByTestId('save-embed-geo').uncheck();
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save-confirm').click()]);
   const saved = JSON.parse(readFileSync(await download.path(), 'utf8')) as { version: number; report: { geo: Array<{ fileName: string; data?: unknown }> } };
-  expect(saved.version).toBe(9);
+  expect(saved.version).toBe(SAMPLE.version);
   expect(saved.report.geo.map((g) => [g.fileName, 'data' in g])).toEqual([
     ['wilayah-sederhana.geojson', false],
     ['wilayah-sederhana.geojson', false],
@@ -125,7 +133,7 @@ test('peta choropleth dari GeoJSON contoh: impor, pencocokan, laporan tidak coco
   await page.getByTestId('open-report-input').setInputFiles(await download.path());
   await expect(page.getByTestId('busy-overlay')).toHaveCount(0);
   await expect(page.getByText(/Laporan memakai GeoJSON yang tidak tersimpan/)).toBeVisible();
-  await page.getByRole('tab', { name: 'Halaman 11' }).click();
+  await page.getByRole('tab', { name: NEW_PAGE }).click();
   const reopened = page.getByTestId('visual-map');
   await expect(reopened.getByTestId('map-message')).toContainText('tidak tersimpan di laporan');
   await reopened.locator('input[type="file"]').setInputFiles(join(SAMPLES, 'wilayah-sederhana.geojson'));

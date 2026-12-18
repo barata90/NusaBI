@@ -5,6 +5,7 @@ import { LATEST_REPORT_VERSION, migrateReport } from './migrate';
 import { isGeoCollection } from '../visuals/geo';
 import type { Bookmark, FilterCard, GeoAsset, Page, ThemeSettings, VisualType } from './types';
 import { bytesToBase64 } from './base64';
+import { FORECAST_FAMILIES, INTERVAL_LEVELS } from '../forecast/select';
 
 /**
  * Format file laporan `.nusabi.json`. Berisi model (tabel + sumber + tipe kolom), relasi,
@@ -294,6 +295,19 @@ function visualOptions3a(o: Record<string, Json>, path: string): void {
   }
 }
 
+/** Opsi visual Sub-fase 3D (v10): peramalan garis/area. */
+function visualOptions3d(o: Record<string, Json>, path: string): void {
+  if (o.forecast === undefined) return;
+  obj(o.forecast, `${path}.forecast`);
+  const f = o.forecast as Record<string, Json>;
+  expect(typeof f.enabled === 'boolean', `${path}.forecast.enabled`, 'expected boolean');
+  for (const k of ['horizon', 'season', 'ignoreLast']) if (f[k] !== undefined) num(f[k], `${path}.forecast.${k}`);
+  if (f.model !== undefined) oneOf(f.model, ['auto', ...FORECAST_FAMILIES], `${path}.forecast.model`);
+  if (f.scale !== undefined) oneOf(f.scale, ['auto', 'linear', 'log'], `${path}.forecast.scale`);
+  const levels: number[] = [0, ...INTERVAL_LEVELS];
+  if (f.level !== undefined) expect(typeof f.level === 'number' && levels.includes(f.level), `${path}.forecast.level`, `expected one of ${levels.join('|')}`);
+}
+
 function visualOptions2c2(o: Record<string, Json>, path: string): void {
   for (const k of ['showTotal', 'subtotals']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
   if (o.funnelPercent !== undefined) oneOf(o.funnelPercent, ['first', 'previous'], `${path}.funnelPercent`);
@@ -453,6 +467,7 @@ export function validateReport(raw: Json): ReportFile {
       visualOptions2c2(options, `${vp}.options`);
       visualOptions2d1(options, `${vp}.options`);
       visualOptions3a(options, `${vp}.options`);
+      visualOptions3d(options, `${vp}.options`);
       if (vv.filters !== undefined) filterCards(vv.filters, `${vp}.filters`, 'visual');
       if (vv.conditionalFormats !== undefined) conditionalFormats(vv.conditionalFormats, `${vp}.conditionalFormats`);
       (vv as { type: VisualType }).type = vv.type as VisualType;

@@ -13,6 +13,7 @@ import { anomalyNotes, anomalyView, type AnomalyView } from './anomalyData';
 import { Notes } from './VisualNotes';
 import { formatNumber } from './format';
 import type { SeriesPoint } from '../insights/stats';
+import { forecastNotes, forecastView, type ForecastView } from './forecastData';
 
 registerCharts(BarChart, LineChart);
 
@@ -21,6 +22,11 @@ const MAX_SERIES = 20;
 const BAND_STACK = '__nusabi_anomali';
 const BAND_LOWER = '__nusabi_anomali_bawah';
 const BAND_RANGE = '__nusabi_anomali_rentang';
+/** Seri bantu peramalan: garis ramalan dan pita interval prediksi (tidak tampil di legenda). */
+const FC_STACK = '__nusabi_ramalan';
+const FC_LINE = '__nusabi_ramalan_garis';
+const FC_LOWER = '__nusabi_ramalan_bawah';
+const FC_RANGE = '__nusabi_ramalan_rentang';
 
 /** Penanda anomali: segitiga ke atas (di atas rentang) atau ke bawah (di bawah rentang). */
 function anomalyMark(p: SeriesPoint | null | undefined) {
@@ -50,7 +56,7 @@ function cfDecal(style: ChartPointStyle) {
 }
 
 /** Batang, kolom, garis, dan area — dengan atau tanpa legenda. */
-export function CartesianVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
+export function CartesianVisual({ visual, queries, results, env, selectedKeys, onPoint, derived }: VisualBodyProps) {
   const { mainKeys, mainMeasures, limit = 100 } = queries;
   const axis = mainKeys[0]!;
   const legend = mainKeys[1];
@@ -118,6 +124,10 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
   const anomaly = useMemo((): AnomalyView | null => anomalyView(queries, results, visual.options.stacking), [queries, results, visual.options.stacking]);
   const anomalyActive = !legend && anomaly?.status === 'ok';
 
+  // Peramalan (garis/area tanpa legenda): garis putus-putus dan pita interval sesudah titik latih terakhir.
+  const forecast = useMemo((): ForecastView | null => (legend ? null : forecastView(queries, results, derived)), [legend, queries, results, derived]);
+  const fcActive = forecast?.status === 'ok';
+
   const option = useMemo((): EChartsCoreOption => {
     const { categories, series } = model;
     const type = visual.type;
@@ -132,7 +142,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
     const totalsPerCat = categories.map((_, ci) => series.reduce((s, x) => s + Math.abs(x.values[ci] ?? 0), 0));
     const display = (v: number | null, ci: number) => (percent ? (v == null || !totalsPerCat[ci] ? null : v / totalsPerCat[ci]!) : v);
 
-    const catLabels = categories.map((c) => env.keyText(axis, c));
+    const catLabels = [...categories, ...(fcActive ? forecast!.futureKeys : [])].map((c) => env.keyText(axis, c));
     const manyPoints = categories.length > 60;
     const selection = selectedKeys;
     const isSelected = (ci: number, s: SeriesData) => {
@@ -251,6 +261,54 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       );
     }
 
+    // Garis ramalan dan pita interval prediksi: seri bantu sesudah pita anomali.
+    const fcSeries: object[] = [];
+    if (fcActive) {
+      const f = forecast!;
+      const color = seriesColor(env.palette, 0, tokens);
+      if (f.result!.settings.level) {
+        const band = (data: Array<number | null>, name: string, area: boolean) => ({
+          name,
+          type: 'line',
+          data,
+          stack: FC_STACK,
+          stackStrategy: 'all',
+          symbol: 'none',
+          showSymbol: false,
+          lineStyle: { opacity: 0 },
+          ...(area ? { areaStyle: { color, opacity: 0.16 } } : {}),
+          silent: true,
+          tooltip: { show: false },
+          emphasis: { disabled: true },
+          connectNulls: false,
+          z: 1,
+        });
+        fcSeries.push(
+          band(f.lower, FC_LOWER, false),
+          band(
+            f.upper.map((u, i) => (u === null || f.lower[i] === null ? null : u - f.lower[i]!)),
+            FC_RANGE,
+            true,
+          ),
+        );
+      }
+      fcSeries.push({
+        name: FC_LINE,
+        type: 'line',
+        data: f.mean,
+        symbol: 'circle',
+        symbolSize: 5,
+        showSymbol: f.mean.filter((v) => v !== null).length <= 60,
+        lineStyle: { width: 2, color, type: [6, 4] },
+        itemStyle: { color, borderColor: tokens.surface, borderWidth: 1 },
+        // Tetap ikut tooltip sumbu agar kategori masa depan (tanpa seri data) punya tooltip; barisnya
+        // ditulis sendiri oleh formatter.
+        emphasis: { disabled: true },
+        connectNulls: false,
+        z: 3,
+      });
+    }
+
     const showLegend = (visual.options.showLegend ?? true) && series.length > 1;
     return {
       animationDuration: 300,
@@ -290,18 +348,29 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
               html += tooltipRow(null, env.fieldLabel(f), env.valueText(f, model.tooltipValues[ci]?.[i] ?? null), env);
             });
           }
+          // Ramalan pada titik uji balik dan masa depan (titik sambung tidak ditampilkan ulang).
+          if (fcActive && ci > forecast!.trainEnd && forecast!.mean[ci] != null) {
+            const vf = valueFields[0]!;
+            const f = forecast!;
+            html += tooltipRow(seriesColor(env.palette, 0, tokens), env.t('forecast.tip.forecast'), env.valueText(vf, f.mean[ci]!), env);
+            if (f.lower[ci] != null && f.upper[ci] != null) {
+              html += tooltipRow(null, env.t('forecast.tip.interval', { level: f.result!.settings.level }), `${env.valueText(vf, f.lower[ci]!)} – ${env.valueText(vf, f.upper[ci]!)}`, env);
+            }
+          }
           return html;
         },
       },
       xAxis: horizontal ? valueAxis : categoryAxis,
       yAxis: horizontal ? categoryAxis : valueAxis,
-      series: [...echSeries, ...bandSeries],
+      series: [...echSeries, ...bandSeries, ...fcSeries],
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pointStyle bergantung pada cf dan model
-  }, [model, visual.type, visual.options, env, axis, legend, valueFields, tooltipFields, selectedKeys, cf, anomaly, anomalyActive]);
+  }, [model, visual.type, visual.options, env, axis, legend, valueFields, tooltipFields, selectedKeys, cf, anomaly, anomalyActive, forecast, fcActive]);
 
   const onClick = (e: ECElementEvent, native?: MouseEvent) => {
     if (e.componentType !== 'series') return;
+    // Seri bantu (pita anomali, ramalan) dan kategori masa depan bukan sumber cross-filter.
+    if ((e.seriesIndex ?? 0) >= model.series.length) return;
     const cat = model.categories[e.dataIndex];
     if (cat === undefined) return;
     const keys = [{ field: axis, value: cat }];
@@ -317,8 +386,37 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       </div>
       {cf && <ChartCfLegend cf={cf} measures={mainMeasures} env={env} />}
       {anomalyActive && <AnomalyLegend env={env} />}
-      {anomaly && <Notes items={anomalyNotes(anomaly, env.t, env.locale)} />}
+      {fcActive && <ForecastLegend env={env} level={forecast!.result!.settings.level} />}
+      {(anomaly || forecast) && (
+        <Notes
+          items={[
+            ...(anomaly ? anomalyNotes(anomaly, env.t, env.locale) : []),
+            ...(forecast ? forecastNotes(forecast, env.t, env.locale, (v) => env.valueText(valueFields[0]!, v)) : []),
+          ]}
+        />
+      )}
       {model.truncated && <p className="px-2 pb-1 text-xs text-[var(--text-muted)]">{env.t('visual.truncated', { n: limit })}</p>}
+    </div>
+  );
+}
+
+/** Keterangan peramalan: garis putus-putus (pembeda bentuk, tidak hanya warna) dan pita interval. */
+function ForecastLegend({ env, level }: { env: VisualBodyProps['env']; level: number }) {
+  const color = seriesColor(env.palette, 0, env.tokens);
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1 text-xs text-[var(--text-secondary)]" data-testid="forecast-legend">
+      <span className="flex items-center gap-1.5">
+        <svg width={18} height={8} viewBox="0 0 18 8" aria-hidden="true" className="shrink-0">
+          <path d="M1 4h4M8 4h4M15 4h2" stroke={color} strokeWidth={2} />
+        </svg>
+        {env.t('forecast.legendLine')}
+      </span>
+      {level > 0 && (
+        <span className="flex items-center gap-1.5">
+          <span aria-hidden="true" className="inline-block h-2.5 w-4 rounded-sm" style={{ backgroundColor: color, opacity: 0.25 }} />
+          {env.t('forecast.legendBand', { level })}
+        </span>
+      )}
     </div>
   );
 }

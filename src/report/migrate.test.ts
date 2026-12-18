@@ -28,6 +28,8 @@ const FASE2D2 = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-
  * sama dengan laporan contoh v7 karena laporan contoh tidak memakai bagian opsional v8.
  */
 const FASE2E = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase2e.nusabi.json'), 'utf8');
+/** Laporan contoh Sub-fase 3A (format v9), disimpan apa adanya sebelum format v10. */
+const FASE3A = readFileSync(join(__dirname, '..', 'test', 'fixtures', 'laporan-fase3a.nusabi.json'), 'utf8');
 
 let db: TestDb;
 beforeAll(async () => {
@@ -462,12 +464,11 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(compared).toBeGreaterThanOrEqual(85);
   });
 
-  it('laporan Sub-fase 2E (v8) terbuka sebagai v9: isi identik, tanpa visual Insight atau anomali, SQL dan angka sama', async () => {
+  it('laporan Sub-fase 2E (v8) terbuka sebagai format terbaru: isi identik, tanpa visual Insight atau anomali, SQL dan angka sama', async () => {
     const v8 = JSON.parse(FASE2E) as ReportFile;
     expect(v8.version).toBe(8);
     const report = parseReportText(FASE2E);
-    expect(report.version).toBe(9);
-    expect(LATEST_REPORT_VERSION).toBe(9);
+    expect(report.version).toBe(LATEST_REPORT_VERSION);
     expect(report.model).toEqual(v8.model);
     expect(report.report).toEqual(v8.report);
     const visuals = report.report.pages.flatMap((p) => p.visuals);
@@ -522,6 +523,63 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(reason((r) => (find(r, 'ins').options.insight = { threshold: 'tinggi' } as never))).toMatch(/options\.insight\.threshold/);
     expect(reason((r) => (find(r, line.id).options.anomaly = { threshold: 3 } as never))).toMatch(/options\.anomaly\.enabled/);
     expect(reason((r) => (find(r, line.id).options.anomaly = { enabled: true, window: '5' } as never))).toMatch(/options\.anomaly\.window/);
+  });
+
+  it('laporan Sub-fase 3A (v9) terbuka sebagai v10: isi identik, tanpa peramalan, SQL dan angka sama', async () => {
+    const v9 = JSON.parse(FASE3A) as ReportFile;
+    expect(v9.version).toBe(9);
+    const report = parseReportText(FASE3A);
+    expect(report.version).toBe(10);
+    expect(LATEST_REPORT_VERSION).toBe(10);
+    expect(report.model).toEqual(v9.model);
+    expect(report.report).toEqual(v9.report);
+    const visuals = report.report.pages.flatMap((p) => p.visuals);
+    expect(visuals.some((v) => v.options.forecast)).toBe(false);
+    const tables = await loadReportIntoDb(db, report);
+    expect(tables.flatMap((t) => t.stepIssues ?? [])).toEqual([]);
+    const builderNew = new VisualQueryBuilder({ ...report.model, tables });
+    const builderOld = new VisualQueryBuilder({ ...v9.model, tables });
+    let compared = 0;
+    report.report.pages.forEach((page, pi) => {
+      page.visuals.forEach((visual, vi) => {
+        if (visual.type === 'button') return;
+        const oldPage = v9.report.pages[pi]!;
+        const a = builderNew.build(visual, filtersForVisual(page, visual, null, undefined, { reportFilters: report.report.filters }), undefined);
+        const b = builderOld.build(oldPage.visuals[vi]!, filtersForVisual(oldPage, oldPage.visuals[vi]!, null, undefined, { reportFilters: v9.report.filters }), undefined);
+        expect(Object.keys(a.plans), visual.id).toEqual(Object.keys(b.plans));
+        expect(a.forecast, visual.id).toBeUndefined();
+        for (const [name, plan] of Object.entries(a.plans)) {
+          expect(plan.sql, `${visual.id}.${name}`).toBe(b.plans[name]!.sql);
+          expect(db.run(plan.sql).rows).toEqual(db.run(b.plans[name]!.sql).rows);
+          compared++;
+        }
+      });
+    });
+    expect(compared).toBeGreaterThanOrEqual(90);
+  });
+
+  it('bagian baru v10 divalidasi: opsi peramalan', () => {
+    const base = parseReportText(FASE3A);
+    const line = base.report.pages.flatMap((p) => p.visuals).find((v) => v.type === 'line')!;
+    line.options.forecast = { enabled: true, horizon: 6, season: 12, model: 'hwDamped', scale: 'log', level: 80, ignoreLast: 3 };
+    expect(() => parseReportText(JSON.stringify(base))).not.toThrow();
+    const reason = (forecast: unknown) => {
+      const copy = structuredClone(base);
+      copy.report.pages.flatMap((p) => p.visuals).find((v) => v.id === line.id)!.options.forecast = forecast as never;
+      try {
+        parseReportText(JSON.stringify(copy));
+        return '';
+      } catch (e) {
+        return String(e);
+      }
+    };
+    expect(reason({ horizon: 3 })).toMatch(/options\.forecast\.enabled/);
+    expect(reason({ enabled: true, horizon: '3' })).toMatch(/options\.forecast\.horizon/);
+    expect(reason({ enabled: true, model: 'arima' })).toMatch(/options\.forecast\.model/);
+    expect(reason({ enabled: true, scale: 'sqrt' })).toMatch(/options\.forecast\.scale/);
+    expect(reason({ enabled: true, level: 85 })).toMatch(/options\.forecast\.level/);
+    expect(reason({ enabled: true, ignoreLast: null })).toMatch(/options\.forecast\.ignoreLast/);
+    expect(reason({ enabled: false, level: 0, model: 'auto', scale: 'auto' })).toBe('');
   });
 
   it('berkas tanpa versi atau bukan laporan tetap ditolak oleh validasi', () => {

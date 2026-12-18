@@ -1,5 +1,6 @@
 import type { FieldTarget, FilterPredicate, Scalar } from '../model/filters';
 import type { DatePart } from '../model/types';
+import type { ForecastFamily, ForecastScale, IntervalLevel } from '../forecast/select';
 
 export type VisualType =
   | 'card'
@@ -99,6 +100,28 @@ export interface VisualOptions {
   anomaly?: AnomalyOptions;
   /** Visual "Insight otomatis": satuan periode dan parameter statistik. */
   insight?: InsightOptions;
+  // --- Sub-fase 3D ---
+  /** Garis dan area: peramalan measure pertama (garis ramalan, interval prediksi, perbandingan model). */
+  forecast?: ForecastOptions;
+}
+
+/**
+ * Peramalan (Sub-fase 3D, lihat `src/forecast/select.ts`). Nilai kosong memakai bawaan: horizon satu
+ * musim (atau 5 periode tanpa musiman), musim dari langkah sumbu, model dan skala otomatis lewat
+ * validasi silang, interval 95%, tanpa uji balik.
+ */
+export interface ForecastOptions {
+  enabled: boolean;
+  /** Jumlah periode sesudah titik data terakhir. */
+  horizon?: number;
+  /** Panjang musim; 1 = tanpa musiman. */
+  season?: number;
+  model?: ForecastFamily | 'auto';
+  scale?: ForecastScale;
+  /** Tingkat interval prediksi (persen); 0 = tanpa interval. */
+  level?: IntervalLevel;
+  /** Titik terakhir yang tidak dipakai melatih model (uji balik). */
+  ignoreLast?: number;
 }
 
 /**
