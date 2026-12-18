@@ -2,7 +2,7 @@
 
 NusaBI adalah aplikasi *Business Intelligence* yang berjalan penuh di browser, sebagai alternatif Power BI untuk analis data. Semua pengolahan data dilakukan oleh DuckDB-WASM di perangkat pengguna; baris data tidak pernah dikirim ke server. Aplikasi bersifat statis, sehingga cukup di-deploy ke hosting statis seperti Cloudflare Pages dan dibatasi aksesnya dengan Cloudflare Access; konfigurasi untuk Vercel juga tersedia. Asisten bahasa alami yang opsional memakai satu fungsi server (Cloudflare Pages Function atau Vercel Function) dan hanya mengirim pertanyaan serta ringkasan model (skema dan *measure*) ke penyedia yang dipilih, yaitu Claude API, DeepSeek API, atau model gratis di OpenRouter, saat pengguna bertanya.
 
-Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Fase 3 berjalan dengan Sub-fase 3A (deteksi anomali dan *insight* otomatis), 3B (template laporan), dan 3C (asisten bahasa alami), ketiganya selesai; sisa rencananya ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
+Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Fase 3 berjalan dengan Sub-fase 3A (deteksi anomali dan *insight* otomatis), 3B (template laporan), 3C (asisten bahasa alami), dan 3D (peramalan dengan musiman), keempatnya selesai; sisa rencananya ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
 
 ![Laporan contoh NusaBI](docs/screenshots/laporan.jpg)
 
@@ -326,6 +326,43 @@ Tombol **Tanya asisten** di header membuka dialog untuk bertanya dengan bahasa s
 
 **Penyimpanan**: format laporan tetap versi 9.
 
+### Sub-fase 3D: peramalan dengan musiman (selesai)
+
+Grafik garis dan area dapat meramal *measure* pertama sesudah titik terakhir (panel **Format** → **Analitik** → **Peramalan**). Ramalan tampil sebagai garis putus-putus dengan pita interval prediksi, dan catatan di bawah grafik menyebut model yang dipakai, cara memilihnya, akurasinya terhadap pembanding sederhana, parameter, dan hasil uji balik. Rincian aturan ada di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) asumsi 218 sampai 232 dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 79 sampai 82.
+
+**Metode yang dapat diverifikasi**
+- Enam keluarga ETS dengan galat aditif (Hyndman dkk., 2008): *simple exponential smoothing*, Holt, Holt teredam, musiman tanpa tren, Holt-Winters, dan Holt-Winters teredam, masing-masing pada skala asli dan skala log (mendekati musiman dan tren multiplikatif), ditambah naive dan naive musiman sebagai pembanding: 14 kandidat.
+- Model dipilih dengan validasi silang *rolling origin* di luar sampel (sampai lima lipatan, horizon uji mengikuti horizon ramalan), dengan MASE pada skala asli. Pada mode otomatis, model ETS hanya terpilih bila MASE-nya lebih kecil dari pembanding naive yang ikut dinilai pada lipatan yang sama.
+- Interval prediksi 80, 90, 95, atau 99% dengan rumus tertutup (varians ramalan kelas 1 Hyndman dkk.), atau tanpa interval.
+- **Uji balik**: "abaikan N titik terakhir" melatih model tanpa N titik itu, lalu membandingkan ramalan dengan nilai aktualnya (MAE, MAPE, dan berapa nilai aktual yang berada di dalam interval).
+- Rekursi, keadaan awal, ramalan, dan faktor varians sama dengan statsmodels 0.15.0 sampai 10⁻⁸ pada 15 kasus uji, dan SSE hasil optimasi tidak lebih buruk dari optimasi statsmodels dengan batas yang sama.
+
+**Pengaturan**: periode ke depan, panjang musim (otomatis dari sumbu: harian 7, mingguan 52, per jam 24, bulanan 12, kuartalan 4), model (otomatis atau satu keluarga), skala (otomatis, asli, log), interval, dan uji balik. Semua dapat di-*undo*.
+
+**Sumbu**: tanggal, tanggal-waktu, teks tahun-bulan (`2024-01`), teks tahun-kuartal (`2024 K1`), teks tahun, atau angka, berjarak tetap dan urut naik. Periode yang terlewati, kategori kosong, periode ganda, deret yang terpotong batas kategori, dan nilai BLANK dilaporkan sebagai alasan; NusaBI tidak mengisi celah sendiri. Kunci periode masa depan dibentuk dalam format yang sama dengan data.
+
+**Tampilan tabel**: kolom ramalan dan batas interval untuk periode uji balik dan masa depan, serta tabel perbandingan semua kandidat (status, MASE, MAE, RMSE, MAPE, parameter) dengan penanda model yang dipakai.
+
+**Mesin**: dihitung di Web Worker dari hasil query utama visual, sehingga filter, slicer, *cross-filter*, dan *time intelligence* berlaku sama dengan grafik. Deret harian 1.096 titik dengan 14 kandidat selesai dalam 164 ms (Node).
+
+**Dibandingkan dengan dokumentasi Tableau dan Power BI** (diperiksa 18 Desember 2026 dari halaman resmi *How Forecasting Works*, *Describe a Forecast*, dan *Forecast Options* di help.tableau.com, serta *Use the Analytics pane in Power BI Desktop* di learn.microsoft.com):
+
+| Aspek | NusaBI | Tableau | Power BI |
+|---|---|---|---|
+| Metode | ETS aditif, skala asli dan log, plus naive dan naive musiman | *Exponential smoothing*, termasuk model multiplikatif | Tidak disebut di halaman dokumentasi ("Predicts future values based on historical trends") |
+| Pemilihan model | Validasi silang di luar sampel (MASE), pembanding naive ikut dinilai | "The best of up to eight models"; AIC model musiman dan nonmusiman dibandingkan; parameter dioptimasi dengan galat satu langkah di dalam sampel | Tidak disebut |
+| Ukuran mutu yang ditampilkan | MASE, MAE, RMSE, MAPE per kandidat dari validasi silang; uji balik dengan cakupan interval | RMSE, MAE, MASE, MAPE, AIC di *Describe Forecast* (sampel perhitungannya tidak disebut) | Tidak disebut |
+| Interval | 80, 90, 95, 99%, atau tanpa | 90, 95, 99%, atau nilai sendiri | *Confidence interval* (dapat diatur) |
+| Abaikan titik terakhir | Ya, dengan perbandingan terhadap nilai aktual | Ya ("Ignore last", bawaan 1 periode) | Tidak disebut di halaman itu |
+| Sumbu waktu | Tanggal (termasuk harian), tanggal-waktu, teks periode, atau angka berjarak tetap | Dimensi tanggal atau bilangan bulat; "Exact dates are invalid for forecasting" | "If you have time data in your data source" |
+| Jenis visual | Garis dan area | Tidak dibandingkan | "The forecasting feature is only available for line chart visuals" |
+
+Klaim di kolom Tableau dan Power BI dibatasi pada yang tertulis di halaman tersebut; perilaku yang tidak didokumentasikan tidak dibandingkan. Halaman Power BI juga tidak menyebut algoritmanya, jadi tabel ini tidak menilai mutu ramalan Power BI.
+
+**Laporan contoh**: halaman **Peramalan** berisi penjualan bulanan dengan uji balik 3 bulan terakhir, transaksi per kuartal dengan interval 80%, dan transaksi harian dengan musim mingguan. **Dataset terbuka baru**: CO2 Mauna Loa (NOAA) dan penjualan listrik eceran AS (EIA), dengan hasil peramalan yang dikunci test (lihat [Dataset demo](#dataset-demo)).
+
+**Penyimpanan**: format laporan versi 10; laporan versi 1 sampai 9 tetap terbuka dengan SQL dan angka yang sama.
+
 ### Batasan yang diketahui
 
 - Diuji di Chromium dan WebKit (*build* Playwright untuk Linux). Safari macOS asli dan Firefox belum diuji.
@@ -335,6 +372,8 @@ Tombol **Tanya asisten** di header membuka dialog untuk bertanya dengan bahasa s
 - Hasil agregasi angka di atas 2^53 ditampilkan sebagai angka pendekatan (15 sampai 17 digit penting), seperti Excel; Excel sendiri hanya menyimpan 15 digit penting untuk sel angka, jadi ID panjang di Excel harus berupa teks.
 - Berkas CSV Windows-1252 didekode di thread utama (memori sekitar tiga kali ukuran berkas); membuka laporan dengan data tertanam sangat besar masih mendekode base64 di thread utama.
 - Lapisan teks PDF hanya memuat teks yang tampil sebagai teks di kanvas (judul, kartu, tabel, matriks, slicer); label di dalam grafik tetap berupa gambar.
+- Peramalan memakai ETS dengan galat aditif pada skala asli atau log; model multiplikatif murni, ARIMA, regresi dengan variabel lain (mis. cuaca, hari libur), dan musiman ganda (mis. harian dan tahunan sekaligus) belum ada. Interval mengasumsikan galat normal dan tidak memuat ketidakpastian parameter.
+- Peramalan hanya untuk grafik garis dan area tanpa Legenda (satu deret), dengan sumbu berjarak tetap; deret dengan celah harus dilengkapi lebih dulu (mis. lewat tabel tanggal). Pada deret pendek, validasi silang dapat hanya memakai satu lipatan, dan catatan menyebutnya.
 - Deteksi anomali dan *insight* tidak memodelkan musiman: bulan yang selalu tinggi (mis. Desember) dapat ditandai bila jauh dari median bergerak di sekitarnya. Penandaan berarti skor-z melewati ambang, bukan uji signifikansi statistik.
 - Pada deret harian berekor tebal (curah hujan, kunjungan halaman), ambang 3,5 menandai banyak titik (mis. 415 dari 2.192 hari hujan di Jakarta pada dataset demo). Untuk data seperti ini pakai satuan bulan atau ambang yang lebih tinggi; kartu Insight tetap mengurutkan anomali menurut skor-z terbesar.
 - Penerapan template tidak dapat di-*undo* (riwayat dikosongkan seperti saat membuka laporan). Langkah template dapat dinonaktifkan di editor transformasi, dan *measure*, relasi, serta halaman dapat dihapus satu per satu; simpan laporan sebelum menerapkan bila perlu kembali.
@@ -354,6 +393,7 @@ Tombol **Tanya asisten** di header membuka dialog untuk bertanya dengan bahasa s
 - **Deteksi anomali dan *insight* otomatis**: selesai di Sub-fase 3A (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3A.
 - **Kolaborasi hanya-lihat lewat tautan**: laporan (opsional dengan data tertanam) dibuka dari tautan dalam mode baca, tetap statis dan di belakang Cloudflare Access; penyimpanan dan masa berlaku tautan dirancang bersama fase autentikasi.
 - **Template laporan**: selesai di Sub-fase 3B (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3B.
+- **Peramalan**: selesai di Sub-fase 3D (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3D.
 - Autentikasi sungguhan tetap dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access.
 
 #### Kandidat *backlog* dari Fase 2
@@ -390,6 +430,13 @@ Fitur berikut sengaja belum dibangun di Fase 2 dan belum dijadwalkan; daftar ini
 - Pratinjau yang mengikuti filter halaman aktif, dan pratinjau per kategori untuk visual selain kartu.
 - Batas pemakaian per pengguna di Function (mis. berdasarkan identitas Cloudflare Access) dan penyedia lain di balik kontrak yang sama (lapisan penyedia sudah ada sejak penyedia DeepSeek, lihat [docs/DECISIONS.md](docs/DECISIONS.md) butir 75).
 
+#### Kandidat *backlog* dari Sub-fase 3D
+
+- Peramalan per seri bila sumur Legenda terisi, dan untuk grafik kolom.
+- Komponen musiman dari model peramalan untuk nilai harapan deteksi anomali (backlog 3A), sehingga bulan yang selalu tinggi tidak ditandai.
+- Model ETS multiplikatif penuh dan kriteria informasi (AICc) sebagai pilihan pemilihan model kedua; musiman ganda untuk data per jam dan harian.
+- Interval dengan *bootstrap* residual sebagai pembanding rumus tertutup, dan ramalan hierarkis yang jumlahnya konsisten antarlevel.
+
 ## Tangkapan layar
 
 | Matriks dan grafik sebar (mode gelap) | Model dan editor measure |
@@ -407,6 +454,10 @@ Halaman **Fungsi Lanjutan**: kartu dengan *context transition*, VAR, USERELATION
 Halaman **Insight**: visual Insight otomatis dengan kartu periode terakhir, penyumbang perubahan, anomali beserta metodenya, dan pencilan; grafik garis bulanan dan harian dengan pita rentang harapan dan penanda anomali.
 
 ![Halaman Insight](docs/screenshots/insight.jpg)
+
+Halaman **Peramalan**: penjualan bulanan dengan uji balik 3 bulan terakhir (garis aktual berlanjut di dalam pita), transaksi per kuartal dengan interval 80%, dan transaksi harian dengan musim mingguan; catatan di bawah grafik menyebut model terpilih, jumlah lipatan validasi silang, MASE terhadap naive musiman, parameter, dan model musiman yang belum ikut dinilai karena deret terlalu pendek. Panel **Format** → **Analitik** memuat pengaturan peramalan.
+
+![Halaman Peramalan](docs/screenshots/peramalan.jpg)
 
 Template **Penjualan** dengan data contoh Online Retail II: kartu, tren bulanan dengan penjualan tahun lalu, produk teratas, dan penjualan per wilayah dan per tahun (visual per toko dilewati karena data toko tidak ada, dan visual di sebelahnya dilebarkan). Dialog pencocokan template **Keuangan**: tabel akun bersumber dari tabel indikator, nilai kolom kategori dipetakan ke Pendapatan dan Beban, dan tabel unit dibentuk dari tabel transaksi.
 
@@ -430,7 +481,7 @@ Dialog **Tanya asisten** atas laporan contoh: pertanyaan "Berapa unit kopi yang 
 
 ## Dataset demo
 
-Folder [`datasets/`](datasets/README.md) mengumpulkan dataset untuk demonstrasi: data dari fase sebelumnya (laporan contoh, uji impor, uji lapangan), data sintetis untuk deteksi anomali dengan kunci jawabannya, data keuangan dan persediaan untuk template laporan, data riil untuk tombol **Coba dengan data contoh** di galeri template (Online Retail II, realisasi APBD INDO-DAPOER, dan stok minyak EIA), tanya-jawab untuk asisten bahasa alami, serta data terbuka berbagai bidang: gempa bumi (USGS), cuaca tujuh kota (Open-Meteo), indikator pembangunan ASEAN (World Bank), emisi CO2 (Our World in Data), dan kunjungan artikel Wikipedia. Setiap dataset menyebut sumber, lisensi, dan langkah demo; test mengimpor setiap CSV dengan jalur impor aplikasi dan memeriksa contoh *measure* serta temuan anomali yang ditulis di README-nya.
+Folder [`datasets/`](datasets/README.md) mengumpulkan dataset untuk demonstrasi: data dari fase sebelumnya (laporan contoh, uji impor, uji lapangan), data sintetis untuk deteksi anomali dengan kunci jawabannya, data keuangan dan persediaan untuk template laporan, data riil untuk tombol **Coba dengan data contoh** di galeri template (Online Retail II, realisasi APBD INDO-DAPOER, dan stok minyak EIA), tanya-jawab untuk asisten bahasa alami, serta data terbuka berbagai bidang: gempa bumi (USGS), cuaca tujuh kota (Open-Meteo), indikator pembangunan ASEAN (World Bank), emisi CO2 (Our World in Data), kunjungan artikel Wikipedia, CO2 atmosfer bulanan Mauna Loa (NOAA), dan penjualan listrik eceran AS per sektor (EIA). Setiap dataset menyebut sumber, lisensi, dan langkah demo; test mengimpor setiap CSV dengan jalur impor aplikasi dan memeriksa contoh *measure*, temuan anomali, dan hasil peramalan yang ditulis di README-nya. Contoh: ramalan CO2 dengan uji balik Januari 2024 sampai Desember 2025 memilih Holt-Winters skala log (MASE validasi silang 0,28, naive musiman 3,35) dengan MAPE 0,17% dan 24 dari 24 nilai aktual di dalam interval 95%; pada listrik eceran, model terpilih hanya sedikit lebih baik dari naive musiman (MASE 1,02 berbanding 1,03), dan catatan grafik menyebutnya apa adanya.
 
 ## Dataset contoh
 
@@ -459,4 +510,6 @@ Halaman **Visual Lanjutan** memuat gauge penjualan terhadap target, funnel jumla
 Halaman **Fungsi Lanjutan** (filter halaman tahun 2024) memuat kartu rata-rata bulanan (*context transition*), jumlah bulan di atas rata-rata (VAR dengan iterasi), penjualan menurut tanggal lunas (USERELATIONSHIP), dan transaksi Elektronik ≥ 2 unit (CALCULATETABLE); grafik kolom per nama bulan (urut menurut nomor bulan) dengan format kondisional bulan kuat/lemah; dan tabel porsi bulan dalam tahun, penjualan hari terakhir bulan (ENDOFMONTH), dan bulan berikutnya (NEXTMONTH). Test mencocokkan setiap angka, urutan bulan, dan format kondisional dengan agregasi langsung dari CSV; Desember 2024 tidak punya bulan berikutnya karena Januari 2025 di luar tabel tanggal.
 
 Halaman **Insight** memuat visual Insight otomatis Total Penjualan per bulan dengan dimensi kategori, pulau, metode bayar, dan produk; visual Insight Rata-rata per Transaksi per kuartal (measure tidak aditif, deret 8 periode); grafik garis penjualan bulanan dan transaksi harian (jendela 7 hari) dengan deteksi anomali; dan slicer pulau. Test mencocokkan setiap titik deret, nilai harapan, rentang, skor-z, anomali, perubahan besar, penyumbang perubahan (termasuk "Jelaskan" Desember 2023 dan slicer Jawa), pencilan dimensi, serta catatan deret pendek dan selisih tidak aditif dengan agregasi langsung dari CSV dan implementasi acuan terpisah. Pada data contoh, Desember 2023 ditandai sebagai anomali penjualan bulanan (skor-z 5,72) dan 22 Desember 2024 sebagai anomali transaksi harian.
+
+Halaman **Peramalan** memuat penjualan bulanan dengan ramalan 6 bulan dan uji balik 3 bulan terakhir, transaksi per kuartal (sumbu teks `2023 K1`) dengan interval 80%, dan transaksi harian dengan ramalan 28 hari. Test mencocokkan setiap deret dengan agregasi langsung dari CSV, menghitung ulang MASE validasi silang model naive dengan implementasi terpisah, dan menghitung ulang MAE serta cakupan interval uji balik dari nilai aktual. Pada data contoh, transaksi harian diramal dengan Holt-Winters skala log (MASE 0,89, naive musiman 1,48); deret bulanan 21 titik latih terlalu pendek untuk model ETS musiman (butuh 24), dan catatan grafik menyebutnya.
 

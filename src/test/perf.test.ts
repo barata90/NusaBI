@@ -14,11 +14,13 @@ import { topNFilter, topNSql } from '../visuals/topN';
 import { buildInsightView } from '../insights/cards';
 import { ANOMALY_PLAN } from '../insights/queries';
 import { readSeriesStats } from '../insights/stats';
+import { forecastSeries } from '../forecast/select';
+import { forecastInput } from '../visuals/forecastData';
 import { createTestDb, type TestDb } from './duckdbNode';
 import { nodeEngine } from './loadReport';
 
 /**
- * Uji performa fitur Fase 2 dan Sub-fase 3A atas data sintetis besar di engine yang sama dengan browser (DuckDB-WASM).
+ * Uji performa fitur Fase 2 serta Sub-fase 3A dan 3D atas data sintetis besar di engine yang sama dengan browser (DuckDB-WASM).
  *
  * Di suite biasa dijalankan dengan 100.000 baris dan batas waktu longgar agar tidak rapuh.
  * Pengukuran penuh 1 juta baris: `npm run perf` (NUSABI_PERF_ROWS=1000000); hasilnya dicatat di
@@ -223,9 +225,23 @@ describe(`performa fitur Fase 2 (${ROWS.toLocaleString('id-ID')} baris)`, () => 
     expect(readSeriesStats(line.results[ANOMALY_PLAN]!, 1).points).toHaveLength(days as number);
   });
 
+  it('Sub-fase 3D: peramalan otomatis deret harian (14 kandidat, validasi silang 5 lipatan)', () => {
+    const line = runVisual(visual('line', { axis: [ref('kal', 'tanggal')], values: [m('m_s')] }, { sort: 'axisAsc', maxCategories: 1100, forecast: { enabled: true, horizon: 28 } }, { title: 'peramalan harian' }));
+    const input = forecastInput(line.queries, line.results);
+    if (input?.status !== 'ok') throw new Error(`peramalan: ${input?.status}`);
+    const days = db.run(`SELECT COUNT(DISTINCT tanggal) FROM pf_jual`).rows[0]![0];
+    expect(input.values).toHaveLength(days as number);
+    expect(input.settings.season).toBe(7);
+    // Dihitung di Web Worker pada aplikasi; di sini diukur langsung (tanpa query).
+    const result = time(`peramalan ${input.values.length} titik harian, musim 7`, () => forecastSeries(input.values, input.settings), 0);
+    expect(result.status).toBe('ok');
+    expect(result.candidates.filter((c) => c.cv)).toHaveLength(14);
+    expect(result.points).toHaveLength(28);
+  });
+
   it('ringkasan waktu', () => {
     // Dicetak agar hasil `npm run perf` dapat dicatat di DECISIONS.md.
     console.log(`\nPerforma ${ROWS.toLocaleString('id-ID')} baris (ms):\n${timings.map((t) => `  ${String(t.ms).padStart(7)}  ${t.langkah}`).join('\n')}`);
-    expect(timings.length).toBeGreaterThan(8);
+    expect(timings.length).toBeGreaterThan(9);
   });
 });

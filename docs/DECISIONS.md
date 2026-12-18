@@ -563,6 +563,35 @@ Ukuran setelah butir 77 dan 78:
 
 Tidak ada dependensi baru. `dist/` tidak memuat `openrouter.ai`, `api.deepseek.com`, `api.anthropic.com`, `@anthropic-ai`, maupun instruksi format JSON (diperiksa dengan `grep` setelah build).
 
+## 79. Peramalan ETS di JavaScript (Web Worker), diuji terhadap statsmodels
+
+Permintaan Fase 3: peramalan yang lebih dapat dipertanggungjawabkan daripada garis ramalan tanpa penjelasan. Ada tiga pilihan tempat hitung: SQL DuckDB (konvensi statistik proyek, butir 64), pustaka JavaScript pihak ketiga, atau implementasi sendiri. SQL tidak cocok karena ETS adalah rekursi keadaan yang parameternya dioptimasi berulang kali. Pustaka pihak ketiga berarti dependensi baru yang inisialisasi, batas parameter, dan rumus intervalnya tetap harus diperiksa sama ketatnya terhadap acuan, sedangkan validasi silang dan pembanding naive tetap perlu ditulis sendiri. Implementasi sendiri dipilih (`src/forecast`, sekitar 1.060 baris tanpa dependensi) dan dijalankan di Web Worker modul agar optimasi tidak menahan antarmuka; tanpa `Worker` (test) hitungan berjalan sinkron. Masukannya tetap hasil query utama visual, sehingga *measure*, filter, dan *time intelligence* sama dengan grafik.
+
+Ketepatan diperiksa terhadap statsmodels 0.15.0 (`scripts/forecast/acuan_statsmodels.py`, 15 kasus atas deret kuartalan, bulanan, dan tanpa musim): keadaan awal, nilai dugaan, SSE, ramalan, dan faktor varians sama sampai 10⁻⁸, dan SSE hasil optimasi tidak lebih buruk dari statsmodels. Pemeriksaan ini menemukan dua hal. Pertama, `ExponentialSmoothing` statsmodels meramal langkah h = m, 2m, … dengan indeks musiman satu siklus lebih lama dari rumus buku acuan, sedangkan `ETSModel` mengikuti rumus itu; NusaBI mengikuti rumus buku dan `ETSModel`. Kedua, versi awal optimasi NusaBI berbatas 10⁻⁴ sampai 0,9999 dan memulai dari satu titik, sehingga terjebak di minimum lokal (SSE 8.419 berbanding 7.689 pada satu kasus); batas dilebarkan ke [0, 1] dan optimasi dimulai dari tiga titik terbaik kisi kasar.
+
+## 80. Pemilihan model dengan validasi silang di luar sampel
+
+Dua cara lazim memilih model ETS adalah kriteria informasi (AIC) atas galat dalam sampel dan validasi silang *rolling origin* atas galat di luar sampel (Hyndman dan Athanasopoulos, *Forecasting: Principles and Practice*). Validasi silang dipilih karena (1) skala log dan skala asli dapat dibandingkan langsung (AIC dari *likelihood* skala log tidak sebanding dengan skala asli tanpa koreksi Jacobian), (2) naive dan naive musiman ikut dinilai dengan ukuran yang sama sehingga model ETS harus mengalahkan pembanding sederhana untuk terpilih, dan (3) angkanya dapat dibaca pengguna sebagai galat ramalan sungguhan pada horizon yang diminta. Biayanya, estimasi diulang hingga lima kali per kandidat; dengan *warm start* dari parameter data penuh, deret harian 1.096 titik dengan 14 kandidat selesai dalam 164 ms di Node. MASE dipakai sebagai skor karena tidak bergantung satuan dan tetap terdefinisi saat ada nilai nol.
+
+Lipatan dibagi bersama agar semua kandidat dinilai pada titik uji yang sama. Aturan awal menentukan jumlah lipatan dari kandidat yang paling menuntut data, sehingga pada deret delapan kuartal Holt teredam (7 titik minimal) membuat jumlah lipatan nol dan semua kandidat kehilangan validasi silang. Aturan diubah: kandidat yang tidak muat satu lipatan dikeluarkan dari validasi silang, dan jumlah lipatan mengikuti kandidat tersisa (asumsi 224). Pada data dengan satu lipatan, catatan menyebut "1 lipatan" apa adanya agar pengguna dapat menilai keandalan pilihan model.
+
+## 81. Hasil peramalan sebagai turunan hasil query visual
+
+Ramalan dihitung sesudah query visual selesai (`useVisualData` → `deriveResults`) dan disimpan sebagai `derived.forecast` dengan kunci dari nilai deret dan pengaturan, sehingga hasil lama tidak pernah dipadankan dengan masukan baru (status "Menghitung ramalan…" sampai hasil yang cocok tiba). Ramalan tidak menambah query DuckDB dan tidak disimpan di laporan. Kategori masa depan ditambahkan ke sumbu grafik, garis ramalan putus-putus dan pita interval berupa seri terpisah yang disambung dari titik latih terakhir, dan tampilan tabel menambah kolom ramalan serta tabel perbandingan semua kandidat (status, MASE, MAE, RMSE, MAPE, parameter). Klik pada seri ramalan tidak memicu *cross-filter* karena periodenya tidak ada di data.
+
+## 82. Ukuran build dan performa Sub-fase 3D
+
+| Berkas build | Sesudah OpenRouter dan Vercel | Sesudah 3D |
+|---|---|---|
+| Entri `index-*.js` | 709,91 kB (203,91 kB gzip) | 734,89 kB (212,32 kB gzip) |
+| *Chunk* `services-*.js` | 435,68 kB (119,16 kB gzip) | 446,48 kB (122,11 kB gzip) |
+| Worker peramalan `worker-*.js` | (tidak ada) | 9,32 kB, dimuat saat peramalan pertama dihitung |
+| Seluruh `dist/` | 42,17 MB dalam 60 berkas | 42,22 MB dalam 61 berkas |
+
+Kenaikan entri (25 kB) berasal dari pengaturan peramalan di panel Format, penghubung peramalan dan pengenal sumbu yang dipakai saat query disusun, dan teks antarmuka dua bahasa. Tidak ada dependensi baru; `dist/` tetap tidak memuat alamat API penyedia asisten.
+
+Performa (`npm run perf`, 1 juta baris sintetis, Node): query grafik garis harian dengan peramalan aktif 18 ms, peramalan otomatis 1.096 titik (musim 7, 14 kandidat, 5 lipatan) 164 ms. Pada laporan contoh, peramalan bulanan 24 titik 7 ms, kuartalan 8 titik 2 ms, dan harian 731 titik 121 ms; CO2 Mauna Loa 620 bulan 93 ms.
+
 ## Penyimpangan dan tambahan
 
 - **SheetJS (`xlsx`) tidak dipakai.** Versi di npm (0.18.5) tidak lagi diperbarui dan memiliki kerentanan yang diketahui; distribusi resminya ada di CDN SheetJS yang tidak dapat dijangkau dari lingkungan build ini. `read-excel-file` dipakai sebagai gantinya.
