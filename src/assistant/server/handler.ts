@@ -5,8 +5,8 @@ import {
   PROVIDER_SECRETS,
   requestProblem,
   type AssistantErrorCode,
+  type AgentRequest,
   type AssistantProvider,
-  type AssistantRequest,
 } from '../contract.js';
 import { askClaude, type MessagesClient } from './claude.js';
 import type { FetchLike } from './chat.js';
@@ -17,13 +17,14 @@ import { failReply, jsonResponse, toResponse, type ProviderReply } from './reply
 /**
  * Handler `/api/asisten` (Cloudflare Pages Function di functions/api/asisten.ts, Vercel Function di
  * api/asisten.ts). Murni terhadap Request/Response Web standar sehingga dapat diuji dengan klien tiruan
- * dan dipasang di server dev Vite.
+ * dan dipasang di server dev Vite. Setiap POST adalah satu langkah agen (Sub-fase 3E): percakapan dan
+ * alat ada di browser, server tidak menyimpan apa pun di antara langkah.
  *
  * Penyedia yang tersedia ditentukan oleh kunci yang terpasang: ANTHROPIC_API_KEY (Claude),
  * DEEPSEEK_API_KEY (DeepSeek), dan OPENROUTER_API_KEY (model gratis OpenRouter). Browser memilih
  * penyedia per permintaan; tanpa pilihan, dipakai ASSISTANT_PROVIDER bila kuncinya terpasang, selain itu
  * penyedia pertama menurut ASSISTANT_PROVIDERS.
- * Kunci hanya ada di server, dan server tidak menyimpan pertanyaan maupun jawaban.
+ * Kunci hanya ada di server, dan server tidak menyimpan percakapan.
  */
 
 export interface AssistantEnv extends DeepSeekEnv, OpenRouterEnv {
@@ -40,7 +41,7 @@ export interface AssistantDeps {
 
 const hasKey = (v: string | undefined): v is string => Boolean(v?.trim());
 
-const ASK: Record<AssistantProvider, (req: AssistantRequest, env: AssistantEnv, deps: AssistantDeps) => Promise<ProviderReply>> = {
+const ASK: Record<AssistantProvider, (req: AgentRequest, env: AssistantEnv, deps: AssistantDeps) => Promise<ProviderReply>> = {
   claude: (req, env, deps) => askClaude(req, env.ANTHROPIC_API_KEY!.trim(), deps.claude),
   deepseek: (req, env, deps) => askDeepSeek(req, env, deps.fetch),
   openrouter: (req, env, deps) => askOpenRouter(req, env, deps.fetch),
@@ -81,7 +82,7 @@ export async function handleAssistantRequest(request: Request, env: AssistantEnv
   }
   const problem = requestProblem(body);
   if (problem) return fail(400, 'badRequest', problem);
-  const req = body as AssistantRequest;
+  const req = body as AgentRequest;
   const provider = req.provider ?? defaultProvider(env)!;
   if (!available.includes(provider)) return fail(503, 'notConfigured', undefined, provider);
   return toResponse(await ASK[provider](req, env, deps));

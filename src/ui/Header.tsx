@@ -25,6 +25,7 @@ export function Header() {
   const setSaveOpen = useUiStore((s) => s.setSaveOpen);
   const setTemplateOpen = useUiStore((s) => s.setTemplateOpen);
   const setAssistantOpen = useUiStore((s) => s.setAssistantOpen);
+  const assistantOpen = useUiStore((s) => s.assistantOpen);
   const status = useEngineStatus();
   const openInput = useRef<HTMLInputElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
@@ -84,7 +85,7 @@ export function Header() {
       />
       <HistoryButtons />
       <ModeToggle />
-      <button type="button" className="btn h-8" onClick={() => setAssistantOpen(true)} data-testid="open-assistant">
+      <button type="button" className="btn h-8" onClick={() => setAssistantOpen(!assistantOpen)} aria-pressed={assistantOpen} data-testid="open-assistant">
         <Icon name="vInsight" size={16} /> {t('header.assistant')}
       </button>
       <div className="flex-1" />

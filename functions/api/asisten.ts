@@ -1,7 +1,7 @@
 import { handleAssistantRequest, handleAssistantStatus, type AssistantEnv } from '../../src/assistant/server/handler.js';
 
 /**
- * Cloudflare Pages Function untuk asisten bahasa alami (Sub-fase 3C): POST /api/asisten.
+ * Cloudflare Pages Function untuk asisten agentik (Sub-fase 3E): POST /api/asisten menjalankan satu langkah model.
  * Kunci API disimpan sebagai secret proyek Pages: ANTHROPIC_API_KEY (Claude), DEEPSEEK_API_KEY (DeepSeek),
  * dan/atau OPENROUTER_API_KEY (model gratis OpenRouter); variabel biasa ASSISTANT_PROVIDER, DEEPSEEK_MODEL,
  * dan OPENROUTER_MODEL bersifat opsional (lihat docs/DEPLOY.md). Untuk Vercel, lihat api/asisten.ts.

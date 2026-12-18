@@ -1,7 +1,7 @@
 import { handleAssistantRequest, handleAssistantStatus, type AssistantEnv } from '../src/assistant/server/handler.js';
 
 /**
- * Vercel Function untuk asisten bahasa alami: GET dan POST /api/asisten, dengan handler yang sama
+ * Vercel Function untuk asisten agentik: GET dan POST /api/asisten (satu langkah model per POST), dengan handler yang sama
  * seperti Pages Function di functions/api/asisten.ts. Kunci API disimpan sebagai Environment Variable
  * proyek Vercel bertipe Sensitive: ANTHROPIC_API_KEY (Claude), DEEPSEEK_API_KEY (DeepSeek), dan/atau
  * OPENROUTER_API_KEY (model gratis OpenRouter); ASSISTANT_PROVIDER, DEEPSEEK_MODEL, dan OPENROUTER_MODEL

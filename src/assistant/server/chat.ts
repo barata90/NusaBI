@@ -1,16 +1,15 @@
-import { parseProposal, type AssistantRequest, type Proposal } from '../contract.js';
-import { contextText, JSON_REPLY_PROMPT, questionText, SYSTEM_PROMPT } from './prompt.js';
+import type { AgentRequest, AgentToolCall, AgentTurn } from '../contract.js';
+import { agentTools } from '../toolSchemas.js';
+import { AGENT_SYSTEM_PROMPT, contextText } from './prompt.js';
 
 /**
- * Bagian bersama penyedia berformat Chat Completions (DeepSeek dan OpenRouter): pesan, pemanggilan
- * `fetch`, dan pembacaan isi jawaban menjadi usulan kontrak. Pemetaan galat, finish_reason, dan
- * penghitungan token berbeda per penyedia sehingga tetap di deepseek.ts dan openrouter.ts.
+ * Bagian bersama penyedia berformat Chat Completions (DeepSeek dan OpenRouter) untuk agen: konversi
+ * percakapan netral ke pesan Chat Completions, daftar alat berformat `function`, pemanggilan `fetch`,
+ * dan pembacaan pesan model menjadi satu langkah agen. Pemetaan galat, finish_reason, dan penghitungan
+ * token berbeda per penyedia sehingga tetap di deepseek.ts dan openrouter.ts.
  */
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
-
-/** Instruksi sistem bersama ditambah format JSON. Tetap, sehingga awalan pesan dapat di-*cache* penyedia. */
-export const CHAT_SYSTEM_PROMPT = `${SYSTEM_PROMPT}\n\n${JSON_REPLY_PROMPT}`;
 
 /** Batas panjang pesan galat penyedia yang diteruskan ke browser. */
 export const MESSAGE_LIMIT = 300;
@@ -19,55 +18,73 @@ export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 
 export const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 export const str = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : undefined);
 
-/** Instruksi lalu pesan pengguna (ringkasan model, lalu pertanyaan); putaran perbaikan hanya menambah teks di akhir. */
-export function chatMessages(req: AssistantRequest) {
-  return [
-    { role: 'system', content: CHAT_SYSTEM_PROMPT },
-    { role: 'user', content: `${contextText(req)}\n\n${questionText(req)}` },
-  ];
-}
-
-/** Kolom ditulis sebagai teks "Tabel[kolom]" atau objek tanpa date_part: dilengkapi menjadi bentuk kontrak. */
-function fillField(v: unknown): unknown {
-  if (typeof v === 'string') return { column: v, date_part: 'none' };
-  if (isObj(v) && v.date_part === undefined) return { ...v, date_part: 'none' };
-  return v;
-}
+/** Awalan hasil alat yang gagal: format Chat Completions tidak memiliki penanda galat untuk pesan `tool`. */
+export const TOOL_ERROR_PREFIX = 'Error: ';
 
 /**
- * Mode JSON tanpa skema (atau model yang tidak menaati skema) dapat menghilangkan properti, sehingga
- * properti yang tidak ada diisi nilai kosong yang dijelaskan instruksi ("" , [] atau null). Nilai yang ada
- * tetapi bertipe salah tidak diubah, sehingga tetap ditolak `parseProposal`; usulan yang lolos tetap
- * diperiksa lengkap di browser.
+ * Pesan Chat Completions: instruksi sistem, lalu percakapan. Hasil alat menjadi pesan `tool` (urutan
+ * pemanggilan), teks pengguna menjadi pesan `user`, dan pesan asisten dikirim kembali apa adanya
+ * (termasuk `reasoning_content` DeepSeek, yang wajib dikirim ulang bila ada pemanggilan alat).
  */
-export function fillDefaults(v: unknown): unknown {
-  if (!isObj(v)) return v;
-  const out: Record<string, unknown> = { explanation: '', clarification: '', measures: [], answer: '', visual: null, ...v };
-  if (Array.isArray(out.measures)) out.measures = out.measures.map((m) => (isObj(m) ? { format: 'auto', table: '', description: '', ...m } : m));
-  if (isObj(out.visual)) {
-    const x: Record<string, unknown> = { title: '', category: [], series: [], values: [], ...out.visual };
-    if (Array.isArray(x.category)) x.category = x.category.map(fillField);
-    if (Array.isArray(x.series)) x.series = x.series.map(fillField);
-    out.visual = x;
-  }
+export function chatMessages(req: AgentRequest): unknown[] {
+  const out: unknown[] = [{ role: 'system', content: AGENT_SYSTEM_PROMPT }];
+  req.messages.forEach((m, i) => {
+    if (m.role === 'assistant') {
+      out.push(m.raw);
+      return;
+    }
+    for (const p of m.content) {
+      if (p.type === 'tool_result') out.push({ role: 'tool', tool_call_id: p.tool_call_id, content: p.is_error ? `${TOOL_ERROR_PREFIX}${p.content}` : p.content });
+    }
+    const texts = m.content.flatMap((p) => (p.type === 'text' ? [p.text] : []));
+    if (i === 0) texts.unshift(contextText(req.context));
+    if (texts.length) out.push({ role: 'user', content: texts.join('\n\n') });
+  });
   return out;
 }
 
-/** Membuang pagar kode Markdown bila model tetap menulisnya. */
-function stripFences(text: string): string {
-  const m = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(text.trim());
-  return m ? m[1]! : text.trim();
+/** Alat berformat `function` Chat Completions; skema sama dengan Claude. Urutan tetap agar awalan dapat di-*cache*. */
+export function chatTools(req: Pick<AgentRequest, 'permissions'>) {
+  return agentTools(req.permissions).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
 }
 
-/** Isi pesan model menjadi usulan kontrak; null bila kosong, bukan JSON, atau tidak sesuai kontrak. */
-export function proposalFromContent(content: unknown): Proposal | null {
-  const text = typeof content === 'string' ? stripFences(content) : '';
-  if (!text) return null;
+/** Pesan asisten dari browser harus berupa objek pesan `assistant`; selain itu permintaan ditolak sebelum memanggil API. */
+export function chatRawProblem(req: AgentRequest): string | null {
+  for (const [i, m] of req.messages.entries()) {
+    if (m.role === 'assistant' && (!isObj(m.raw) || m.raw.role !== 'assistant')) return `messages[${i}].raw must be an assistant message object`;
+  }
+  return null;
+}
+
+function parseArguments(v: unknown): unknown {
+  if (isObj(v)) return v;
+  if (typeof v !== 'string') return null;
+  if (!v.trim()) return {};
   try {
-    return parseProposal(fillDefaults(JSON.parse(text)));
+    const parsed: unknown = JSON.parse(v);
+    return isObj(parsed) ? parsed : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Pesan model menjadi satu langkah agen; null bila bentuknya tidak dikenali. Argumen alat yang bukan JSON
+ * menjadi `input: null`, sehingga browser mengembalikan galat ke model dan model dapat mengulanginya.
+ */
+export function chatTurn(message: unknown): AgentTurn | null {
+  if (!isObj(message)) return null;
+  const text = typeof message.content === 'string' ? message.content.trim() : '';
+  const calls = Array.isArray(message.tool_calls) ? message.tool_calls : [];
+  const toolCalls: AgentToolCall[] = [];
+  for (const c of calls) {
+    if (!isObj(c) || !isObj(c.function) || !str(c.id) || !str(c.function.name)) return null;
+    toolCalls.push({ id: c.id as string, name: c.function.name as string, input: parseArguments(c.function.arguments) });
+  }
+  if (!text && !toolCalls.length) return null;
+  // Beberapa penyedia tidak menyertakan role; pesan yang dikirim kembali harus tetap berperan assistant.
+  const raw = { ...message, role: 'assistant' };
+  return { text, updates: [], toolCalls, raw, stop: toolCalls.length ? 'tool_use' : 'end' };
 }
 
 /** Galat dalam bentuk `{"error": {...}}` yang dipakai DeepSeek dan OpenRouter. */

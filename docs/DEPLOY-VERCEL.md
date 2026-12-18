@@ -72,7 +72,7 @@ Variabel baru berlaku pada *deployment* berikutnya, jadi lakukan *redeploy* sete
 ## 4. Uji
 
 1. Buka URL produksi, masuk bila diminta, lalu klik **Buka laporan contoh** dan **Tanya asisten**.
-2. Tanpa variabel asisten, dialog menyatakan asisten belum dikonfigurasi. Dengan variabel, ajukan pertanyaan seperti "Berapa penjualan kategori Elektronik tahun 2024?"; nilai yang dihitung harus 2.276.773.950 rupiah.
+2. Tanpa variabel asisten, panel menyatakan asisten belum dikonfigurasi. Dengan variabel, kirim permintaan seperti "Berapa penjualan kategori Elektronik tahun 2024?"; nilai *measure* yang dibuat agen di log aksi harus 2.276.773.950 rupiah.
 3. Periksa header di tab Network browser: dokumen utama harus membawa `Content-Security-Policy` yang sama dengan `public/_headers`.
 
 ## Yang sudah dan belum diperiksa

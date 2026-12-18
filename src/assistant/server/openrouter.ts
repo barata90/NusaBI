@@ -1,5 +1,5 @@
-import { PROPOSAL_SCHEMA, type AssistantRequest, type AssistantUsage } from '../contract.js';
-import { chatMessages, isObj, MESSAGE_LIMIT, num, postChat, proposalFromContent, readChatError, str, type ChatError, type FetchLike } from './chat.js';
+import type { AgentRequest, AssistantUsage } from '../contract.js';
+import { chatMessages, chatRawProblem, chatTools, chatTurn, isObj, MESSAGE_LIMIT, num, postChat, readChatError, str, type ChatError, type FetchLike } from './chat.js';
 import { failReply, okReply, type ProviderReply } from './reply.js';
 
 /**
@@ -7,7 +7,7 @@ import { failReply, okReply, type ProviderReply } from './reply.js';
  * (https://openrouter.ai/docs/api/reference/overview). Kunci API dari secret OPENROUTER_API_KEY.
  *
  * Model bawaan `openrouter/free` memilih secara acak satu model gratis yang mendukung fitur permintaan
- * (di sini structured outputs), sehingga tetap berjalan walaupun daftar model gratis berganti. Model
+ * (di sini pemanggilan alat), sehingga tetap berjalan walaupun daftar model gratis berganti. Model
  * yang dipakai dilaporkan di `model` jawaban. OPENROUTER_MODEL dapat menyematkan satu model, tetapi
  * hanya model gratis (berakhiran `:free`) yang diterima; nilai lain diabaikan agar varian ini tidak
  * pernah memakai model berbayar walaupun akun memiliki saldo.
@@ -37,14 +37,15 @@ export function openRouterModel(env: OpenRouterEnv): string {
 }
 
 /** Isi permintaan ke OpenRouter. Diekspor untuk test. */
-export function buildOpenRouterBody(req: AssistantRequest, model: string) {
+export function buildOpenRouterBody(req: AgentRequest, model: string) {
   return {
     model,
     messages: chatMessages(req),
-    // Skema yang sama dengan Claude; skema juga tertulis di instruksi untuk model yang hanya menganggapnya petunjuk.
-    response_format: { type: 'json_schema', json_schema: { name: 'nusabi_proposal', strict: true, schema: PROPOSAL_SCHEMA } },
+    // Dokumentasi OpenRouter: daftar alat harus disertakan di setiap permintaan, termasuk sesudah hasil alat.
+    tools: chatTools(req),
+    tool_choice: 'auto',
     // Tanpa ini, parameter yang tidak didukung model diabaikan diam-diam; dengan ini hanya endpoint yang
-    // mendukung semua parameter (termasuk structured outputs) yang dipilih.
+    // mendukung semua parameter (termasuk pemanggilan alat) yang dipilih.
     provider: { require_parameters: true },
     max_tokens: MAX_TOKENS,
     stream: false,
@@ -84,8 +85,8 @@ export function readOpenRouterCompletion(data: unknown, requestedModel: string):
   }
   if (choice.finish_reason === 'length') return failReply(502, 'truncated', undefined, 'openrouter');
   if (choice.finish_reason === 'content_filter') return failReply(422, 'refusal', undefined, 'openrouter');
-  const proposal = proposalFromContent(isObj(choice.message) ? choice.message.content : undefined);
-  if (!proposal) return failReply(502, 'invalidOutput', undefined, 'openrouter');
+  const turn = chatTurn(choice.message);
+  if (!turn) return failReply(502, 'invalidOutput', undefined, 'openrouter');
   const u = isObj(data.usage) ? data.usage : {};
   const details = isObj(u.prompt_tokens_details) ? u.prompt_tokens_details : {};
   const cached = num(details.cached_tokens);
@@ -99,10 +100,12 @@ export function readOpenRouterCompletion(data: unknown, requestedModel: string):
     cacheWriteTokens: written,
   };
   // Dengan router openrouter/free, `model` berisi model gratis yang benar-benar menjawab.
-  return okReply('openrouter', proposal, str(data.model) ?? requestedModel, usage);
+  return okReply('openrouter', turn, str(data.model) ?? requestedModel, usage);
 }
 
-export async function askOpenRouter(req: AssistantRequest, env: OpenRouterEnv, fetchFn?: FetchLike): Promise<ProviderReply> {
+export async function askOpenRouter(req: AgentRequest, env: OpenRouterEnv, fetchFn?: FetchLike): Promise<ProviderReply> {
+  const problem = chatRawProblem(req);
+  if (problem) return failReply(400, 'badRequest', problem, 'openrouter');
   const model = openRouterModel(env);
   const result = await postChat(OPENROUTER_ENDPOINT, env.OPENROUTER_API_KEY?.trim() ?? '', buildOpenRouterBody(req, model), OPENROUTER_TIMEOUT_MS, fetchFn);
   if (result.kind === 'network') return failReply(503, 'unavailable', undefined, 'openrouter');

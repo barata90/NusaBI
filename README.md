@@ -1,8 +1,8 @@
 # NusaBI
 
-NusaBI adalah aplikasi *Business Intelligence* yang berjalan penuh di browser, sebagai alternatif Power BI untuk analis data. Semua pengolahan data dilakukan oleh DuckDB-WASM di perangkat pengguna; baris data tidak pernah dikirim ke server. Aplikasi bersifat statis, sehingga cukup di-deploy ke hosting statis seperti Cloudflare Pages dan dibatasi aksesnya dengan Cloudflare Access; konfigurasi untuk Vercel juga tersedia. Asisten bahasa alami yang opsional memakai satu fungsi server (Cloudflare Pages Function atau Vercel Function) dan hanya mengirim pertanyaan serta ringkasan model (skema dan *measure*) ke penyedia yang dipilih, yaitu Claude API, DeepSeek API, atau model gratis di OpenRouter, saat pengguna bertanya.
+NusaBI adalah aplikasi *Business Intelligence* yang berjalan penuh di browser, sebagai alternatif Power BI untuk analis data. Semua pengolahan data dilakukan oleh DuckDB-WASM di perangkat pengguna; baris data tidak pernah dikirim ke server. Aplikasi bersifat statis, sehingga cukup di-deploy ke hosting statis seperti Cloudflare Pages dan dibatasi aksesnya dengan Cloudflare Access; konfigurasi untuk Vercel juga tersedia. Asisten agentik yang opsional memakai satu fungsi server (Cloudflare Pages Function atau Vercel Function) sebagai perantara ke penyedia yang dipilih, yaitu Claude API, DeepSeek API, atau model gratis di OpenRouter. Asisten ini menjalankan alatnya di browser untuk menyusun dan mengubah laporan, dan yang dikirim hanya pesan pengguna, ringkasan model (skema dan *measure*), serta hasil alat; hasil agregat ikut dikirim hanya bila pengguna mengizinkannya.
 
-Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Fase 3 berjalan dengan Sub-fase 3A (deteksi anomali dan *insight* otomatis), 3B (template laporan), 3C (asisten bahasa alami), dan 3D (peramalan dengan musiman), keempatnya selesai; sisa rencananya ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
+Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Fase 3 berjalan dengan Sub-fase 3A (deteksi anomali dan *insight* otomatis), 3B (template laporan), 3C (asisten bahasa alami), 3D (peramalan dengan musiman), dan 3E (asisten agentik yang menggantikan dialog tanya-jawab 3C), kelimanya selesai; sisa rencananya ada di bagian [Fase 3 (rencana)](#fase-3-rencana).
 
 ![Laporan contoh NusaBI](docs/screenshots/laporan.jpg)
 
@@ -34,7 +34,7 @@ Untuk mencoba fungsi *measure* lanjutan: buka laporan contoh, pilih halaman **Fu
 
 Untuk mencoba deteksi anomali dan *insight* otomatis: buka laporan contoh, pilih halaman **Insight**. Visual **Insight otomatis** menampilkan kartu periode terakhir, penyumbang perubahan per dimensi, anomali, dan pencilan, masing-masing dengan angka, metode, dan ambangnya. Klik **Jelaskan** pada kartu anomali Desember 2023 untuk melihat penyumbang perubahan November → Desember 2023, lalu pilih pulau di slicer dan lihat semua kartu dihitung ulang. Kedua grafik garis menampilkan pita rentang harapan dan penanda segitiga untuk titik anomali; tombol tabel di sudut grafik menampilkan nilai harapan, rentang, dan skor-z setiap titik. Pilih grafik garis atau area mana pun, lalu di panel **Format** → **Analitik** aktifkan **Deteksi anomali** dan ubah ambang atau lebar jendelanya. Visual Insight baru ditambahkan dari panel **Visualisasi**: isi sumur **Nilai** (measure), **Waktu** (kolom tanggal), dan **Dimensi**.
 
-Untuk mencoba asisten bahasa alami: buat kunci API di Claude Console (https://platform.claude.com/settings/keys), di DeepSeek Platform (https://platform.deepseek.com/api_keys, berbayar dengan saldo prabayar, tetapi tarifnya jauh lebih rendah), atau di OpenRouter (https://openrouter.ai/settings/keys, gratis untuk model `:free` dengan batas 50 permintaan per hari), lalu jalankan server pengembangan dengan kunci itu di variabel lingkungan `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, atau `OPENROUTER_API_KEY`. Bila lebih dari satu kunci dipasang, dialog menampilkan pilihan penyedia. Buka laporan contoh, klik **Tanya asisten**, dan tanyakan, misalnya, "Berapa penjualan kategori Elektronik tahun 2024?" (jawaban acuan 2.276.773.950 rupiah) atau pertanyaan lain dari [set tanya-jawab NusaMart](datasets/sintetis/tanya-jawab-nusamart). Usulan *measure* dan visual tampil bersama ekspresinya dan nilai yang dihitung di browser; **Tambahkan ke laporan** memasangnya sebagai satu langkah *undo*. Tanpa kunci, dialog menyatakan asisten belum dikonfigurasi dan fitur lain tetap berjalan.
+Untuk mencoba asisten agentik: buat kunci API di Claude Console (https://platform.claude.com/settings/keys), di DeepSeek Platform (https://platform.deepseek.com/api_keys, berbayar dengan saldo prabayar, tetapi tarifnya jauh lebih rendah), atau di OpenRouter (https://openrouter.ai/settings/keys, gratis untuk model `:free` dengan batas 50 permintaan per hari, dan setiap langkah agen memakai satu permintaan), lalu jalankan server pengembangan dengan kunci itu di variabel lingkungan `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, atau `OPENROUTER_API_KEY`. Bila lebih dari satu kunci dipasang, panel menampilkan pilihan penyedia. Buka laporan contoh, klik **Tanya asisten**, lalu tulis permintaan di panel kanan, misalnya "Buat halaman ringkasan penjualan 2024: total penjualan, penjualan per bulan, dan per kategori". Agen membuat halaman, *measure*, dan visual, lalu menata letaknya; setiap tindakan tampil di log aksi. Lanjutkan percakapan, misalnya "Tampilkan hanya 5 kategori teratas di grafik kategori" atau "Tambahkan filter pulau Jawa di halaman ini". Pertanyaan angka seperti "Berapa penjualan kategori Elektronik tahun 2024?" (jawaban acuan 2.276.773.950 rupiah) dan pertanyaan lain dari [set tanya-jawab NusaMart](datasets/sintetis/tanya-jawab-nusamart) dijawab dengan *measure* yang nilainya dihitung di browser dan tampil di log aksi; centang **Izinkan agen membaca hasil agregat** sebelum percakapan dimulai bila angka itu boleh dikirim ke penyedia dan disebut dalam jawaban. **Urungkan giliran terakhir** (atau Ctrl/Cmd+Z) membatalkan semua perubahan satu giliran sekaligus. Tanpa kunci, panel menyatakan asisten belum dikonfigurasi dan fitur lain tetap berjalan.
 
 ```bash
 ANTHROPIC_API_KEY=isi-kunci-anda npm run dev
@@ -292,7 +292,9 @@ Menu **File** → **Laporan dari template…** (atau tombol **Laporan dari templ
 
 **Penyimpanan**: format laporan tetap versi 9, karena hasil template hanya memakai bagian laporan yang sudah ada.
 
-### Sub-fase 3C: asisten bahasa alami (selesai)
+### Sub-fase 3C: asisten bahasa alami (selesai, digantikan Sub-fase 3E)
+
+Bagian ini mencatat keadaan saat Sub-fase 3C selesai. Dialog tanya-jawabnya digantikan panel agen Sub-fase 3E; penyedia, kunci API, fungsi server, ringkasan model, contoh nilai, dan pemeriksaan nilai teks tetap dipakai.
 
 Tombol **Tanya asisten** di header membuka dialog untuk bertanya dengan bahasa sehari-hari, dalam bahasa Indonesia atau Inggris mengikuti bahasa antarmuka. Penyedia model bahasa yang dipilih, yaitu Claude API (model `claude-opus-5-5`), DeepSeek API (model `deepseek-flash`), atau model gratis di OpenRouter (router `openrouter/free`), mengusulkan *measure* dalam bahasa *measure* NusaBI dan satu visual, lalu NusaBI memeriksa usulan itu dan menghitung nilainya di browser sebelum pengguna menambahkannya ke laporan. Rincian aturan ada di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) asumsi 194 sampai 217 dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 72 sampai 78.
 
@@ -363,6 +365,47 @@ Klaim di kolom Tableau dan Power BI dibatasi pada yang tertulis di halaman terse
 
 **Penyimpanan**: format laporan versi 10; laporan versi 1 sampai 9 tetap terbuka dengan SQL dan angka yang sama.
 
+### Sub-fase 3E: asisten agentik (selesai)
+
+**Tanya asisten** kini membuka panel percakapan di sisi kanan kanvas, dan asisten bekerja sebagai agen: model memanggil alat yang dijalankan NusaBI di browser, membaca hasilnya, lalu melanjutkan sampai permintaan selesai. Dalam satu giliran agen dapat membaca struktur laporan, membuat dan mengubah *measure*, menambah halaman, menambah, mengubah, dan menghapus visual, memasang dan menghapus filter, serta menata letak halaman. Pesan berikutnya melanjutkan percakapan yang sama, sehingga permintaan seperti "urutkan grafik itu dari nilai terbesar" merujuk visual yang sudah dibuat. Rincian aturan ada di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) asumsi 233 sampai 245 dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 83 sampai 87.
+
+**Alat agen** (15)
+- Membaca: `get_report` (halaman, visual beserta id, posisi, dan field, serta kartu filter), `get_model` (ringkasan model terbaru), `check_measure` (kompilasi ekspresi dan tipe hasilnya), `find_values` (apakah nilai teks yang ditanyakan ada di sebuah kolom, dan ejaannya di data bila berbeda), dan `query` (hasil agregat, hanya dengan izin).
+- Mengubah: `create_measure`, `update_measure`, `delete_measure`, `add_page`, `add_visual` (17 jenis: kartu, KPI, batang, kolom, garis, area, pai, sebar, tabel, matriks, slicer, waterfall, funnel, gauge, treemap, heatmap, dan Insight), `update_visual` (judul, field, legenda, label data, urutan, tumpukan, peramalan, dan pita anomali), `delete_visual`, `add_filter` (sertakan, kecualikan, rentang, dan Top/Bottom N, pada tingkat laporan, halaman, atau visual), `remove_filter`, dan `arrange_page` (visual disusun per baris dengan lebar dibagi rata).
+
+**Pemeriksaan dan kendali**
+- Argumen setiap alat diperiksa di browser terhadap skemanya sebelum alat dijalankan. Ekspresi *measure* dikompilasi kompilator yang sama dengan editor, nilai teks dicari di data, dan field visual diperiksa terhadap sumur jenis visualnya. Masalah dikembalikan ke model sebagai hasil alat beserta alasannya, lalu model memperbaikinya pada langkah berikutnya. Tidak ada SQL dari model yang dijalankan.
+- Mengubah atau menghapus *measure* yang sudah ada sebelum percakapan, serta menghapus visual atau filter yang sudah ada, menunggu **Izinkan** atau **Tolak**. Penolakan dikirim ke model sebagai hasil alat, dan tindakan itu tidak dijalankan. Mengubah visual yang sudah ada tidak meminta persetujuan karena perubahannya langsung terlihat di kanvas dan dapat diurungkan.
+- Semua perubahan satu giliran menjadi satu langkah *undo*. **Hentikan** menghentikan giliran di tengah jalan; perubahan yang sudah dibuat tetap ada dan dapat diurungkan.
+- Satu giliran paling banyak 24 langkah model. Panel menampilkan token masukan (termasuk yang dibaca dari *cache*), token keluaran, jumlah permintaan, dan nama model untuk seluruh percakapan.
+
+**Yang dikirim**: pesan pengguna, ringkasan model yang ditetapkan saat percakapan dimulai, struktur laporan bila agen memanggil `get_report`, dan hasil setiap alat. Baris data tidak dikirim. Contoh nilai kolom teks hanya dikirim bila dicentang (aturan Sub-fase 3C). Tanpa izin hasil agregat, alat `query` tidak ditawarkan, dan nilai total *measure* hanya tampil kepada pengguna; model menerima keterangan bahwa nilai itu tidak dikirim. Percakapan hanya ada di memori halaman dan tidak disimpan di laporan, browser, maupun server aplikasi.
+
+**Penyedia**: Claude API memakai *strict tool use* (argumen dijamin sesuai skema), *adaptive thinking* dengan catatan kemajuan di antara pemanggilan alat, `effort` `medium`, dan *prompt caching* atas instruksi, daftar alat, ringkasan model, dan percakapan. DeepSeek API dan model gratis OpenRouter memakai *function calling* format Chat Completions dengan skema alat yang sama; argumennya tidak dijamin sesuai skema, sehingga pemeriksaan di browser menjadi satu-satunya penjaga. Isi pesan model dikirim kembali apa adanya pada langkah berikutnya, termasuk blok *thinking* Claude dan `reasoning_content` DeepSeek.
+
+**Dibandingkan dengan dokumentasi Tableau Agent dan Copilot Power BI** (diperiksa 18 Desember 2026 dari *Explore Your Data with Tableau Agent* di dokumentasi Tableau Cloud dan *Create and Edit Power BI Reports with Copilot* di learn.microsoft.com):
+
+| Aspek | NusaBI 3E | Tableau Agent | Copilot Power BI (halaman laporan) |
+|---|---|---|---|
+| Cakupan perubahan | Halaman baru, visual (17 jenis), *measure*, filter tiga tingkat, dan tata letak, di halaman mana pun dalam satu giliran | Satu lembar kerja: membuat viz, *calculated field*, filter dan urutan; membangun *dashboard* tercantum sebagai belum didukung, dan agen tidak mengenal lembar kerja lain | Membuat halaman laporan, menambah visual, mengubah jenis atau field visual, dan menghapus visual |
+| Membuat dan memakai *measure* dalam satu permintaan | Ya: *measure* dikompilasi dulu, lalu dipakai visual pada langkah yang sama | Membuat kalkulasi lalu memakainya dalam langkah yang sama tercantum sebagai belum didukung | Tidak disebut di halaman itu |
+| Format dan interaktivitas | Legenda, label data, urutan, tumpukan, peramalan, pita anomali, filter, dan slicer | Format viz, garis acuan, kontrol filter, parameter, dan *action* tercantum sebagai belum didukung | "Copilot doesn't support styling or formatting changes" |
+| Persetujuan sebelum mengubah isi yang sudah ada | Ya, untuk mengubah atau menghapus *measure* dan menghapus visual atau filter yang ada sebelum percakapan | Tidak disebut | Tidak disebut |
+| *Undo* | Satu giliran agen menjadi satu langkah *undo* | Halaman menyebut *Retry* dan *Recreate* untuk viz | "Use undo and redo to reverse recent Copilot actions" |
+| Data yang dikirim ke model | Skema dan *measure*; contoh nilai dan hasil agregat hanya dengan izin | Metadata field dan sampai 1.000 nilai teks unik saat pengindeksan; Tableau Cloud memakai Einstein Trust Layer | Tidak dibahas di halaman itu |
+| Penyedia model | Claude API, DeepSeek API, atau model gratis OpenRouter, dengan kunci pengelola aplikasi | Tableau Cloud tidak menyebut modelnya; Tableau Server memakai penyedia LLM milik pelanggan | Tidak dibahas di halaman itu |
+
+Klaim di kolom Tableau dan Copilot dibatasi pada yang tertulis di kedua halaman tersebut. Tabel ini membandingkan cakupan alat dan kendali yang terdokumentasi; ketepatan hasil belum dibandingkan, karena mutu jawaban model sungguhan di NusaBI belum dievaluasi.
+
+**Pengujian**
+- `src/assistant/assistant.test.ts` (28 test) menjalankan alat atas laporan contoh di DuckDB: ke-13 pertanyaan set tanya-jawab NusaMart lewat `create_measure` dengan nilai yang sama dengan jawaban dari CSV, izin hasil agregat dan `query`, pemeriksaan nilai teks ("kopi" di `Produk[kategori]` ditemukan sebagai "Kopi" di `Produk[subkategori]`), *measure* yang dirujuk *measure* lain, sumur visual yang salah, tata letak, filter (sertakan, kecualikan, rentang, bagian tanggal, Top N tingkat visual), persetujuan, pemotongan hasil alat, dan skema strict. Loop agen diuji dengan langkah model tiruan: satu halaman utuh dalam lima langkah, galat alat yang diperbaiki model, penolakan, penghentian saat menunggu persetujuan, batas langkah, dan galat server serta jaringan; setiap permintaan harus memuat permintaan sebelumnya tanpa perubahan.
+- `src/assistant/server/handler.test.ts` (25 test) menguji parameter Claude (beta, *thinking*, `effort`, alat strict, titik *cache*, isi asisten yang dikirim kembali, penggabungan pesan pengguna berurutan), pembacaan langkah model, isi permintaan dan galat DeepSeek serta OpenRouter, dan validasi permintaan.
+- `src/app/history.test.ts` menguji grup riwayat: satu giliran menjadi satu langkah *undo* dan *redo*.
+- E2E Playwright (5 test) di bawah CSP produksi dengan `/api/asisten` tiruan: halaman utuh dari enam tindakan dengan nilai Rp 3,2 M dan baris pemakaian, tab halaman baru terpilih, permintaan tanpa nilai agregat bila izin tidak diberikan, *undo* dan *redo* satu giliran, persetujuan yang ditolak lalu diizinkan, hasil `query` dengan izin, percakapan yang dimulai ulang saat laporan baru dibuat, status hosting, serta tiga penyedia dan galat saldo dan batas permintaan.
+- Panggilan dengan kunci API sungguhan belum dijalankan untuk ketiga penyedia, sehingga mutu keputusan agen dan kecocokan format alat dengan model gratis OpenRouter belum terverifikasi.
+
+**Penyimpanan**: format laporan tetap versi 10; agen hanya menghasilkan *measure*, halaman, visual, dan filter biasa.
+
 ### Batasan yang diketahui
 
 - Diuji di Chromium dan WebKit (*build* Playwright untuk Linux). Safari macOS asli dan Firefox belum diuji.
@@ -379,17 +422,18 @@ Klaim di kolom Tableau dan Power BI dibatasi pada yang tertulis di halaman terse
 - Penerapan template tidak dapat di-*undo* (riwayat dikosongkan seperti saat membuka laporan). Langkah template dapat dinonaktifkan di editor transformasi, dan *measure*, relasi, serta halaman dapat dihapus satu per satu; simpan laporan sebelum menerapkan bila perlu kembali.
 - Satu tabel data hanya dapat menjadi sumber satu tabel template, karena tabel diubah di tempat. Angka teks dibaca dengan format lokal otomatis hanya bila semua nilainya terbaca; bila ada nilai seperti "n/a", pilih format angka di dialog pencocokan.
 - Template persediaan menghitung stok akhir dari stok awal ditambah kumulatif mutasi; mutasi bertanggal sebelum tanggal stok awal tidak dikoreksi.
-- Asisten bahasa alami membutuhkan Cloudflare Pages Functions, Vercel Functions, atau server pengembangan, ditambah kunci Claude API, DeepSeek API, atau OpenRouter; tanpa kunci dialog hanya menampilkan status. Claude dan DeepSeek berbayar (DeepSeek tidak menyediakan kuota gratis menurut halaman harganya); varian OpenRouter gratis tetapi dibatasi 50 permintaan per hari per akun (1.000 bila akun pernah membeli kredit minimal 10 dolar AS).
-- Model gratis OpenRouter dipilih acak oleh router, sehingga mutu usulan dapat berbeda antarpertanyaan; usulan yang keliru tetap ditolak pemeriksaan di browser. Mutunya belum dievaluasi dengan kunci sungguhan.
-- DeepSeek hanya menjamin jawaban berupa JSON, tanpa skema, sehingga jawabannya lebih sering ditolak sebagai format tidak sesuai dibanding Claude; mutu usulannya belum dievaluasi dengan kunci sungguhan.
-- Setiap pertanyaan asisten berdiri sendiri tanpa riwayat percakapan, dan usulan hanya berupa *measure* baru dan satu visual baru. Asisten belum mengubah visual, filter, slicer, tabel, atau relasi yang sudah ada.
-- Pratinjau nilai asisten dihitung tanpa filter laporan, sedangkan visual yang ditambahkan mengikuti filter halaman.
-- Pemeriksaan asisten menjamin usulan dapat dihitung, tetapi tidak menjamin usulan sesuai maksud pertanyaan. Baca penjelasan dan ekspresinya sebelum menambahkannya ke laporan.
+- Asisten bahasa alami membutuhkan Cloudflare Pages Functions, Vercel Functions, atau server pengembangan, ditambah kunci Claude API, DeepSeek API, atau OpenRouter; tanpa kunci panel hanya menampilkan status. Claude dan DeepSeek berbayar (DeepSeek tidak menyediakan kuota gratis menurut halaman harganya); varian OpenRouter gratis tetapi dibatasi 50 permintaan per hari per akun (1.000 bila akun pernah membeli kredit minimal 10 dolar AS), dan setiap langkah agen memakai satu permintaan, sehingga satu halaman utuh dapat memakai lima permintaan atau lebih.
+- Model gratis OpenRouter dipilih acak oleh router untuk setiap langkah, sehingga satu giliran dapat dikerjakan beberapa model berbeda dan mutunya dapat berbeda antarlangkah; argumen alat yang keliru tetap ditolak pemeriksaan di browser. Mutunya belum dievaluasi dengan kunci sungguhan.
+- DeepSeek dan model OpenRouter tidak menegakkan skema alat, sehingga argumen yang tidak sesuai lebih sering dikembalikan sebagai galat dan menambah langkah dibanding Claude; mutunya belum dievaluasi dengan kunci sungguhan.
+- Agen belum mengubah jenis visual di tempat (untuk itu agen menghapus visual dan membuat yang baru, dengan persetujuan bila visualnya sudah ada), belum mengubah format kondisional, bookmark, tombol navigasi, slicer sinkron, warna, tabel, transformasi, atau relasi, dan belum membuat peta choropleth. Pilihan slicer dan *cross-filter* tidak dibaca agen.
+- Nilai total dan hasil `query` dihitung atas seluruh data tanpa filter laporan, sedangkan visual mengikuti filter halaman dan slicer, sehingga angkanya dapat berbeda.
+- Pemeriksaan agen menjamin *measure* dan visual dapat dihitung, tetapi tidak menjamin hasilnya sesuai maksud permintaan. Periksa log aksi dan ekspresi *measure*; satu giliran dapat diurungkan sekaligus.
+- Percakapan dimulai ulang saat halaman dimuat ulang atau laporan diganti, dan ringkasan model tidak diperbarui di tengah percakapan (agen membaca perubahan lewat `get_model`). Percakapan yang sangat panjang (lebih dari 3 MiB atau 600 pesan) harus dimulai baru.
 - Deteksi anomali belum tersedia untuk grafik batang dan kolom, grafik dengan legenda, dan area 100%. Penyumbang perubahan hanya membandingkan dua periode bernilai berurutan (atau periode pilihan "Jelaskan" dengan periode sebelumnya), dan pilihan "Jelaskan" tidak disimpan di laporan atau bookmark.
 
 ### Fase 3 (rencana)
 
-- **Asisten bahasa alami**: selesai di Sub-fase 3C (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3C.
+- **Asisten bahasa alami**: selesai di Sub-fase 3C, lalu menjadi asisten agentik di Sub-fase 3E (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3E.
 - **Deteksi anomali dan *insight* otomatis**: selesai di Sub-fase 3A (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3A.
 - **Kolaborasi hanya-lihat lewat tautan**: laporan (opsional dengan data tertanam) dibuka dari tautan dalam mode baca, tetap statis dan di belakang Cloudflare Access; penyimpanan dan masa berlaku tautan dirancang bersama fase autentikasi.
 - **Template laporan**: selesai di Sub-fase 3B (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3B.
@@ -426,8 +470,7 @@ Fitur berikut sengaja belum dibangun di Fase 2 dan belum dijadwalkan; daftar ini
 #### Kandidat *backlog* dari Sub-fase 3C
 
 - Evaluasi otomatis dengan panggilan Claude API, DeepSeek API, dan model gratis OpenRouter sungguhan atas set tanya-jawab NusaMart, dijalankan atas persetujuan karena berbiaya (kecuali OpenRouter, yang dibatasi kuota harian), ditambah pertanyaan yang sengaja ambigu atau di luar kemampuan bahasa *measure*. Untuk DeepSeek, uji pertama juga memastikan kombinasi *thinking mode* dan mode JSON diterima API; untuk OpenRouter, bahwa router memilih model yang mendukung `json_schema` dan menerima `max_tokens` 16.000.
-- Percakapan lanjutan yang membawa pertanyaan dan usulan sebelumnya, serta usulan yang mengubah visual yang ada (jenis visual, field, filter).
-- Pratinjau yang mengikuti filter halaman aktif, dan pratinjau per kategori untuk visual selain kartu.
+- Percakapan lanjutan dan perubahan visual, field, dan filter yang ada: selesai di Sub-fase 3E.
 - Batas pemakaian per pengguna di Function (mis. berdasarkan identitas Cloudflare Access) dan penyedia lain di balik kontrak yang sama (lapisan penyedia sudah ada sejak penyedia DeepSeek, lihat [docs/DECISIONS.md](docs/DECISIONS.md) butir 75).
 
 #### Kandidat *backlog* dari Sub-fase 3D
@@ -436,6 +479,14 @@ Fitur berikut sengaja belum dibangun di Fase 2 dan belum dijadwalkan; daftar ini
 - Komponen musiman dari model peramalan untuk nilai harapan deteksi anomali (backlog 3A), sehingga bulan yang selalu tinggi tidak ditandai.
 - Model ETS multiplikatif penuh dan kriteria informasi (AICc) sebagai pilihan pemilihan model kedua; musiman ganda untuk data per jam dan harian.
 - Interval dengan *bootstrap* residual sebagai pembanding rumus tertutup, dan ramalan hierarkis yang jumlahnya konsisten antarlevel.
+
+#### Kandidat *backlog* dari Sub-fase 3E
+
+- Evaluasi agen dengan kunci sungguhan atas tugas yang dapat diperiksa otomatis: ke-13 pertanyaan NusaMart, penyusunan halaman (jenis visual, field, dan filter yang diharapkan), serta permintaan yang sengaja ambigu atau di luar kemampuan alat. Untuk DeepSeek, uji pertama juga memastikan *thinking mode* dengan pemanggilan alat dan `reasoning_content` yang dikirim kembali diterima API; untuk OpenRouter, bahwa router memilih model yang mendukung pemanggilan alat.
+- Alat tambahan: mengganti jenis visual dengan pemetaan sumur, format kondisional, bookmark, slicer sinkron, tabel tanggal, dan langkah transformasi, masing-masing dengan pemeriksaan dan persetujuan yang sama.
+- Nilai yang mengikuti filter halaman, slicer, dan *cross-filter* aktif pada `query` dan nilai total, dan pemeriksaan visual hasil agen dengan tangkapan kanvas.
+- Percakapan yang tersimpan bersama laporan (opsional), dan pemadatan percakapan panjang (*compaction*) agar tidak perlu dimulai baru.
+- Batas pemakaian per pengguna di fungsi server (mis. berdasarkan identitas Cloudflare Access).
 
 ## Tangkapan layar
 
@@ -465,9 +516,9 @@ Template **Penjualan** dengan data contoh Online Retail II: kartu, tren bulanan 
 |---|---|
 | ![Halaman hasil template Penjualan](docs/screenshots/template-penjualan.jpg) | ![Dialog pencocokan kolom template Keuangan](docs/screenshots/template-pencocokan.jpg) |
 
-Dialog **Tanya asisten** atas laporan contoh: pertanyaan "Berapa unit kopi yang terjual tahun 2024?", usulan *measure* yang sudah diperbaiki satu kali (filter "kopi" di `Produk[kategori]` diganti "Kopi" di `Produk[subkategori]` setelah pemeriksaan nilai teks), nilai 1.719 unit yang dihitung di browser dan cocok dengan hitungan langsung dari CSV, visual kolom per bulan, serta pemakaian token. Jawaban asisten pada gambar ini adalah jawaban tiruan (tanpa kunci API); pemeriksaan, putaran perbaikan, dan nilainya dihitung NusaBI.
+Panel asisten agentik atas laporan contoh: permintaan "Buat halaman ringkasan penjualan 2024", log aksi dengan catatan kemajuan agen (halaman baru, tiga *measure* baru beserta nilai yang dihitung di browser, lima visual, dan penataan halaman), jawaban agen, baris pemakaian, dan tombol **Urungkan giliran terakhir**. Halaman **Penjualan 2024** di kanvas berisi kartu Rp 3,2 M, Rp 2,3 M, dan 3.282 transaksi, grafik kolom per bulan, dan grafik batang per kategori; kategori (Kosong) berasal dari tiga transaksi berkode produk P099 yang sengaja tidak ada di tabel Produk. Panel Visualisasi dan Data disembunyikan selama panel asisten terbuka dan dapat dibuka dari bilah bawah. Langkah model pada gambar ini adalah langkah tiruan (tanpa kunci API); alat, pemeriksaan, nilai, dan perubahan laporan dijalankan NusaBI.
 
-![Dialog Tanya asisten](docs/screenshots/asisten.jpg)
+![Panel asisten agentik](docs/screenshots/asisten.jpg)
 
 ## Dokumentasi
 

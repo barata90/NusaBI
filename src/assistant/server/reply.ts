@@ -1,4 +1,4 @@
-import type { AssistantErrorCode, AssistantProvider, AssistantResponse, AssistantStatusBody, AssistantUsage, Proposal } from '../contract.js';
+import type { AgentResponse, AgentTurn, AssistantErrorCode, AssistantProvider, AssistantStatusBody, AssistantUsage } from '../contract.js';
 
 /**
  * Jawaban server asisten sebelum dibungkus menjadi `Response`. Penyedia (claude.ts, deepseek.ts, openrouter.ts)
@@ -6,7 +6,7 @@ import type { AssistantErrorCode, AssistantProvider, AssistantResponse, Assistan
  */
 export interface ProviderReply {
   status: number;
-  body: AssistantResponse;
+  body: AgentResponse;
 }
 
 const JSON_HEADERS = {
@@ -15,12 +15,12 @@ const JSON_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-export function jsonResponse(status: number, body: AssistantResponse | AssistantStatusBody): Response {
+export function jsonResponse(status: number, body: AgentResponse | AssistantStatusBody): Response {
   return new Response(JSON.stringify(body), { status, headers: JSON_HEADERS });
 }
 
-export function okReply(provider: AssistantProvider, proposal: Proposal, model: string, usage: AssistantUsage): ProviderReply {
-  return { status: 200, body: { ok: true, proposal, provider, model, usage } };
+export function okReply(provider: AssistantProvider, turn: AgentTurn, model: string, usage: AssistantUsage): ProviderReply {
+  return { status: 200, body: { ok: true, provider, model, usage, turn } };
 }
 
 export function failReply(status: number, code: AssistantErrorCode, message?: string, provider?: AssistantProvider): ProviderReply {
