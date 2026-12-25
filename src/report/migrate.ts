@@ -41,8 +41,14 @@
  *   interval prediksi, dan uji balik). Bagian baru opsional dan ketiadaannya berarti tanpa peramalan,
  *   sehingga migrasi v9 → v10 tidak mengubah isi berkas; aplikasi versi 9 menolak berkas v10 karena
  *   tidak akan menampilkan ramalan.
+ * - 11: dipakai salinan NusaBI di dua portofolio (visual teks dan kalender). Nomornya dilewati agar
+ *   berkas dari salinan itu tidak dibaca dengan arti yang berbeda.
+ * - 12 (papan baca): visual `text`, `timeline` (Linimasa), dan `changes` (Perubahan); sumur `start`,
+ *   `end`, `before`, `after`, `when`; opsi `subtitle`, `step`, `endLabels`, `today`; palet `cetak`.
+ *   Semua bagian baru opsional, sehingga migrasi v10 → v12 tidak mengubah isi berkas; aplikasi versi
+ *   10 menolak berkas v12 karena tidak mengenal visual baru.
  */
-export const LATEST_REPORT_VERSION = 10;
+export const LATEST_REPORT_VERSION = 12;
 
 type Obj = Record<string, unknown>;
 

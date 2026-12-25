@@ -13,6 +13,8 @@ import { ImportDialog } from './ui/data/ImportDialog';
 import { Header } from './ui/Header';
 import { ModelView } from './ui/model/ModelView';
 import { RelinkDialog } from './ui/report/RelinkDialog';
+import { loadPublication, usePublishStore } from './app/publish';
+import { ReaderShell } from './ui/reader/ReaderShell';
 import { ReportView } from './ui/report/ReportView';
 import { SaveDialog } from './ui/report/SaveDialog';
 
@@ -36,6 +38,12 @@ export default function App() {
   const mode = useReportStore((s) => s.theme.mode);
   const lang = useLangStore((s) => s.lang);
   const [dragging, setDragging] = useState(false);
+  const published = usePublishStore((s) => s.status);
+
+  // Laporan terbitan (publish.json) dicari lebih dulu; tanpa berkas itu aplikasi berjalan seperti biasa.
+  useEffect(() => {
+    if (usePublishStore.getState().status === 'checking') void loadPublication();
+  }, []);
 
   // Mulai memuat engine segera agar impor pertama terasa cepat.
   useEffect(() => {
@@ -116,6 +124,9 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  if (published === 'checking') return null;
+  if (published === 'loading' || published === 'ready' || published === 'error') return <ReaderShell />;
 
   return (
     <div className="flex h-full flex-col">

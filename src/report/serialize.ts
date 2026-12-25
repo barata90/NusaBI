@@ -295,6 +295,16 @@ function visualOptions3a(o: Record<string, Json>, path: string): void {
   }
 }
 
+/** Opsi papan baca (v12): teks, subjudul, garis bertangga, nama di ujung garis, dan penanda hari ini. */
+function visualOptions12(o: Record<string, Json>, path: string): void {
+  if (o.text !== undefined) {
+    obj(o.text, `${path}.text`);
+    for (const k of ['heading', 'body']) if ((o.text as Record<string, Json>)[k] !== undefined) str((o.text as Record<string, Json>)[k], `${path}.text.${k}`);
+  }
+  for (const k of ['subtitle', 'today']) if (o[k] !== undefined) str(o[k], `${path}.${k}`);
+  for (const k of ['step', 'endLabels']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
+}
+
 /** Opsi visual Sub-fase 3D (v10): peramalan garis/area. */
 function visualOptions3d(o: Record<string, Json>, path: string): void {
   if (o.forecast === undefined) return;
@@ -468,6 +478,7 @@ export function validateReport(raw: Json): ReportFile {
       visualOptions2d1(options, `${vp}.options`);
       visualOptions3a(options, `${vp}.options`);
       visualOptions3d(options, `${vp}.options`);
+      visualOptions12(options, `${vp}.options`);
       if (vv.filters !== undefined) filterCards(vv.filters, `${vp}.filters`, 'visual');
       if (vv.conditionalFormats !== undefined) conditionalFormats(vv.conditionalFormats, `${vp}.conditionalFormats`);
       (vv as { type: VisualType }).type = vv.type as VisualType;

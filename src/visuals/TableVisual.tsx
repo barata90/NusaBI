@@ -44,7 +44,12 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
   const widths = useMemo(
     () =>
       columns.map((c) => {
-        if (c.kind !== 'measure') return 96;
+        if (c.kind !== 'measure') {
+          // Kolom teks selebar isinya (sampai 260 px) agar kalimat pendek terbaca utuh.
+          let text = 0;
+          if (c.field.dataType === 'text') for (let i = 0; i < Math.min(rows.length, 200); i++) text = Math.max(text, env.keyText(c.field, rows[i]![c.index] ?? null).length);
+          return Math.max(96, Math.min(260, Math.ceil(text * 7.2 + 20)));
+        }
         const col = keys.length + c.index;
         let longest = c.kind === 'measure' && total ? env.valueText(c.field, total[c.index] ?? null).length : 0;
         for (let i = 0; i < Math.min(rows.length, 2000); i++) longest = Math.max(longest, env.valueText(c.field, rows[i]![col] ?? null).length);

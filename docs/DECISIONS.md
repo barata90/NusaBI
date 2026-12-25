@@ -644,3 +644,11 @@ Panel memuat loop agen, definisi dan eksekutor alat, pemeriksaan skema, dan log 
 - **`@tanstack/react-virtual`**, **`@dnd-kit/core`**, **`react-grid-layout`**, **`html-to-image`**, **`jspdf`** ditambahkan sebagai pustaka pendukung UI.
 - **`@anthropic-ai/sdk`** ditambahkan di Sub-fase 3C, hanya untuk kode server asisten (lihat butir 74).
 - Ukuran bundel JavaScript utama ±1,4 MB (±420 KB gzip), sebagian besar ECharts dan DuckDB-WASM (glue). Pemecahan *chunk* lebih lanjut dapat dilakukan bila diperlukan.
+
+## 88. Papan baca: laporan terbitan, Linimasa, dan Perubahan
+
+Laporan yang sudah jadi perlu dibaca orang yang tidak mengenal NusaBI. Bila `publish.json` (`report`, `title`, opsional `lang` dan `home`) ada di folder aplikasi, laporan yang disebutnya langsung dibuka dalam mode baca (`src/app/publish.ts`, `ReaderShell.tsx`): kepala ringkas, halaman sebagai tab dengan alamat sendiri, visual tanpa bingkai kartu, dan satu kolom di ponsel. "Buka di penyunting" membuka aplikasi lengkap; perubahannya tidak menyentuh berkas terbitan. Tanpa `publish.json` aplikasi berjalan seperti biasa.
+
+Format laporan naik ke versi 12 dengan tiga visual. **Teks** untuk kepala dan paragraf. **Linimasa** untuk hal yang punya tanggal mulai dan selesai, mis. kampanye, dengan garis hari ini. **Perubahan** untuk pasangan nilai lama dan baru, ditulis seperti koreksi naskah. Garis mendapat opsi bertangga dan nama di ujung garis, visual mendapat subjudul, dan ada palet `cetak` tanpa merah karena merah di visual Perubahan berarti berubah.
+
+Aplikasi dapat dirakit untuk subfolder situs lain (`NUSABI_BASE`) dan memakai berkas mesin yang sudah ada di situs itu (`VITE_DUCKDB_URL`).

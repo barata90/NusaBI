@@ -23,9 +23,14 @@ export const PALETTES: Record<PaletteId, { light: string[]; dark: string[] }> = 
     light: ['#16a34a', '#b45309', '#3b82f6', '#65a30d', '#c026d3', '#dc2626', '#6366f1', '#a16207'],
     dark: ['#15803d', '#b45309', '#2563eb', '#4d7c0f', '#c026d3', '#dc2626', '#6366f1', '#a16207'],
   },
+  // Warna pensil koreksi naskah. Merah sengaja tidak ada: di visual "Perubahan" merah berarti berubah.
+  cetak: {
+    light: ['#1d5fbf', '#0e8f7e', '#9a3f97', '#b8820a', '#3f8fb5', '#5f6f1c', '#7a5bd0', '#9a5a2c'],
+    dark: ['#4f8fe6', '#23a893', '#c06abd', '#c48f1f', '#4fa3c9', '#8a9c37', '#9a80e6', '#c07a48'],
+  },
 };
 
-export const PALETTE_IDS: PaletteId[] = ['standar', 'laut', 'senja', 'hutan'];
+export const PALETTE_IDS: PaletteId[] = ['standar', 'laut', 'senja', 'hutan', 'cetak'];
 
 /** Token "tinta" grafik: teks tidak pernah memakai warna seri. */
 export interface ChartTokens {

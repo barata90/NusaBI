@@ -15,6 +15,9 @@ import { selectionKey, type PointKey, type VisualBodyProps } from '../../visuals
 import { MatrixVisual } from '../../visuals/MatrixVisual';
 import { SlicerVisual } from '../../visuals/SlicerVisual';
 import { TableVisual } from '../../visuals/TableVisual';
+import { ChangesVisual } from '../../visuals/ChangesVisual';
+import { TimelineVisual } from '../../visuals/TimelineVisual';
+import { usePublishStore } from '../../app/publish';
 
 // Visual berbasis ECharts dimuat malas: pustaka ECharts dan jenis grafiknya baru diunduh saat visual
 // pertama yang membutuhkannya tampil, sehingga bundel utama mengecil. Tabel, matriks, dan slicer
@@ -85,7 +88,9 @@ function useFrameKeys(visual: VisualConfig, pageId: string, selected: boolean) {
 
 /** Bingkai visual: judul, kontrol drill, menu, status data, dan pengalihan ke renderer per jenis. */
 export const VisualFrame = memo(function VisualFrame(props: Props) {
-  return props.visual.type === 'button' ? <ButtonFrame {...props} /> : <DataVisualFrame {...props} />;
+  if (props.visual.type === 'button') return <ButtonFrame {...props} />;
+  if (props.visual.type === 'text') return <TextFrame {...props} />;
+  return <DataVisualFrame {...props} />;
 });
 
 const BUTTON_STYLE: Record<ButtonStyle, string> = {
@@ -192,8 +197,46 @@ function ButtonFrame({ visual, pageId, selected }: Props) {
   );
 }
 
+/** Elemen kanvas "Teks": kepala dan paragraf. Isi disunting di panel Visualisasi. */
+function TextFrame({ visual, pageId, selected }: Props) {
+  const t = useT();
+  const reading = useUiStore((s) => s.reportMode === 'read');
+  const select = useReportStore((s) => s.select);
+  const removeVisual = useReportStore((s) => s.removeVisual);
+  const onKeyDown = useFrameKeys(visual, pageId, selected);
+  const { heading = '', body = '' } = visual.options.text ?? {};
+  return (
+    <div
+      className={`group relative h-full overflow-hidden outline-none ${reading ? '' : `visual-drag-handle cursor-move rounded-[10px] border bg-[var(--surface)] p-3 ${selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-dashed border-[var(--border-strong)]'}`}`}
+      tabIndex={reading ? undefined : 0}
+      role="group"
+      aria-label={heading || t('vt.text')}
+      onMouseDown={() => !reading && !selected && select(visual.id)}
+      onKeyDown={onKeyDown}
+      data-testid="visual-text"
+      data-visual-id={visual.id}
+    >
+      <div className="reader-text">
+        <h2>{heading || (reading ? '' : t('vt.text'))}</h2>
+        {body
+          .split(/\n{2,}/)
+          .filter(Boolean)
+          .map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+      </div>
+      {!reading && selected && (
+        <button type="button" className="icon-btn no-drag absolute top-1 right-1" onClick={() => removeVisual(visual.id)} aria-label={t('visual.delete')} title={t('visual.delete')}>
+          <Icon name="trash" size={15} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 function DataVisualFrame({ visual, pageId, selected }: Props) {
   const t = useT();
+  const reader = usePublishStore((s) => s.status === 'ready');
   const env = useChartEnv();
   const reading = useUiStore((s) => s.reportMode === 'read');
   const [tableSort, setTableSort] = useState<SortSpec | null>(null);
@@ -247,8 +290,8 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
 
   return (
     <div
-      className={`group flex h-full flex-col overflow-hidden rounded-[10px] border bg-[var(--surface)] shadow-sm outline-none ${
-        selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-[var(--border)]'
+      className={`group flex h-full flex-col overflow-hidden bg-[var(--surface)] outline-none ${
+        reader ? 'reader-frame' : `rounded-[10px] border shadow-sm ${selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-[var(--border)]'}`
       }`}
       tabIndex={0}
       role="group"
@@ -260,11 +303,18 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
       data-visual-id={visual.id}
       data-status={data.status}
     >
-      <div className={`visual-drag-handle flex h-8 shrink-0 items-center gap-1 pr-1 pl-3 ${reading ? '' : 'cursor-move'}`}>
+      <div className={`visual-drag-handle flex shrink-0 gap-1 ${reader ? 'reader-title items-start' : `h-8 items-center pr-1 pl-3 ${reading ? '' : 'cursor-move'}`}`}>
+        {reader ? (
+          <div className="min-w-0 flex-1">
+            {showTitle && <h3>{title}</h3>}
+            {visual.options.subtitle && <p>{visual.options.subtitle}</p>}
+          </div>
+        ) : (
         <h3 className={`min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)] ${showTitle ? '' : 'sr-only'}`} title={title}>
           {title}
         </h3>
-        {!showTitle && <div className="flex-1" />}
+        )}
+        {!reader && !showTitle && <div className="flex-1" />}
         {crossFilteredByOther && (
           <span className="no-drag text-[var(--accent-text)]" title={t('visual.crossFiltered')}>
             <Icon name="info" size={14} aria-label={t('visual.crossFiltered')} />
@@ -439,6 +489,12 @@ function VisualContent({
         break;
       case 'table':
         body = <TableVisual {...props} sort={tableSort} onSort={onTableSort} />;
+        break;
+      case 'timeline':
+        body = <TimelineVisual {...props} />;
+        break;
+      case 'changes':
+        body = <ChangesVisual {...props} />;
         break;
       case 'matrix':
         body = <MatrixVisual {...props} />;

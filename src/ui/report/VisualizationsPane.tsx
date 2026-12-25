@@ -58,6 +58,9 @@ export const VISUAL_ICON: Record<VisualType, IconName> = {
   heatmap: 'vHeatmap',
   map: 'vMap',
   insight: 'vInsight',
+  text: 'vText',
+  timeline: 'vTimeline',
+  changes: 'vChanges',
 };
 
 export function VisualizationsPane() {
@@ -106,6 +109,23 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
       </section>
     );
   }
+  if (visual.type === 'text') {
+    const text = visual.options.text ?? {};
+    const change = (part: { heading?: string; body?: string }) => updateVisual(visual.id, { options: { ...visual.options, text: { ...text, ...part } } });
+    return (
+      <section className="space-y-2">
+        <h3 className="panel-title mb-2">{t('pane.format')}</h3>
+        <label className="label" htmlFor="text-heading">
+          {t('text.heading')}
+        </label>
+        <input id="text-heading" className="input h-8" value={text.heading ?? ''} onChange={(e) => change({ heading: e.target.value })} />
+        <label className="label" htmlFor="text-body">
+          {t('text.body')}
+        </label>
+        <textarea id="text-body" className="input min-h-28 py-1.5" value={text.body ?? ''} onChange={(e) => change({ body: e.target.value })} />
+      </section>
+    );
+  }
   return (
     <div className="space-y-4">
       <section>
@@ -124,7 +144,7 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
               {t('pane.visuals')}
             </label>
             <select id="vis-type" className="input h-8" value={visual.type} onChange={(e) => updateVisual(visual.id, { type: e.target.value as VisualType })}>
-              {VISUAL_ORDER.filter((type) => type !== 'button').map((type) => (
+              {VISUAL_ORDER.filter((type) => type !== 'button' && type !== 'text').map((type) => (
                 <option key={type} value={type}>
                   {t(VISUALS[type].label)}
                 </option>
@@ -157,7 +177,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
   const o = visual.options;
   const type = visual.type;
   const check = (
-    key: 'showLegend' | 'dataLabels' | 'donut' | 'smooth' | 'totals' | 'singleSelect' | 'showTotal' | 'subtotals',
+    key: 'step' | 'endLabels' | 'showLegend' | 'dataLabels' | 'donut' | 'smooth' | 'totals' | 'singleSelect' | 'showTotal' | 'subtotals',
     label: MessageKey,
     def: boolean,
     disabled = false,
@@ -259,6 +279,8 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
       {type === 'map' && <MapSettings visual={visual} />}
       {type === 'pie' && check('donut', 'opt.donut', true)}
       {type === 'line' && check('smooth', 'opt.smooth', false)}
+      {(type === 'line' || type === 'area') && check('step', 'opt.step', false)}
+      {type === 'line' && check('endLabels', 'opt.endLabels', false)}
       {(type === 'table' || type === 'matrix') && check('totals', 'opt.totals', true)}
       {type === 'slicer' && (
         <>

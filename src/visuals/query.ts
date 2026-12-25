@@ -86,6 +86,16 @@ export function keyComparator(results: Record<string, QueryResult | undefined>, 
   return orderComparator(res ? res.rows.map((r) => r[0] ?? null) : undefined);
 }
 
+/**
+ * Nomor warna sebuah nilai legenda: posisinya pada urutan lengkap di model bila ada kolom pengurut,
+ * selain itu posisinya di visual ini (`fallback`).
+ */
+export function colorRank(results: Record<string, QueryResult | undefined>, index: number): (value: Scalar, fallback: number) => number {
+  const res = results[`${ORDER_PLAN_PREFIX}${index}`];
+  const rank = new Map((res?.rows ?? []).map((r, i) => [r[0] ?? null, i]));
+  return (value, fallback) => rank.get(value) ?? fallback;
+}
+
 export class VisualQueryError extends Error {
   constructor(
     readonly code: 'needsFields' | 'measureError' | 'missingField' | 'nonNumeric',
@@ -96,6 +106,10 @@ export class VisualQueryError extends Error {
     this.name = 'VisualQueryError';
   }
 }
+
+/** Sumur visual Linimasa dan Perubahan sesuai urutan kolom hasil query. */
+export const TIMELINE_WELLS = [{ id: 'details', required: true }, { id: 'start', required: true }, { id: 'end', required: true }, { id: 'group' }, { id: 'legend' }, { id: 'tooltips' }] as Array<{ id: WellId; required?: boolean }>;
+export const CHANGE_WELLS = [{ id: 'when', required: true }, { id: 'details', required: true }, { id: 'before', required: true }, { id: 'after', required: true }, { id: 'group' }, { id: 'size' }] as Array<{ id: WellId; required?: boolean }>;
 
 const AGG_FN: Record<ImplicitAgg, string> = {
   sum: 'SUM',
@@ -379,6 +393,16 @@ export class VisualQueryBuilder {
         }
         break;
       }
+      case 'timeline':
+      case 'changes': {
+        // Satu baris per kombinasi kolom; urutan sumur menentukan urutan kolom hasil (lihat rowReader).
+        const order = visual.type === 'timeline' ? TIMELINE_WELLS : CHANGE_WELLS;
+        need(order.filter((w) => w.required).every((w) => list(w.id).length > 0));
+        mainKeys = order.flatMap((w) => list(w.id));
+        limit = 2000;
+        plans.main = this.plan(mainKeys, [], filters, { limit: limit + 1 });
+        break;
+      }
       case 'matrix': {
         const rows = list('rows');
         const cols = list('columns');
@@ -500,15 +524,18 @@ export class VisualQueryBuilder {
     }
 
     // Kunci yang diurutkan di klien: urutan nilainya diambil dari engine bila kolomnya punya kolom pengurut.
+    // Tanpa filter, supaya posisi (dan warna) sebuah nilai tetap sama di setiap visual dan pada filter apa pun.
     const clientSorted: number[] = [];
     if (['bar', 'column', 'line', 'area', 'scatter', 'heatmap'].includes(visual.type) && mainKeys.length > 1) clientSorted.push(1);
     if (visual.type === 'pie' && others && (opts.sort === 'axisAsc' || opts.sort === 'axisDesc')) clientSorted.push(0);
+    // Linimasa: urutan grup dan warna legenda mengikuti kolom pengurut.
+    if (visual.type === 'timeline') for (const [i, k] of mainKeys.entries()) if (k === list('group')[0] || k === list('legend')[0]) clientSorted.push(i);
     for (const i of clientSorted) {
       const key = mainKeys[i];
       if (!key?.target || key.target.datePart) continue;
       const table = this.model.tables.find((t) => t.id === key.target!.tableId);
       if (!sortColumnFor(table, key.target.column)) continue;
-      plans[`${ORDER_PLAN_PREFIX}${i}`] = this.plan([key], [], filters, { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: 10_001 });
+      plans[`${ORDER_PLAN_PREFIX}${i}`] = this.plan([key], [], [], { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: 10_001 });
     }
 
     const basis = Object.keys(cfKeys).length ? this.cfBasisFields(visual, mainMeasures) : [];

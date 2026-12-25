@@ -43,10 +43,36 @@ interface Instance {
 let instance: Promise<Instance> | null = null;
 
 /**
+ * Berkas mesin yang sudah ada di situs yang memuat NusaBI (mis. `VITE_DUCKDB_URL=/duckdb`), sehingga
+ * tidak ikut disalin ke folder aplikasi. Alamatnya selalu di situs yang sama.
+ */
+const HOSTED = (import.meta.env.VITE_DUCKDB_URL as string | undefined)?.replace(/\/$/, '');
+const WASM_BYTES = 36_000_000;
+
+async function download(url: string, onProgress: (p: number) => void): Promise<string> {
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error(`Gagal memuat engine: HTTP ${res.status}`);
+  // Ukuran dari server adalah ukuran terkompresi, sedangkan yang dihitung di sini sudah dibuka.
+  const total = res.headers.get('content-encoding') ? WASM_BYTES : Number(res.headers.get('content-length') ?? WASM_BYTES);
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    onProgress(Math.min(0.99, loaded / total));
+  }
+  return URL.createObjectURL(new Blob(chunks as BlobPart[], { type: 'application/wasm' }));
+}
+
+/**
  * Pada build produksi, wasm dipecah menjadi beberapa bagian (lihat vite.config.ts).
  * Bagian-bagian diunduh dari origin yang sama lalu disatukan menjadi Blob URL.
  */
 async function resolveWasmUrl(onProgress: (p: number) => void): Promise<string> {
+  if (HOSTED) return download(`${HOSTED}/duckdb-eh.wasm`, onProgress);
   const parts = __DUCKDB_WASM_PARTS__;
   if (!parts || parts < 1) return ehWasmUrl;
   const loaded = new Array<number>(parts).fill(0);
@@ -76,7 +102,7 @@ async function boot(): Promise<Instance> {
   setStatus({ state: 'loading', progress: 0 });
   try {
     const wasmUrl = await resolveWasmUrl((p) => setStatus({ state: 'loading', progress: p }));
-    const worker = new Worker(ehWorkerUrl);
+    const worker = new Worker(HOSTED ? `${HOSTED}/duckdb-browser-eh.worker.js` : ehWorkerUrl);
     const logger = new duckdb.VoidLogger();
     const db = new duckdb.AsyncDuckDB(logger, worker);
     await db.instantiate(wasmUrl);

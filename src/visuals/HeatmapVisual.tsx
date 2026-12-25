@@ -54,7 +54,7 @@ export function HeatmapVisual({ visual, queries, results, env, selectedKeys, onP
         type: 'category',
         data: colLabels,
         position: 'top',
-        axisLabel: { ...baseTextStyle(env), color: tokens.muted, interval: 0, rotate: colLabels.length > 4 ? 30 : 0, width: 100, overflow: 'truncate' },
+        axisLabel: { ...baseTextStyle(env), color: tokens.muted, interval: 0, rotate: colLabels.length > 4 && colLabels.join('').length > (window.innerWidth < 640 ? 24 : 48) ? 30 : 0, width: 100, overflow: 'truncate' },
         axisLine: { show: false },
         axisTick: { show: false },
         splitArea: { show: false },

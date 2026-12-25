@@ -33,7 +33,7 @@ export function Header() {
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3">
       <div className="flex items-center gap-2 pr-2">
-        <img src="/favicon.svg" alt="" className="h-7 w-7" />
+        <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-7 w-7" />
         <span className="text-base font-semibold tracking-tight">NusaBI</span>
       </div>
       <Menu

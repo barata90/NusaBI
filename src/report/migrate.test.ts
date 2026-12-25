@@ -525,12 +525,12 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(reason((r) => (find(r, line.id).options.anomaly = { enabled: true, window: '5' } as never))).toMatch(/options\.anomaly\.window/);
   });
 
-  it('laporan Sub-fase 3A (v9) terbuka sebagai v10: isi identik, tanpa peramalan, SQL dan angka sama', async () => {
+  it('laporan Sub-fase 3A (v9) terbuka sebagai versi terbaru: isi identik, tanpa peramalan, SQL dan angka sama', async () => {
     const v9 = JSON.parse(FASE3A) as ReportFile;
     expect(v9.version).toBe(9);
     const report = parseReportText(FASE3A);
-    expect(report.version).toBe(10);
-    expect(LATEST_REPORT_VERSION).toBe(10);
+    expect(report.version).toBe(LATEST_REPORT_VERSION);
+    expect(LATEST_REPORT_VERSION).toBe(12);
     expect(report.model).toEqual(v9.model);
     expect(report.report).toEqual(v9.report);
     const visuals = report.report.pages.flatMap((p) => p.visuals);

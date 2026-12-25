@@ -21,7 +21,10 @@ export type VisualType =
   | 'treemap'
   | 'heatmap'
   | 'map'
-  | 'insight';
+  | 'insight'
+  | 'text'
+  | 'timeline'
+  | 'changes';
 
 export type WellId =
   | 'values'
@@ -41,7 +44,12 @@ export type WellId =
   | 'group'
   | 'min'
   | 'max'
-  | 'location';
+  | 'location'
+  | 'start'
+  | 'end'
+  | 'before'
+  | 'after'
+  | 'when';
 
 export type ImplicitAgg = 'sum' | 'avg' | 'min' | 'max' | 'count' | 'distinctcount';
 
@@ -103,6 +111,22 @@ export interface VisualOptions {
   // --- Sub-fase 3D ---
   /** Garis dan area: peramalan measure pertama (garis ramalan, interval prediksi, perbandingan model). */
   forecast?: ForecastOptions;
+  // --- Papan baca (v12) ---
+  /** Elemen "Teks": kepala dan isi (paragraf dipisah baris kosong). */
+  text?: TextOptions;
+  /** Kalimat pendek di bawah judul visual: cara membaca grafik. */
+  subtitle?: string;
+  /** Garis: nilai bertahan sampai perubahan berikutnya (tarif, harga, status). */
+  step?: boolean;
+  /** Garis: nama seri di ujung kanan garis, sehingga legenda tidak diperlukan. */
+  endLabels?: boolean;
+  /** Linimasa: garis penanda "hari ini" (tanggal ISO). */
+  today?: string;
+}
+
+export interface TextOptions {
+  heading?: string;
+  body?: string;
 }
 
 /**
@@ -367,7 +391,7 @@ export interface Page {
   filters?: FilterCard[];
 }
 
-export type PaletteId = 'standar' | 'laut' | 'senja' | 'hutan';
+export type PaletteId = 'standar' | 'laut' | 'senja' | 'hutan' | 'cetak';
 
 export interface ThemeSettings {
   mode: 'light' | 'dark';

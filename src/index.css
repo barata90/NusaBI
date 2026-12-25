@@ -198,3 +198,169 @@ body {
 #report-canvas-export.exporting .overflow-x-auto {
   overflow: hidden !important;
 }
+
+/* Papan baca: laporan terbitan. Warna dan huruf dapat diganti situs yang memuatnya lewat variabel. */
+.reader {
+  --reader-pad: clamp(16px, 4vw, 48px);
+  background: var(--surface);
+}
+.reader-head {
+  padding: 18px var(--reader-pad) 0;
+  background: var(--reader-head, var(--surface));
+  color: var(--reader-ink, var(--text-primary));
+}
+.reader-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 24px;
+}
+.reader-bar h1 {
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+.reader-tools {
+  display: flex;
+  gap: 18px;
+  font-size: 14px;
+}
+.reader-tools > * {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reader-tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.reader-tabs button {
+  padding: 9px 14px 10px;
+  border-radius: 6px 6px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0.82;
+}
+.reader-tabs button[aria-selected='true'] {
+  background: var(--surface);
+  color: var(--text-primary);
+  opacity: 1;
+}
+.reader-grid,
+.reader-column {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 26px var(--reader-pad) 64px;
+}
+.reader-grid {
+  display: grid;
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  column-gap: 16px;
+}
+.reader-grid > div {
+  min-width: 0;
+  padding-bottom: 22px;
+}
+.reader-column {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 18px 14px;
+}
+.reader-column > div {
+  min-width: 0;
+}
+.reader-frame {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-top: 2px solid var(--text-primary);
+}
+.reader-title {
+  padding: 8px 0 6px;
+}
+.reader-title h3 {
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.reader-title p {
+  margin-top: 2px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+.reader-text h2 {
+  max-width: 38ch;
+  font-size: clamp(23px, 2.5vw, 32px);
+  line-height: 1.14;
+  font-weight: 780;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.reader-text p {
+  max-width: 74ch;
+  margin-top: 8px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.reader [data-testid='visual-card'] {
+  border-top-width: 2px;
+}
+.reader [data-testid='visual-card'] .\@container {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 6px 0 0;
+  text-align: left;
+}
+.reader [data-testid='visual-card'] .\@container > :first-child {
+  font-size: 38px;
+  font-weight: 780;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.reader [data-testid='visual-card'] .reader-title {
+  display: none;
+}
+.reader-filter {
+  position: sticky;
+  bottom: 16px;
+  z-index: 40;
+  display: flex;
+  gap: 14px;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 0 auto;
+  padding: 9px 14px;
+  border-radius: 8px;
+  background: var(--text-primary);
+  color: var(--surface);
+  font-size: 14px;
+}
+.reader-filter button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.reader-wait {
+  max-width: 460px;
+  margin: 16vh auto 0;
+  padding: 0 20px;
+  line-height: 1.5;
+}
+.reader-wait progress {
+  width: 100%;
+  height: 8px;
+  margin: 12px 0;
+  accent-color: var(--accent);
+}
+.reader-wait button {
+  margin-top: 10px;
+  text-decoration: underline;
+}
