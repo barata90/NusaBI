@@ -637,6 +637,16 @@ Panggilan dengan kunci sungguhan belum dijalankan untuk kedua penyedia, sehingga
 
 Panel memuat loop agen, definisi dan eksekutor alat, pemeriksaan skema, dan log aksi; deskripsi alat ikut di *chunk* ini karena browser memeriksa argumen terhadap skema yang sama. *Chunk* `services` naik 18,02 kB, terutama karena 117 teks antarmuka agen dalam dua bahasa. Tidak ada dependensi baru. `dist/` tidak memuat instruksi sistem agen, `api.anthropic.com`, `api.deepseek.com`, `openrouter.ai/api`, maupun `@anthropic-ai` (diperiksa dengan `grep` setelah build). Bundel fungsi server tidak diukur ulang karena Wrangler dan Vercel CLI tidak tersedia di lingkungan build sub-fase ini; rantai impornya tetap diperiksa `src/hosting.test.ts`.
 
+## 88. Daftar pilihan slicer dropdown keluar dari bingkai visual
+
+Daftar pilihan slicer dropdown digambar di dalam bingkai visualnya, dan bingkai itu (`overflow-hidden` di `VisualFrame.tsx`) memotong semua yang melewati tepinya. Pada laporan contoh, slicer tahun setinggi 156 piksel hanya memperlihatkan satu dari dua nilainya. Pada slicer setinggi 114 piksel hanya kotak pencarian yang terlihat, sehingga tidak ada nilai yang dapat dipilih dengan mouse.
+
+Dua cara dipertimbangkan. Dengan *portal*, daftar digambar di `document.body`; posisinya harus dihitung ulang setiap kali halaman digulir atau ukurannya berubah, dan urutan fokus keyboard harus diatur sendiri. Dengan dua aturan CSS `:has()` di `src/index.css`, bingkai slicer berhenti memotong selama daftarnya terbuka dan kotak grid-nya diletakkan di atas visual lain. Cara kedua dipakai: tidak ada kode posisi yang harus dirawat, dan aturannya tidak berlaku saat daftar tertutup, termasuk saat ekspor. `:has()` tersedia di semua browser yang didukung Tailwind CSS 4.
+
+Tautan "Hapus pilihan" pada slicer dropdown kini berada di bawah tombol dan hanya tampil saat daftar tertutup. Sebelumnya tautan itu muncul di atas tombol begitu nilai pertama dipilih, sehingga tombol turun 20 piksel dan daftar menutupi nilai yang baru dipilih.
+
+Test lama tidak menangkap cacat ini karena `check()` Playwright menggulir isi bingkai yang terpotong sebelum mengeklik. `e2e/slicer.spec.ts` memeriksa setiap pilihan dengan `elementFromPoint` dan mengeklik lewat koordinat layar, seperti orang memakai mouse.
+
 ## Penyimpangan dan tambahan
 
 - **SheetJS (`xlsx`) tidak dipakai.** Versi di npm (0.18.5) tidak lagi diperbarui dan memiliki kerentanan yang diketahui; distribusi resminya ada di CDN SheetJS yang tidak dapat dijangkau dari lingkungan build ini. `read-excel-file` dipakai sebagai gantinya.
