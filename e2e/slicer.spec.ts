@@ -40,6 +40,44 @@ const inSight = (elements: Locator) =>
       .map((e) => e.textContent),
   );
 
+/** Buka setiap slicer dropdown, pilih nilai keduanya, lalu hapus pilihannya; semuanya dengan mouse. */
+async function useEverySlicer(page: Page) {
+  for (const { page: tab, id } of SLICERS) {
+    await test.step(`${tab}: ${id}`, async () => {
+      await page.getByRole('tab', { name: tab }).click();
+      const slicer = page.locator(`[data-visual-id="${id}"]`);
+      await expect(dropdown(slicer)).toHaveText(/Semua/);
+      await slicer.evaluate((e) => e.scrollIntoView({ block: 'start' }));
+      await press(page, dropdown(slicer));
+
+      const options = slicer.getByRole('option');
+      await expect(options.first()).toBeAttached();
+      const names = await options.allTextContents();
+      expect(names.length).toBeGreaterThan(1);
+      expect(await inSight(options)).toEqual(names);
+
+      // Memilih tidak menggeser tombol maupun daftarnya, dan daftar tidak menutupi nilai di tombol.
+      const place = async () => [await dropdown(slicer).boundingBox(), await options.first().boundingBox()];
+      const before = await place();
+      await press(page, options.nth(1));
+      await expect(dropdown(slicer)).toHaveText(new RegExp(names[1]!));
+      expect(await place()).toEqual(before);
+      expect(await inSight(dropdown(slicer))).toHaveLength(1);
+
+      await page.keyboard.press('Escape');
+      await expect(options).toHaveCount(0);
+      await press(page, slicer.getByRole('button', { name: 'Hapus pilihan' }));
+      await expect(dropdown(slicer)).toHaveText(/Semua/);
+    });
+  }
+}
+
+async function openSample(page: Page) {
+  await page.getByTestId('open-sample').click();
+  await expect(page.getByTestId('visual-card').first()).toContainText('Rp 6,1 M');
+  await expect(page.getByTestId('busy-overlay')).toHaveCount(0);
+}
+
 test.beforeEach(async ({ page }) => {
   await ready(page);
 });
@@ -49,38 +87,29 @@ for (const [mode, label] of [
   ['read', 'baca'],
 ] as const) {
   test(`slicer dropdown: semua pilihan terlihat dan dapat diklik di mode ${label}`, async ({ page }) => {
-    await page.getByTestId('open-sample').click();
-    await expect(page.getByTestId('visual-card').first()).toContainText('Rp 6,1 M');
-    await expect(page.getByTestId('busy-overlay')).toHaveCount(0);
+    await openSample(page);
     await page.getByTestId(`mode-${mode}`).click();
+    await useEverySlicer(page);
+  });
+}
 
-    for (const { page: tab, id } of SLICERS) {
-      await test.step(`${tab}: ${id}`, async () => {
-        await page.getByRole('tab', { name: tab }).click();
-        const slicer = page.locator(`[data-visual-id="${id}"]`);
-        await expect(dropdown(slicer)).toHaveText(/Semua/);
-        await press(page, dropdown(slicer));
-
-        const options = slicer.getByRole('option');
-        await expect(options.first()).toBeAttached();
-        const names = await options.allTextContents();
-        expect(names.length).toBeGreaterThan(1);
-        expect(await inSight(options)).toEqual(names);
-
-        // Memilih tidak menggeser tombol maupun daftarnya, dan daftar tidak menutupi nilai di tombol.
-        const place = async () => [await dropdown(slicer).boundingBox(), await options.first().boundingBox()];
-        const before = await place();
-        await press(page, options.nth(1));
-        await expect(dropdown(slicer)).toHaveText(new RegExp(names[1]!));
-        expect(await place()).toEqual(before);
-        expect(await inSight(dropdown(slicer))).toHaveLength(1);
-
-        await page.keyboard.press('Escape');
-        await expect(options).toHaveCount(0);
-        await press(page, slicer.getByRole('button', { name: 'Hapus pilihan' }));
-        await expect(dropdown(slicer)).toHaveText(/Semua/);
-      });
-    }
+for (const [label, viewport] of [
+  ['layar lebar', { width: 1210, height: 756 }],
+  ['ponsel', { width: 390, height: 844 }],
+] as const) {
+  test(`slicer dropdown: semua pilihan terlihat dan dapat diklik di papan baca, ${label}`, async ({ page }) => {
+    // Laporan contoh disimpan bersama datanya, lalu dibuka lagi sebagai laporan terbitan lewat publish.json.
+    await openSample(page);
+    await page.keyboard.press('Control+s');
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save-confirm').click()]);
+    const path = await download.path();
+    await page.route('**/publish.json', (r) => r.fulfill({ json: { report: 'terbitan.nusabi.json', title: 'Laporan contoh', lang: 'id' } }));
+    await page.route('**/terbitan.nusabi.json', (r) => r.fulfill({ path, contentType: 'application/json' }));
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Laporan contoh' })).toBeVisible();
+    await expect(page.getByTestId('visual-card').first()).toContainText('Rp 6,1 M', { timeout: 60_000 });
+    await useEverySlicer(page);
   });
 }
 
