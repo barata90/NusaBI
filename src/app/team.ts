@@ -33,6 +33,21 @@ export interface Me {
   /** Kata sandi sekali pakai harus diganti dulu. */
   change: boolean;
   company: boolean;
+  /** Laporan lewat email: alamat di akun ini, atau null bila server emailnya tidak diatur. */
+  mail: { address: string | null } | null;
+}
+
+/** Permintaan laporan lewat email; lihat `server/src/mailer.ts`. */
+export interface MailWish {
+  attach: 'none' | 'pptx' | 'xlsx';
+  page?: string;
+  only?: { measure: string; than: 'above' | 'below'; value: number };
+}
+
+export interface MailView {
+  wish: MailWish | null;
+  pages: Array<{ id: string; name: string }>;
+  figures: Array<{ id: string; name: string; percent: boolean }>;
 }
 
 export type Schedule = { at: string; days?: number[] } | { minutes: number };
@@ -45,6 +60,8 @@ export interface TeamReport {
   running: boolean;
   role: string | null;
   rules: { ok: number; all: number } | null;
+  /** Dikirim ke email orang ini. */
+  mail: boolean;
   /** Hanya untuk penyusun laporan. */
   schedule?: Schedule | null;
   next?: string | null;
@@ -81,6 +98,7 @@ export interface RunsView {
 export interface PersonRow {
   name: string;
   title: string;
+  email?: string;
   admin: boolean;
   edits: boolean;
   reads: Record<string, string>;
@@ -96,6 +114,8 @@ export interface PeopleView {
   reports: TeamReport[];
   roles: Record<string, Array<{ id: string; name: string }>>;
   company: string | null;
+  /** Server dapat mengirim email. */
+  mail: boolean;
 }
 
 export interface TableInfo {

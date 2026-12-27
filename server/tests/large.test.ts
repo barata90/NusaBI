@@ -122,8 +122,9 @@ describe(`data besar di server (${ROWS.toLocaleString('id-ID')} baris)`, () => {
     reports = kept;
     await cold.closeAll();
     // Urutan penjumlahan pada beberapa prosesor dapat menggeser angka terakhir sebuah pecahan.
-    const rounded = (v: unknown) => JSON.parse(JSON.stringify(v, (_, x: unknown) => (typeof x === 'number' ? Number(x.toPrecision(9)) : x))) as unknown;
-    expect(rounded(answers)).toEqual(rounded(warm));
+    const same = (a: unknown, b: unknown): boolean => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a)) : a === b);
+    expect(Object.keys(answers)).toEqual(Object.keys(warm));
+    for (const [k, rows] of Object.entries(answers)) expect(rows.length === warm[k]!.length && rows.every((r, i) => r.every((v, j) => same(v, warm[k]![i]![j]))), k).toBe(true);
     expect(timings.find((x) => x.langkah.startsWith('halaman yang sudah'))!.detik).toBeLessThan(1);
     const direct = (await reports.ask('besar', '*', 'SELECT sum(nilai), count(DISTINCT pelanggan) FROM penjualan')).result.rows[0]!;
     expect(answers['total/main']![0]![0]).toBeCloseTo(direct[0] as number, 2);

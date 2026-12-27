@@ -69,7 +69,7 @@ export function People() {
                 <tr key={p.name}>
                   <td>
                     <b>{p.title}</b>
-                    {p.title !== p.name && <span className="block text-[13px] text-[var(--text-muted)]">{p.name}</span>}
+                    {p.title !== p.name && <span className="block text-[13px] text-[var(--text-muted)]">{[p.name, p.email].filter(Boolean).join(', ')}</span>}
                   </td>
                   <td>{t(`team.people.${levelOf(p.rights)}`)}</td>
                   <td>{reads(p)}</td>
@@ -108,6 +108,7 @@ function PersonDialog({ view, person, onClose, onSaved }: { view: PeopleView; pe
   const t = useT();
   const [name, setName] = useState(person?.name ?? '');
   const [title, setTitle] = useState(person?.title ?? '');
+  const [email, setEmail] = useState(person?.email ?? '');
   const [level, setLevel] = useState<Level>(person ? levelOf(person) : 'reader');
   const [reads, setReads] = useState<Record<string, string>>(person?.reads ?? {});
   const [company, setCompany] = useState(person?.company ?? false);
@@ -118,14 +119,14 @@ function PersonDialog({ view, person, onClose, onSaved }: { view: PeopleView; pe
     try {
       onSaved(await work());
     } catch (e) {
-      setError(e instanceof TeamError && e.code === 'lastAdmin' ? t('team.people.last') : e instanceof TeamError && e.code === 'badName' ? t('team.people.badName') : teamErrorText(e, t));
+      setError(e instanceof TeamError && e.code === 'lastAdmin' ? t('team.people.last') : e instanceof TeamError && e.code === 'badName' ? t('team.people.badName') : e instanceof TeamError && e.code === 'badEmail' ? t('team.people.badEmail') : teamErrorText(e, t));
     }
   };
   const save = () => {
     if (!person && view.people.some((p) => p.name === name)) return setError(t('team.people.taken'));
     if (!/^[a-z0-9][a-z0-9._@+-]+$/.test(name)) return setError(t('team.people.badName'));
     void run(async () => {
-      const { once } = await team<{ once: string | null }>('PUT', path, { title: title || name, admin: level === 'admin', edits: level !== 'reader', reads, company });
+      const { once } = await team<{ once: string | null }>('PUT', path, { title: title || name, ...(company ? {} : { email: email.trim() }), admin: level === 'admin', edits: level !== 'reader', reads, company });
       toast('success', t('team.people.saved', { name: title || name }));
       return once ? { name: title || name, password: once } : null;
     });
@@ -179,6 +180,17 @@ function PersonDialog({ view, person, onClose, onSaved }: { view: PeopleView; pe
           </label>
           <input id="person-title" className="input h-9" value={title} onChange={(e) => setTitle(e.target.value)} />
         </div>
+        {view.mail && !company && (
+          <div>
+            <label className="label" htmlFor="person-email">
+              {t('team.people.email')}
+            </label>
+            <input id="person-email" type="email" className="input h-9" value={email} onChange={(e) => setEmail(e.target.value)} aria-describedby="person-email-hint" />
+            <p id="person-email-hint" className="mt-1 text-[13px] text-[var(--text-muted)]">
+              {t('team.people.emailHint')}
+            </p>
+          </div>
+        )}
         {!person && view.company && (
           <div>
             <label className="label" htmlFor="person-how">

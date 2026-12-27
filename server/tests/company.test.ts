@@ -88,7 +88,7 @@ describe('masuk dengan akun perusahaan', () => {
     expect(end.status).toBe(303);
     expect(end.headers.get('location')).toBe('/?report=staff');
     const me = await get(app, 'http://localhost:8080/api/me', kept(end, 'nusabi'));
-    expect(await me.json()).toEqual({ name: 'ani@contoh.id', title: 'Ani Wijaya', admin: false, edits: false, change: false, company: true });
+    expect(await me.json()).toEqual({ name: 'ani@contoh.id', title: 'Ani Wijaya', admin: false, edits: false, change: false, company: true, mail: null });
     expect(accounts.rights(accounts.find('ani@contoh.id')!).reads).toEqual({ staff: 'role_fin' });
   });
 

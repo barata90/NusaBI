@@ -153,12 +153,14 @@ describe('BigQuery', () => {
   const emulator = process.env.NUSABI_TEST_BIGQUERY;
   it.skipIf(!emulator)('membaca dari emulator BigQuery', async () => {
     const post = (path: string, body: object) => fetch(`${emulator}/bigquery/v2/projects/uji/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    await post('datasets', { datasetReference: { projectId: 'uji', datasetId: 'hr' } });
-    await post('datasets/hr/tables', { tableReference: { projectId: 'uji', datasetId: 'hr', tableId: 'staff' }, schema: { fields: [{ name: 'id', type: 'INTEGER' }, { name: 'name', type: 'STRING' }, { name: 'hired', type: 'DATE' }, { name: 'pay', type: 'FLOAT' }] } });
-    await post('datasets/hr/tables/staff/insertAll', { rows: [{ json: { id: 1, name: 'Siti', hired: '2024-02-29', pay: 10.5 } }, { json: { id: 2, name: 'José', hired: '1969-12-31', pay: null } }] });
+    // Nama baru setiap kali, karena emulatornya menyimpan isi uji sebelumnya.
+    const hr = `hr_${Date.now()}`;
+    await post('datasets', { datasetReference: { projectId: 'uji', datasetId: hr } });
+    await post(`datasets/${hr}/tables`, { tableReference: { projectId: 'uji', datasetId: hr, tableId: 'staff' }, schema: { fields: [{ name: 'id', type: 'INTEGER' }, { name: 'name', type: 'STRING' }, { name: 'hired', type: 'DATE' }, { name: 'pay', type: 'FLOAT' }] } });
+    await post(`datasets/${hr}/tables/staff/insertAll`, { rows: [{ json: { id: 1, name: 'Siti', hired: '2024-02-29', pay: 10.5 } }, { json: { id: 2, name: 'José', hired: '1969-12-31', pay: null } }] });
     const db = bigquery({ project: 'uji', address: emulator });
-    expect(await db.tables()).toContainEqual({ schema: 'hr', name: 'staff', kind: 'table', rows: null });
-    const got = await load(db, { sql: 'SELECT id, name, hired, pay FROM hr.staff ORDER BY id' });
+    expect(await db.tables()).toContainEqual({ schema: hr, name: 'staff', kind: 'table', rows: null });
+    const got = await load(db, { sql: `SELECT id, name, hired, pay FROM ${hr}.staff ORDER BY id` });
     expect(got).toMatchObject({ types: ['BIGINT', 'VARCHAR', 'DATE', 'DOUBLE'], rows: [[1, 'Siti', '2024-02-29', 10.5], [2, 'José', '1969-12-31', null]] });
     expect((await load(db, { sql: 'SELECT n FROM UNNEST(GENERATE_ARRAY(1, 30000)) AS n' })).count).toBe(30_000);
   });

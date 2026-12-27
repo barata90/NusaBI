@@ -1,4 +1,5 @@
 import { localeOf, translate, type MessageKey, type Params } from '../../src/i18n';
+import type { Mail } from './mailer';
 import type { ReportInfo, Run } from './reports';
 import { isLocal, type Settings } from './settings';
 
@@ -46,11 +47,20 @@ export function bodyFor(type: 'teams' | 'slack' | 'webhook', m: Message): unknow
   };
 }
 
-export async function sendMessages(settings: Settings, info: ReportInfo, run: Run, dataAt: string | null, log: (text: string) => void = console.error): Promise<void> {
+export function mailFor(to: string, m: Message): Mail {
+  const html = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  return { to, subject: m.title, text: [m.title, '', ...m.lines, '', `${m.linkText}: ${m.link}`].join('\n'), html: `<p><b>${html(m.title)}</b></p>${m.lines.map((l) => `<p>${html(l)}</p>`).join('')}<p><a href="${m.link}">${html(m.linkText)}</a></p>` };
+}
+
+export async function sendMessages(settings: Settings, info: ReportInfo, run: Run, dataAt: string | null, log: (text: string) => void = console.error, post?: (mail: Mail) => Promise<void>): Promise<void> {
   const message = messageFor(settings, info, run, dataAt);
   for (const target of settings.messages) {
     if (!(target.when ?? ['problem']).includes(message.problem ? 'problem' : 'done')) continue;
     try {
+      if (target.type === 'mail') {
+        await post?.(mailFor(target.address, message));
+        continue;
+      }
       const response = await fetch(target.address, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(bodyFor(target.type, message)), signal: AbortSignal.timeout(20_000) });
       if (!response.ok) log(`Message to ${target.type} was refused: ${response.status}`);
     } catch (e) {

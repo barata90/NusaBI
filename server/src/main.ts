@@ -6,6 +6,7 @@ import { Accounts, goodName, hashPassword, newPassword } from './accounts';
 import { createApp } from './app';
 import type { Database } from './databases/types';
 import { createListener, listen } from './http';
+import { Mailer } from './mailer';
 import { addressOf, sendMessages } from './messages';
 import { messageOf, Reports } from './reports';
 import { Scheduler } from './scheduler';
@@ -52,14 +53,16 @@ async function start(settings: Settings): Promise<void> {
     console.log(`\nFirst sign-in\n  name      admin\n  password  ${once}\nYou choose your own password after that. This one is shown only now.\n`);
   }
   for (const [name, p] of Object.entries(settings.people)) {
-    if (!accounts.find(name)) await accounts.put(name, { title: p.title ?? name, admin: p.admin ?? false, edits: p.edits ?? false, reads: p.reads ?? {}, password: await hashPassword(p.password) });
+    if (!accounts.find(name)) await accounts.put(name, { title: p.title ?? name, admin: p.admin ?? false, edits: p.edits ?? false, reads: p.reads ?? {}, ...(p.email ? { email: p.email } : {}), password: await hashPassword(p.password) });
   }
   const scheduler = new Scheduler(reports, settings.timezone);
+  const mailer = settings.mail ? new Mailer({ ...settings, mail: settings.mail }, reports, accounts) : undefined;
   reports.onRun = (info, run, at) => {
     console.log(`${new Date().toISOString()} ${info.id}: ${run.state}, ${run.rows} rows, ${run.seconds} s${run.problems.map((p) => `\n  ${p.what}: ${p.text}`).join('')}`);
-    void sendMessages(settings, info, run, at);
+    void sendMessages(settings, info, run, at, console.error, mailer?.send.bind(mailer));
+    if (run.state === 'done') void mailer?.afterUpdate(info.id).then((n) => n && console.log(`${new Date().toISOString()} ${info.id}: ${n} mails sent`), (e: unknown) => console.error(messageOf(e)));
   };
-  const app = createApp({ settings, accounts, reports, databases, assistant: process.env, scheduled: () => scheduler.plan() });
+  const app = createApp({ settings, accounts, reports, databases, assistant: process.env, ...(mailer ? { mailer } : {}), scheduled: () => scheduler.plan() });
   const folder = process.env.NUSABI_APP ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist');
   if (!existsSync(join(folder, 'index.html'))) throw new Error(`The app is not built yet: run "npm run build" first (looked in ${resolve(folder)}).`);
   const server = await listen(settings, createListener(settings, resolve(folder), app));
@@ -77,7 +80,10 @@ async function start(settings: Settings): Promise<void> {
     scheduler.stop();
     server.close();
     server.closeIdleConnections();
-    void reports.closeAll().finally(() => process.exit(0));
+    void reports
+      .closeAll()
+      .then(() => mailer?.close())
+      .finally(() => process.exit(0));
   };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);

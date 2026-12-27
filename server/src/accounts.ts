@@ -16,6 +16,8 @@ export interface Person {
   /** Nama untuk masuk, huruf kecil; untuk akun perusahaan: alamat email. */
   name: string;
   title: string;
+  /** Alamat untuk laporan lewat email; akun perusahaan memakai alamat di namanya. */
+  email?: string;
   /** null: masuk dengan akun perusahaan. */
   password: string | null;
   admin: boolean;
@@ -54,6 +56,8 @@ export function newPassword(): string {
 }
 
 export const goodPassword = (password: unknown): password is string => typeof password === 'string' && password.length >= 10 && password.length <= 200;
+export const goodEmail = (email: unknown): email is string => typeof email === 'string' && email.length <= 200 && /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email);
+export const emailOf = (p: Pick<Person, 'name' | 'email'>): string | null => p.email || (goodEmail(p.name) ? p.name : null);
 export const goodName = (name: unknown): name is string => typeof name === 'string' && /^[a-z0-9][a-z0-9._@+-]{1,99}$/.test(name);
 
 const HOUR = 3_600_000;
@@ -91,7 +95,7 @@ export class Accounts {
     return this.people.map(({ password, stamp: _stamp, ...p }) => ({ ...p, company: password === null }));
   }
 
-  async put(name: string, patch: Partial<Pick<Person, 'title' | 'admin' | 'edits' | 'reads' | 'password' | 'change' | 'groups'>>): Promise<Person> {
+  async put(name: string, patch: Partial<Pick<Person, 'title' | 'admin' | 'edits' | 'reads' | 'password' | 'change' | 'groups' | 'email'>>): Promise<Person> {
     const old = this.find(name);
     const next: Person = { name, title: name, password: null, admin: false, edits: false, reads: {}, stamp: Date.now(), seen: null, ...old, ...patch };
     if (patch.password !== undefined && old) next.stamp = old.stamp + 1;
@@ -138,6 +142,12 @@ export class Accounts {
     // Semua baris menang atas satu peran bila seseorang ada di dua kelompok.
     for (const g of groups) for (const [report, role] of Object.entries(g.reads ?? {})) if (role === '*') reads[report] = '*';
     return { admin, edits: admin || person.edits || groups.some((g) => g.edits), reads: { ...reads, ...person.reads } };
+  }
+
+  /** Peran seseorang di sebuah laporan: `*` semua baris, null bila tidak boleh membaca. Penyusun laporan boleh membaca semuanya. */
+  roleIn(person: Person, report: string): string | null {
+    const { edits, reads } = this.rights(person);
+    return edits ? '*' : (reads[report] ?? null);
   }
 
   // -------------------------------------------------------------- Kue sesi

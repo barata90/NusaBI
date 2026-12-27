@@ -18,7 +18,7 @@ import { loadSource, type LoadResult } from './load';
 import { NativeDb } from './native';
 import { localDate, type Schedule } from './schedule';
 import type { Settings } from './settings';
-import { calculatePages } from './warm';
+import { askPage, type ContentSource } from '../../src/output/pageContent';
 
 /**
  * Laporan di server: susunannya, datanya, dan pembaruannya. Setiap pembaruan menulis data baru di folder sendiri, menjalankan
@@ -226,6 +226,19 @@ export class Reports {
     return entry.cache;
   }
 
+  private async content(id: string, current: Current, role: string, file: ReportFile): Promise<ContentSource> {
+    const cache = await this.data(id, current.run, role);
+    return { model: { ...file.model, tables: current.tables[role]! }, reportFilters: file.report.filters ?? [], today: localDate(new Date(), this.settings.timezone), run: (sql) => cache.query(sql, 0) };
+  }
+
+  /** Isi laporan untuk sebuah peran, mis. untuk disusun menjadi surel. */
+  async contentFor(id: string, role: string): Promise<{ file: ReportFile; at: string; source: ContentSource } | null> {
+    const current = await this.current(id);
+    if (!current?.tables[role]) return null;
+    const file = parseReportText(await this.source(id));
+    return { file, at: current.at, source: await this.content(id, current, role, file) };
+  }
+
   /** Menghitung setiap halaman lebih dulu, untuk semua baris dan setiap peran. Berjalan di belakang, satu query sekaligus. */
   warm(id: string): Promise<void> {
     const work = this.warming.then(async () => {
@@ -234,8 +247,9 @@ export class Reports {
       const file = parseReportText(await this.source(id));
       const stop = Date.now() + 600_000;
       for (const role of Object.keys(current.tables)) {
-        const cache = await this.data(id, current.run, role);
-        await calculatePages(file, { ...file.model, tables: current.tables[role]! }, localDate(new Date(), this.settings.timezone), (sql) => cache.query(sql, 0), () => this.closing || Date.now() > stop || !this.open.has(`${id}/${current.run}/${role}`));
+        const source = await this.content(id, current, role, file);
+        const stopped = () => this.closing || Date.now() > stop || !this.open.has(`${id}/${current.run}/${role}`);
+        for (const page of file.report.pages) await askPage(source, page, stopped);
       }
     });
     this.warming = work.catch(() => undefined);

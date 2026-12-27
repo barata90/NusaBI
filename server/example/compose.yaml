@@ -1,5 +1,6 @@
 # Contoh lengkap dengan PostgreSQL. Dari folder ini: docker compose up --build, lalu buka http://localhost:8080
 # Akun contoh: admin, direktur, dan manajer. Kata sandinya ada di compose.settings.json.
+# Email yang dikirim NusaBI tidak keluar dari komputer ini; isinya dapat dibaca di http://localhost:8025
 services:
   database:
     image: postgres:17-alpine
@@ -8,6 +9,9 @@ services:
       - ./database.sql:/docker-entrypoint-initdb.d/1.sql:ro
       - ../../samples:/samples:ro
     healthcheck: { test: ['CMD', 'pg_isready', '-U', 'postgres', '-d', 'nusamart', '-h', '127.0.0.1'], interval: 2s, retries: 30 }
+  mail:
+    image: axllent/mailpit:v1.27
+    ports: ['127.0.0.1:8025:8025']
   nusabi:
     build: { context: ../.., dockerfile: server/Dockerfile }
     ports: ['127.0.0.1:8080:8080']
@@ -15,6 +19,6 @@ services:
     volumes:
       - ./compose.settings.json:/settings/nusabi-server.json:ro
       - data:/data
-    depends_on: { database: { condition: service_healthy } }
+    depends_on: { database: { condition: service_healthy }, mail: { condition: service_started } }
 volumes:
   data:

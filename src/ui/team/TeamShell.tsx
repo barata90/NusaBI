@@ -8,6 +8,7 @@ import { Overlays } from '../common/Overlays';
 import { StateMark } from '../govern/QualityTab';
 
 const People = lazy(() => import('./People').then((m) => ({ default: m.People })));
+const MailDialog = lazy(() => import('./MailDialog').then((m) => ({ default: m.MailDialog })));
 const Updates = lazy(() => import('./Updates').then((m) => ({ default: m.Updates })));
 
 /** Di luar laporan: masuk, daftar laporan, dan pengelolaan orang. */
@@ -226,6 +227,7 @@ function Home() {
   const [reports, setReports] = useState<TeamReport[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [updates, setUpdates] = useState<TeamReport | null>(null);
+  const [mail, setMail] = useState<TeamReport | null>(null);
   const load = useCallback(() => {
     team<TeamReport[]>('GET', '/api/reports').then(
       (r) => {
@@ -267,22 +269,44 @@ function Home() {
               <h3>{r.at ? <a href={report(r.id)}>{r.title}</a> : r.title}</h3>
               <p>
                 {r.running ? <span aria-live="polite">{t('team.home.updating')}</span> : <span>{r.at ? t('team.home.data', { date: dateText(r.at, lang) }) : t('team.home.noData')}</span>}
+                {r.mail && <span>{t('team.mail.on')}</span>}
                 {r.role && <span>{t('team.home.role', { role: r.role })}</span>}
                 {me.edits && !r.running && <span>{r.next ? t('team.home.next', { date: dateText(r.next, lang) }) : t('team.home.manual')}</span>}
               </p>
             </div>
             <Health r={r} />
-            {me.edits && (
+            {(me.edits || me.mail) && (
               <div className="team-acts">
-                <button type="button" onClick={() => setUpdates(r)}>
-                  {t('team.updates.open')}
-                </button>
-                <a href={report(r.id, '&edit')}>{t('team.home.edit')}</a>
+                {me.mail && r.at && (
+                  <button type="button" onClick={() => setMail(r)}>
+                    {t('team.mail.open')}
+                  </button>
+                )}
+                {me.edits && (
+                  <>
+                    <button type="button" onClick={() => setUpdates(r)}>
+                      {t('team.updates.open')}
+                    </button>
+                    <a href={report(r.id, '&edit')}>{t('team.home.edit')}</a>
+                  </>
+                )}
               </div>
             )}
           </li>
         ))}
       </ul>
+      {mail && (
+        <Suspense fallback={null}>
+          <MailDialog
+            report={mail}
+            address={me.mail!.address}
+            onClose={() => {
+              setMail(null);
+              load();
+            }}
+          />
+        </Suspense>
+      )}
       {updates && (
         <Suspense fallback={null}>
           <Updates

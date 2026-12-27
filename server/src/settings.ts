@@ -29,10 +29,24 @@ export type DatabaseSettings = { title?: string } & (
 );
 
 export interface MessageSettings {
-  type: 'teams' | 'slack' | 'webhook';
+  /** `mail` memakai server email di bawah `mail`; alamatnya boleh beberapa, dipisah koma. */
+  type: 'teams' | 'slack' | 'webhook' | 'mail';
   address: string;
   /** Kapan pesan dikirim; bawaan hanya saat ada masalah. */
   when?: Array<'problem' | 'done'>;
+}
+
+/** Server email perusahaan (SMTP), untuk ringkasan harian dan peringatan. */
+export interface MailSettings {
+  host: string;
+  /** 587 (bawaan) memulai enkripsi sesudah tersambung, 465 langsung terenkripsi. */
+  port?: number;
+  user?: string;
+  password?: string;
+  /** Pengirimnya, mis. "Laporan <laporan@contoh.id>" */
+  from: string;
+  /** Untuk server email di dalam jaringan kantor yang tidak mengenal enkripsi. Tidak dapat dipakai bersama kata sandi. */
+  withoutEncryption?: boolean;
 }
 
 export interface CompanySettings {
@@ -60,10 +74,11 @@ export interface Settings {
   databases: Record<string, DatabaseSettings>;
   company?: CompanySettings;
   messages: MessageSettings[];
+  mail?: MailSettings;
   /** Laporan yang disimpan di Git bersama pengaturan ini; diterbitkan saat server dimulai bila berkasnya berubah. */
   reports: Record<string, { title: string; file: string; schedule?: Schedule }>;
   /** Akun yang dibuat bila belum ada. Kata sandinya sebaiknya dari variabel lingkungan. */
-  people: Record<string, { title?: string; password: string; admin?: boolean; edits?: boolean; reads?: Record<string, string> }>;
+  people: Record<string, { title?: string; password: string; email?: string; admin?: boolean; edits?: boolean; reads?: Record<string, string> }>;
   limits: { rows: number; seconds: number; threads?: number; memory?: string };
 }
 
@@ -121,6 +136,10 @@ export function readSettings(raw: unknown, base: string, env: NodeJS.ProcessEnv 
   } catch {
     throw new SettingsError(`timezone: ${timezone} is not known. Write it like Asia/Jakarta.`);
   }
+  const mail = s.mail as Obj | undefined;
+  if (mail) for (const key of ['host', 'from']) if (!mail[key]) throw new SettingsError(`mail.${key} is missing.`);
+  const messages = (s.messages ?? []) as MessageSettings[];
+  if (!mail && messages.some((m) => m.type === 'mail')) throw new SettingsError('A message of the type "mail" needs the settings of the mail server under "mail".');
   const https = s.https as Settings['https'];
   const out: Settings = {
     title: String(s.title ?? 'NusaBI'),
@@ -133,7 +152,8 @@ export function readSettings(raw: unknown, base: string, env: NodeJS.ProcessEnv 
     timezone,
     databases: databases as unknown as Settings['databases'],
     ...(s.company ? { company: s.company as CompanySettings } : {}),
-    messages: (s.messages ?? []) as MessageSettings[],
+    messages,
+    ...(mail ? { mail: mail as unknown as MailSettings } : {}),
     reports: Object.fromEntries(Object.entries((s.reports ?? {}) as Settings['reports']).map(([id, r]) => [id, { ...r, file: resolve(base, r.file) }])),
     people: (s.people ?? {}) as Settings['people'],
     limits: { rows: 200_000, seconds: 60, ...(s.limits as object) },

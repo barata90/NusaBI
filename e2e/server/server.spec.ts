@@ -115,6 +115,26 @@ test('riwayat pembaruan menyebut aturan yang dilanggar, dan datanya dapat diperb
   await expect(page.getByTestId('team-runs').getByText('Data baru dipakai')).toHaveCount(before + 1);
 });
 
+test('pembaca meminta laporannya lewat email, dengan batas angka dan slide', async ({ page }) => {
+  await signIn(page, 'direktur');
+  const row = page.getByTestId('team-reports').getByRole('listitem').filter({ hasText: 'Penjualan NusaMart' });
+  await row.getByRole('button', { name: 'Email' }).click();
+  await expect(page.getByTestId('mail-form')).toContainText('dewi@contoh.id');
+  await page.getByLabel('Hanya bila sebuah angka melewati batas').check();
+  // Tanpa batas, permintaannya belum lengkap.
+  await expect(page.getByTestId('mail-save')).toBeDisabled();
+  await page.getByLabel('Batas', { exact: true }).fill('5000000000');
+  await page.getByLabel('Lampiran').selectOption('pptx');
+  await page.getByTestId('mail-now').click();
+  await expect(page.getByText('Contoh email sudah dikirim ke dewi@contoh.id.')).toBeVisible();
+  await page.getByTestId('mail-save').click();
+  await expect(row).toContainText('Dikirim ke email Anda');
+  await row.getByRole('button', { name: 'Email' }).click();
+  await expect(page.getByLabel('Batas', { exact: true })).toHaveValue('5000000000');
+  await page.getByRole('button', { name: 'Hentikan' }).click();
+  await expect(row).not.toContainText('Dikirim ke email Anda');
+});
+
 test('orang baru mendapat kata sandi sekali pakai dan memilih kata sandinya sendiri', async ({ page, browser }) => {
   await signIn(page, 'admin');
   await page.getByRole('link', { name: 'Orang' }).click();

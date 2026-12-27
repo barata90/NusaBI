@@ -74,6 +74,7 @@ jobs:
       NUSABI_TEST_SQLSERVER: 127.0.0.1:51433
       NUSABI_TEST_ORACLE: 127.0.0.1:51521
       NUSABI_TEST_DEX: http://127.0.0.1:55556/dex
+      NUSABI_TEST_BIGQUERY: http://127.0.0.1:59050
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -88,6 +89,8 @@ jobs:
       - run: npm run typecheck --prefix server
       # Dex: penyedia akun perusahaan (OpenID Connect) untuk uji masuk.
       - run: docker run -d -p 127.0.0.1:55556:5556 -v "$PWD/server/tests/dex.yaml:/etc/dex/dex.yaml:ro" ghcr.io/dexidp/dex:v2.44.0 dex serve /etc/dex/dex.yaml
+      # Emulator BigQuery, karena BigQuery sendiri hanya ada di awan.
+      - run: docker run -d -p 127.0.0.1:59050:9050 ghcr.io/goccy/bigquery-emulator@sha256:f4e428d265a93dc5ce36c294e1c584c7c9b384117d47ab8ddbb63d8d50b7f393 --project=uji
       - run: npm test --prefix server
       - run: npm run build && npm run build --prefix server
       - run: npx playwright install --with-deps chromium

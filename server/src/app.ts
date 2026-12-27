@@ -1,8 +1,9 @@
 import { handleAssistantRequest, handleAssistantStatus, type AssistantEnv } from '../../src/assistant/server/handler';
 import { arrowStream } from './arrowOut';
-import { goodName, goodPassword, hashPassword, newPassword, Patience, samePassword, SESSION_HOURS, type Accounts, type Person, type Reads } from './accounts';
+import { emailOf, goodEmail, goodName, goodPassword, hashPassword, newPassword, Patience, samePassword, SESSION_HOURS, type Accounts, type Person, type Reads } from './accounts';
 import { Company, CompanyError, type Pending } from './company';
 import { DatabaseError, type Database, type ReadRequest } from './databases/types';
+import { isWish, type Mailer } from './mailer';
 import { addressOf } from './messages';
 import { QueryLimitError } from './native';
 import { goodId, idFor, messageOf, ReportError, type Reports } from './reports';
@@ -19,6 +20,8 @@ export interface Context {
   reports: Reports;
   databases: Record<string, Database>;
   assistant?: AssistantEnv;
+  /** Hanya bila server emailnya diatur. */
+  mailer?: Mailer;
   /** Dipanggil saat jadwal sebuah laporan berubah. */
   scheduled?: () => void;
 }
@@ -69,8 +72,7 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
   const cookie = (name: string, value: string, seconds: number) => `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure ? '; Secure' : ''}`;
   const signedIn = (person: Person) => cookie('nusabi', accounts.session(person), SESSION_HOURS * 3600);
 
-  /** Peran seseorang di sebuah laporan: `*` semua baris, null bila tidak boleh membaca. Penyusun laporan boleh membaca semuanya. */
-  const roleOf = (me: Me, id: string): string | null => (me.edits ? '*' : (me.reads[id] ?? null));
+  const roleOf = (me: Me, id: string): string | null => accounts.roleIn(me.person, id);
   const readable = (me: Me, id: string): string => {
     const role = roleOf(me, id);
     // Laporan yang tidak dibagikan dijawab sama seperti laporan yang tidak ada.
@@ -78,7 +80,7 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
     reports.info(id);
     return role;
   };
-  const view = (me: Me) => ({ name: me.person.name, title: me.person.title, admin: me.admin, edits: me.edits, change: !!me.person.change, company: me.person.password === null });
+  const view = (me: Me) => ({ name: me.person.name, title: me.person.title, admin: me.admin, edits: me.edits, change: !!me.person.change, company: me.person.password === null, mail: ctx.mailer ? { address: emailOf(me.person) } : null });
   const databaseOf = (id: string): Database => {
     if (!Object.hasOwn(ctx.databases, id)) throw new Refused(404, 'noConnection');
     return ctx.databases[id]!;
@@ -100,6 +102,7 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
             running: reports.isRunning(r.id),
             role: role === '*' ? null : (current?.roles?.[role] ?? role),
             rules: last?.rules ?? null,
+            mail: !!(await ctx.mailer?.wish(r.id, me.person.name)),
             ...(me.edits ? { schedule: r.schedule, next: r.schedule ? nextRun(r.schedule, new Date(), settings.timezone).toISOString() : null, last: last ? { state: last.state, problems: last.problems.length, at: last.started } : null } : {}),
           };
         }),
@@ -142,6 +145,37 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
         if (typeof sql !== 'string' || sql.length > 500_000) throw new Refused(400, 'badRequest');
         const { result, run } = await reports.ask(id!, role, sql);
         return json(result, 200, { 'x-nusabi-data': run });
+      },
+    ],
+
+    // ------------------------------------------------------------ Laporan lewat email, selalu untuk diri sendiri
+    [
+      'GET',
+      /^\/api\/reports\/(?<id>[^/]+)\/mail$/,
+      'anyone',
+      async (_, me, { id }) => {
+        const { file } = await reports.opened(id!, readable(me, id!));
+        return json({
+          wish: (await mailer().wish(id!, me.person.name)) ?? null,
+          pages: file.report.pages.map((p) => ({ id: p.id, name: p.name })),
+          figures: file.model.measures.map((m) => ({ id: m.id, name: m.name, percent: m.format?.kind === 'percent' })),
+        });
+      },
+    ],
+    [
+      'PUT',
+      /^\/api\/reports\/(?<id>[^/]+)\/mail$/,
+      'anyone',
+      async (request, me, { id }) => {
+        readable(me, id!);
+        const { wish, now } = await bodyOf<{ wish?: unknown; now?: boolean }>(request);
+        if (!emailOf(me.person)) throw new Refused(400, 'noEmail');
+        if (wish !== null && !isWish(wish)) throw new Refused(400, 'badRequest');
+        if (now && wish) {
+          // Contoh email dikirim apa adanya, juga bila angkanya belum melewati batas.
+          if (!(await mailer().sendTo(me.person, id!, wish, true).catch((e: unknown) => Promise.reject(new Refused(502, 'mail', { message: messageOf(e) }))))) throw new ReportError('noData');
+        } else await mailer().setWish(id!, me.person.name, wish);
+        return json({ ok: true });
       },
     ],
 
@@ -207,15 +241,16 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
     ],
 
     // ------------------------------------------------------------ Orang dan hak baca
-    ['GET', /^\/api\/people$/, 'editor', async (_, me) => json({ people: accounts.list().map((p) => ({ ...p, rights: accounts.rights(accounts.find(p.name)!) })), reports: await listed(me), roles: await reports.roles(), company: settings.company?.name ?? null })],
+    ['GET', /^\/api\/people$/, 'editor', async (_, me) => json({ people: accounts.list().map((p) => ({ ...p, rights: accounts.rights(accounts.find(p.name)!) })), reports: await listed(me), roles: await reports.roles(), company: settings.company?.name ?? null, mail: !!ctx.mailer })],
     [
       'PUT',
       /^\/api\/people\/(?<name>[^/]+)$/,
       'admin',
       async (request, _, { name }) => {
-        const b = await bodyOf<{ title?: string; admin?: boolean; edits?: boolean; reads?: Reads; company?: boolean }>(request);
+        const b = await bodyOf<{ title?: string; email?: string; admin?: boolean; edits?: boolean; reads?: Reads; company?: boolean }>(request);
         if (!goodName(name)) throw new Refused(400, 'badName');
         const old = accounts.find(name);
+        if (b.email && !goodEmail(b.email)) throw new Refused(400, 'badEmail');
         if (b.reads && !Object.entries(b.reads).every(([id, role]) => goodId(id) && typeof role === 'string')) throw new Refused(400, 'badRequest');
         const admin = b.admin ?? old?.admin ?? false;
         if (old?.admin && !admin) lastAdmin(name);
@@ -224,6 +259,7 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
           title: String(b.title ?? old?.title ?? name).trim().slice(0, 120) || name,
           admin,
           edits: b.edits ?? old?.edits ?? false,
+          ...(b.email === undefined ? {} : { email: b.email }),
           ...(b.reads ? { reads: b.reads } : {}),
           ...(once ? { password: await hashPassword(once), change: true } : {}),
         });
@@ -274,6 +310,11 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
     ['GET', /^\/api\/asisten$/, 'editor', () => handleAssistantStatus(ctx.assistant ?? {})],
     ['POST', /^\/api\/asisten$/, 'editor', (request) => handleAssistantRequest(request, ctx.assistant ?? {})],
   ];
+
+  function mailer(): Mailer {
+    if (!ctx.mailer) throw new Refused(404, 'notFound');
+    return ctx.mailer;
+  }
 
   function lastAdmin(name: string): void {
     if (accounts.find(name)?.admin && accounts.list().filter((p) => p.admin).length === 1) throw new Refused(409, 'lastAdmin');

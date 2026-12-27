@@ -15,6 +15,12 @@
       "password": "$DATABASE_PASSWORD"
     }
   },
+  "mail": {
+    "host": "mail",
+    "port": 1025,
+    "from": "NusaMart <laporan@contoh.id>",
+    "withoutEncryption": true
+  },
   "reports": {
     "penjualan": {
       "title": "Penjualan NusaMart",
@@ -32,6 +38,7 @@
     },
     "direktur": {
       "title": "Dewi, direktur",
+      "email": "direktur@contoh.id",
       "password": "coba-nusabi-direktur",
       "reads": {
         "penjualan": "*"
@@ -39,6 +46,7 @@
     },
     "manajer": {
       "title": "Bagus, manajer wilayah",
+      "email": "manajer@contoh.id",
       "password": "coba-nusabi-manajer",
       "reads": {
         "penjualan": "peran_jawa"
