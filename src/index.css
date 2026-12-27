@@ -993,9 +993,11 @@ body {
   color: var(--text-secondary);
 }
 .reader-comments li {
-  position: relative;
   padding: 13px 0;
-  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.reader-comments li:first-child {
+  padding-top: 0;
 }
 .reader-comments li > p {
   margin: 3px 0 5px;

@@ -19,9 +19,15 @@ export function Comments({ page, here, seen }: { page: Page; here: Comment[]; se
   const [text, setText] = useState('');
   const [everybody, setEverybody] = useState(false);
   const [busy, setBusy] = useState(false);
+  const panel = useRef<HTMLElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   // Dibuka dari sebuah grafik: isiannya langsung tentang grafik itu.
   useEffect(() => box.current?.focus({ preventScroll: true }), [visual]);
+  // Urutannya seperti percakapan: yang terbaru di bawah, dekat isiannya.
+  useEffect(() => {
+    // Bukan scrollTo: di Chrome baru fungsi itu mengembalikan janji, dan React akan menganggapnya fungsi pembersih.
+    if (panel.current) panel.current.scrollTop = panel.current.scrollHeight;
+  }, [here.length]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && closeComments();
     window.addEventListener('keydown', key);
@@ -53,13 +59,36 @@ export function Comments({ page, here, seen }: { page: Page; here: Comment[]; se
     frame.focus({ preventScroll: true });
   };
   return (
-    <aside className="reader-comments" aria-labelledby="comments-title" data-testid="comments">
+    <aside ref={panel} className="reader-comments" aria-labelledby="comments-title" data-testid="comments">
       <div className="reader-comments-head">
         <h2 id="comments-title">{t('comment.title')}</h2>
         <button type="button" className="icon-btn" onClick={closeComments} aria-label={t('common.close')}>
           <Icon name="x" size={18} />
         </button>
       </div>
+      {here.length === 0 && <p className="reader-comments-none">{t('comment.none')}</p>}
+      <ul aria-live="polite">
+        {here.map((c) => (
+          <li key={c.id}>
+            {c.visual && page.visuals.some((v) => v.id === c.visual) ? (
+              <button type="button" className="reader-comments-about" onClick={() => show(c)}>
+                {c.about}
+              </button>
+            ) : (
+              <b>{c.visual ? c.about : t('comment.page')}</b>
+            )}
+            <p>{c.text}</p>
+            <small>
+              {[`${c.name}, ${when(c.at)}`, c.seen && t('comment.seen', { what: c.seen }), c.data && t('comment.data', { date: when(c.data) })].filter(Boolean).join('; ')}
+            </small>
+            {c.mayRemove && (
+              <button type="button" className="reader-comments-remove" onClick={() => void remove(c)} aria-label={`${t('comment.remove')}: ${c.name}`}>
+                {t('comment.remove')}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
       <form onSubmit={(e) => void save(e)}>
         <label>
           {t('comment.about')}
@@ -89,29 +118,6 @@ export function Comments({ page, here, seen }: { page: Page; here: Comment[]; se
           {t('comment.save')}
         </button>
       </form>
-      {here.length === 0 && <p className="reader-comments-none">{t('comment.none')}</p>}
-      <ul aria-live="polite">
-        {[...here].reverse().map((c) => (
-          <li key={c.id}>
-            {c.visual && page.visuals.some((v) => v.id === c.visual) ? (
-              <button type="button" className="reader-comments-about" onClick={() => show(c)}>
-                {c.about}
-              </button>
-            ) : (
-              <b>{c.visual ? c.about : t('comment.page')}</b>
-            )}
-            <p>{c.text}</p>
-            <small>
-              {[`${c.name}, ${when(c.at)}`, c.seen && t('comment.seen', { what: c.seen }), c.data && t('comment.data', { date: when(c.data) })].filter(Boolean).join('; ')}
-            </small>
-            {c.mayRemove && (
-              <button type="button" className="reader-comments-remove" onClick={() => void remove(c)} aria-label={`${t('comment.remove')}: ${c.name}`}>
-                {t('comment.remove')}
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
     </aside>
   );
 }
