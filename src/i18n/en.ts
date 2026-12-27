@@ -345,6 +345,7 @@ export const en: Dictionary = {
   'measureError.expectedColumn': '{name} needs a column reference, for example Table[Column].',
   'measureError.expectedTable': '{name} needs a table name as its first argument.',
   'measureError.expectedNumeric': 'A number is expected here.',
+  'measureError.percentileShare': 'The last part of {name} must be a fixed number from 0 to 1, for example 0.9.',
   'measureError.expectedBoolean': 'A true/false condition is expected here.',
   'measureError.circularReference': 'Circular reference through measure [{name}].',
   'measureError.aggregateInRowContext':

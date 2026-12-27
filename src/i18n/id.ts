@@ -344,6 +344,7 @@ export const id = {
   'measureError.expectedColumn': '{name} membutuhkan referensi kolom, misalnya Tabel[Kolom].',
   'measureError.expectedTable': '{name} membutuhkan nama tabel sebagai argumen pertama.',
   'measureError.expectedNumeric': 'Nilai di sini harus berupa angka.',
+  'measureError.percentileShare': 'Bagian terakhir {name} harus berupa angka tetap dari 0 sampai 1, mis. 0.9.',
   'measureError.expectedBoolean': 'Nilai di sini harus berupa kondisi benar/salah.',
   'measureError.circularReference': 'Referensi melingkar melalui measure [{name}].',
   'measureError.aggregateInRowContext':
