@@ -232,6 +232,8 @@ body {
   align-items: center;
   gap: 8px;
   margin-top: 3px;
+  /* Lingkarannya membesar ke kiri, dan tidak boleh terpotong tepi bingkainya. */
+  padding-left: 8px;
   color: var(--text-secondary);
   font-size: 13.5px;
   font-weight: 600;
@@ -809,7 +811,12 @@ body {
   border-top: 2px solid var(--text-primary);
 }
 .reader-title {
+  flex-wrap: wrap;
   padding: 8px 0 6px;
+}
+/* Di grafik yang sempit, ajakan mengeklik dan tombolnya turun ke baris berikutnya, bukan mendesak judulnya. */
+.reader-title > div:first-child {
+  flex: 1 1 13rem;
 }
 .reader-title h3 {
   font-size: 16px;
@@ -853,7 +860,7 @@ body {
   letter-spacing: -0.03em;
   line-height: 1.05;
 }
-.reader [data-testid='visual-card'] .reader-title {
+.reader [data-testid='visual-card'] .reader-title:not(:has(.reader-note)) {
   display: none;
 }
 .reader-explain {

@@ -149,6 +149,19 @@ describe('tabel yang sangat besar', () => {
     expect(await reports.partly('sales')).toBe(false);
   });
 
+  it('tidak membulatkan bilangan bulat yang sekarang punya desimal', async () => {
+    const whole = report().replace('"name":"amount","dataType":"decimal","sqlType":"DOUBLE"', '"name":"amount","dataType":"integer","sqlType":"BIGINT"');
+    expect(whole).not.toBe(report());
+    const amount = async () => (await reports.opened('sales', '*')).file.model.tables[0]!.columns.find((c) => c.name === 'amount')!.dataType;
+    await reports.publish('sales', 'Sales', null, whole, 'editor');
+    expect((await reports.refresh('sales', 'editor')).state).toBe('done');
+    expect(await amount()).toBe('integer');
+    sql('UPDATE sales SET amount = 10.5 WHERE id = 3');
+    expect((await reports.refresh('sales', 'editor')).state).toBe('done');
+    expect(await sum('id = 3')).toEqual([1, 10.5]);
+    expect(await amount()).toBe('decimal');
+  });
+
   it('menulis tanggal menurut cara setiap database, dan menolak yang bukan tanggal', () => {
     const quote = (n: string) => `"${n}"`;
     const request = { table: { schema: 'hr', name: 'staff' }, since: { column: 'hired', from: '2026-12-01' } };

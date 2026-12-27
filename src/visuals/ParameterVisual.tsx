@@ -32,7 +32,8 @@ export function ParameterVisual({ visual, queries, env }: VisualBodyProps) {
   };
   const moved = value !== start;
   return (
-    <div className="analysis justify-center" role="group" aria-label={visual.title ?? field.name} data-chart-ready="true">
+    // `safe`: bila judulnya panjang, isinya mulai di bawah judul itu, bukan menindihnya.
+    <div className="analysis" style={{ justifyContent: 'safe center' }} role="group" aria-label={visual.title ?? field.name} data-chart-ready="true">
       <p className="flex items-baseline justify-between gap-3">
         <output className="text-[26px] leading-none font-bold tracking-tight tabular-nums">{say(value)}</output>
         {reading && moved && (

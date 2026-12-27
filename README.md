@@ -592,6 +592,10 @@ NusaBI untuk tim (Fase 5):
 |---|---|
 | ![Orang dan hak baca](docs/screenshots/server-orang.jpg) | ![Riwayat pembaruan](docs/screenshots/server-pembaruan.jpg) |
 
+| Komentar di samping grafik | Terbitkan, dan ikuti sumbernya selama ada yang membaca |
+|---|---|
+| ![Komentar pembaca](docs/screenshots/server-komentar.jpg) | ![Terbitkan ke server](docs/screenshots/server-terbitkan.jpg) |
+
 | Matriks dan grafik sebar (mode gelap) | Model dan editor measure |
 |---|---|
 | ![Halaman produk mode gelap](docs/screenshots/produk-gelap.jpg) | ![Tampilan model](docs/screenshots/model.jpg) |

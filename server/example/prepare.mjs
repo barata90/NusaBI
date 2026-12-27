@@ -39,8 +39,8 @@ rmSync(path, { force: true });
 const db = new DatabaseSync(path);
 for (const [file, name] of Object.entries(TABLES)) {
   const [head, ...rows] = parseCsv(readFileSync(join(samples, file), 'utf8'));
-  // Tipe seperti yang lazim di database: angka sebagai angka, tanggal sebagai teks ISO, ya/tidak sebagai 1 dan 0.
-  const value = (v) => (v === '' ? null : /^-?\d+$/.test(v) ? Number(v) : /^-?\d+\.\d+$/.test(v) ? Number(v) : /^\d\d\/\d\d\/\d{4}$/.test(v) ? v.split('/').reverse().join('-') : v === 'true' ? 1 : v === 'false' ? 0 : v);
+  // Tipe seperti yang lazim di database: angka sebagai angka (BigInt disimpan sebagai bilangan bulat), tanggal sebagai teks ISO, ya/tidak sebagai 1 dan 0.
+  const value = (v) => (v === '' ? null : /^-?\d+$/.test(v) ? BigInt(v) : /^-?\d+\.\d+$/.test(v) ? Number(v) : /^\d\d\/\d\d\/\d{4}$/.test(v) ? v.split('/').reverse().join('-') : v === 'true' ? 1n : v === 'false' ? 0n : v);
   db.exec(`CREATE TABLE ${name} (${head.map((h) => `"${h}"`).join(', ')})`);
   const insert = db.prepare(`INSERT INTO ${name} VALUES (${head.map(() => '?').join(', ')})`);
   db.exec('BEGIN');

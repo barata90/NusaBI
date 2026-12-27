@@ -1,5 +1,6 @@
 import { appendFile, mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { alignColumns } from '../../src/engine/import/align';
 import { describeRelation } from '../../src/engine/import/importer';
 import { QueryCache } from '../../src/engine/queryCache';
 import type { QueryResult } from '../../src/engine/result';
@@ -9,7 +10,7 @@ import { finishedTable, roleSelects } from '../../src/govern/access';
 import { readRule, ruleProblem, ruleSql, type RuleResult } from '../../src/govern/quality';
 import { ruleText, ruleWhere } from '../../src/govern/words';
 import { localeOf, translate, type Lang, type MessageKey, type Params } from '../../src/i18n';
-import { isGeneratedTable, sqlTypeForDataType, type DatabaseSource, type TableMeta } from '../../src/model/types';
+import { isGeneratedTable, type DatabaseSource, type TableMeta } from '../../src/model/types';
 import { decodeTableData, parseReportText, type ReportFile } from '../../src/report/serialize';
 import type { Database } from './databases/types';
 import { readJson, writeJson, writeText } from './files';
@@ -464,24 +465,12 @@ export class Reports {
 
   /** Kolom yang dipakai laporan harus tetap ada, dengan tipe yang sama seperti saat laporannya dibuat. */
   private async align(db: NativeDb, raw: string, table: TableMeta): Promise<Array<{ what: string; text: string }>> {
-    const out: Array<{ what: string; text: string }> = [];
-    const name = quoteIdent(raw);
-    const now = await describeRelation(db, `SELECT * FROM ${name}`);
-    for (const wanted of table.rawColumns ?? table.columns) {
-      const col = now.find((c) => c.name === wanted.name);
-      const what = `${table.name}[${wanted.name}]`;
-      if (!col) {
-        out.push({ what, text: this.say('team.run.columnGone') });
-        continue;
-      }
-      if (col.dataType === wanted.dataType || wanted.dataType === 'other') continue;
-      const type = sqlTypeForDataType(wanted.dataType);
-      const c = quoteIdent(col.name);
-      const [row] = (await db.query(`SELECT count(*) FROM ${name} WHERE ${c} IS NOT NULL AND TRY_CAST(${c} AS ${type}) IS NULL`)).rows;
-      if (Number(row?.[0]) > 0) out.push({ what, text: this.say('team.run.typeChanged', { n: Number(row![0]), type: this.say(`type.${wanted.dataType}` as MessageKey) }) });
-      else await db.exec(`ALTER TABLE ${name} ALTER ${c} TYPE ${type} USING CAST(${c} AS ${type})`);
-    }
-    return out;
+    const { missing, changed } = await alignColumns(db, raw, table.rawColumns ?? table.columns);
+    const what = (column: string) => `${table.name}[${column}]`;
+    return [
+      ...missing.map((c) => ({ what: what(c), text: this.say('team.run.columnGone') })),
+      ...changed.map((c) => ({ what: what(c.column), text: this.say('team.run.typeChanged', { n: c.lost, type: this.say(`type.${c.to}` as MessageKey) }) })),
+    ];
   }
 
   private async check(db: NativeDb, file: ReportFile, tables: TableMeta[], run: Run): Promise<Current['rules']> {

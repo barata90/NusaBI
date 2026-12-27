@@ -13,6 +13,7 @@ import {
   type ImportPreview,
   type ParsedTable,
 } from '../engine/import/importer';
+import { alignColumns } from '../engine/import/align';
 import { parseExcel, parseJson, parseParquet } from '../engine/import/sources';
 import { makeSqlTableName, quoteIdent } from '../engine/sql';
 import { CALENDAR_TEXT, checkDateTable, type DateTableCheck } from '../engine/transform/calendar';
@@ -230,7 +231,15 @@ export async function reloadTableFromFile(meta: TableMeta, file: File): Promise<
 
 /** Membaca ulang sebuah tabel dari database lewat server NusaBI. */
 export async function rereadTable(meta: TableMeta): Promise<Reloaded> {
-  return replaceRaw(meta, async (tmp) => browserEngine.importIPC(await readDatabase(meta.source.database!), tmp), meta.source);
+  return replaceRaw(
+    meta,
+    async (tmp) => {
+      await browserEngine.importIPC(await readDatabase(meta.source.database!), tmp);
+      // Sama seperti pembaruan di server; yang tidak dapat dikembalikan dilaporkan oleh replaceRaw.
+      await alignColumns(engine, tmp, meta.rawColumns ?? meta.columns);
+    },
+    meta.source,
+  );
 }
 
 interface Reloaded {
