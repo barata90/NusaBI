@@ -4,6 +4,7 @@
  */
 import type { TFunction } from '../i18n';
 import type { ModelSnapshot } from '../model/types';
+import { withNames } from './liveText';
 import type { FieldRef, FilterCard, Page, VisualConfig } from './types';
 
 export interface VersionContent {
@@ -122,7 +123,7 @@ export function compareVersions(before: VersionContent, after: VersionContent, t
 
   // Laporan
   for (const d of filters(before.report.filters, after.report.filters)) out.push({ area: 'filter', kind: 'changed', name: t('cmpv.wholeReport'), details: [d] });
-  const title = (v: VisualConfig) => v.title?.trim() || (v.type === 'text' ? v.options.text?.heading?.slice(0, 60) : '') || t(`vt.${v.type}`);
+  const title = (v: VisualConfig) => withNames(v.title?.trim() || (v.type === 'text' ? v.options.text?.heading ?? '' : '')).slice(0, 80) || t(`vt.${v.type}`);
   const pages = pairs(before.report.pages, after.report.pages, (p) => p.name);
   push('page', pages, (p) => p.name, (a, b) => [...say(t('cmpv.name'), a.name, b.name), ...filters(a.filters, b.filters)]);
   const moved = before.report.pages.map((p) => p.id).filter((id) => after.report.pages.some((p) => p.id === id));

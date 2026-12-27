@@ -3,6 +3,7 @@ import { useUiStore, type GovernTab } from '../../app/uiStore';
 import { buildLineage } from '../../govern/lineage';
 import { useT, type MessageKey } from '../../i18n';
 import { useModelStore } from '../../model/store';
+import { withNames } from '../../report/liveText';
 import { useReportStore } from '../../report/store';
 import { AccessTab } from './AccessTab';
 import { CatalogTab } from './CatalogTab';
@@ -29,7 +30,7 @@ export function GovernView() {
   const lineage = useMemo(() => buildLineage({ tables, relationships, measures }, pages, (v) => {
     const f = v.fields.values?.[0];
     const measure = (v.type === 'card' || v.type === 'kpi') && f?.kind === 'measure' ? measures.find((m) => m.id === f.measureId)?.name : undefined;
-    return v.title?.trim() || measure || v.options.text?.heading?.replace(/[{}]/g, '') || t(`vt.${v.type}`);
+    return withNames(v.title?.trim() || measure || v.options.text?.heading || t(`vt.${v.type}`));
   }), [tables, relationships, measures, pages, t]);
   return (
     <div className="flex h-full flex-col bg-[var(--surface)]" data-testid="govern-view">

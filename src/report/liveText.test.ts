@@ -4,7 +4,7 @@ import type { Measure, ModelSnapshot } from '../model/types';
 import { saveMeasure } from '../app/measures';
 import { createTestDb, type TestDb } from '../test/duckdbNode';
 import { VisualQueryBuilder } from '../visuals/query';
-import { fillLive, liveMeasures, renameLive } from './liveText';
+import { fillLive, liveMeasures, renameLive, withNames } from './liveText';
 import { useReportStore } from './store';
 
 const measure = (id: string, name: string, expression: string): Measure => ({ id, name, tableId: 't', expression, format: { kind: 'number', decimals: 0 } });
@@ -25,6 +25,11 @@ describe('angka hidup di dalam teks', () => {
 
   it('mengisi nilainya dan membiarkan nama yang tidak dikenal', () => {
     expect(fillLive('{Orang keluar} dari {Total}, {lainnya}', [{ name: 'Orang keluar', text: '7' }, { name: 'Total', text: '2' }])).toBe('7 dari 2, {lainnya}');
+  });
+
+  it('daftar grafik menyebut nama measure-nya, bukan tanda kurungnya', () => {
+    expect(withNames('Upah, {Bulan yang tampil}')).toBe('Upah, [Bulan yang tampil]');
+    expect(withNames('Tanpa angka')).toBe('Tanpa angka');
   });
 
   it('nilainya mengikuti filter', () => {

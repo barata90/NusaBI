@@ -25,6 +25,9 @@ export function fillLive(text: string, values: Array<{ name: string; text: strin
   return text.replace(SPOT, (whole, name: string) => values.find((v) => key(v.name) === key(name))?.text ?? whole);
 }
 
+/** Teks yang sama untuk daftar yang hanya menyebut nama grafiknya, tanpa menghitung: "Upah, [Bulan yang tampil]". */
+export const withNames = (text: string): string => text.replace(SPOT, '[$1]');
+
 /** Semua teks sebuah visual yang dapat memuat angka hidup. */
 export const liveTextsOf = (v: { title?: string; options: { subtitle?: string; say?: string; text?: { heading?: string; body?: string } } }): Array<string | undefined> => [v.title, v.options.subtitle, v.options.say, v.options.text?.heading, v.options.text?.body];
 

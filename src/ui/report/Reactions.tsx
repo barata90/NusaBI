@@ -1,5 +1,6 @@
 import { useT } from '../../i18n';
 import { canMark } from '../../report/filterContext';
+import { withNames } from '../../report/liveText';
 import { findVisual, useReportStore } from '../../report/store';
 import type { VisualConfig } from '../../report/types';
 import { filtersOthers } from '../reader/clickHint';
@@ -13,7 +14,7 @@ export function Reactions({ visual }: { visual: VisualConfig }) {
   const ignored = visual.options.ignores ?? [];
   const nameOf = (v: VisualConfig) => {
     const field = v.fields.field?.[0];
-    return v.title?.trim() || (field && 'column' in field ? field.column : t(`vt.${v.type}`));
+    return withNames(v.title?.trim() || (field && 'column' in field ? field.column : t(`vt.${v.type}`)));
   };
   const change = (id: string, reacts: boolean) => {
     const next = reacts ? ignored.filter((x) => x !== id) : [...ignored, id];

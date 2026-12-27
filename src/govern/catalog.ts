@@ -1,5 +1,6 @@
 import type { TFunction } from '../i18n';
 import type { ModelSnapshot } from '../model/types';
+import { withNames } from '../report/liveText';
 import type { Page } from '../report/types';
 import { reach, type Lineage } from './lineage';
 import { columnKey, EMPTY_GOVERNANCE, measureKey, tableKey, type CatalogEntry } from './types';
@@ -60,6 +61,6 @@ export function catalogHtml(model: ModelSnapshot, pages: Page[], lineage: Lineag
 <h2>${esc(t('gov.quality'))}</h2>${table([t('q.col.where'), t('q.col.rule'), t('q.col.level')], g.rules.map((r) => [esc(ruleWhere(r, model)), esc(ruleText(r, model, t, locale)), esc(t(`q.level.${r.level}`))]))}
 ${model.tables.map((x) => `<h2>${esc(x.name)}</h2><p>${esc(g.entries[tableKey(x.id)]?.description ?? '')}</p>${table([t('cat.kind.column'), 'type', t('cat.description')], items.filter((i) => i.kind === 'column' && i.owner === x.name).map((i) => [esc(i.name), esc(i.type), esc(i.entry.description ?? '')]))}`).join('')}
 <h2>${esc(t('gov.lineage'))}</h2>${table(['from', 'to'], model.relationships.map((r) => [esc(`${name(r.fromTableId)}[${r.fromColumn}]`), esc(`${name(r.toTableId)}[${r.toColumn}]`)]))}
-<h2>${esc(t('cat.kind.page'))}</h2>${table([t('cat.kind.page'), t('cat.kind.visual')], pages.map((p) => [esc(p.name), esc(p.visuals.filter((v) => v.title).map((v) => v.title).join(', '))]))}
+<h2>${esc(t('cat.kind.page'))}</h2>${table([t('cat.kind.page'), t('cat.kind.visual')], pages.map((p) => [esc(p.name), esc(p.visuals.flatMap((v) => (v.title ? [withNames(v.title)] : [])).join(', '))]))}
 </html>`;
 }
