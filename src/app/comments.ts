@@ -34,17 +34,25 @@ export const commentsOn = (list: Comment[], page: string, pages: Array<{ id: str
 
 const path = (report: string) => `/api/reports/${encodeURIComponent(report)}/comments`;
 
+/** Bertambah saat komentar ditulis atau dihapus dari halaman ini, supaya daftar yang diminta sebelumnya tidak menimpanya. */
+let changes = 0;
+
 export async function loadComments(report: string): Promise<void> {
+  const before = changes;
   const list = await team<Comment[]>('GET', path(report)).catch(() => null);
-  if (list) useCommentStore.setState({ list });
+  if (!list) return;
+  if (before !== changes) return loadComments(report);
+  useCommentStore.setState({ list });
 }
 
 export async function writeComment(report: string, comment: Pick<Comment, 'page' | 'visual' | 'about' | 'seen' | 'text' | 'everybody'>): Promise<void> {
   const made = await team<Comment>('POST', path(report), comment);
+  changes++;
   useCommentStore.setState((s) => ({ list: [...s.list.filter((c) => c.id !== made.id), made] }));
 }
 
 export async function removeComment(report: string, id: string): Promise<void> {
   await team('DELETE', `${path(report)}/${encodeURIComponent(id)}`);
+  changes++;
   useCommentStore.setState((s) => ({ list: s.list.filter((c) => c.id !== id) }));
 }
