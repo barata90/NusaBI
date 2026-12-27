@@ -5,7 +5,7 @@
  * per permintaan (tanpa status), sehingga kunci API tetap di server dan isi laporan tetap di browser.
  * Percakapan disimpan dalam bentuk netral penyedia: pesan pengguna berisi teks dan hasil alat, pesan
  * asisten berisi jawaban asli penyedia (`raw`) yang dikirim kembali apa adanya pada langkah berikutnya.
- * Dengan begitu blok penalaran (thinking Claude, reasoning_content DeepSeek) dan urutan percakapan
+ * Dengan begitu blok penalaran (thinking Anthropic, reasoning_content DeepSeek) dan urutan percakapan
  * tidak pernah diubah, sesuai syarat API masing-masing penyedia.
  */
 
@@ -14,13 +14,13 @@ export const ASSISTANT_PATH = '/api/asisten';
 export const CONTRACT_VERSION = 3;
 
 /** Penyedia model bahasa, dalam urutan pilihan bawaan bila server tidak menetapkan penyedia utama. */
-export const ASSISTANT_PROVIDERS = ['claude', 'deepseek', 'openrouter'] as const;
+export const ASSISTANT_PROVIDERS = ['anthropic', 'deepseek', 'openrouter'] as const;
 export type AssistantProvider = (typeof ASSISTANT_PROVIDERS)[number];
 
 export const isAssistantProvider = (v: unknown): v is AssistantProvider => typeof v === 'string' && (ASSISTANT_PROVIDERS as readonly string[]).includes(v);
 
 /** Nama secret (variabel lingkungan server) yang mengaktifkan setiap penyedia. */
-export const PROVIDER_SECRETS = { claude: 'ANTHROPIC_API_KEY', deepseek: 'DEEPSEEK_API_KEY', openrouter: 'OPENROUTER_API_KEY' } as const satisfies Record<AssistantProvider, string>;
+export const PROVIDER_SECRETS = { anthropic: 'ANTHROPIC_API_KEY', deepseek: 'DEEPSEEK_API_KEY', openrouter: 'OPENROUTER_API_KEY' } as const satisfies Record<AssistantProvider, string>;
 
 /** Jawaban GET /api/asisten: penyedia yang kuncinya terpasang di server. */
 export interface AssistantStatusBody {
@@ -77,7 +77,7 @@ export interface AgentUserMessage {
 
 export interface AgentAssistantMessage {
   role: 'assistant';
-  /** Jawaban asli penyedia (konten pesan Claude atau objek pesan Chat Completions), dikirim kembali apa adanya. */
+  /** Jawaban asli penyedia (konten pesan Anthropic atau objek pesan Chat Completions), dikirim kembali apa adanya. */
   raw: unknown;
 }
 
@@ -104,7 +104,7 @@ export interface AgentToolCall {
 export interface AgentTurn {
   /** Teks untuk pengguna (dapat kosong saat model langsung memanggil alat). */
   text: string;
-  /** Catatan kemajuan singkat di antara pemanggilan alat (Claude: thinking.display "updates"). */
+  /** Catatan kemajuan singkat di antara pemanggilan alat (Anthropic: thinking.display "updates"). */
   updates: string[];
   toolCalls: AgentToolCall[];
   raw: unknown;
@@ -163,7 +163,7 @@ function userMessageProblem(m: Record<string, unknown>, index: number): string |
       if (part.text.length > LIMITS.message * 2) return `messages[${index}] text exceeds ${LIMITS.message * 2} characters`;
       text = true;
     } else if (part.type === 'tool_result') {
-      // Hasil alat selalu mendahului teks (syarat urutan Claude: tool_result di awal pesan pengguna).
+      // Hasil alat selalu mendahului teks (syarat urutan Anthropic: tool_result di awal pesan pengguna).
       if (text) return `messages[${index}] has a tool result after text`;
       if (!isStr(part.tool_call_id) || !part.tool_call_id || !isStr(part.content) || typeof part.is_error !== 'boolean') return `messages[${index}] has a malformed tool result`;
       if (part.content.length > LIMITS.toolResult) return `messages[${index}] tool result exceeds ${LIMITS.toolResult} characters`;

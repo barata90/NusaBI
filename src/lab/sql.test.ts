@@ -1,6 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { TableMeta } from '../model/types';
 import { createTestDb, type TestDb } from '../test/duckdbNode';
+import { translate } from '../i18n';
+import { makeChartEnv } from '../visuals/chartEnv';
+import { labReading } from './reading';
 import { labProblem, labSql, layoutSql, pythonScript, readableSql, starterSql, usedTables } from './sql';
 
 const tables: TableMeta[] = [
@@ -40,6 +43,20 @@ describe('SQL pembaca', () => {
     expect(sql).toBe('SELECT "Kota Besar"."kota" FROM "Kota Besar" JOIN "Penjualan" ON TRUE');
     expect(db.run(labSql(sql, tables)).rows).toHaveLength(6);
     expect(layoutSql('SELECT a, (SELECT max(b) FROM t) FROM t WHERE c = \' from x\' GROUP BY 1')).toBe("SELECT a, (SELECT max(b)\n  FROM t)\nFROM t\nWHERE c = ' from x'\nGROUP BY 1");
+  });
+  it('hasilnya dibaca otomatis, tanpa menyebut jumlah yang belum tentu bermakna', () => {
+    const env = makeChartEnv((k, p) => translate('en', k, p), 'en-US', 'light', 'standar');
+    const read = (sql: string) => labReading(db.run(labSql(sql, tables)), env);
+    expect(read('SELECT kota, SUM(nilai) AS total FROM Penjualan GROUP BY 1 ORDER BY 1')).toBe('total: The highest is Palu with 12.');
+    // Nama yang berulang atau hasil tanpa angka tidak dapat disimpulkan.
+    expect(read('SELECT kota, nilai FROM Penjualan')).toBeNull();
+    expect(read('SELECT kota FROM "Kota Besar"')).toBeNull();
+    expect(read("SELECT DATE '2026-01-01' + (i::INT * INTERVAL 1 MONTH) AS bulan, 10 + i AS n FROM range(3) x(i)")).toContain('The latest, ');
+  });
+  it('contoh memakai tabel yang dibuka, selain itu tabel yang paling banyak menunjuk ke tabel lain', () => {
+    const links = [{ id: 'r', fromTableId: 'a', fromColumn: 'kota', toTableId: 'b', toColumn: 'kota', active: true }];
+    expect(starterSql([tables[1]!, tables[0]!], links)[0]!.sql).toContain('FROM "Penjualan"');
+    expect(starterSql(tables, links, 'b')[0]!.sql).toContain('FROM "Kota Besar"');
   });
   it('contoh query dapat dijalankan', () => {
     for (const s of starterSql(tables)) expect(db.run(labSql(s.sql, tables)).rows.length).toBeGreaterThan(0);

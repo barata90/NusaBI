@@ -155,7 +155,7 @@ export function AssistantPanel() {
             )}
             <p className="rounded-md bg-[var(--accent-soft)] p-2" data-testid="assistant-privacy">
               {t('agent.privacy', { provider: providerName(t, provider) })}
-              {provider && provider !== 'claude' && (
+              {provider && provider !== 'anthropic' && (
                 <span className="mt-1 block" data-testid="assistant-provider-note">
                   {t(`assistant.providerNote.${provider}`)}
                 </span>
@@ -250,7 +250,8 @@ export function AssistantPanel() {
               cached: new Intl.NumberFormat(locale).format(usage.cacheReadTokens),
               output: new Intl.NumberFormat(locale).format(usage.outputTokens),
               requests: usage.requests,
-              model: usage.model,
+              // Nama penyedia sudah tampil di atas percakapan, jadi awalan mereknya tidak diulang.
+              model: conversation?.provider === 'anthropic' ? usage.model.slice(usage.model.indexOf('-') + 1) : usage.model,
             })}
           </p>
         )}

@@ -1,5 +1,6 @@
 import { analysisId } from './analysis';
 import { governId } from './govern';
+import { storyId } from './story';
 
 /** Kamus bahasa Indonesia (bahasa utama). Kunci kamus lain wajib identik (lihat en.ts). */
 export const id = {
@@ -1683,14 +1684,14 @@ export const id = {
   // Sub-fase 3C: asisten bahasa alami
   'header.assistant': 'Tanya asisten',
   'assistant.provider': 'Penyedia AI',
-  'assistant.provider.claude': 'Claude API (Anthropic)',
+  'assistant.provider.anthropic': 'Anthropic API',
   'assistant.provider.deepseek': 'DeepSeek API',
   'assistant.provider.openrouter': 'OpenRouter (model gratis)',
   'assistant.provider.none': 'penyedia AI',
   'assistant.providerNote.deepseek': 'DeepSeek API dioperasikan Hangzhou DeepSeek Artificial Intelligence Co., Ltd. Menurut kebijakan privasi DeepSeek, data diproses dan disimpan di Republik Rakyat Tiongkok dan dapat dipakai untuk melatih model.',
   'assistant.providerNote.openrouter': 'Varian gratis memakai model gratis di OpenRouter. Model dipilih OpenRouter dari yang tersedia dan mendukung pemanggilan alat, sehingga mutu jawaban dapat berbeda antarlangkah; nama model tampil di bawah percakapan. Kebijakan data mengikuti penyedia model masing-masing, dan sebagian penyedia model gratis dapat menyimpan atau memakai masukan untuk pelatihan. Batas akun pengelola: 20 permintaan per menit dan 50 per hari (1.000 per hari bila akun pernah membeli kredit minimal 10 dolar AS); setiap langkah agen memakai satu permintaan, dan satu giliran dapat terdiri atas beberapa langkah.',
   'assistant.checking': 'Memeriksa ketersediaan asisten…',
-  'assistant.notConfigured': 'Asisten belum dikonfigurasi di server. Pengelola aplikasi perlu memasang secret ANTHROPIC_API_KEY (Claude), DEEPSEEK_API_KEY (DeepSeek), atau OPENROUTER_API_KEY (model gratis OpenRouter) pada proyek Cloudflare Pages atau Vercel (lihat docs/DEPLOY.md).',
+  'assistant.notConfigured': 'Asisten belum dikonfigurasi di server. Pengelola aplikasi perlu memasang secret ANTHROPIC_API_KEY (Anthropic), DEEPSEEK_API_KEY (DeepSeek), atau OPENROUTER_API_KEY (model gratis OpenRouter) pada proyek Cloudflare Pages atau Vercel (lihat docs/DEPLOY.md).',
   'assistant.unavailable': 'Asisten tidak tersedia di hosting ini. Fitur ini membutuhkan Cloudflare Pages Functions, Vercel Functions, atau server pengembangan (npm run dev).',
   'assistant.noTables': 'Belum ada tabel. Impor data atau buka laporan contoh lebih dulu.',
   'assistant.samples': 'Sertakan contoh nilai kolom teks',
@@ -1829,4 +1830,5 @@ export const id = {
   'agent.problem.duplicateVisual': 'Visual {id} disebut lebih dari sekali.',
   ...analysisId,
   ...governId,
+  ...storyId,
 } as const;

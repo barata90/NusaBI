@@ -219,6 +219,12 @@ export class VisualQueryBuilder {
     return this.planner.plan({ keys: keys.map((k) => k.target!), measures, filters, ...extra });
   }
 
+  /** Beberapa measure tanpa pengelompokan: satu baris, satu kolom setiap measure (angka hidup di dalam teks). */
+  numbers(measureIds: string[], filters: ColumnFilter[]): { plan: PlannedQuery; fields: ResolvedField[] } {
+    const fields = measureIds.map((measureId) => this.resolve({ kind: 'measure', measureId }));
+    return { plan: this.plan([], fields.map((f) => this.compile(f)), filters), fields };
+  }
+
   /**
    * Field dasar format kondisional yang perlu dihitung terpisah. Measure yang hilang atau galat
    * dilewati; format yang memakainya dilaporkan di panel dan tidak diterapkan.

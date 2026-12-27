@@ -21,7 +21,7 @@ import type { ToolOutcome } from './tools';
  * dan mengirim hasilnya pada langkah berikutnya, sampai model menjawab tanpa memanggil alat.
  *
  * Percakapan hanya bertambah di akhir (*append-only*): pesan yang sudah dikirim tidak pernah diubah atau
- * dihapus, syarat blok thinking Claude dan reasoning_content DeepSeek. Setiap pemanggilan alat selalu
+ * dihapus, syarat blok thinking Anthropic dan reasoning_content DeepSeek. Setiap pemanggilan alat selalu
  * mendapat hasil, termasuk saat pengguna menolak atau menghentikan giliran.
  */
 

@@ -1,6 +1,6 @@
 /**
  * Instruksi sistem agen (Sub-fase 3E), dipakai semua penyedia. Teks ini stabil (tanpa tanggal, nama
- * pengguna, atau data laporan) agar dapat di-*cache* (prompt caching Claude, context caching DeepSeek);
+ * pengguna, atau data laporan) agar dapat di-*cache* (prompt caching Anthropic, context caching DeepSeek);
  * bagian yang berubah dikirim di pesan pengguna: ringkasan model di pesan pertama, lalu catatan keadaan
  * (bahasa antarmuka dan halaman aktif) di setiap pesan. Ditulis dalam bahasa Inggris; bahasa jawaban
  * mengikuti bahasa antarmuka pengguna.

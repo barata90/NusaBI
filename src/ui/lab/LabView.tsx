@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { addQueryTable, download } from '../../app/actions';
 import { useRoleStore } from '../../app/role';
 import { runQuery } from '../../app/services';
@@ -7,10 +7,13 @@ import { toast, useUiStore } from '../../app/uiStore';
 import type { QueryResult } from '../../engine/result';
 import { quoteIdent } from '../../engine/sql';
 import { useLocale, useT } from '../../i18n';
+import { labReading } from '../../lab/reading';
 import { LAB_LIMIT, labProblem, labSql, pythonScript, starterSql, usedTables } from '../../lab/sql';
 import { csvText } from '../../output/csv';
 import type { Scalar } from '../../model/filters';
 import { useModelStore } from '../../model/store';
+import { AutoBadge } from '../../visuals/AutoBadge';
+import { useChartEnv } from '../../visuals/chartEnv';
 import { formatNumber } from '../../visuals/format';
 import { Icon } from '../common/Icon';
 import { describeError } from '../errors';
@@ -30,7 +33,10 @@ export function LabView() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
-  const starters = useMemo(() => starterSql(own), [own]);
+  const relationships = useModelStore((s) => s.relationships);
+  const [current, setCurrent] = useState<string>();
+  const starters = useMemo(() => starterSql(own, relationships, current), [own, relationships, current]);
+  const env = useChartEnv();
 
   const run = async (text = sql) => {
     const problem = labProblem(text);
@@ -50,6 +56,16 @@ export function LabView() {
       setBusy(false);
     }
   };
+  // Layar pertama langsung berisi jawaban: contoh query dijalankan bila belum ada yang ditulis.
+  const first = useRef(true);
+  useEffect(() => {
+    if (!first.current || !tables.length) return;
+    first.current = false;
+    const start = sql.trim() ? sql : (starters.find((s) => s.key === 'top') ?? starters[0])?.sql;
+    if (!start) return;
+    setSql(start);
+    void run(start);
+  });
   const insert = (text: string) => {
     const el = area.current;
     if (!el) return;
@@ -69,6 +85,7 @@ export function LabView() {
   };
   const guard = (f: () => Promise<unknown>) => () => void f().catch((e: unknown) => toast('error', describeError(e, t)));
   const { result } = state ?? {};
+  const said = useMemo(() => (result ? labReading(result, env) : null), [result, env]);
   const numeric = (j: number) => result!.rows.slice(0, 50).every((r) => r[j] === null || typeof r[j] === 'number');
   const cell = (v: Scalar) => (v === null ? <span className="text-[var(--text-muted)]">null</span> : typeof v === 'number' ? formatNumber(v, locale) : String(v));
 
@@ -77,12 +94,8 @@ export function LabView() {
       <aside className="min-h-0 overflow-y-auto border-r border-[var(--border)] p-3 text-sm" aria-label={t('lab.tables')}>
         <h2 className="mb-2 font-semibold">{t('lab.tables')}</h2>
         {tables.map((x) => (
-          <details key={x.id} className="mb-1">
-            <summary className="cursor-pointer rounded px-1 py-0.5 hover:bg-[var(--hover)]">
-              <button type="button" className="font-medium" onClick={(e) => (e.preventDefault(), insert(quoteIdent(x.name)))}>
-                {x.name}
-              </button>
-            </summary>
+          <details key={x.id} className="mb-1" onToggle={(e) => e.currentTarget.open && setCurrent(x.id)}>
+            <summary className={`cursor-pointer rounded px-1 py-0.5 font-medium hover:bg-[var(--hover)] ${current === x.id ? 'text-[var(--accent-text)]' : ''}`}>{x.name}</summary>
             <ul className="ml-3">
               {x.columns.map((c) => (
                 <li key={c.name}>
@@ -156,6 +169,11 @@ export function LabView() {
                   {t('lab.asTable')}
                 </button>
               </div>
+              {said && (
+                <p className="mb-3 max-w-[90ch] text-[15px] font-medium" data-testid="lab-reading">
+                  {said} <AutoBadge changed={said} />
+                </p>
+              )}
               <table className="lab-result" data-testid="lab-result">
                 <thead>
                   <tr>

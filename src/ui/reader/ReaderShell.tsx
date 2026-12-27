@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { editPublication, loadPublication, usePublishStore } from '../../app/publish';
 import { subscribeEngineStatus, getEngineStatus } from '../../engine/duckdb';
+import { useUiStore } from '../../app/uiStore';
 import { useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
 import { useActivePage, useReportStore } from '../../report/store';
@@ -14,6 +15,7 @@ import { phoneHeight, phoneSpan, ROW } from './phone';
 // Penjelasan dimuat sesudah laporan tampil, karena memuat pustaka uji statistik.
 const ExplainPanel = lazy(() => import('./ExplainPanel').then((m) => ({ default: m.ExplainPanel })));
 
+const Tour = lazy(() => import('./Tour').then((m) => ({ default: m.Tour })));
 const AboutData = lazy(() => import('./AboutData').then((m) => ({ default: m.AboutData })));
 
 const PHONE = 760;
@@ -29,7 +31,10 @@ export function ReaderShell() {
   const clear = useReportStore((s) => s.setCrossFilter);
   const main = useRef<HTMLDivElement>(null);
   const [phone, setPhone] = useState(false);
-  const [about, setAbout] = useState(false);
+  // ?about membuka keterangan data langsung.
+  const [about, setAbout] = useState(() => new URLSearchParams(location.search).has('about'));
+  const touring = useUiStore((s) => s.touring);
+  const setTouring = useUiStore((s) => s.setTouring);
   const [engine, setEngine] = useState(getEngineStatus());
 
   useEffect(() => subscribeEngineStatus(setEngine), []);
@@ -62,6 +67,11 @@ export function ReaderShell() {
         <div className="reader-bar">
           <h1>{publication?.title}</h1>
           <div className="reader-tools">
+            {status === 'ready' && (
+              <button type="button" className="reader-walk" onClick={() => setTouring(!touring)} aria-pressed={touring} data-testid="tour-start">
+                {t('tour.start')}
+              </button>
+            )}
             {smallest > 0 && <span className="reader-privacy">{t('reader.privacy', { n: smallest })}</span>}
             {status === 'ready' && (
               <Menu
@@ -69,7 +79,11 @@ export function ReaderShell() {
                 align="right"
                 triggerClassName="reader-menu"
                 trigger={t('out.menu')}
-                items={(['pptx', 'xlsx'] as const).flatMap((k) => (['page', 'all'] as const).map((s) => ({ label: t(`out.${k}${s === 'page' ? 'Page' : 'All'}`), onSelect: () => void import('../../app/office').then((m) => m.exportOffice(k, s)) })))}
+                items={[
+                  ...(['pptx', 'xlsx'] as const).flatMap((k) => (['page', 'all'] as const).map((s) => ({ label: t(`out.${k}${s === 'page' ? 'Page' : 'All'}`), onSelect: () => void import('../../app/office').then((m) => m.exportOffice(k, s)) }))),
+                  { label: t('out.powerbi'), onSelect: () => void import('../../app/office').then((m) => m.exportPowerBi()) },
+                  { label: t('out.summary'), onSelect: () => void import('../../app/office').then((m) => m.copySummary()) },
+                ]}
               />
             )}
             {status === 'ready' && (
@@ -78,7 +92,7 @@ export function ReaderShell() {
               </button>
             )}
             {status === 'ready' && (
-              <button type="button" onClick={editPublication}>
+              <button type="button" className="reader-edit" onClick={editPublication}>
                 {t('reader.edit')}
               </button>
             )}
@@ -139,13 +153,18 @@ export function ReaderShell() {
             ))}
           </div>
         )}
-        {status === 'ready' && !filter && visuals.some((v) => clickHint(v) !== null && v.type !== 'parameter') && <Invite key={page.id} />}
-        {about && (
+        {status === 'ready' && !filter && !touring && visuals.some((v) => clickHint(v) !== null && v.type !== 'parameter') && <Invite key={page.id} />}
+        {about && status === 'ready' && (
           <Suspense fallback={null}>
             <AboutData onClose={() => setAbout(false)} />
           </Suspense>
         )}
-        {filter && (
+        {status === 'ready' && touring && (
+          <Suspense fallback={null}>
+            <Tour />
+          </Suspense>
+        )}
+        {filter && !touring && (
           <ErrorBoundary scope="visual" label={what} resetKeys={[filter]}>
             <Suspense fallback={null}>
               <ExplainPanel page={page} filter={filter} onClear={() => clear(page.id, null)} />

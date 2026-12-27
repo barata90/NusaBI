@@ -2,7 +2,9 @@ import { create } from 'zustand';
 import { useLangStore } from '../i18n';
 import { openReportFile } from './actions';
 import { isPublication, type Publication } from './publication';
-import { useUiStore } from './uiStore';
+import { useUiStore, type GovernTab } from './uiStore';
+
+const GOVERN_TABS: GovernTab[] = ['quality', 'catalog', 'lineage', 'access'];
 
 interface PublishState {
   status: 'checking' | 'none' | 'loading' | 'ready' | 'error' | 'editing';
@@ -34,9 +36,19 @@ export async function loadPublication(): Promise<void> {
     useUiStore.getState().setReportMode('read');
     await openReportFile({ name: publication.report, text: await response.text() });
     useUiStore.setState({ toasts: [] });
-    // ?edit membuka penyunting langsung, mis. dari tautan "lihat cara laporan ini dibuat".
-    if (new URLSearchParams(location.search).has('edit')) editPublication();
-    else usePublishStore.setState({ status: 'ready' });
+    // Alamat dapat membuka satu bagian langsung, mis. dari tautan "lihat cara laporan ini dibuat":
+    // ?edit penyunting, ?edit=quality (catalog, lineage, access) tata kelola, ?edit=sql layar SQL, ?tour panduan halaman.
+    const ask = new URLSearchParams(location.search);
+    if (ask.has('edit')) {
+      editPublication();
+      const part = ask.get('edit') ?? '';
+      const tab = GOVERN_TABS.find((x) => x === part);
+      if (tab) useUiStore.setState({ view: 'govern', governTab: tab });
+      else if (part === 'sql') useUiStore.setState({ view: 'lab' });
+    } else {
+      usePublishStore.setState({ status: 'ready' });
+      if (ask.has('tour')) useUiStore.getState().setTouring(true);
+    }
   } catch (e) {
     usePublishStore.setState({ status: 'error', error: e instanceof Error ? e.message : String(e) });
   }

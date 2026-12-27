@@ -29,6 +29,7 @@ import {
 import type { TransformStep, TypeChange } from '../engine/transform/types';
 import type { NumberParse } from '../engine/import/numbers';
 import { localeOf, t, useLangStore } from '../i18n';
+import { compareVersions } from '../report/compare';
 import { findAmbiguity } from '../model/graph';
 import { renamedColumns } from '../model/columnRename';
 import { checkRelationship, judgeRelationship, suggestRelationshipsChecked, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
@@ -761,6 +762,21 @@ export async function openReportFile(fileOrText: File | { name: string; text: st
     if (e instanceof ReportFormatError) {
       toast('error', e.newerVersion ? t('open.newerVersion', { version: e.newerVersion }) : t('open.invalid', { reason: describeReportReason(e.reason, t) }));
     } else toast('error', t('open.invalid', { reason: describeReportReason(e instanceof Error ? e.message : String(e), t) }));
+  } finally {
+    ui.setBusy(null);
+  }
+}
+
+/** Membandingkan laporan yang terbuka dengan versi lain di berkas; laporan yang terbuka tidak berubah. */
+export async function compareWithFile(file: File): Promise<void> {
+  const ui = useUiStore.getState();
+  ui.setBusy(t('common.loading'));
+  try {
+    const old = parseReportText(await file.text());
+    const now = await buildReportFile(old.name, false);
+    ui.setComparison({ name: file.name, savedAt: old.savedAt, changes: compareVersions(old, now, t, localeOf(useLangStore.getState().lang)) });
+  } catch (e) {
+    toast('error', t('open.invalid', { reason: describeReportReason(e instanceof ReportFormatError ? e.reason : e instanceof Error ? e.message : String(e), t) }));
   } finally {
     ui.setBusy(null);
   }

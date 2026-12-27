@@ -50,9 +50,10 @@ export const useLangStore = create<LangState>((set) => ({
   },
 }));
 
+/** `{n}` menjadi nilainya; `{n|row|rows}` memilih bentuk tunggal bila nilainya 1 (bahasa Inggris). */
 export function interpolate(template: string, params?: Params): string {
   if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
+  return template.replace(/\{(\w+)(?:\|([^|{}]*)\|([^{}]*))?\}/g, (m, k: string, one?: string, many?: string) => (k in params ? (one === undefined ? String(params[k]) : String(params[k]) === '1' ? one : many!) : m));
 }
 
 export function translate(lang: Lang, key: MessageKey, params?: Params): string {

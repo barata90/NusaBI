@@ -20,6 +20,8 @@ import { SaveDialog } from './ui/report/SaveDialog';
 
 // Tata kelola (Sub-fase 4B) dimuat saat pertama kali dibuka.
 const LabView = lazy(() => import('./ui/lab/LabView').then((m) => ({ default: m.LabView })));
+const Tour = lazy(() => import('./ui/reader/Tour').then((m) => ({ default: m.Tour })));
+const CompareDialog = lazy(() => import('./ui/report/CompareDialog').then((m) => ({ default: m.CompareDialog })));
 const GovernView = lazy(() => import('./ui/govern/GovernView').then((m) => ({ default: m.GovernView })));
 // Template laporan (definisi, perencana, dialog) dimuat saat dialognya pertama kali dibuka.
 const TemplateDialog = lazy(() => import('./ui/templates/TemplateDialog').then((m) => ({ default: m.TemplateDialog })));
@@ -39,6 +41,8 @@ export default function App() {
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
   const templateOpen = useUiStore((s) => s.templateOpen);
+  const touring = useUiStore((s) => s.touring);
+  const comparison = useUiStore((s) => s.comparison);
   const assistantOpen = useUiStore((s) => s.assistantOpen);
   const mode = useReportStore((s) => s.theme.mode);
   const lang = useLangStore((s) => s.lang);
@@ -159,6 +163,11 @@ export default function App() {
         <main id="main" className="min-w-0 flex-1">
           <ErrorBoundary scope="panel" resetKeys={[view]}>
             {view === 'report' && <ReportView />}
+            {view === 'report' && touring && (
+              <Suspense fallback={null}>
+                <Tour />
+              </Suspense>
+            )}
             {view === 'data' && <DataView />}
             {view === 'model' && <ModelView />}
             {view === 'lab' && (
@@ -198,6 +207,13 @@ export default function App() {
       <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setRelink(null)}>
         <RelinkDialog />
       </ErrorBoundary>
+      {comparison && (
+        <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setComparison(null)}>
+          <Suspense fallback={null}>
+            <CompareDialog comparison={comparison} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       {templateOpen && (
         <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setTemplateOpen(false)}>
           <Suspense fallback={null}>

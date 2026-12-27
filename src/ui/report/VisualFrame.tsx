@@ -13,6 +13,7 @@ import { CHART_VISUALS } from '../../visuals/registry';
 import type { VisualQueries } from '../../visuals/query';
 import { useModelStore } from '../../model/store';
 import { autoTitle, useChartEnv } from '../../visuals/chartEnv';
+import { useLiveText } from './useLiveText';
 import { selectionKey, type PointKey, type VisualBodyProps } from '../../visuals/common';
 import { INK_SLOT } from '../../visuals/theme';
 import { MatrixVisual } from '../../visuals/MatrixVisual';
@@ -226,7 +227,9 @@ function TextFrame({ visual, pageId, selected }: Props) {
   const select = useReportStore((s) => s.select);
   const removeVisual = useReportStore((s) => s.removeVisual);
   const onKeyDown = useFrameKeys(visual, pageId, selected);
-  const { heading = '', body = '' } = visual.options.text ?? {};
+  const written = visual.options.text ?? {};
+  const live = useLiveText(visual, [written.heading, written.body]);
+  const [heading, body] = [live(written.heading ?? ''), live(written.body ?? '')];
   return (
     <div
       className={`group relative h-full overflow-hidden outline-none ${reading ? '' : `visual-drag-handle cursor-move rounded-[10px] border bg-[var(--surface)] p-3 ${selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-dashed border-[var(--border-strong)]'}`}`}
@@ -307,7 +310,8 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
   const levels = hierarchyFields(visual).length;
   const queries = data.status === 'ready' || data.status === 'loading' ? data.queries : null;
   const activeKey = queries?.hierarchy.length ? queries.hierarchy[drill.level] : undefined;
-  const title = visual.title?.trim() || (queries ? autoTitle(visual, queries.fields, t, activeKey) : t(`vt.${visual.type}`));
+  const live = useLiveText(visual, [visual.title, visual.options.subtitle]);
+  const title = live(visual.title?.trim() ?? '') || (queries ? autoTitle(visual, queries.fields, t, activeKey) : t(`vt.${visual.type}`));
   // Kartu & KPI sudah menampilkan nama measure di dalam isi; judul header hanya untuk judul kustom.
   const showTitle = !(visual.type === 'card' || visual.type === 'kpi') || !!visual.title?.trim();
 
@@ -369,7 +373,7 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
         {reader ? (
           <div className="min-w-0 flex-1">
             {showTitle && <h3>{title}</h3>}
-            {visual.options.subtitle && <p>{visual.options.subtitle}</p>}
+            {visual.options.subtitle && <p>{live(visual.options.subtitle)}</p>}
           </div>
         ) : (
         <h3 className={`min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)] ${showTitle ? '' : 'sr-only'}`} title={title}>

@@ -14,6 +14,8 @@ export interface VisualContent {
   type: VisualConfig['type'];
   title: string;
   subtitle?: string;
+  /** Kalimat penyusun laporan untuk panduan halaman. */
+  say?: string;
   conclusion?: string;
   columns: SheetColumn[];
   rows: CellValue[][];
@@ -23,7 +25,9 @@ export interface VisualContent {
 export interface PageContent {
   name: string;
   /** Angka tunggal di halaman (kartu dan KPI). */
-  figures: Array<{ label: string; text: string }>;
+  figures: Array<{ id: string; label: string; text: string }>;
+  /** Kepala blok teks pertama, dengan angkanya sudah diisi. */
+  heading?: string;
   visuals: VisualContent[];
 }
 
@@ -72,7 +76,7 @@ function analysisTable(v: VisualConfig, queries: VisualQueries, results: Results
 /** Isi satu visual dari hasil query-nya; `null` bila tidak ada yang dapat dibawa. */
 export function visualContent(v: VisualConfig, queries: VisualQueries, results: Results, env: ChartEnv): VisualContent | null {
   const conclusion = verdictOf(v, queries, results, env);
-  const common = { id: v.id, type: v.type, title: v.title?.trim() || autoTitle(v, queries.fields, env.t), ...(v.options.subtitle ? { subtitle: v.options.subtitle } : {}), ...(conclusion ? { conclusion } : {}) };
+  const common = { id: v.id, type: v.type, title: v.title?.trim() || autoTitle(v, queries.fields, env.t), ...(v.options.subtitle ? { subtitle: v.options.subtitle } : {}), ...(v.options.say ? { say: v.options.say } : {}), ...(conclusion ? { conclusion } : {}) };
   if (v.type === 'reading') return conclusion ? { ...common, columns: [], rows: [], chart: null } : null;
   const special = analysisTable(v, queries, results, env);
   if (special) return { ...common, ...special, chart: null };

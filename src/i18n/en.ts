@@ -1,5 +1,6 @@
 import { analysisEn } from './analysis';
 import { governEn } from './govern';
+import { storyEn } from './story';
 import type { Dictionary } from './index';
 
 /** English dictionary. TypeScript enforces that every Indonesian key is translated. */
@@ -146,7 +147,7 @@ export const en: Dictionary = {
 
   'data.tables': 'Tables',
   'data.noTables': 'No tables yet.',
-  'data.rows': '{n} rows',
+  'data.rows': '{n} {n|row|rows}',
   'data.columns': '{n} columns',
   'data.rename': 'Rename table',
   'data.delete': 'Delete table',
@@ -1292,7 +1293,7 @@ export const en: Dictionary = {
   'well.weight': 'Weight (1 to 5)',
   'timeline.today': 'today',
   'timeline.open': 'no end date yet',
-  'timeline.count': '{n} rows',
+  'timeline.count': '{n} {n|row|rows}',
   'changes.before': 'Before',
   'changes.after': 'After',
   'changes.weight': 'Weight {n} of 5',
@@ -1385,7 +1386,7 @@ export const en: Dictionary = {
   'reading.nextOne': 'The largest is {a} with {av}.',
   'reading.eighty': '{k} {many} make up {share}.',
   'reading.later': 'The latest, {name}, has {value}: {change} {direction} than {before}.',
-  'reading.latePoints': 'The latest, {name}, has {value}: {points} points {direction} than {before}.',
+  'reading.latePoints': 'The latest, {name}, has {value}: {points} {points|point|points} {direction} than {before}.',
   'reading.same': 'The latest, {name}, has {value}, the same as {before}.',
   'palette.periksa': 'Audit',
   'palette.jalur': 'Lines',
@@ -1683,14 +1684,14 @@ export const en: Dictionary = {
   // Sub-phase 3C: natural-language assistant
   'header.assistant': 'Ask the assistant',
   'assistant.provider': 'AI provider',
-  'assistant.provider.claude': 'Claude API (Anthropic)',
+  'assistant.provider.anthropic': 'Anthropic API',
   'assistant.provider.deepseek': 'DeepSeek API',
   'assistant.provider.openrouter': 'OpenRouter (free models)',
   'assistant.provider.none': 'the AI provider',
   'assistant.providerNote.deepseek': 'The DeepSeek API is operated by Hangzhou DeepSeek Artificial Intelligence Co., Ltd. According to DeepSeek’s privacy policy, data is processed and stored in the People’s Republic of China and may be used to train models.',
   'assistant.providerNote.openrouter': 'The free variant uses free models on OpenRouter. OpenRouter picks the model from those available that support tool calls, so answer quality can differ between steps; the model name is shown below the conversation. Data handling follows each model provider’s policy, and some free model providers may store inputs or use them for training. Limits for the administrator’s account: 20 requests per minute and 50 per day (1,000 per day once the account has bought at least 10 US dollars of credits); each agent step uses one request, and one turn can take several steps.',
   'assistant.checking': 'Checking whether the assistant is available…',
-  'assistant.notConfigured': 'The assistant is not configured on the server. The app administrator needs to add the ANTHROPIC_API_KEY (Claude), DEEPSEEK_API_KEY (DeepSeek), or OPENROUTER_API_KEY (OpenRouter free models) secret to the Cloudflare Pages or Vercel project (see docs/DEPLOY.md).',
+  'assistant.notConfigured': 'The assistant is not configured on the server. The app administrator needs to add the ANTHROPIC_API_KEY (Anthropic), DEEPSEEK_API_KEY (DeepSeek), or OPENROUTER_API_KEY (OpenRouter free models) secret to the Cloudflare Pages or Vercel project (see docs/DEPLOY.md).',
   'assistant.unavailable': 'The assistant is not available on this host. It requires Cloudflare Pages Functions, Vercel Functions, or the development server (npm run dev).',
   'assistant.noTables': 'There are no tables yet. Import data or open the sample report first.',
   'assistant.samples': 'Include sample values of text columns',
@@ -1829,4 +1830,5 @@ export const en: Dictionary = {
   'agent.problem.duplicateVisual': 'Visual {id} is listed more than once.',
   ...analysisEn,
   ...governEn,
+  ...storyEn,
 };

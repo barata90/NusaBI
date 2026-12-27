@@ -15,7 +15,7 @@ Akun Vercel gratis berpaket **Hobby**. Hal berikut diperiksa dari dokumentasi da
 - **Hanya untuk pemakaian pribadi atau nonkomersial.** Ketentuan Layanan Vercel bagian 4: "You shall only use the Services under a Hobby plan for your personal or non-commercial use." Bila NusaBI dipakai untuk pekerjaan berbayar atau untuk organisasi, paket yang sesuai adalah Pro.
 - **Pemakaian konten untuk pelatihan model.** Ketentuan bagian 3 menyatakan bahwa pada paket Hobby (dan masa uji Pro) Vercel dapat memakai "Your Content" untuk melatih model AI dan membagikannya kepada pihak ketiga untuk tujuan yang sama, dengan *opt-out* lewat pengaturan akun. "Your Content" mencakup kode dan data yang diunggah atau dikirim ke layanan. Ketentuan itu tidak menyebut secara eksplisit apakah isi permintaan yang melewati fungsi termasuk di dalamnya, sehingga bila asisten dipakai, matikan pemakaian ini di pengaturan akun.
 - **Perlindungan akses.** Vercel Authentication tersedia di semua paket. Cakupan bawaannya (*Standard Protection*) melindungi semua *deployment* kecuali domain produksi, sehingga URL produksi tetap publik. Cakupan **All Deployments** juga tersedia di semua paket dan melindungi domain produksi. Pengunjung harus masuk dengan akun Vercel yang memiliki akses ke proyek; akun Hobby tidak memiliki anggota tim, sehingga cara ini cocok untuk pemakaian sendiri. Mengundang rekan berdasarkan email seperti Cloudflare Access membutuhkan tim Pro, atau tetap memakai Cloudflare Pages. *Password Protection* tidak tersedia di Hobby (di Pro dikenakan 20 dolar AS per bulan per proyek).
-- **Risiko tanpa perlindungan.** Bila URL produksi dibiarkan publik, siapa pun yang mengetahuinya dapat memakai `/api/asisten`: menghabiskan saldo Claude atau DeepSeek, atau batas harian model gratis OpenRouter. Paket Hobby menyediakan satu aturan *WAF Rate Limiting* per proyek yang dapat membatasi permintaan per alamat IP ke `/api/asisten`.
+- **Risiko tanpa perlindungan.** Bila URL produksi dibiarkan publik, siapa pun yang mengetahuinya dapat memakai `/api/asisten`: menghabiskan saldo Anthropic atau DeepSeek, atau batas harian model gratis OpenRouter. Paket Hobby menyediakan satu aturan *WAF Rate Limiting* per proyek yang dapat membatasi permintaan per alamat IP ke `/api/asisten`.
 - **Batas fungsi.** Dengan Fluid Compute (aktif secara bawaan), durasi fungsi di Hobby bawaan dan maksimum 300 detik; `vercel.json` menetapkan 300 detik, sedangkan batas waktu permintaan ke DeepSeek dan OpenRouter 240 detik. Badan permintaan dan jawaban fungsi dibatasi 4,5 MB, jauh di atas batas kontrak asisten.
 - **Kuota bulanan Hobby.** Antara lain 1.000.000 pemanggilan fungsi, 4 jam CPU aktif, dan 100 GB *Fast Data Transfer*. Bila terlampaui, fitur terkait berhenti sampai 30 hari berlalu, dan Vercel dapat menjeda akun Hobby. Berkas terbesar adalah wasm DuckDB (±36 MB sebelum kompresi, dalam dua potongan) yang di-*cache* browser setahun, sehingga kuota ini longgar untuk pemakaian pribadi.
 
@@ -50,10 +50,10 @@ Di proyek Vercel: **Settings** → **Environment Variables**. Nama dan artinya s
 
 | Variabel | Jenis | Keterangan |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | *Sensitive* | Claude API |
+| `ANTHROPIC_API_KEY` | *Sensitive* | Anthropic API |
 | `DEEPSEEK_API_KEY` | *Sensitive* | DeepSeek API (berbayar) |
 | `OPENROUTER_API_KEY` | *Sensitive* | Model gratis di OpenRouter |
-| `ASSISTANT_PROVIDER` | biasa | Opsional: `claude`, `deepseek`, atau `openrouter` |
+| `ASSISTANT_PROVIDER` | biasa | Opsional: `anthropic`, `deepseek`, atau `openrouter` |
 | `DEEPSEEK_MODEL` | biasa | Opsional |
 | `OPENROUTER_MODEL` | biasa | Opsional, hanya model berakhiran `:free` |
 

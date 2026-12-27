@@ -302,10 +302,10 @@ function visualOptions12(o: Record<string, Json>, path: string): void {
     obj(o.text, `${path}.text`);
     for (const k of ['heading', 'body']) if ((o.text as Record<string, Json>)[k] !== undefined) str((o.text as Record<string, Json>)[k], `${path}.text.${k}`);
   }
-  for (const k of ['subtitle', 'today', 'next']) if (o[k] !== undefined) str(o[k], `${path}.${k}`);
+  for (const k of ['subtitle', 'today', 'next', 'say']) if (o[k] !== undefined) str(o[k], `${path}.${k}`);
   if (o.words !== undefined) {
     obj(o.words, `${path}.words`);
-    for (const k of ['one', 'many']) if ((o.words as Record<string, Json>)[k] !== undefined) str((o.words as Record<string, Json>)[k], `${path}.words.${k}`);
+    for (const k of ['one', 'many', 'what']) if ((o.words as Record<string, Json>)[k] !== undefined) str((o.words as Record<string, Json>)[k], `${path}.words.${k}`);
   }
   if (o.slots !== undefined) {
     arr(o.slots, `${path}.slots`);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { exportPage, handleDroppedFiles, loadSample, newReport, openReportFile } from '../app/actions';
+import { compareWithFile, exportPage, handleDroppedFiles, loadSample, newReport, openReportFile } from '../app/actions';
 import { redo, undo, useHistoryStore } from '../app/history';
 import { useUiStore, type ReportMode } from '../app/uiStore';
 import { getEngineStatus, subscribeEngineStatus, type EngineStatus } from '../engine/duckdb';
@@ -35,6 +35,7 @@ export function Header() {
   const status = useEngineStatus();
   const openInput = useRef<HTMLInputElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
+  const compareInput = useRef<HTMLInputElement>(null);
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3">
@@ -53,6 +54,7 @@ export function Header() {
           { label: t('file.new'), onSelect: () => void newReport(), icon: <Icon name="file" size={16} /> },
           { label: t('file.open'), onSelect: () => openInput.current?.click(), icon: <Icon name="folder" size={16} /> },
           { label: t('file.save'), onSelect: () => setSaveOpen(true), icon: <Icon name="save" size={16} /> },
+          { label: t('cmpv.menu'), onSelect: () => compareInput.current?.click(), icon: <Icon name="copy" size={16} /> },
           'separator',
           { label: t('file.import'), onSelect: () => importInput.current?.click(), icon: <Icon name="upload" size={16} /> },
           { label: t('file.sample'), onSelect: () => void loadSample(), icon: <Icon name="report" size={16} /> },
@@ -64,6 +66,8 @@ export function Header() {
           { label: t('out.pptxAll'), onSelect: () => office('pptx', 'all'), icon: <Icon name="download" size={16} /> },
           { label: t('out.xlsxPage'), onSelect: () => office('xlsx', 'page'), icon: <Icon name="download" size={16} /> },
           { label: t('out.xlsxAll'), onSelect: () => office('xlsx', 'all'), icon: <Icon name="download" size={16} /> },
+          { label: t('out.powerbi'), onSelect: () => void import('../app/office').then((m) => m.exportPowerBi()), icon: <Icon name="download" size={16} /> },
+          { label: t('out.summary'), onSelect: () => void import('../app/office').then((m) => m.copySummary()), icon: <Icon name="copy" size={16} /> },
         ]}
       />
       <input
@@ -75,6 +79,18 @@ export function Header() {
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) void openReportFile(f);
+          e.target.value = '';
+        }}
+      />
+      <input
+        ref={compareInput}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        data-testid="compare-input"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void compareWithFile(f);
           e.target.value = '';
         }}
       />
@@ -95,6 +111,7 @@ export function Header() {
       />
       <HistoryButtons />
       <ModeToggle />
+      <TourButton />
       <button type="button" className="btn h-8" onClick={() => setAssistantOpen(!assistantOpen)} aria-pressed={assistantOpen} data-testid="open-assistant">
         <Icon name="vInsight" size={16} /> {t('header.assistant')}
       </button>
@@ -210,6 +227,24 @@ function ModeToggle() {
         </button>
       ))}
     </div>
+  );
+}
+
+/** Panduan halaman, untuk memeriksa hasilnya atau untuk presentasi langsung dari penyunting. */
+function TourButton() {
+  const t = useT();
+  const touring = useUiStore((s) => s.touring);
+  const start = () => {
+    const ui = useUiStore.getState();
+    ui.setView('report');
+    ui.setReportMode('read');
+    useReportStore.getState().select(null);
+    ui.setTouring(!touring);
+  };
+  return (
+    <button type="button" className="btn h-8" onClick={start} aria-pressed={touring} data-testid="tour-start">
+      <Icon name="play" size={14} /> {t('tour.start')}
+    </button>
   );
 }
 

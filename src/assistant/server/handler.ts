@@ -8,7 +8,7 @@ import {
   type AgentRequest,
   type AssistantProvider,
 } from '../contract.js';
-import { askClaude, type MessagesClient } from './claude.js';
+import { askAnthropic, type MessagesClient } from './anthropic.js';
 import type { FetchLike } from './chat.js';
 import { askDeepSeek, type DeepSeekEnv } from './deepseek.js';
 import { askOpenRouter, type OpenRouterEnv } from './openrouter.js';
@@ -20,7 +20,7 @@ import { failReply, jsonResponse, toResponse, type ProviderReply } from './reply
  * dan dipasang di server dev Vite. Setiap POST adalah satu langkah agen (Sub-fase 3E): percakapan dan
  * alat ada di browser, server tidak menyimpan apa pun di antara langkah.
  *
- * Penyedia yang tersedia ditentukan oleh kunci yang terpasang: ANTHROPIC_API_KEY (Claude),
+ * Penyedia yang tersedia ditentukan oleh kunci yang terpasang: ANTHROPIC_API_KEY (Anthropic),
  * DEEPSEEK_API_KEY (DeepSeek), dan OPENROUTER_API_KEY (model gratis OpenRouter). Browser memilih
  * penyedia per permintaan; tanpa pilihan, dipakai ASSISTANT_PROVIDER bila kuncinya terpasang, selain itu
  * penyedia pertama menurut ASSISTANT_PROVIDERS.
@@ -29,20 +29,20 @@ import { failReply, jsonResponse, toResponse, type ProviderReply } from './reply
 
 export interface AssistantEnv extends DeepSeekEnv, OpenRouterEnv {
   ANTHROPIC_API_KEY?: string;
-  /** Penyedia utama: "claude", "deepseek", atau "openrouter". */
+  /** Penyedia utama: "anthropic", "deepseek", atau "openrouter". */
   ASSISTANT_PROVIDER?: string;
 }
 
 /** Transport yang dapat diganti tiruan di test (tanpa jaringan). */
 export interface AssistantDeps {
-  claude?: MessagesClient;
+  anthropic?: MessagesClient;
   fetch?: FetchLike;
 }
 
 const hasKey = (v: string | undefined): v is string => Boolean(v?.trim());
 
 const ASK: Record<AssistantProvider, (req: AgentRequest, env: AssistantEnv, deps: AssistantDeps) => Promise<ProviderReply>> = {
-  claude: (req, env, deps) => askClaude(req, env.ANTHROPIC_API_KEY!.trim(), deps.claude),
+  anthropic: (req, env, deps) => askAnthropic(req, env.ANTHROPIC_API_KEY!.trim(), deps.anthropic),
   deepseek: (req, env, deps) => askDeepSeek(req, env, deps.fetch),
   openrouter: (req, env, deps) => askOpenRouter(req, env, deps.fetch),
 };

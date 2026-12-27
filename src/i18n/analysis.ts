@@ -182,7 +182,7 @@ export const analysisEn: Record<keyof typeof analysisId, string> = {
   'visual.needsDate': '{name} is not a date. Choose a date column.',
 
   'an.times': '{v} times',
-  'an.points': '{v} points',
+  'an.points': '{v} {v|point|points}',
   'an.items': '{n} records',
   'an.out': '{x} of {n}',
   'auto.badge': 'Automatic',

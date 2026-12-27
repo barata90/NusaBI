@@ -1,15 +1,21 @@
+import { quoteIdent } from '../engine/sql';
 import { localeOf, t, useLangStore } from '../i18n';
 import type { Scalar } from '../model/filters';
+import { modelSnapshot } from '../model/store';
 import { useReportStore } from '../report/store';
 import { collectPage } from '../output/collect';
 import type { PageContent, VisualContent } from '../output/content';
+import { csvText } from '../output/csv';
 import { pptxFile, type Slide } from '../output/pptx';
+import { summaryText, tourSteps } from '../output/tour';
 import { xlsxFile, type Sheet } from '../output/xlsx';
 import { makeChartEnv } from '../visuals/chartEnv';
 import { formatValue } from '../visuals/format';
 import { INK_SLOT } from '../visuals/theme';
 import { download } from './actions';
 import { usePublishStore } from './publish';
+import { useRoleStore } from './role';
+import { runQuery } from './services';
 import { toast, useUiStore } from './uiStore';
 
 const MOST_ROWS = 13;
@@ -41,6 +47,45 @@ function sheetsOf(page: PageContent): Sheet[] {
   if (page.figures.length) out.push({ name: page.name, notes: [page.name], columns: [{ label: t('out.figure'), dataType: 'text' }, { label: t('out.value'), dataType: 'text' }], rows: page.figures.map((f) => [f.label, f.text]) });
   for (const v of page.visuals) if (v.columns.length) out.push({ name: v.title, notes: [v.title, ...(v.conclusion ? [v.conclusion] : [])], columns: v.columns, rows: v.rows });
   return out;
+}
+
+/** Seluruh laporan sebagai proyek Power BI. Bila dilihat sebagai sebuah peran, hanya baris peran itu yang ikut. */
+export async function exportPowerBi(): Promise<void> {
+  const ui = useUiStore.getState();
+  const report = useReportStore.getState();
+  ui.setBusy(t('out.busy'));
+  try {
+    const { powerBiProject } = await import('../output/powerbi');
+    const { strToU8, zipSync } = await import('fflate');
+    const model = modelSnapshot();
+    const tables = useRoleStore.getState().tables ?? model.tables;
+    const data: Record<string, string> = {};
+    for (const x of tables) data[x.id] = csvText(await runQuery(`SELECT ${x.columns.map((c) => quoteIdent(c.name)).join(', ')} FROM ${quoteIdent(x.sqlName)}`));
+    const name = (usePublishStore.getState().publication?.title ?? useReportStore.getState().pages[0]?.name ?? 'NusaBI').trim();
+    const env = makeChartEnv(t, 'en-US', 'light', report.theme.paletteId);
+    const files = powerBiProject({ name, model, pages: report.pages, filters: report.filters, data, palette: env.palette, ink: env.tokens.textPrimary, t });
+    download(new Blob([zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])), { level: 6 }) as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), `${name.replace(/[\\/:*?"<>|]+/g, ' ').trim()} - Power BI.zip`);
+    toast('success', t('out.donePowerbi'));
+  } catch (e) {
+    toast('error', t('out.failed', { message: e instanceof Error ? e.message : String(e) }));
+  } finally {
+    ui.setBusy(null);
+  }
+}
+
+/** Ringkasan halaman yang terbuka sebagai teks biasa di papan klip; tanpa izin papan klip, sebagai berkas teks. */
+export async function copySummary(): Promise<void> {
+  const { pages, activePageId, theme } = useReportStore.getState();
+  const page = pages.find((p) => p.id === activePageId);
+  if (!page) return;
+  const content = await collectPage(page, makeChartEnv(t, localeOf(useLangStore.getState().lang), 'light', theme.paletteId));
+  const text = summaryText(content, tourSteps(page, content, t));
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('success', t('out.copied'));
+  } catch {
+    download(new Blob([text], { type: 'text/plain;charset=utf-8' }), `${page.name.replace(/[\\/:*?"<>|]+/g, ' ').trim()}.txt`);
+  }
 }
 
 /** PowerPoint dengan grafik yang dapat disunting, atau Excel dengan satu lembar per visual. */

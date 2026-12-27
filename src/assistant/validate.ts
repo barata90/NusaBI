@@ -1,6 +1,6 @@
 /**
  * Pemeriksaan argumen alat terhadap skema JSON di toolSchemas.ts (subset yang dipakai: object tertutup,
- * array, string dengan enum, integer, boolean). Claude menjamin skema lewat *strict tool use*; penyedia
+ * array, string dengan enum, integer, boolean). Anthropic menjamin skema lewat *strict tool use*; penyedia
  * lain tidak, sehingga browser memeriksa semua argumen sebelum alat dijalankan dan mengembalikan galat
  * yang dapat diperbaiki model.
  */

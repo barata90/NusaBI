@@ -38,6 +38,12 @@ export function median(values: number[]): number {
   return s.length === 0 ? 0 : s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 }
 
+/** Selisih dua persentase dalam poin; yang kecil memakai satu desimal. */
+const points = (d: number) => {
+  const v = Math.abs(d) * 100;
+  return v < 10 ? Math.round(v * 10) / 10 : Math.round(v);
+};
+
 /** Banyaknya item terbesar yang bersama-sama mencapai `goal` dari total. */
 export function fewest(values: number[], goal: number): { k: number; share: number } {
   const s = [...values].sort((a, b) => b - a);
@@ -61,7 +67,7 @@ export function readItems(items: ReadingItem[], { total, ratio, time, overlap }:
 
   const compare = (): ReadingSentence => {
     if (last.value === before.value) return { key: 'same', names: { name: last.name, before: before.name }, values: { value: last.value } };
-    if (ratio) return { key: 'latePoints', names: { name: last.name, before: before.name }, values: { value: last.value }, counts: { points: Math.round(Math.abs(last.value - before.value) * 100) }, up: last.value > before.value };
+    if (ratio) return { key: 'latePoints', names: { name: last.name, before: before.name }, values: { value: last.value }, counts: { points: points(last.value - before.value) }, up: last.value > before.value };
     if (before.value <= 0) return { key: 'high', names: { name: first!.name }, values: { value: first!.value } };
     return { key: 'later', names: { name: last.name, before: before.name }, values: { value: last.value }, shares: { change: Math.abs(last.value / before.value - 1) }, up: last.value > before.value };
   };

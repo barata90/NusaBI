@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { deleteMeasure } from '../../app/actions';
+import { saveMeasure } from '../../app/measures';
 import { runQuery } from '../../app/services';
 import { toast, useUiStore } from '../../app/uiStore';
 import { columnRefText, FUNCTION_SIGNATURES, measureRefText, MeasureCompiler } from '../../engine/measure/compiler';
@@ -74,7 +75,6 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
   const t = useT();
   const locale = useLocale();
   const model = useModelStore();
-  const upsert = useModelStore((s) => s.upsertMeasure);
   const editMeasure = useUiStore((s) => s.editMeasure);
   const [id] = useState(() => measure?.id ?? newId('msr'));
   const [name, setName] = useState(measure?.name ?? '');
@@ -133,7 +133,7 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
     if (nameError || !validation?.ok || runError || badParameter) return;
     // Aturan kelompok kecil dan tanda tersembunyi tetap melekat pada measure yang disunting.
     const { description: _before, parameter: _was, ...kept } = measure ?? ({} as Partial<Measure>);
-    upsert({ ...kept, id, name: name.trim(), tableId, expression, format, ...(description.trim() ? { description: description.trim() } : {}), ...(parameter ? { parameter } : {}) });
+    saveMeasure({ ...kept, id, name: name.trim(), tableId, expression, format, ...(description.trim() ? { description: description.trim() } : {}), ...(parameter ? { parameter } : {}) });
     editMeasure(id);
     toast('success', t('measure.saved', { name: name.trim() }));
   };

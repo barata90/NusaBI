@@ -1,5 +1,5 @@
 import { quoteIdent, quoteString } from '../engine/sql';
-import type { TableMeta } from '../model/types';
+import type { Relationship, TableMeta } from '../model/types';
 
 /** Paling banyak baris yang ditampilkan di layar. */
 export const LAB_LIMIT = 2000;
@@ -63,8 +63,11 @@ export function layoutSql(sql: string): string {
 }
 
 /** Contoh query yang benar-benar dapat dijalankan pada model yang sedang dibuka. */
-export function starterSql(tables: TableMeta[]): Array<{ key: 'peek' | 'top' | 'empty'; sql: string }> {
-  const t = tables.find((x) => x.columns.some((c) => c.dataType === 'text') && x.columns.some((c) => c.dataType === 'integer' || c.dataType === 'decimal')) ?? tables[0];
+export function starterSql(tables: TableMeta[], relationships: Relationship[] = [], current?: string): Array<{ key: 'peek' | 'top' | 'empty'; sql: string }> {
+  // Tabel yang sedang dibuka; selain itu tabel fakta, yaitu yang paling banyak menunjuk ke tabel lain.
+  const links = (x: TableMeta) => relationships.filter((r) => r.fromTableId === x.id).length;
+  const usable = tables.filter((x) => x.columns.some((c) => c.dataType === 'text') && x.columns.some((c) => c.dataType === 'integer' || c.dataType === 'decimal'));
+  const t = tables.find((x) => x.id === current) ?? usable.reduce<TableMeta | undefined>((a, b) => (a && links(a) >= links(b) ? a : b), undefined) ?? tables[0];
   if (!t) return [];
   const text = t.columns.find((c) => c.dataType === 'text');
   const number = t.columns.find((c) => (c.dataType === 'integer' || c.dataType === 'decimal') && !(t.hiddenColumns ?? []).includes(c.name));

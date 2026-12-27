@@ -4,7 +4,7 @@ import type { AgentPermissions } from './contract.js';
  * Definisi alat agen (Sub-fase 3E), dipakai server untuk menyusun daftar alat setiap penyedia dan oleh
  * browser untuk memeriksa argumen sebelum alat dijalankan.
  *
- * Skema mengikuti subset *strict tool use* Claude: setiap objek tertutup (`additionalProperties: false`)
+ * Skema mengikuti subset *strict tool use* Anthropic: setiap objek tertutup (`additionalProperties: false`)
  * dan setiap properti wajib. Nilai "tidak diubah" ditulis sebagai string kosong, angka 0, atau nilai enum
  * `keep`, tanpa `anyOf`/null, sehingga skema yang sama juga dapat dipakai penyedia Chat Completions yang
  * tidak menegakkan skema (DeepSeek tanpa endpoint beta, model gratis OpenRouter).

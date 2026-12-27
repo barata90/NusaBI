@@ -26,7 +26,11 @@ export function GovernView() {
   const measures = useModelStore((s) => s.measures);
   const pages = useReportStore((s) => s.pages);
   const [picked, setPicked] = useState('');
-  const lineage = useMemo(() => buildLineage({ tables, relationships, measures }, pages, (v) => v.title?.trim() || t(`vt.${v.type}`)), [tables, relationships, measures, pages, t]);
+  const lineage = useMemo(() => buildLineage({ tables, relationships, measures }, pages, (v) => {
+    const f = v.fields.values?.[0];
+    const measure = (v.type === 'card' || v.type === 'kpi') && f?.kind === 'measure' ? measures.find((m) => m.id === f.measureId)?.name : undefined;
+    return v.title?.trim() || measure || v.options.text?.heading?.replace(/[{}]/g, '') || t(`vt.${v.type}`);
+  }), [tables, relationships, measures, pages, t]);
   return (
     <div className="flex h-full flex-col bg-[var(--surface)]" data-testid="govern-view">
       <div role="tablist" aria-label={t('nav.govern')} className="flex shrink-0 gap-1 border-b border-[var(--border)] px-3 pt-2">

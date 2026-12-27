@@ -12,6 +12,7 @@ import type { ChartEnv } from './chartEnv';
 import { selectionKey } from './common';
 import type { VisualQueries } from './query';
 import { readItems, type ReadingSentence } from './readingData';
+import { shapeVerdict } from './shapeVerdict';
 
 type Results = Record<string, QueryResult>;
 
@@ -74,13 +75,19 @@ const YEAR = /^\d{4}$/;
 /** "Money paid" di tengah kalimat menjadi "money paid"; singkatan seperti "PDRB" dibiarkan. */
 const inside = (name: string) => (/^[A-Z][a-z]/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name);
 
+/** Sumbu waktu: tanggal, bagian tanggal, atau kolom teks yang semuanya tahun. */
+function isTime(queries: Pick<VisualQueries, 'mainKeys'>, rows: QueryResult['rows']): boolean {
+  const axis = queries.mainKeys[0]!;
+  return axis.dataType === 'date' || axis.dataType === 'datetime' || !!axis.datePart || (rows.length > 1 && rows.every((r) => YEAR.test(String(r[0]))));
+}
+
 /** Bacaan otomatis: kesimpulan dan alasannya, dari satu sumbu dan satu measure. */
-export function readingSentences(visual: Pick<VisualConfig, 'options'>, queries: VisualQueries, results: Results, env: ChartEnv): string[] {
-  const [axis, measure] = [queries.mainKeys[0]!, queries.mainMeasures[0]!];
+export function readingSentences(visual: Pick<VisualConfig, 'options'>, queries: Pick<VisualQueries, 'mainKeys' | 'mainMeasures'>, results: Results, env: ChartEnv): string[] {
+  const measure = queries.mainMeasures[0]!;
   const words = visual.options.words;
   const rows = results.main!.rows.filter((r) => typeof r[1] === 'number');
   const text = axisText(env, queries, rows.map((r) => r[0] ?? null), 0);
-  const time = axis.dataType === 'date' || axis.dataType === 'datetime' || !!axis.datePart || (rows.length > 1 && rows.every((r) => YEAR.test(String(r[0]))));
+  const time = isTime(queries, rows);
   const ordered = time ? [...rows].sort((a, b) => String(a[0]).localeCompare(String(b[0]), undefined, { numeric: true })) : rows;
   const total = results.total?.rows[0]?.[0];
   const sentences = readItems(
@@ -89,9 +96,10 @@ export function readingSentences(visual: Pick<VisualConfig, 'options'>, queries:
   );
   const percent = new Intl.NumberFormat(env.locale, { style: 'percent', maximumFractionDigits: 0 });
   return sentences.map((s: ReadingSentence) => {
-    const args: Record<string, string | number> = { measure: inside(env.fieldLabel(measure)), one: words?.one || env.t('reading.one'), many: words?.many || env.t('reading.many'), direction: env.t(s.up ? 'reading.up' : 'reading.down'), ...s.names };
+    const args: Record<string, string | number> = { measure: words?.what || inside(env.fieldLabel(measure)), one: words?.one || env.t('reading.one'), many: words?.many || env.t('reading.many'), direction: env.t(s.up ? 'reading.up' : 'reading.down'), ...s.names };
     for (const [k, v] of Object.entries(s.values ?? {})) args[k] = env.valueText(measure, v);
-    for (const [k, v] of Object.entries(s.shares ?? {})) args[k] = v > 0 && v < 0.01 ? env.t('reading.under') : percent.format(v);
+    // Perubahan kecil ditulis dengan desimal ("0,2%"); bagian dari total cukup "kurang dari 1%".
+    for (const [k, v] of Object.entries(s.shares ?? {})) args[k] = k === 'change' && v < 0.1 ? percentText(env, v, v < 0.001 ? 2 : 1) : v > 0 && v < 0.01 ? env.t('reading.under') : percent.format(v);
     for (const [k, v] of Object.entries(s.counts ?? {})) args[k] = new Intl.NumberFormat(env.locale).format(v);
     return env.t(`reading.${s.key}` as MessageKey, args);
   });
@@ -130,11 +138,14 @@ export function verdictOf(visual: VisualConfig, queries: VisualQueries, results:
     case 'funnel':
     case 'line':
     case 'area': {
-      if (queries.mainKeys.length !== 1 || queries.mainMeasures.length !== 1 || (results.main?.rows.length ?? 0) < 2) return null;
+      if ((results.main?.rows.length ?? 0) < 2) return null;
+      if (queries.mainKeys.length !== 1 || queries.mainMeasures.length !== 1) return shapeVerdict(visual, queries, results, env);
       // Jumlah yang ditampilkan grafik belum tentu seluruhnya, jadi bagian dihitung dari yang tampil saja.
-      return readingSentences({ options: { ...visual.options, overlap: !results.total } }, queries, { main: results.main!, ...(results.total ? { total: results.total } : {}) }, env)[0] ?? null;
+      const said = readingSentences({ options: { ...visual.options, overlap: !results.total } }, queries, { main: results.main!, ...(results.total ? { total: results.total } : {}) }, env);
+      // Deret waktu: puncaknya, lalu titik terakhir dibanding titik sebelumnya.
+      return (said.length > 1 && isTime(queries, results.main!.rows) ? `${said[0]} ${said.at(-1)}` : said[0]) ?? null;
     }
     default:
-      return null;
+      return shapeVerdict(visual, queries, results, env);
   }
 }

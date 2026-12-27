@@ -1,4 +1,5 @@
 import type { ModelSnapshot } from '../model/types';
+import { liveMeasures, liveTextsOf } from '../report/liveText';
 import { parseReferences } from './references';
 import type { FieldRef, FilterCard, Page, VisualConfig } from '../report/types';
 import { columnKey, measureKey, tableKey } from './types';
@@ -59,10 +60,13 @@ export function buildLineage(model: ModelSnapshot, pages: Page[], title: (v: Vis
     const page = `page:${p.id}`;
     add({ id: page, kind: 'page', name: p.name });
     for (const v of p.visuals) {
-      if (v.type === 'text' || v.type === 'button') continue;
+      // Blok teks hanya ikut bila memuat angka hidup.
+      const live = liveMeasures(liveTextsOf(v), model.measures);
+      if (v.type === 'button' || (v.type === 'text' && !live.length)) continue;
       const id = `visual:${v.id}`;
       add({ id, kind: 'visual', name: title(v), parent: page });
       link(id, page);
+      for (const m of live) link(measureKey(m.id), id);
       for (const f of fieldsOf(v, v.filters ?? [])) link(f.kind === 'measure' ? measureKey(f.measureId) : columnKey(f.tableId, f.column), id);
     }
   }

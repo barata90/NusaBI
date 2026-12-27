@@ -1,8 +1,9 @@
 import { AnalysisOptions } from './AnalysisOptions';
 import { useDroppable } from '@dnd-kit/core';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { importGeoFile } from '../../app/actions';
 import { useLocale, useT, type MessageKey } from '../../i18n';
+import { useModelStore } from '../../model/store';
 import { findVisual, useReportStore } from '../../report/store';
 import { syncConflicts, syncMembers } from '../../report/sync';
 import type {
@@ -120,6 +121,7 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
   const t = useT();
   const def = VISUALS[visual.type];
   const updateVisual = useReportStore((s) => s.updateVisual);
+  const updateOptions = useReportStore((s) => s.updateOptions);
   if (visual.type === 'button') {
     return (
       <section>
@@ -137,11 +139,12 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
         <label className="label" htmlFor="text-heading">
           {t('text.heading')}
         </label>
-        <input id="text-heading" className="input h-8" value={text.heading ?? ''} onChange={(e) => change({ heading: e.target.value })} />
+        <LiveField id="text-heading" value={text.heading ?? ''} onChange={(heading) => change({ heading })} />
         <label className="label" htmlFor="text-body">
           {t('text.body')}
         </label>
-        <textarea id="text-body" className="input min-h-28 py-1.5" value={text.body ?? ''} onChange={(e) => change({ body: e.target.value })} />
+        <LiveField id="text-body" long value={text.body ?? ''} onChange={(body) => change({ body })} />
+        <LiveHint />
       </section>
     );
   }
@@ -174,20 +177,65 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
             <label className="label" htmlFor="vis-title">
               {t('opt.title')}
             </label>
-            <input
-              id="vis-title"
-              className="input h-8"
-              placeholder={t('opt.titlePlaceholder')}
-              value={visual.title ?? ''}
-              onChange={(e) => updateVisual(visual.id, { title: e.target.value || undefined })}
-            />
+            <LiveField id="vis-title" placeholder={t('opt.titlePlaceholder')} value={visual.title ?? ''} onChange={(title) => updateVisual(visual.id, { title: title || undefined })} />
           </div>
+          {(['subtitle', 'say'] as const).map((k) => (
+            <div key={k}>
+              <label className="label" htmlFor={`vis-${k}`}>
+                {t(`opt.${k}`)}
+              </label>
+              <LiveField
+                id={`vis-${k}`}
+                long
+                placeholder={k === 'say' ? t('opt.sayPlaceholder') : undefined}
+                value={visual.options[k] ?? ''}
+                onChange={(value) => updateOptions(visual.id, { [k]: value || undefined })}
+              />
+            </div>
+          ))}
+          <LiveHint />
           <FormatOptions visual={visual} />
           {CF_VISUALS.includes(visual.type) && <ConditionalFormatSection visual={visual} />}
         </div>
       </section>
     </div>
   );
+}
+
+/** Kolom teks yang dapat memuat angka hidup: memilih sebuah measure menyisipkan `{Nama measure}` di tempat kursor. */
+function LiveField({ id, value, onChange, long, placeholder }: { id: string; value: string; onChange(v: string): void; long?: boolean; placeholder?: string }) {
+  const t = useT();
+  const measures = useModelStore((s) => s.measures);
+  const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const insert = (name: string) => {
+    const at = field.current?.selectionStart ?? value.length;
+    onChange(`${value.slice(0, at)}{${name}}${value.slice(field.current?.selectionEnd ?? at)}`);
+    field.current?.focus();
+  };
+  const common = { id, ref: field, value, placeholder, onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(e.target.value) };
+  return (
+    <div className="space-y-1">
+      {long ? <textarea {...common} className="input min-h-16 py-1.5" /> : <input {...common} className="input h-8" />}
+      {measures.length > 0 && (
+        <select className="input h-7 text-xs" value="" aria-label={t('live.insert')} onChange={(e) => insert(e.target.value)}>
+          <option value="" disabled>
+            {t('live.insert')}
+          </option>
+          {measures.filter((m) => !m.hidden).map((m) => (
+            <option key={m.id} value={m.name}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+
+function LiveHint() {
+  const t = useT();
+  const first = useModelStore((s) => s.measures.find((m) => !m.hidden)?.name);
+  return first ? <p className="text-xs text-[var(--text-muted)]">{t('live.hint', { example: `{${first}}` })}</p> : null;
 }
 
 function FormatOptions({ visual }: { visual: VisualConfig }) {

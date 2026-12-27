@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { FilterPredicate } from '../model/filters';
 import { newId } from '../model/store';
 import type { TableMeta } from '../model/types';
+import { renameLive } from './liveText';
 import { applyBookmarkState, captureBookmark, type BookmarkIssue } from './bookmarks';
 import { VISUALS } from '../visuals/registry';
 import { fieldRefKey } from '../visuals/conditionalFormat';
@@ -79,6 +80,7 @@ interface ReportState extends ReportSnapshot {
   pruneFields(predicate: (ref: FieldRef) => boolean): void;
   /** Mengikutkan field visual dan kartu filter saat kolom diganti nama lewat transformasi (T19). */
   renameColumnRefs(tableId: string, map: ReadonlyMap<string, string>): void;
+  renameMeasureInTexts(from: string, to: string): void;
 
   setConditionalFormats(visualId: string, formats: ConditionalFormat[]): void;
 
@@ -386,6 +388,14 @@ export const useReportStore = create<ReportState>((set, get) => {
       })),
     renameColumnRefs: (tableId, map) =>
       set((s) => (map.size ? { pages: renameInPages(s.pages, tableId, map), filters: renameCards(s.filters, tableId, map) ?? [], ...touch(s) } : s)),
+    renameMeasureInTexts: (from, to) =>
+      set((s) => {
+        const pages = s.pages.map((p) => {
+          const visuals = p.visuals.map((v) => renameLive(v, from, to));
+          return visuals.some((v, i) => v !== p.visuals[i]) ? { ...p, visuals } : p;
+        });
+        return pages.some((p, i) => p !== s.pages[i]) ? { pages, ...touch(s) } : s;
+      }),
     pruneFields: (predicate) =>
       set((s) => ({
         pages: s.pages.map((p) => ({

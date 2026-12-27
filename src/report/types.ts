@@ -134,6 +134,8 @@ export interface VisualOptions {
   text?: TextOptions;
   /** Kalimat pendek di bawah judul visual: cara membaca grafik. */
   subtitle?: string;
+  /** Panduan halaman: kalimat penyusun laporan untuk visual ini (kosong = ditulis otomatis dari angkanya). */
+  say?: string;
   /** Garis: nilai bertahan sampai perubahan berikutnya (tarif, harga, status). */
   step?: boolean;
   /** Garis: nama seri di ujung kanan garis, sehingga legenda tidak diperlukan. */
@@ -142,8 +144,8 @@ export interface VisualOptions {
   slots?: number[];
   /** Penjelasan klik: kalimat penyusun laporan tentang langkah berikutnya, tampil di panel penjelasan. */
   next?: string;
-  /** Bacaan otomatis: kata untuk satu dan banyak item, mis. `state` dan `states`. */
-  words?: { one?: string; many?: string };
+  /** Bacaan otomatis: kata untuk satu dan banyak item (mis. `state` dan `states`), dan `what` sebagai pengganti nama measure. */
+  words?: { one?: string; many?: string; what?: string };
   /** Bacaan otomatis: item saling tumpang tindih, sehingga total dan bagiannya tidak disebut. */
   overlap?: boolean;
   /** Slicer satu pilihan: selalu ada satu nilai terpilih (tidak dapat dikosongkan). */
