@@ -439,13 +439,16 @@ Isinya dipilih dari yang paling sering diminta lowongan kerja di bidang data: uj
 - SQL langsung ke semua tabel, hanya membaca; hasilnya dibaca otomatis dan dapat dijadikan tabel model. SQL setiap visual dapat dilihat.
 - PowerPoint dengan grafik asli yang dapat disunting, Excel dengan satu lembar per visual, dan ringkasan halaman sebagai teks.
 - Proyek Power BI (`.pbip`): model, relasi, rumus, peran, dan halaman.
+- Proyek dbt untuk pembaruan harian: data mentah, langkah transformasi sebagai SQL, setiap aturan kualitas sebagai pemeriksaan, nilai setiap *measure*, halaman dokumentasi, dan jadwal GitHub Actions yang gagal bila sebuah aturan berat dilanggar.
 
-**Uji**: `src/stats/stats.test.ts` mencocokkan statistik dengan SciPy; `src/test/sampleReport4.test.ts` mencocokkan halaman Analisis dengan angka yang dihitung terpisah memakai pandas; `src/govern/govern.test.ts`, `src/output/*.test.ts`, `src/lab/sql.test.ts`, dan `src/report/compare.test.ts` menguji sisanya; `e2e/fase4.spec.ts` menjalankan semuanya di browser di bawah CSP produksi. Keputusannya ada di [docs/DECISIONS.md](docs/DECISIONS.md) butir 92 sampai 96.
+**Uji**: `src/stats/stats.test.ts` mencocokkan statistik dengan SciPy; `src/test/sampleReport4.test.ts` mencocokkan halaman Analisis dengan angka yang dihitung terpisah memakai pandas; `src/govern/govern.test.ts`, `src/output/*.test.ts`, `src/lab/sql.test.ts`, dan `src/report/compare.test.ts` menguji sisanya; `e2e/fase4.spec.ts` menjalankan semuanya di browser di bawah CSP produksi. Keputusannya ada di [docs/DECISIONS.md](docs/DECISIONS.md) butir 92 sampai 98.
 
 **Format laporan versi 16**; laporan versi 1 sampai 15 tetap dapat dibuka.
 
 ### Batasan yang diketahui
 
+- Proyek Power BI sudah diperiksa dengan pustaka dan skema Microsoft, tetapi belum dibuka di Power BI Desktop. SQL proyek dbt memakai dialek DuckDB, sehingga sebagian fungsinya perlu disesuaikan untuk gudang data lain.
+- Belum ada koneksi langsung ke basis data: NusaBI membaca berkas, atau hasil yang ditulis program lain seperti proyek dbt itu.
 - Diuji di Chromium dan WebKit (*build* Playwright untuk Linux). Safari macOS asli dan Firefox belum diuji.
 - Nama kolom otomatis CSV (`column14`, `Nilai_1`) masih berbeda polanya dari Excel (`Kolom 4`, `Nama (2)`) (T16, ditunda).
 - Pratinjau impor CSV besar lebih lambat daripada sebelum Sub-fase 2E (sekitar 5 detik untuk 3 juta baris, sebelumnya kurang dari 1 detik), karena pemeriksaan tafsir `12.500` memindai kolom bilangan bulat sampai akhir berkas agar tidak ada nilai di akhir berkas yang bergeser tanpa peringatan.

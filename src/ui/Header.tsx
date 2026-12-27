@@ -67,6 +67,7 @@ export function Header() {
           { label: t('out.xlsxPage'), onSelect: () => office('xlsx', 'page'), icon: <Icon name="download" size={16} /> },
           { label: t('out.xlsxAll'), onSelect: () => office('xlsx', 'all'), icon: <Icon name="download" size={16} /> },
           { label: t('out.powerbi'), onSelect: () => void import('../app/office').then((m) => m.exportPowerBi()), icon: <Icon name="download" size={16} /> },
+          { label: t('out.dbt'), onSelect: () => void import('../app/office').then((m) => m.exportDbt()), icon: <Icon name="download" size={16} /> },
           { label: t('out.summary'), onSelect: () => void import('../app/office').then((m) => m.copySummary()), icon: <Icon name="copy" size={16} /> },
         ]}
       />

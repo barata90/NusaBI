@@ -740,3 +740,11 @@ Format laporan naik ke versi 16. Bentuk tunggal bahasa Inggris didukung di kamus
 Situs yang memuat sebuah laporan sering ingin menunjukkan satu bagian saja. Alamat papan baca menerima `?tour` (panduan halaman), `?about` (tentang datanya), `?edit` (penyunting), `?edit=quality`, `?edit=catalog`, `?edit=lineage`, `?edit=access` (bagian Tata kelola), dan `?edit=sql` (layar SQL).
 
 Penyedia asisten yang pertama bernama `anthropic` di kode, di kontrak `/api/asisten`, dan di variabel `ASSISTANT_PROVIDER`. Nilai lama yang tidak dikenal lagi, baik di variabel itu maupun pilihan yang tersimpan di browser, jatuh ke penyedia pertama yang kuncinya terpasang, sehingga pemasangan yang ada tetap berjalan.
+
+## 98. Pembaruan harian lewat proyek dbt
+
+Lowongan di bidang data hampir selalu meminta alur data yang berjalan sendiri, pemeriksaan berkala, dan dokumentasi. NusaBI berjalan di browser, jadi tidak ada yang dapat dijadwalkan di dalamnya. **Proyek dbt** (`output/dbt.ts`) menuliskan apa yang sudah disusun di NusaBI ke bentuk yang dapat dijalankan mesin lain: data mentah sebagai CSV, langkah transformasi sebagai model SQL dengan `ref()`, aturan kualitas sebagai *data tests* (berat menjadi `error`, catatan menjadi `warn`), kamus data sebagai deskripsi, dan `models/numbers.sql` berisi nilai setiap *measure*. dbt dipilih karena menjadi alat yang paling lazim untuk pekerjaan ini dan dapat berjalan dengan DuckDB, mesin yang sama dengan NusaBI, sehingga SQL-nya tidak perlu diterjemahkan.
+
+Rentang tabel tanggal dihitung di dalam SQL-nya (`calendarSource(..., live)`), sehingga tabelnya memanjang saat data bulan baru masuk. Bila laporan sedang dilihat sebagai sebuah peran, yang ditulis hanya tabel jadi dengan baris peran itu. Kunci dan alamat gudang data tidak pernah ditulis.
+
+Proyeknya dijalankan sungguhan dengan dbt 1.12 dan dbt-duckdb 1.12. Pada laporan contoh, semua tabel terbentuk, aturan yang melanggar sama dengan yang dilaporkan layar **Kelola** (3 baris berkode produk yang tidak ada), dan ke-33 *measure* bernilai sama dengan mesin NusaBI. `DBT_OUT=<folder> npx vitest run src/output/dbt.test.ts` menulis proyek itu untuk dijalankan ulang.

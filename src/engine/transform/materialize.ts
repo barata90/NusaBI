@@ -41,11 +41,11 @@ export async function separateRaw(engine: MaterializeEngine, meta: TableMeta, ta
  * Sumber pipeline sebuah tabel: data mentahnya, hasil akhir tabel dasar untuk tabel turunan,
  * atau deret tanggal untuk tabel tanggal yang dibangkitkan.
  */
-export async function pipelineSource(engine: QueryEngine, meta: TableMeta, tables: TableMeta[]): Promise<PipelineSource> {
+export async function pipelineSource(engine: QueryEngine, meta: TableMeta, tables: TableMeta[], live = false): Promise<PipelineSource> {
   if (meta.source.format === 'calendar') {
     if (!meta.source.calendar) throw new TransformError('missingParam', { param: 'calendar' });
     if (meta.source.calendar.tableId === meta.id) throw new TransformError('circularReference', { table: meta.name });
-    return calendarSource(engine, meta.source.calendar, tables);
+    return calendarSource(engine, meta.source.calendar, tables, live);
   }
   if (meta.source.format === 'derived') {
     const base = tables.find((t) => t.id === meta.source.baseTableId);

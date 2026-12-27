@@ -97,7 +97,7 @@ test('SQL: hasil dibaca otomatis, perintah yang mengubah data ditolak, dan query
   await expect(page.getByTestId('lab-error')).toContainText('Hanya query yang membaca data');
 });
 
-test('unduhan: PowerPoint, Excel, dan proyek Power BI', async ({ page }) => {
+test('unduhan: PowerPoint, Excel, proyek Power BI, dan proyek dbt', async ({ page }) => {
   const menu = async (item: string) => {
     await page.getByRole('button', { name: 'File', exact: true }).click();
     await page.getByRole('menuitem', { name: item }).click();
@@ -113,6 +113,10 @@ test('unduhan: PowerPoint, Excel, dan proyek Power BI', async ({ page }) => {
   expect(model).toContain("measure 'Total Penjualan' = SUM(Penjualan[nilai_penjualan])");
   expect(Object.keys(project).some((n) => n.endsWith('/roles/Kepala wilayah Jawa.tmdl'))).toBe(true);
   expect(strFromU8(project['data/Penjualan.csv']!).split('\r\n')).toHaveLength(6213);
+  const dbt = unzipSync(new Uint8Array((await save(page, () => menu('Pembaruan harian: proyek dbt (.zip)'))).bytes));
+  expect(strFromU8(dbt['models/penjualan.sql']!)).toContain("{{ ref('penjualan__sumber') }}");
+  expect(strFromU8(dbt['models/models.yml']!).match(/name: rule_/g)).toHaveLength(5);
+  expect(strFromU8(dbt['models/numbers.sql']!)).toContain("'Total Penjualan' as number");
 });
 
 test('membandingkan dengan versi lain menampilkan apa yang berubah', async ({ page }) => {

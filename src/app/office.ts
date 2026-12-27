@@ -73,6 +73,29 @@ export async function exportPowerBi(): Promise<void> {
   }
 }
 
+/**
+ * Laporan sebagai proyek dbt yang memperbarui dan memeriksa datanya setiap hari. Bila dilihat sebagai sebuah peran,
+ * yang ditulis hanya tabel jadi dengan baris peran itu, tanpa data mentah dan langkahnya.
+ */
+export async function exportDbt(): Promise<void> {
+  const ui = useUiStore.getState();
+  ui.setBusy(t('out.busy'));
+  try {
+    const [{ dbtProject, dbtTables }, { strToU8, zipSync }] = await Promise.all([import('../output/dbt'), import('fflate')]);
+    const role = useRoleStore.getState().tables;
+    const model = role ? { ...modelSnapshot(), tables: role } : modelSnapshot();
+    const tables = await dbtTables({ query: runQuery }, model, Boolean(role));
+    const name = (usePublishStore.getState().publication?.title ?? useReportStore.getState().pages[0]?.name ?? 'NusaBI').trim();
+    const files = dbtProject({ name, model, tables, t });
+    download(new Blob([zipSync(Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strToU8(v)])), { level: 6 }) as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), `${name.replace(/[\\/:*?"<>|]+/g, ' ').trim()} - dbt.zip`);
+    toast('success', t('out.doneDbt'));
+  } catch (e) {
+    toast('error', t('out.failed', { message: e instanceof Error ? e.message : String(e) }));
+  } finally {
+    ui.setBusy(null);
+  }
+}
+
 /** Ringkasan halaman yang terbuka sebagai teks biasa di papan klip; tanpa izin papan klip, sebagai berkas teks. */
 export async function copySummary(): Promise<void> {
   const { pages, activePageId, theme } = useReportStore.getState();
