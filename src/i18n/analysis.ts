@@ -183,7 +183,7 @@ export const analysisEn: Record<keyof typeof analysisId, string> = {
 
   'an.times': '{v} times',
   'an.points': '{v} {v|point|points}',
-  'an.items': '{n} records',
+  'an.items': '{n} {n|record|records}',
   'an.out': '{x} of {n}',
   'auto.badge': 'Automatic',
   'auto.title': 'Written by NusaBI from the numbers in the picture. It changes with every click and every filter.',

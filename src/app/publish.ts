@@ -44,7 +44,8 @@ export async function loadPublication(): Promise<void> {
       const part = ask.get('edit') ?? '';
       const tab = GOVERN_TABS.find((x) => x === part);
       if (tab) useUiStore.setState({ view: 'govern', governTab: tab });
-      else if (part === 'sql') useUiStore.setState({ view: 'lab' });
+      // ?edit=sql&sql=SELECT… membuka query itu langsung.
+      else if (part === 'sql') useUiStore.setState({ view: 'lab', labSql: ask.get('sql') ?? '' });
     } else {
       usePublishStore.setState({ status: 'ready' });
       if (ask.has('tour')) useUiStore.getState().setTouring(true);

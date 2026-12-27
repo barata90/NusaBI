@@ -531,6 +531,14 @@ Fitur berikut sengaja belum dibangun di Fase 2 dan belum dijadwalkan; daftar ini
 
 ## Tangkapan layar
 
+Halaman **Analisis** (Fase 4) menunjukkan kelompok yang paling membedakan transaksi di atas 1 juta. Kesimpulan di atas grafik dihitung dari angkanya, dan judul halaman mengikuti setiap klik. Di bawahnya ada uji beda antarmetode bayar, uraian bertahap, dan penggeser skenario.
+
+![Halaman Analisis](docs/screenshots/analisis.jpg)
+
+| Kelola: aturan kualitas dengan baris yang melanggar | Panduan halaman, dapat dipakai untuk presentasi |
+|---|---|
+| ![Aturan kualitas data](docs/screenshots/kelola.jpg) | ![Panduan halaman](docs/screenshots/panduan.jpg) |
+
 | Matriks dan grafik sebar (mode gelap) | Model dan editor measure |
 |---|---|
 | ![Halaman produk mode gelap](docs/screenshots/produk-gelap.jpg) | ![Tampilan model](docs/screenshots/model.jpg) |
@@ -557,7 +565,7 @@ Template **Penjualan** dengan data contoh Online Retail II: kartu, tren bulanan 
 |---|---|
 | ![Halaman hasil template Penjualan](docs/screenshots/template-penjualan.jpg) | ![Dialog pencocokan kolom template Keuangan](docs/screenshots/template-pencocokan.jpg) |
 
-Panel asisten agentik atas laporan contoh: permintaan "Buat halaman ringkasan penjualan 2024", log aksi dengan catatan kemajuan agen (halaman baru, tiga *measure* baru beserta nilai yang dihitung di browser, lima visual, dan penataan halaman), jawaban agen, baris pemakaian, dan tombol **Urungkan giliran terakhir**. Halaman **Penjualan 2024** di kanvas berisi kartu Rp 3,2 M, Rp 2,3 M, dan 3.282 transaksi, grafik kolom per bulan, dan grafik batang per kategori; kategori (Kosong) berasal dari tiga transaksi berkode produk P099 yang sengaja tidak ada di tabel Produk. Panel Visualisasi dan Data disembunyikan selama panel asisten terbuka dan dapat dibuka dari bilah bawah. Langkah model pada gambar ini adalah langkah tiruan (tanpa kunci API); alat, pemeriksaan, nilai, dan perubahan laporan dijalankan NusaBI.
+Panel asisten agentik atas laporan contoh: permintaan "Buat halaman ringkasan penjualan 2024", log aksi dengan catatan kemajuan agen (halaman baru, tiga *measure* baru beserta nilai yang dihitung di browser, lima visual, dan penataan halaman), jawaban agen, dan tombol **Urungkan giliran terakhir**. Halaman **Penjualan 2024** di kanvas berisi kartu Rp 3,2 M, Rp 2,3 M, dan 3.282 transaksi, grafik kolom per bulan, dan grafik batang per kategori; kategori (Kosong) berasal dari tiga transaksi berkode produk P099 yang sengaja tidak ada di tabel Produk. Panel Visualisasi dan Data disembunyikan selama panel asisten terbuka dan dapat dibuka dari bilah bawah. Langkah model pada gambar ini adalah langkah tiruan (tanpa kunci API); alat, pemeriksaan, nilai, dan perubahan laporan dijalankan NusaBI.
 
 ![Panel asisten agentik](docs/screenshots/asisten.jpg)
 

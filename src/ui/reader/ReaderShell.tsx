@@ -44,7 +44,7 @@ export function ReaderShell() {
     const ro = new ResizeObserver(() => setPhone(el.clientWidth < PHONE));
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [status]);
   // Alamat #nama-halaman membuka halaman itu langsung, dan tab yang dipilih tercatat di alamat.
   useEffect(() => {
     if (status !== 'ready') return;
@@ -96,7 +96,7 @@ export function ReaderShell() {
                 {t('reader.edit')}
               </button>
             )}
-            {publication?.home && <a href={publication.home.href}>{publication.home.label}</a>}
+            {publication?.home && status !== 'loading' && <a href={publication.home.href}>{publication.home.label}</a>}
           </div>
         </div>
         {status === 'ready' && (
@@ -119,7 +119,8 @@ export function ReaderShell() {
           </div>
         )}
       </header>
-      <main id="main" ref={main} className="relative min-h-0 flex-1 overflow-y-auto">
+      {/* Kunci berbeda saat siap: isinya muncul di tempatnya, tidak bergeser ketika tab halaman tampil di atasnya. */}
+      <main key={status === 'ready' ? 'ready' : 'wait'} id="main" ref={main} className="relative min-h-0 flex-1 overflow-y-auto">
         {(status === 'loading' || status === 'error') && (
           <div className="reader-wait" role="status">
             {status === 'error' ? (

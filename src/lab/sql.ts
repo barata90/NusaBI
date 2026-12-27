@@ -70,9 +70,12 @@ export function starterSql(tables: TableMeta[], relationships: Relationship[] = 
   const t = tables.find((x) => x.id === current) ?? usable.reduce<TableMeta | undefined>((a, b) => (a && links(a) >= links(b) ? a : b), undefined) ?? tables[0];
   if (!t) return [];
   const text = t.columns.find((c) => c.dataType === 'text');
+  // Jumlah orang atau stok tidak boleh dijumlahkan antarbulan, jadi contohnya memakai tanggal terakhir saja.
+  const date = t.columns.find((c) => c.dataType === 'date' && relationships.some((r) => r.fromTableId === t.id && r.fromColumn === c.name));
+  const latest = date ? `\nWHERE ${quoteIdent(date.name)} = (SELECT MAX(${quoteIdent(date.name)}) FROM ${quoteIdent(t.name)})` : '';
   const number = t.columns.find((c) => (c.dataType === 'integer' || c.dataType === 'decimal') && !(t.hiddenColumns ?? []).includes(c.name));
   const out: ReturnType<typeof starterSql> = [{ key: 'peek', sql: `SELECT *\nFROM ${quoteIdent(t.name)}\nLIMIT 100` }];
-  if (text && number) out.push({ key: 'top', sql: `SELECT ${quoteIdent(text.name)}, SUM(${quoteIdent(number.name)}) AS total, COUNT(*) AS n\nFROM ${quoteIdent(t.name)}\nGROUP BY 1\nORDER BY total DESC` });
+  if (text && number) out.push({ key: 'top', sql: `SELECT ${quoteIdent(text.name)}, SUM(${quoteIdent(number.name)}) AS total, COUNT(*) AS n\nFROM ${quoteIdent(t.name)}${latest}\nGROUP BY 1\nORDER BY total DESC` });
   out.push({ key: 'empty', sql: `SELECT ${t.columns.slice(0, 6).map((c) => `COUNT(*) - COUNT(${quoteIdent(c.name)}) AS ${quoteIdent(c.name)}`).join(',\n       ')}\nFROM ${quoteIdent(t.name)}` });
   return out;
 }

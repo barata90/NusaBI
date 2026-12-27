@@ -58,6 +58,12 @@ describe('SQL pembaca', () => {
     expect(starterSql([tables[1]!, tables[0]!], links)[0]!.sql).toContain('FROM "Penjualan"');
     expect(starterSql(tables, links, 'b')[0]!.sql).toContain('FROM "Kota Besar"');
   });
+  it('contoh menjumlahkan tanggal terakhir saja bila tabelnya berisi keadaan per tanggal', () => {
+    const heads: TableMeta = { id: 'h', name: 'Pegawai', sqlName: 'tbl_pegawai', rowCount: 4, source: { format: 'csv', fileName: 'h.csv' }, columns: [{ name: 'bulan', sqlType: 'DATE', dataType: 'date' }, { name: 'kota', sqlType: 'VARCHAR', dataType: 'text' }, { name: 'orang', sqlType: 'INTEGER', dataType: 'integer' }] };
+    db.run("CREATE TABLE tbl_pegawai AS SELECT * FROM (VALUES (DATE '2026-01-01', 'Palu', 5), (DATE '2026-02-01', 'Palu', 6), (DATE '2026-01-01', 'Kendari', 9), (DATE '2026-02-01', 'Kendari', 8)) v(bulan, kota, orang)");
+    const top = starterSql([heads], [{ id: 'r', fromTableId: 'h', fromColumn: 'bulan', toTableId: 'k', toColumn: 'tanggal', active: true }]).find((s) => s.key === 'top')!;
+    expect(db.run(labSql(top.sql, [heads])).rows.map((r) => [r[0], Number(r[1])])).toEqual([['Kendari', 8], ['Palu', 6]]);
+  });
   it('contoh query dapat dijalankan', () => {
     for (const s of starterSql(tables)) expect(db.run(labSql(s.sql, tables)).rows.length).toBeGreaterThan(0);
   });
