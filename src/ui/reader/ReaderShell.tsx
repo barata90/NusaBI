@@ -146,9 +146,9 @@ export function ReaderShell() {
           </div>
         )}
       </header>
-      <div className="flex min-h-0 flex-1">
       {/* Kunci berbeda saat siap: isinya muncul di tempatnya, tidak bergeser ketika tab halaman tampil di atasnya. */}
-      <main key={status === 'ready' ? 'ready' : 'wait'} id="main" ref={main} className="relative min-w-0 flex-1 overflow-y-auto">
+      <div key={status === 'ready' ? 'ready' : 'wait'} className="flex min-h-0 flex-1">
+      <main id="main" ref={main} className="relative min-w-0 flex-1 overflow-y-auto">
         {(status === 'loading' || status === 'error') && (
           <div className="reader-wait" role="status">
             {status === 'error' ? (
