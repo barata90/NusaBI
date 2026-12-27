@@ -18,7 +18,8 @@ export function WalkVisual({ visual, queries, results, env, selectedKeys, onPoin
   const bar = Math.min(20, rowH * (narrow ? 0.36 : 0.52));
   const x = (v: number) => labelW + ((Math.max(v, low) - low) / Math.max(1, high - low)) * plot;
   const active = selectedKeys && selectedKeys.size > 0 ? selectedKeys : null;
-  const color = (kind: number) => (kind === 0 ? 'var(--walk-level,#5b5470)' : kind === kinds.length - 1 && kinds.length > 3 ? 'var(--mark,#dd1b51)' : (env.palette[kind - 1] ?? env.palette[0]!));
+  const slots = visual.options.slots;
+  const color = (kind: number) => (kind === 0 ? 'var(--walk-level,#5b5470)' : slots ? (env.palette[slots[kind - 1] ?? kind - 1] ?? env.palette[0]!) : kind === kinds.length - 1 && kinds.length > 3 ? 'var(--mark,#dd1b51)' : (env.palette[kind - 1] ?? env.palette[0]!));
   const sign = (s: (typeof steps)[number]) => (s.kind === 0 ? '' : s.amount > 0 ? '+' : s.amount < 0 ? '−' : '');
   return (
     <div className="flex h-full flex-col" role="group" aria-label={visual.title ?? env.t('vt.walk')} data-chart-ready={area.w > 0 ? 'true' : undefined}>
