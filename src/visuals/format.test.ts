@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatKey, formatNumber, formatValue } from './format';
+import { axisNumber, formatKey, formatNumber, formatValue } from './format';
 
 const labels = { blank: '(Kosong)', quarter: (n: number) => `Kuartal ${n}` };
 
@@ -19,6 +19,18 @@ describe('format angka lokal Indonesia', () => {
 
   it('BLANK diformat sebagai teks kosong yang ditentukan', () => {
     expect(formatValue(null, 'decimal', 'id-ID', undefined, '(kosong)')).toBe('(kosong)');
+  });
+});
+
+describe('label sumbu', () => {
+  it('sumbu yang sempit memakai desimal secukupnya, sehingga dua garis tidak pernah bernama sama', () => {
+    const write = axisNumber(2_017_000, 2_312_000, 'en-US');
+    const names = [2_000_000, 2_050_000, 2_100_000, 2_150_000, 2_200_000].map(write);
+    expect(names).toEqual(['2.00M', '2.05M', '2.10M', '2.15M', '2.20M']);
+  });
+  it('sumbu biasa tetap ringkas', () => {
+    expect(axisNumber(0, 600_000, 'en-US')(200_000)).toBe('200K');
+    expect(axisNumber(0, 40, 'en-US')(12.5)).toBe('12.5');
   });
 });
 

@@ -3,7 +3,7 @@ import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import type { Scalar } from '../model/filters';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
 import { EChart, registerCharts } from './EChart';
-import { formatCompact } from './format';
+import { axisNumber } from './format';
 import { readableInk, seriesColor } from './theme';
 import { colorRank, keyComparator } from './query';
 import { CF_SYMBOL, chartCf, type ChartPointStyle } from './chartCf';
@@ -159,16 +159,19 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
 
     const top = Math.max(0, ...series.flatMap((s) => s.values.map((v) => Math.abs(v ?? 0))));
     const decimals = percent || top > 0.05 ? 0 : top > 0.005 ? 1 : 2;
+    const near = type === 'line' && visual.options.near === true;
+    const seen = near ? series.flatMap((s) => s.values.filter((v): v is number => v !== null)) : [];
+    const short = axisNumber(seen.length ? Math.min(...seen) : 0, seen.length ? Math.max(...seen) : top, env.locale);
     const valueAxis = {
       type: 'value',
-      scale: type === 'line' && visual.options.near === true,
+      scale: near,
       max: percent ? 1 : undefined,
       axisLabel: {
         ...baseTextStyle(env),
         color: tokens.muted,
         // Visual sempit (mis. bar horizontal di kolom kecil): label nilai yang bertumpuk disembunyikan.
         hideOverlap: true,
-        formatter: (v: number) => (percent || percentValue ? `${(v * 100).toFixed(decimals)}%` : formatCompact(v, env.locale)),
+        formatter: (v: number) => (percent || percentValue ? `${(v * 100).toFixed(decimals)}%` : short(v)),
       },
       splitLine: { lineStyle: { color: tokens.grid, width: 1, type: 'solid' } },
       axisLine: { show: false },
@@ -182,11 +185,13 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         ...baseTextStyle(env),
         color: tokens.muted,
         hideOverlap: true,
+        // Sedikit kategori: setiap nama ditulis, bila perlu dalam dua baris.
+        ...(!horizontal && !isLine && categories.length <= 6 ? { interval: 0 } : {}),
         // Kategori panjang di sumbu horizontal dimiringkan dan dipotong agar tidak bertumpuk.
         rotate: !horizontal && !isLine && categories.length > 6 ? 30 : 0,
         // Batang mendatar: nama panjang ditulis dalam dua baris selama kategorinya sedikit.
-        width: horizontal ? 150 : 110,
-        overflow: horizontal && categories.length <= 14 ? 'break' : 'truncate',
+        width: horizontal ? 150 : !isLine && categories.length <= 6 ? 84 : 110,
+        overflow: (horizontal && categories.length <= 14) || (!horizontal && !isLine && categories.length <= 6) ? 'break' : 'truncate',
         lineHeight: 15,
       },
       axisLine: { lineStyle: { color: tokens.axis } },
@@ -232,7 +237,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
           };
         }),
         color,
-        barMaxWidth: 24,
+        barMaxWidth: horizontal || categories.length > 12 ? 24 : categories.length > 6 ? 36 : 56,
         barGap: '15%',
         itemStyle: isLine
           ? { color, borderColor: tokens.surface, borderWidth: 2 }

@@ -88,6 +88,21 @@ export function formatCompact(value: number, locale: string): string {
   return nf(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 }
 
+/**
+ * Penulis label sumbu. Pada sumbu yang sempit (mis. 2,0 sampai 2,4 juta) satu desimal membuat dua garis bernama sama,
+ * jadi jumlah desimalnya mengikuti jarak antargaris.
+ */
+export function axisNumber(low: number, high: number, locale: string, steps = 6): (v: number) => string {
+  const top = Math.max(Math.abs(low), Math.abs(high));
+  const unit = top >= 1e9 ? 1e9 : top >= 1e6 ? 1e6 : top >= 1e4 ? 1e3 : 0;
+  const step = (high - low) / steps;
+  if (!unit || !(step > 0)) return (v) => formatCompact(v, locale);
+  const digits = Math.min(3, Math.max(0, Math.ceil(-Math.log10(step / unit) - 0.02)));
+  if (digits <= 1) return (v) => formatCompact(v, locale);
+  const write = nf(locale, { notation: 'compact', minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return (v) => (v === 0 ? '0' : write.format(v));
+}
+
 /** Label ringkas di dalam grafik: persen dan format ringkas milik measure dipertahankan. */
 export function compactLabel(value: number, locale: string, spec?: FormatSpec): string {
   return spec?.kind === 'percent' || spec?.compact ? formatNumber(value, locale, spec) : formatCompact(value, locale);

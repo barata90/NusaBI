@@ -5,6 +5,7 @@ import type { Scalar } from '../../model/filters';
 import { useReportStore } from '../../report/store';
 import type { CrossFilter, Page, VisualConfig } from '../../report/types';
 import { useChartEnv } from '../../visuals/chartEnv';
+import { colorRank } from '../../visuals/query';
 import { useVisualData } from '../../visuals/useVisualData';
 
 const YEAR = /^\d{4}$/;
@@ -23,6 +24,7 @@ function Explain({ visual, filter, onClear }: { visual: VisualConfig; filter: Cr
   const glossary = useReportStore((s) => s.glossary);
   const tuple = filter.tuples[filter.tuples.length - 1]!;
   const names = tuple.map((v) => (v === null ? env.t('visual.blank') : String(v)));
+  const kind = visual.type === 'walk' ? 'change' : visual.type === 'board' ? 'single' : 'compare';
 
   const parts = useMemo(() => {
     if (data.status !== 'ready' || !data.results.main) return null;
@@ -40,33 +42,41 @@ function Explain({ visual, filter, onClear }: { visual: VisualConfig; filter: Cr
     const index = sorted.findIndex((r) => eq(r[vary] ?? null, tuple[at[vary]!] ?? null));
     if (index < 0) return null;
     const totals = data.results.total?.rows[0] ?? data.results.grand?.rows[0];
+    // Neraca orang: jenis pertama menurut kolom pengurut adalah jumlah orang, yang lain adalah perubahan.
+    const rank = kind === 'change' && mainKeys[1] ? colorRank(data.results, 1) : null;
+    const levels = rank ? sorted.map((r) => rank(r[1] ?? null, 0) === 0) : [];
+    // Papan status: keadaan kotak yang diklik ikut disebut, lengkap dengan catatannya di daftar istilah.
+    const state = kind === 'single' ? mainKeys.findIndex((_, i) => at[i]! < 0) : -1;
+    const extra = state >= 0 ? env.keyText(mainKeys[state]!, sorted[index]![state] ?? null) : null;
     const say = (i: number): ExplainSentence[] => {
       const items = sorted.map((r) => ({ name: env.keyText(axis, r[vary] ?? null), value: Number(r[mainKeys.length + i] ?? NaN) }));
       const ratio = mainMeasures[i]!.format?.kind === 'percent';
       const sum = items.reduce((a, x) => a + (Number.isFinite(x.value) ? x.value : 0), 0);
       const total = typeof totals?.[i] === 'number' ? (totals[i] as number) : ratio ? null : sum;
-      return explainPoint({ items, index, total, ratio, time });
+      return explainPoint({ items, index, total, ratio, time, kind, levels });
     };
-    return mainMeasures.slice(0, 2).map((m, i) => ({ measure: m, sentences: say(i) }));
-  }, [data, filter, tuple, env]);
+    const zero = kind === 'single' && !Number(sorted[index]![mainKeys.length] ?? 0);
+    return { said: mainMeasures.slice(0, 2).map((m, i) => ({ measure: m, sentences: zero ? [] : say(i) })), extra };
+  }, [data, filter, tuple, env, kind]);
 
   const percent = new Intl.NumberFormat(env.locale, { style: 'percent', maximumFractionDigits: 0 });
   const fine = new Intl.NumberFormat(env.locale, { style: 'percent', maximumFractionDigits: 1 });
-  const write = (measure: NonNullable<typeof parts>[number]['measure'], s: ExplainSentence): string => {
+  const write = (measure: NonNullable<typeof parts>['said'][number]['measure'], s: ExplainSentence): string => {
     const args: Record<string, string | number> = { measure: inside(env.fieldLabel(measure)), ...s.names };
     for (const [k, v] of Object.entries(s.values ?? {})) args[k] = env.valueText(measure, v);
     for (const [k, v] of Object.entries(s.shares ?? {})) args[k] = v > 0 && v < 0.001 ? env.t('explain.tiny') : (v < 0.1 ? fine : percent).format(v);
     for (const [k, v] of Object.entries(s.counts ?? {})) args[k] = new Intl.NumberFormat(env.locale).format(v);
     return env.t(`explain.${s.key}` as MessageKey, args);
   };
-  const notes = [...new Set(names.map((x) => glossary[x]).filter(Boolean))];
-  const first = parts?.[0];
+  const extra = parts?.extra;
+  const notes = [...new Set([...names, ...(extra ? [extra] : [])].map((x) => glossary[x]).filter(Boolean))];
+  const [first, second] = parts?.said ?? [];
   return (
     <section className="reader-explain" role="status" aria-live="polite" data-testid="explain">
       <div className="reader-explain-text">
-        <h2>{names.join(', ')}</h2>
+        <h2>{extra ? `${names.join(', ')}: ${inside(extra)}` : names.join(', ')}</h2>
         {first && first.sentences.length > 0 && <p>{first.sentences.map((s) => write(first.measure, s)).join(' ')}</p>}
-        {parts?.[1] && parts[1].sentences.length > 0 && <p>{parts[1].sentences.slice(0, 2).map((s) => write(parts[1]!.measure, s)).join(' ')}</p>}
+        {second && second.sentences.length > 0 && <p>{second.sentences.slice(0, 2).map((s) => write(second.measure, s)).join(' ')}</p>}
         {notes.map((x) => (
           <p key={x} className="reader-explain-note">
             {x}

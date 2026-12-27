@@ -18,6 +18,13 @@ export interface ExplainInput {
   total: number | null;
   ratio: boolean;
   time: boolean;
+  /**
+   * `change`: titik adalah perubahan di antara jumlah awal dan akhir (Neraca orang), jadi dibandingkan dengan jumlah awal
+   * dan menurut besarnya. `single`: titik tidak sejenis dengan tetangganya (Papan status), jadi hanya nilainya yang disebut.
+   */
+  kind?: 'compare' | 'change' | 'single';
+  /** Untuk `change`: titik mana yang merupakan jumlah, bukan perubahan. */
+  levels?: boolean[];
 }
 
 export type ExplainKey =
@@ -38,7 +45,13 @@ export type ExplainKey =
   | 'pointsUp'
   | 'pointsDown'
   | 'record'
-  | 'lowest';
+  | 'lowest'
+  | 'level'
+  | 'added'
+  | 'removed'
+  | 'ofStart'
+  | 'biggest'
+  | 'bySize';
 
 export interface ExplainSentence {
   key: ExplainKey;
@@ -51,12 +64,13 @@ export interface ExplainSentence {
 /** Persen poin dengan satu desimal; nilai kecil tidak dibulatkan menjadi nol. */
 const points = (a: number, b: number) => Math.round(Math.abs(a - b) * 1000) / 10;
 
-export function explainPoint({ items, index, total, ratio, time }: ExplainInput): ExplainSentence[] {
+export function explainPoint({ items, index, total, ratio, time, kind = 'compare', levels = [] }: ExplainInput): ExplainSentence[] {
   const me = items[index];
   if (!me || !Number.isFinite(me.value)) return [];
+  if (kind === 'change') return explainChange(items, index, levels);
   const out: ExplainSentence[] = [{ key: 'value', names: { name: me.name }, values: { value: me.value } }];
   const others = items.filter((x, i) => i !== index && Number.isFinite(x.value));
-  if (others.length === 0) return out;
+  if (others.length === 0 || kind === 'single') return out;
   const n = others.length + 1;
   const rank = others.filter((x) => x.value > me.value).length + 1;
   const usual = median(others.map((x) => x.value));
@@ -83,5 +97,19 @@ export function explainPoint({ items, index, total, ratio, time }: ExplainInput)
     else if (f <= 0.5) out.push({ key: 'under', shares: { share: f }, values: { usual } });
     else out.push({ key: 'usual', values: { usual } });
   }
+  return out;
+}
+
+/** Satu alasan perubahan: berapa orang lebih banyak atau lebih sedikit, bagiannya dari jumlah awal, dan urutan besarnya. */
+function explainChange(items: ExplainItem[], index: number, levels: boolean[]): ExplainSentence[] {
+  const me = items[index]!;
+  if (levels[index]) return [{ key: 'level', names: { name: me.name }, values: { value: me.value } }];
+  const size = Math.abs(me.value);
+  const out: ExplainSentence[] = [{ key: me.value < 0 ? 'removed' : 'added', names: { name: me.name }, values: { value: size } }];
+  const start = items[levels.findIndex(Boolean)]?.value ?? 0;
+  if (start > 0) out.push({ key: 'ofStart', shares: { share: size / start }, values: { total: start } });
+  const changes = items.filter((x, i) => !levels[i] && Number.isFinite(x.value) && x.value !== 0);
+  const rank = changes.filter((x) => Math.abs(x.value) > size).length + 1;
+  if (changes.length > 2) out.push(rank === 1 ? { key: 'biggest', counts: { n: changes.length } } : { key: 'bySize', counts: { rank, n: changes.length } });
   return out;
 }

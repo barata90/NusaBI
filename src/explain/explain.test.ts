@@ -27,4 +27,16 @@ describe('penjelasan klik', () => {
   it('nilai negatif tidak pernah disebut sebagai bagian dari total', () => {
     expect(keys(explainPoint({ items: items(-5, 10, 3), index: 0, total: 8, ratio: false, time: false }))).toEqual(['value', 'smallest']);
   });
+  it('perubahan dibandingkan dengan jumlah awal, bukan dengan nilai yang biasa', () => {
+    const list = [{ name: 'Awal', value: 2000 }, { name: 'Masuk', value: 30 }, { name: 'Keluar', value: -50 }, { name: 'Pindah', value: 10 }];
+    const say = (index: number) => explainPoint({ items: list, index, total: null, ratio: false, time: false, kind: 'change', levels: [true, false, false, false] });
+    expect(keys(say(2))).toEqual(['removed', 'ofStart', 'biggest']);
+    expect(say(2)[0]!.values!.value).toBe(50);
+    expect(say(2)[1]!.shares!.share).toBe(0.025);
+    expect(say(1)[2]!.counts).toEqual({ rank: 2, n: 3 });
+    expect(keys(say(0))).toEqual(['level']);
+  });
+  it('titik yang tidak sejenis tidak dibandingkan', () => {
+    expect(keys(explainPoint({ items: items(5, 60, 7), index: 1, total: 72, ratio: false, time: false, kind: 'single' }))).toEqual(['value']);
+  });
 });
