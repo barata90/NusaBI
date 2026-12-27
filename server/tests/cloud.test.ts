@@ -89,6 +89,9 @@ describe('Snowflake', () => {
       ],
     });
     expect(calls[0]!.body).toMatchObject({ statement: 'SELECT * FROM "PUBLIC"."STAFF"', database: 'HR', warehouse: 'SMALL', role: 'READER' });
+    calls.length = asked = 0;
+    await load(db, { table: { schema: 'PUBLIC', name: 'STAFF' }, since: { column: 'HIRED', from: '2026-12-01' } });
+    expect(calls[0]!.body.statement).toBe(`SELECT * FROM "PUBLIC"."STAFF" WHERE "HIRED" >= DATE '2026-12-01' OR "HIRED" IS NULL`);
     expect(calls[0]!.headers['x-snowflake-authorization-token-type']).toBe('KEYPAIR_JWT');
     const mark = createHash('sha256').update(createPublicKey(publicKey).export({ type: 'spki', format: 'der' })).digest('base64');
     expect(opened(calls[0]!.headers.authorization).claims).toMatchObject({ iss: `AB12345.READER.SHA256:${mark}`, sub: 'AB12345.READER' });
@@ -121,6 +124,9 @@ describe('Databricks', () => {
     expect(got.rows[1]).toEqual([1, 1.5, 'x', '2024-02-29', '2024-02-29 10:11:12.500', true]);
     expect(calls[0]!.body).toMatchObject({ warehouse_id: 'w1', catalog: 'main', statement: 'SELECT * FROM `hr`.`staff`', disposition: 'EXTERNAL_LINKS' });
     for (const c of calls) expect(!!c.headers.authorization, c.path).toBe(!c.path.startsWith('/unduh'));
+    calls.length = 0;
+    await load(db, { table: { schema: 'hr', name: 'staff' }, since: { column: 'day', from: '2026-12-01' } });
+    expect(calls[0]!.body.statement).toBe("SELECT * FROM `hr`.`staff` WHERE `day` >= DATE '2026-12-01' OR `day` IS NULL");
   });
   it('meneruskan alasan kegagalan', async () => {
     const address = await standIn((_, reply) => reply(200, { statement_id: 's', status: { state: 'FAILED', error: { error_code: 'BAD_REQUEST', message: '[TABLE_OR_VIEW_NOT_FOUND] The table cannot be found.' } } }));
@@ -163,5 +169,6 @@ describe('BigQuery', () => {
     const got = await load(db, { sql: `SELECT id, name, hired, pay FROM ${hr}.staff ORDER BY id` });
     expect(got).toMatchObject({ types: ['BIGINT', 'VARCHAR', 'DATE', 'DOUBLE'], rows: [[1, 'Siti', '2024-02-29', 10.5], [2, 'José', '1969-12-31', null]] });
     expect((await load(db, { sql: 'SELECT n FROM UNNEST(GENERATE_ARRAY(1, 30000)) AS n' })).count).toBe(30_000);
+    expect((await load(db, { table: { schema: hr, name: 'staff' }, since: { column: 'hired', from: '2024-01-01' } })).rows.map((r) => r[0])).toEqual([1]);
   });
 });

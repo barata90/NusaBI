@@ -1,3 +1,6 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
 /** Server NusaBI dari sudut pandang orangnya: pembaca, penyusun, dan pengelola. */
@@ -113,6 +116,80 @@ test('riwayat pembaruan menyebut aturan yang dilanggar, dan datanya dapat diperb
   await page.getByTestId('update-now').click();
   await expect(page.getByText('Data "Penjualan NusaMart" sudah baru.')).toBeVisible();
   await expect(page.getByTestId('team-runs').getByText('Data baru dipakai')).toHaveCount(before + 1);
+});
+
+/** Mengubah database sumbernya, seperti yang dilakukan sistem kasir sebuah toko. */
+const inDatabase = (sql: string) => {
+  const db = new DatabaseSync(join(tmpdir(), 'nusabi-e2e-8181', 'data', 'penjualan.sqlite'));
+  db.exec(sql);
+  db.close();
+};
+
+const NEW_SALE = `INSERT INTO penjualan SELECT 'TRX-900001', tanggal, id_produk, id_toko, jumlah, harga_satuan, diskon, 900000000, metode_bayar FROM penjualan ORDER BY tanggal DESC LIMIT 1`;
+
+test('halaman yang terbuka berganti sendiri begitu orang lain memperbarui datanya', async ({ page, browser }) => {
+  const reader = await visitor(browser);
+  await signIn(reader, 'direktur');
+  await reader.getByRole('link', { name: 'Penjualan NusaMart' }).click();
+  const total = reader.locator('[data-visual-id="c_total"]');
+  await expect(total).toContainText('Rp');
+  const before = await total.innerText();
+  inDatabase(NEW_SALE);
+  await signIn(page, 'admin');
+  await page.getByTestId('team-reports').getByRole('listitem').filter({ hasText: 'Penjualan NusaMart' }).getByRole('button', { name: 'Pembaruan' }).click();
+  await page.getByTestId('update-now').click();
+  await expect(page.getByText('Data "Penjualan NusaMart" sudah baru.')).toBeVisible();
+  // Tidak ada yang disentuh di layar pembaca.
+  await expect.poll(() => total.innerText(), { timeout: 25_000 }).not.toBe(before);
+  await expect(total).toContainText('Rp');
+  inDatabase(`DELETE FROM penjualan WHERE id_transaksi = 'TRX-900001'`);
+});
+
+test('laporan mengikuti database selama dibaca, dan hanya membaca hari-hari terakhir', async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  await signIn(page, 'admin');
+  await page.getByRole('link', { name: 'Buat laporan' }).click();
+  await page.getByTestId('empty-database').click();
+  await page.getByTestId('db-tables').getByRole('button', { name: /^penjualan/ }).click();
+  await expect(page.getByTestId('db-preview')).toContainText('TRX-000001');
+  await page.getByTestId('db-import').click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'File', exact: true }).or(page.getByRole('button', { name: 'Berkas', exact: true })).first().click();
+  await page.getByRole('menuitem', { name: 'Terbitkan ke server' }).click();
+  await page.getByLabel('Judul laporan').fill('Kasir');
+  await page.getByTestId('publish-live').check();
+  await page.getByRole('combobox', { name: 'Ikuti sumbernya' }).selectOption('1');
+  await page.getByTestId('publish-big').click();
+  await page.getByTestId('publish-recent').getByRole('combobox').selectOption({ label: 'Hari terakhir menurut tanggal' });
+  await page.getByTestId('publish-recent').getByRole('spinbutton').fill('14');
+  await page.getByLabel('Dewi, direktur').selectOption('*');
+  await page.getByTestId('publish-go').click();
+  await expect(page.getByText('Data "Kasir" sudah baru.')).toBeVisible({ timeout: 30_000 });
+
+  const reader = await visitor(browser);
+  await signIn(reader, 'direktur');
+  await reader.getByRole('link', { name: 'Kasir' }).click();
+  const head = reader.getByTestId('reader-data');
+  await expect(head).toContainText('Dibaca lagi setiap menit');
+  const count = () => reader.evaluate(async () => ((await (await fetch('/api/reports/kasir')).json()) as { file: { model: { tables: Array<{ rowCount: number }> } } }).file.model.tables[0]!.rowCount);
+  const before = await count();
+  expect(before).toBeGreaterThan(1000);
+  const shown = await head.innerText();
+  // Satu transaksi baru masuk ke database. Tidak ada yang menekan tombol, di layar mana pun.
+  inDatabase(NEW_SALE);
+  await expect.poll(() => head.innerText(), { timeout: 100_000 }).not.toBe(shown);
+  expect(await count()).toBe(before + 1);
+
+  await page.goto('/');
+  await page.getByTestId('team-reports').getByRole('listitem').filter({ hasText: 'Kasir' }).getByRole('button', { name: 'Pembaruan' }).click();
+  const newest = page.getByTestId('team-runs').getByRole('row').nth(1);
+  await expect(newest).toContainText('otomatis');
+  await expect(newest).toContainText(/\d+ dibaca/);
+  await page.getByTestId('update-all').click();
+  await expect(page.getByText('Data "Kasir" sudah baru.')).toBeVisible();
+  await expect(newest).toContainText('admin');
+  await expect(newest).not.toContainText('dibaca');
+  inDatabase(`DELETE FROM penjualan WHERE id_transaksi = 'TRX-900001'`);
 });
 
 test('pembaca meminta laporannya lewat email, dengan batas angka dan slide', async ({ page }) => {

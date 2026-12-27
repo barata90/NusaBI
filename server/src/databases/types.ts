@@ -28,6 +28,8 @@ export interface TableInfo {
 export interface ReadRequest {
   table?: { schema: string | null; name: string };
   sql?: string;
+  /** Hanya baris sejak tanggal itu (ISO), dan baris yang tanggalnya kosong. Untuk tabel, bukan untuk SELECT. */
+  since?: { column: string; from: string };
   /** Berhenti sesudah sekian baris (pratinjau, atau contoh kecil untuk menyusun laporan). */
   limit?: number;
 }
@@ -41,6 +43,8 @@ export interface Source {
 export interface Database {
   tables(): Promise<TableInfo[]>;
   read(request: ReadRequest): Promise<Source>;
+  /** Mengerti `since`, sehingga pembaruan dapat membaca hanya baris terbaru dari tabel yang sangat besar. */
+  partly?: boolean;
 }
 
 export class DatabaseError extends Error {
@@ -65,12 +69,16 @@ export function onlySelect(sql: string): string {
   return text;
 }
 
-/** SELECT untuk permintaan itu, dengan cara mengutip nama milik setiap database. */
-export function selectOf(request: ReadRequest, quote: (name: string) => string): string {
+/** SELECT untuk permintaan itu, dengan cara mengutip nama dan menulis tanggal milik setiap database. */
+export function selectOf(request: ReadRequest, quote: (name: string) => string, date: (iso: string) => string = (iso) => `DATE '${iso}'`): string {
   if (request.sql) return onlySelect(request.sql);
   if (!request.table) throw new DatabaseError('noTable', 'No table was chosen.');
   const { schema, name } = request.table;
-  return `SELECT * FROM ${schema ? `${quote(schema)}.` : ''}${quote(name)}`;
+  const all = `SELECT * FROM ${schema ? `${quote(schema)}.` : ''}${quote(name)}`;
+  if (!request.since) return all;
+  const { column, from } = request.since;
+  if (!/^\d{4}-\d\d-\d\d$/.test(from)) throw new DatabaseError('settings', `${from} is not a date.`);
+  return `${all} WHERE ${quote(column)} >= ${date(from)} OR ${quote(column)} IS NULL`;
 }
 
 /** Memotong aliran baris sesudah `limit` dan selalu menutup sumbernya. */

@@ -341,3 +341,6 @@ Semantik fungsi mengikuti DAX. Perbedaan yang disengaja dicatat di `docs/MEASURE
 263. **Penyusun laporan** melihat semua baris semua laporan. Peran hanya membatasi pembaca.
 264. **Satu email setiap hari** dihitung menurut tanggal di zona waktu server. Peringatan batas angka memakai *measure* dengan filter seluruh laporan, tanpa filter halaman.
 265. **Format laporan versi 17** menambah jenis sumber `database` (nama sambungan beserta tabel atau `SELECT`). Alamat dan kata sandi database tidak pernah ditulis di berkas laporan. Laporan versi 1 sampai 16 terbuka dengan angka yang sama.
+266. **Hanya hari-hari terakhir** (`source.database.recent`): perubahan di baris yang lebih tua dari jumlah hari itu baru terbaca saat semua baris dibaca lagi, paling lambat tujuh hari kemudian. Pilihan ini hanya untuk tabel, bukan untuk hasil `SELECT`, dan diabaikan oleh sumber yang berupa berkas.
+267. **Mengikuti sumbernya**: umur data dihitung dari saat pembaruan sebelumnya selesai. Halaman yang sedang tidak terlihat (tab lain, layar terkunci) tidak bertanya, dan langsung bertanya lagi begitu terlihat.
+268. **Pembaruan otomatis yang hasilnya sama** (keadaan dan masalahnya sama, pada hari yang sama menurut zona waktu server) dicatat sebagai satu baris dan tidak dikabarkan lagi. Pembaruan yang diminta seseorang selalu dicatat dan dikabarkan.

@@ -7,7 +7,7 @@ import { isWish, type Mailer } from './mailer';
 import { addressOf } from './messages';
 import { QueryLimitError } from './native';
 import { goodId, idFor, messageOf, ReportError, type Reports } from './reports';
-import { isSchedule, nextRun, type Schedule } from './schedule';
+import { isLive, isSchedule, nextRun, type Schedule } from './schedule';
 import type { Settings } from './settings';
 
 /**
@@ -103,7 +103,7 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
             role: role === '*' ? null : (current?.roles?.[role] ?? role),
             rules: last?.rules ?? null,
             mail: !!(await ctx.mailer?.wish(r.id, me.person.name)),
-            ...(me.edits ? { schedule: r.schedule, next: r.schedule ? nextRun(r.schedule, new Date(), settings.timezone).toISOString() : null, last: last ? { state: last.state, problems: last.problems.length, at: last.started } : null } : {}),
+            ...(me.edits ? { schedule: r.schedule, live: r.live ?? null, next: r.schedule ? nextRun(r.schedule, new Date(), settings.timezone).toISOString() : null, last: last ? { state: last.state, problems: last.problems.length, at: last.started } : null } : {}),
           };
         }),
     );
@@ -135,6 +135,8 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
         return json(opened);
       },
     ],
+    // Ditanyakan terus oleh halaman yang terbuka, supaya angkanya berganti sendiri begitu datanya baru.
+    ['GET', /^\/api\/reports\/(?<id>[^/]+)\/now$/, 'anyone', async (_, me, { id }) => (readable(me, id!), json(await reports.watch(id!)))],
     [
       'POST',
       /^\/api\/reports\/(?<id>[^/]+)\/query$/,
@@ -192,10 +194,11 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
         const title = (url.searchParams.get('title') ?? '').trim().slice(0, 120);
         const wanted = url.searchParams.get('id');
         const schedule = JSON.parse(url.searchParams.get('schedule') ?? 'null') as unknown;
-        if (!title || (wanted && !goodId(wanted)) || (schedule !== null && !isSchedule(schedule)) || !(request.headers.get('content-type') ?? '').includes('application/json')) throw new Refused(400, 'badRequest');
+        const live = JSON.parse(url.searchParams.get('live') ?? 'null') as unknown;
+        if (!title || (wanted && !goodId(wanted)) || (schedule !== null && !isSchedule(schedule)) || (live !== null && !isLive(live)) || !(request.headers.get('content-type') ?? '').includes('application/json')) throw new Refused(400, 'badRequest');
         const id = wanted ?? idFor(title, (x) => reports.list().some((r) => r.id === x));
         if (wanted) reports.info(wanted);
-        const info = await reports.publish(id, title, schedule as Schedule | null, await request.text(), me.person.name);
+        const info = await reports.publish(id, title, schedule as Schedule | null, await request.text(), me.person.name, live);
         ctx.scheduled?.();
         void reports.refresh(id, me.person.name).catch(() => undefined);
         return json(info, 201);
@@ -205,7 +208,7 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
       'POST',
       /^\/api\/reports\/(?<id>[^/]+)\/refresh$/,
       'editor',
-      async (_, me, { id }) => json(await reports.refresh(id!, me.person.name)),
+      async (request, me, { id }) => json(await reports.refresh(id!, me.person.name, (await bodyOf<{ all?: boolean }>(request)).all === true)),
     ],
     [
       'GET',
@@ -213,7 +216,7 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
       'editor',
       async (_, __, { id }) => {
         const info = reports.info(id!);
-        return json({ title: info.title, schedule: info.schedule, running: reports.isRunning(id!), runs: (await reports.runs(id!)).slice(0, 30), versions: await reports.versions(id!), usage: (await reports.usage())[id!] ?? null });
+        return json({ title: info.title, schedule: info.schedule, live: info.live ?? null, partly: await reports.partly(id!), running: reports.isRunning(id!), runs: (await reports.runs(id!)).slice(0, 30), versions: await reports.versions(id!), usage: (await reports.usage())[id!] ?? null });
       },
     ],
     [
@@ -229,7 +232,7 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
     ],
 
     // ------------------------------------------------------------ Database
-    ['GET', /^\/api\/databases$/, 'editor', () => json(Object.entries(settings.databases).map(([id, d]) => ({ id, title: d.title ?? id, type: d.type })))],
+    ['GET', /^\/api\/databases$/, 'editor', () => json(Object.entries(settings.databases).map(([id, d]) => ({ id, title: d.title ?? id, type: d.type, partly: ctx.databases[id]?.partly ?? false })))],
     ['GET', /^\/api\/databases\/(?<id>[^/]+)\/tables$/, 'editor', async (_, __, { id }) => json(await databaseOf(id!).tables())],
     [
       'POST',
@@ -385,7 +388,8 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
       if ((need === 'editor' && !me.edits) || (need === 'admin' && !me.admin)) throw new Refused(403, 'notAllowed');
       const part = Object.fromEntries(Object.entries(m.groups ?? {}).map(([k, v]) => [k, decodeURIComponent(v)]));
       const response = await handler(request, me, part, url);
-      if (session.renew && !response.headers.has('set-cookie')) response.headers.append('set-cookie', signedIn(me.person));
+      // Halaman yang dibiarkan terbuka tetap bertanya. Permintaan seperti itu tidak memperpanjang sesinya (lihat `call` di app/team.ts).
+      if (session.renew && !request.headers.has('x-nusabi-idle') && !response.headers.has('set-cookie')) response.headers.append('set-cookie', signedIn(me.person));
       return response;
     }
     throw new Refused(404, 'notFound');

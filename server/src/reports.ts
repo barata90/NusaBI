@@ -9,7 +9,7 @@ import { finishedTable, roleSelects } from '../../src/govern/access';
 import { readRule, ruleProblem, ruleSql, type RuleResult } from '../../src/govern/quality';
 import { ruleText, ruleWhere } from '../../src/govern/words';
 import { localeOf, translate, type Lang, type MessageKey, type Params } from '../../src/i18n';
-import { isGeneratedTable, sqlTypeForDataType, type TableMeta } from '../../src/model/types';
+import { isGeneratedTable, sqlTypeForDataType, type DatabaseSource, type TableMeta } from '../../src/model/types';
 import { decodeTableData, parseReportText, type ReportFile } from '../../src/report/serialize';
 import type { Database } from './databases/types';
 import { readJson, writeJson, writeText } from './files';
@@ -29,6 +29,8 @@ export interface ReportInfo {
   id: string;
   title: string;
   schedule: Schedule | null;
+  /** Selama ada yang membaca, datanya dibaca lagi paling sering setiap sekian menit. */
+  live?: number;
   /** Yang menerbitkan dan kapan. */
   by: string;
   at: string;
@@ -51,10 +53,21 @@ export interface Run {
   /** `done`: data baru dipakai; `held`: aturan penting dilanggar; `failed`: tidak selesai. */
   state: 'done' | 'held' | 'failed';
   rows: number;
-  /** Siapa yang menekan tombolnya; null bila menurut jadwal. */
+  /** Banyaknya baris yang dibaca dari sumbernya, bila sebagian baris lama tidak dibaca lagi. */
+  read?: number;
+  /** Pembaruan otomatis berturut-turut dengan hasil yang sama pada hari yang sama dicatat sebagai satu baris. */
+  times?: number;
+  since?: string;
+  /** Siapa yang menekan tombolnya; null bila otomatis. */
   by: string | null;
   rules: { ok: number; all: number };
   problems: Problem[];
+}
+
+/** Baris mentah sebuah tabel besar yang disimpan untuk pembaruan berikutnya, dan kapan terakhir semuanya dibaca. */
+interface Kept {
+  key: string;
+  full: string;
 }
 
 interface Current {
@@ -64,11 +77,14 @@ interface Current {
   tables: Record<string, TableMeta[]>;
   roles: Record<string, string>;
   rules: Record<string, RuleResult | 'gone'>;
+  /** Menurut id tabel; hanya tabel yang dibaca sebagian. */
+  kept?: Record<string, Kept>;
 }
 
 export interface OpenedReport {
   file: ReportFile;
   at: string;
+  live: number | null;
   role: string | null;
   rules: Current['rules'];
 }
@@ -90,19 +106,31 @@ export const idFor = (title: string, taken: (id: string) => boolean): string => 
 };
 
 const fileOf = (role: string) => (role === '*' ? 'all.duckdb' : `role-${role.replace(/[^\w-]/g, '_')}.duckdb`);
+const keptFile = (table: string) => `mentah-${table.replace(/[^\w-]/g, '_')}.parquet`;
 const KEEP_VERSIONS = 20;
 const KEEP_RUNS = 200;
+/** Tabel yang dibaca sebagian tetap dibaca seluruhnya seminggu sekali, supaya perubahan di baris lama juga sampai. */
+const FULL_EVERY = 7 * 86_400_000;
+
+/** Pembaruan otomatis dengan hasil yang sama seperti sebelumnya pada hari yang sama: tidak perlu dikabarkan atau dicatat lagi. */
+export function sameAgain(run: Run, before: Run | undefined, timezone: string): boolean {
+  if (!before || run.by !== null || before.by !== null) return false;
+  const key = (r: Run) => JSON.stringify([localDate(new Date(r.started), timezone), r.state, r.problems.map((p) => [p.kind, p.what])]);
+  return key(run) === key(before);
+}
 
 export class Reports {
   private infos: ReportInfo[] = [];
   private readonly running = new Map<string, Promise<Run>>();
+  /** Saat datanya terakhir dibaca atau dicoba dibaca. */
+  private readonly tried = new Map<string, number>();
   /** Berkas data yang sedang terbuka untuk pembaca. */
   private readonly open = new Map<string, { db: Promise<NativeDb>; cache: QueryCache; used: number }>();
   /** Halaman yang sedang dihitung lebih dulu, satu laporan sekaligus. */
   private warming: Promise<unknown> = Promise.resolve();
   private closing = false;
-  /** Dipanggil sesudah setiap pembaruan, mis. untuk mengirim pesan. */
-  onRun: (info: ReportInfo, run: Run, dataAt: string | null) => void = () => undefined;
+  /** Dipanggil sesudah setiap pembaruan, mis. untuk mengirim pesan. `again`: hasilnya sama seperti sebelumnya hari ini. */
+  onRun: (info: ReportInfo, run: Run, dataAt: string | null, again: boolean) => void = () => undefined;
 
   constructor(
     private readonly settings: Settings,
@@ -155,7 +183,7 @@ export class Reports {
   }
 
   /** Menerbitkan laporan baru atau versi berikutnya. Datanya dimuat oleh pembaruan yang langsung menyusul. */
-  async publish(id: string, title: string, schedule: Schedule | null, text: string, by: string): Promise<ReportInfo> {
+  async publish(id: string, title: string, schedule: Schedule | null, text: string, by: string, live: number | null = null): Promise<ReportInfo> {
     try {
       parseReportText(text);
     } catch {
@@ -169,7 +197,7 @@ export class Reports {
     for (const old of all.slice(0, -KEEP_VERSIONS)) await rm(this.path(id, 'versions', `${old.id}.json`), { force: true });
     await writeJson(this.path(id, 'versions.json'), all.slice(-KEEP_VERSIONS));
     await writeText(this.path(id, 'report.json'), text);
-    return this.setInfo({ id, title, schedule, by, at });
+    return this.setInfo({ id, title, schedule, ...(live ? { live } : {}), by, at });
   }
 
   async setInfo(info: ReportInfo): Promise<ReportInfo> {
@@ -199,7 +227,19 @@ export class Reports {
     if (!tables) throw new ReportError('noData');
     delete file.data;
     const govern = file.model.govern && { ...file.model.govern, roles: [] };
-    return { file: { ...file, name: info.title, model: { ...file.model, tables, ...(govern ? { govern } : {}) } }, at: current.at, role: named, rules: current.rules };
+    return { file: { ...file, name: info.title, model: { ...file.model, tables, ...(govern ? { govern } : {}) } }, at: current.at, live: info.live ?? null, role: named, rules: current.rules };
+  }
+
+  /**
+   * Ditanyakan terus selama laporannya terbuka di layar seseorang: data mana yang sekarang dipakai. Bila laporannya mengikuti
+   * sumbernya dan datanya sudah cukup lama, datanya dibaca lagi di belakang. Tanpa pembaca, database tidak ditanya.
+   */
+  async watch(id: string): Promise<{ run: string | null; running: boolean }> {
+    const info = this.info(id);
+    const current = await this.current(id);
+    const last = Math.max(this.tried.get(id) ?? 0, current ? Date.parse(current.at) : 0);
+    if (info.live && !this.running.has(id) && Date.now() - last >= info.live * 60_000) void this.refresh(id, null).catch(() => undefined);
+    return { run: current?.run ?? null, running: this.running.has(id) };
   }
 
   /** Query dari pembaca, dijalankan atas berkas yang hanya berisi baris perannya. */
@@ -282,17 +322,27 @@ export class Reports {
 
   // -------------------------------------------------------------- Pembaruan
 
-  /** Memperbarui data sebuah laporan. Permintaan kedua saat masih berjalan menunggu hasil yang sama. */
-  refresh(id: string, by: string | null): Promise<Run> {
+  /**
+   * Memperbarui data sebuah laporan. Permintaan kedua saat masih berjalan menunggu hasil yang sama. `all`: baris lama dari
+   * tabel besar juga dibaca lagi.
+   */
+  refresh(id: string, by: string | null, all = false): Promise<Run> {
     const already = this.running.get(id);
-    if (already) return already;
+    if (already) return all ? already.then(() => this.refresh(id, by, true)) : already;
     const info = this.info(id);
-    const run = this.update(info, by).finally(() => this.running.delete(id));
+    this.tried.set(id, Date.now());
+    const run = this.update(info, by, all).finally(() => {
+      this.running.delete(id);
+      this.tried.set(id, Date.now());
+    });
     this.running.set(id, run);
     return run;
   }
 
-  private async update(info: ReportInfo, by: string | null): Promise<Run> {
+  /** Laporan ini punya tabel yang baris lamanya tidak dibaca setiap kali. */
+  partly = async (id: string): Promise<boolean> => Object.keys((await this.current(id))?.kept ?? {}).length > 0;
+
+  private async update(info: ReportInfo, by: string | null, all: boolean): Promise<Run> {
     const started = new Date();
     const id = started.toISOString().replace(/\D/g, '');
     const dir = this.path(info.id, 'data', id);
@@ -303,7 +353,7 @@ export class Reports {
       const file = parseReportText(await this.source(info.id));
       const { threads, memory } = this.settings.limits;
       db = await NativeDb.open(join(dir, fileOf('*')), { threads, memory });
-      const tables = await this.build(db, file, run);
+      const { tables, kept } = await this.build(db, file, run, dir, all ? null : await this.current(info.id), info.id);
       const rules = await this.check(db, file, tables, run);
       if (run.problems.some((p) => p.stops)) run.state = run.problems.some((p) => p.stops && p.kind !== 'rule') ? 'failed' : 'held';
       else {
@@ -312,7 +362,7 @@ export class Reports {
         await db.exec('CHECKPOINT');
         db.close();
         db = null;
-        await writeJson(this.path(info.id, 'current.json'), { run: id, at: run.started, tables: perRole, roles: Object.fromEntries((file.model.govern?.roles ?? []).map((r) => [r.id, r.name])), rules } satisfies Current);
+        await writeJson(this.path(info.id, 'current.json'), { run: id, at: run.started, tables: perRole, roles: Object.fromEntries((file.model.govern?.roles ?? []).map((r) => [r.id, r.name])), rules, ...(Object.keys(kept).length ? { kept } : {}) } satisfies Current);
       }
     } catch (e) {
       run.state = 'failed';
@@ -322,18 +372,52 @@ export class Reports {
     run.seconds = Math.round((Date.now() - started.getTime()) / 100) / 10;
     if (run.state === 'done') {
       await this.release(info.id, id);
-      void this.warm(info.id);
+      // Selama laporannya mengikuti sumbernya, hanya halaman yang sedang dibuka yang dihitung, oleh pembacanya sendiri.
+      if (!info.live || by !== null) void this.warm(info.id);
     }
     await this.sweep(info.id, run.state === 'done' ? id : null);
     const before = await readJson<Run[]>(this.path(info.id, 'runs.json'), []);
-    await writeJson(this.path(info.id, 'runs.json'), [...before, run].slice(-KEEP_RUNS));
-    this.onRun(info, run, (await this.current(info.id))?.at ?? null);
+    const last = before.at(-1);
+    const again = sameAgain(run, last, this.settings.timezone);
+    await writeJson(this.path(info.id, 'runs.json'), (again ? [...before.slice(0, -1), { ...run, times: (last!.times ?? 1) + 1, since: last!.since ?? last!.started }] : [...before, run]).slice(-KEEP_RUNS));
+    this.onRun(info, run, (await this.current(info.id))?.at ?? null, again);
     return run;
   }
 
+  /**
+   * Tabel besar: hanya baris terbaru yang dibaca dari database, dan baris yang lebih lama diambil dari pembaruan sebelumnya.
+   * Null bila tabelnya harus dibaca seluruhnya: baris lamanya tidak ada, atau kolomnya sudah berubah.
+   */
+  private async readRecent(db: NativeDb, raw: string, database: Database, wanted: DatabaseSource, path: string): Promise<LoadResult | null> {
+    const { column, days } = wanted.recent!;
+    const old = `read_parquet(${quoteString(path)})`;
+    const c = quoteIdent(column);
+    const before = await describeRelation(db, `SELECT * FROM ${old}`).catch(() => []);
+    if (!before.some((x) => x.name === column && (x.dataType === 'date' || x.dataType === 'datetime'))) return null;
+    // Tanggal di masa depan (mis. akhir kontrak) tidak boleh membuat baris baru terlewat.
+    const from = (await db.query(`SELECT strftime(least(max(${c})::DATE, DATE '${localDate(new Date(), this.settings.timezone)}') - ${days}, '%Y-%m-%d') FROM ${old}`)).rows[0]?.[0];
+    if (typeof from !== 'string') return null;
+    const source = await database.read({ table: wanted.table, since: { column, from } }).catch(async (e: unknown) => {
+      // Kolom tanggalnya sudah tidak ada: baca semuanya, supaya pemeriksaan kolom menyebutkannya. Selain itu, kesalahannya diteruskan.
+      const { columns, batches } = await database.read({ table: wanted.table, limit: 1 });
+      for await (const _ of batches);
+      if (columns.some((x) => x.name === column)) throw e;
+      return null;
+    });
+    if (!source) return null;
+    const result = await loadSource(db, '__baru', source);
+    const now = await describeRelation(db, 'SELECT * FROM __baru');
+    const same = now.length === before.length && now.every((x) => before.some((y) => y.name === x.name));
+    if (same) await db.exec(`CREATE OR REPLACE TABLE ${quoteIdent(raw)} AS SELECT * FROM ${old} WHERE ${c} < DATE '${from}' UNION ALL BY NAME SELECT * FROM __baru`);
+    await db.exec('DROP TABLE __baru');
+    return same ? result : null;
+  }
+
   /** Data mentah dari setiap sumber, lalu semua langkah transformasi. */
-  private async build(db: NativeDb, file: ReportFile, run: Run): Promise<TableMeta[]> {
+  private async build(db: NativeDb, file: ReportFile, run: Run, dir: string, before: Current | null, id: string): Promise<{ tables: TableMeta[]; kept: Record<string, Kept> }> {
     let tables: TableMeta[] = structuredClone(file.model.tables);
+    const kept: Record<string, Kept> = {};
+    let read = 0;
     const stop = (kind: Problem['kind'], what: string, text: string) => run.problems.push({ kind, what, text, stops: true });
     for (const table of tables) {
       if (isGeneratedTable(table)) continue;
@@ -346,16 +430,25 @@ export class Reports {
           if (!database) throw new Error(this.say('team.run.noConnection', { name: wanted.connection }));
           const request = wanted.sql ? { sql: wanted.sql } : { table: wanted.table };
           const direct = !wanted.sql && 'load' in database ? (database as Database & { load(db: NativeDb, table: string, r: typeof request): Promise<LoadResult> }) : null;
-          const { lost } = direct ? await direct.load(db, raw, request) : await loadSource(db, raw, await database.read(request));
+          const key = wanted.recent && database.partly && !wanted.sql ? JSON.stringify([wanted.connection, wanted.table, wanted.recent.column]) : null;
+          const old = key ? before?.kept?.[table.id] : undefined;
+          const recent = old?.key === key && Date.now() - Date.parse(old!.full) < FULL_EVERY ? await this.readRecent(db, raw, database, wanted, this.path(id, 'data', before!.run, keptFile(table.id))) : null;
+          const { lost, rows } = recent ?? (direct ? await direct.load(db, raw, request) : await loadSource(db, raw, await database.read(request)));
+          read += rows;
+          if (key) kept[table.id] = { key, full: recent ? old!.full : run.started };
+          if (recent) run.read = 0;
           for (const [column, n] of Object.entries(lost)) run.problems.push({ kind: 'values', what: `${table.name}[${column}]`, text: this.say('team.run.lost', { n }), stops: false });
         } else if (embedded) await loadIpc(db, raw, await decodeTableData(embedded));
         else throw new Error(this.say('team.run.noData'));
         for (const p of await this.align(db, raw, table)) stop('source', p.what, p.text);
+        // Disimpan di berkas sendiri: berisi semua baris, jadi tidak pernah ada di berkas yang dibuka untuk pembaca.
+        if (kept[table.id]) await db.exec(`COPY ${quoteIdent(raw)} TO ${quoteString(join(dir, keptFile(table.id)))} (FORMAT parquet)`);
       } catch (e) {
         stop('source', table.name, messageOf(e));
       }
     }
-    if (run.problems.some((p) => p.stops)) return tables;
+    if (run.read !== undefined) run.read = read;
+    if (run.problems.some((p) => p.stops)) return { tables, kept };
     await materializeAll(
       { query: db.query, exec: db.exec },
       () => tables,
@@ -364,7 +457,7 @@ export class Reports {
     for (const t of tables) for (const issue of t.stepIssues ?? []) stop('step', t.name, this.say('team.run.step', { n: Math.max(1, (t.steps ?? []).findIndex((s) => s.id === issue.stepId) + 1), detail: Object.values(issue.params).join(', ') || issue.code }));
     // Data mentah tidak dibutuhkan lagi, dan tidak boleh ikut terlihat oleh pembaca.
     for (const t of tables) if (!isGeneratedTable(t) && rawTableName(t) !== t.sqlName) await db.exec(`DROP TABLE IF EXISTS ${quoteIdent(rawTableName(t))}`);
-    return tables;
+    return { tables, kept };
   }
 
   /** Kolom yang dipakai laporan harus tetap ada, dengan tipe yang sama seperti saat laporannya dibuat. */

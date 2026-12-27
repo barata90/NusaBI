@@ -90,7 +90,7 @@ Saat pertama dijalankan, program menulis nama dan kata sandi sekali pakai untuk 
 | `databases` | Sambungan *database*, lihat bagian berikutnya. |
 | `company` | Masuk dengan akun perusahaan, lihat bagian [Orang dan hak baca](#orang-dan-hak-baca). |
 | `mail`, `messages` | Email dan pesan, lihat bagian [Email dan pesan](#email-dan-pesan). |
-| `reports`, `people` | Laporan dan akun yang disimpan bersama pengaturan ini, mis. di Git. Laporan diterbitkan lagi bila berkasnya berubah; akun hanya dibuat bila belum ada. |
+| `reports`, `people` | Laporan dan akun yang disimpan bersama pengaturan ini, mis. di Git. Sebuah laporan punya `title`, `file`, dan bila perlu `schedule` (`{ "at": "06:30" }` atau `{ "minutes": 60 }`) serta `live` (mengikuti sumbernya setiap 1 sampai 60 menit). Laporan diterbitkan lagi bila berkasnya berubah; akun hanya dibuat bila belum ada. |
 | `limits` | `rows` (baris paling banyak per grafik, bawaan 200.000), `seconds` (lama hitungan paling lama, bawaan 60), `memory`, dan `threads`. |
 
 Bila alamatnya dapat dibuka komputer lain, program menolak berjalan tanpa enkripsi (`https`, atau `address` yang berawalan `https://`).
@@ -114,7 +114,7 @@ Bila alamatnya dapat dibuka komputer lain, program menolak berjalan tanpa enkrip
 
 Pakai akun *database* yang hanya boleh membaca. NusaBI juga membuka setiap sambungan sebagai baca saja dan hanya meneruskan satu `SELECT`.
 
-Di penyunting, **File → Impor dari database** menampilkan tabelnya beserta isi pertamanya. Untuk tabel besar, 100.000 baris pertama cukup untuk menyusun laporan. Sesudah diterbitkan, server selalu membaca semua barisnya.
+Di penyunting, **File → Impor dari database** menampilkan tabelnya beserta isi pertamanya. Untuk tabel besar, 100.000 baris pertama cukup untuk menyusun laporan. Sesudah diterbitkan, server membaca semua barisnya, kecuali Anda memilih [hanya hari-hari terakhir](#data-besar).
 
 ## Orang dan hak baca
 
@@ -151,6 +151,12 @@ Jadwalnya dipilih saat menerbitkan: setiap hari, Senin sampai Jumat, setiap jam,
 
 Bila sebuah aturan penting dilanggar, sebuah kolom hilang, atau *database* tidak menjawab, data baru tidak dipakai. Pembaca tetap melihat data terakhir yang benar beserta tanggalnya, dan alasannya tercatat di **Pembaruan**. Layar itu juga menyimpan 20 versi terakhir laporannya.
 
+**Mengikuti sumbernya.** Centang **Ikuti sumbernya selama ada yang membaca** saat menerbitkan, lalu pilih setiap berapa menit, paling cepat setiap menit. Selama laporannya terbuka di layar seseorang, datanya dibaca lagi dan angkanya berganti sendiri, tanpa klik. Berapa pun orang yang membaca, *database* ditanya satu kali. Bila tidak ada yang membaca, *database* tidak ditanya. Pilihan ini dapat dipakai bersama jadwal biasa.
+
+Laporan yang tidak mengikuti sumbernya juga berganti sendiri: halaman yang dibiarkan terbuka menampilkan data baru dalam 15 detik sesudah pembaruan selesai. Halaman yang lima menit tidak disentuh tidak memperpanjang sesinya, jadi orangnya tetap harus masuk lagi sesudah 12 jam.
+
+Pembaruan otomatis berturut-turut dengan hasil yang sama dicatat sebagai satu baris, dan hanya dikabarkan satu kali setiap hari.
+
 ## Email dan pesan
 
 ```json
@@ -169,16 +175,20 @@ Bila sebuah aturan penting dilanggar, sebuah kolom hilang, atau *database* tidak
 
 Laporan dihitung di server. Browser hanya menerima hasilnya, jadi laporan juga terbuka cepat di ponsel.
 
+**Hanya hari-hari terakhir.** Untuk tabel yang sangat besar, pilih **Tabel yang sangat besar** saat menerbitkan: kolom tanggalnya, dan banyaknya hari yang dibaca lagi setiap kali. Baris yang lebih lama diambil dari pembaruan sebelumnya. Yang berubah atau dihapus di hari-hari itu ikut terbaca, begitu juga baris tanpa tanggal. Perubahan di baris yang lebih lama terbaca saat semua baris dibaca lagi: otomatis seminggu sekali, bila kolom tabelnya berubah, atau dengan tombol **Baca semua baris** di layar **Pembaruan**. Berlaku untuk semua jenis *database* kecuali berkas (`duckdb`, `folder`, `web`).
+
 Diukur di komputer dengan 2 prosesor 2,1 GHz:
 
 | Yang diukur | Lama |
 |---|---|
 | Pembaruan lengkap 100 juta baris penjualan (berkas Parquet 1.036 MB), dua aturan, dan satu peran | 11,7 detik |
-| Satu grafik atas baris itu yang belum pernah dihitung | 0,3 sampai 4,6 detik |
+| Pembaruan lengkap 20 juta baris dari PostgreSQL | 55,9 detik |
+| Pembaruan yang sama, hanya 35 hari terakhir (506.357 baris) | 7,0 sampai 8,2 detik |
+| Satu grafik atas 100 juta baris yang belum pernah dihitung | 0,3 sampai 4,6 detik |
 | Satu halaman berisi enam grafik sesudah pembaruan | 0,009 detik |
 | 1.000 orang masuk, 20 sekaligus, dan membuka halaman pertama sebuah laporan kepegawaian (11 pertanyaan) | 55 detik untuk semuanya |
 
-Tiga yang pertama dapat diulang dengan `NUSABI_PERF_ROWS=100000000 npx vitest run tests/large.test.ts` di folder `server/`. Dari *database*, lama pembaruan bergantung pada kecepatan *database* dan jaringannya.
+Yang memakai 100 juta baris dapat diulang dengan `NUSABI_PERF_ROWS=100000000 npx vitest run tests/large.test.ts` di folder `server/`. Dari *database*, lama pembaruan bergantung pada kecepatan *database* dan jaringannya.
 
 ## Keamanan
 
@@ -194,8 +204,7 @@ Semua yang perlu dicadangkan ada di folder `store`. Hentikan programnya, salin f
 
 ## Yang belum ada
 
-- Data disalin ke server pada jadwalnya, paling sering setiap lima menit. Grafik yang membaca *database* secara langsung setiap kali diklik belum ada.
-- Setiap pembaruan membaca seluruh tabel. Membaca hanya baris yang baru belum ada.
+- Server menyimpan salinan datanya sendiri, yang umurnya dapat sampai satu menit. Grafik yang bertanya langsung ke *database* pada setiap klik belum ada.
 - Satu server melayani satu kantor. Pembagian kerja ke beberapa server belum ada.
 - Snowflake dan Databricks belum pernah dicoba dengan akun sungguhan.
 

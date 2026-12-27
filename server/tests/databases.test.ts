@@ -213,6 +213,16 @@ for (const kind of KINDS) {
       expect((await local.query(`SELECT sum("${n}"), sum("${twice}") FROM t`)).rows).toEqual([[200_010_000, 400_020_000]]);
     });
 
+    it('membaca hanya baris sejak sebuah tanggal, beserta yang tanggalnya kosong', async () => {
+      const name = (n: string) => (kind.name === 'Oracle' ? n.toUpperCase() : n);
+      const since = async (column: string, from: string) => (await load({ table: { schema: kind.schema, name: kind.staff }, since: { column: name(column), from } })).rows.map((r) => Number(r[0])).sort();
+      expect(db.partly).toBe(true);
+      expect(await since('hired', '2024-02-29')).toEqual([1, 3]);
+      expect(await since('hired', '1969-12-31')).toEqual([1, 2, 3]);
+      expect(await since('changed', '2024-02-29')).toEqual([1, 3]);
+      expect(await since('changed', '2024-03-01')).toEqual([3]);
+    });
+
     it('berhenti sesudah batas baris dan melepas sambungannya', async () => {
       expect((await load({ sql: kind.many, limit: 50 })).loaded).toBe(50);
       expect((await load({ sql: kind.many, limit: 5000 })).loaded).toBe(5000);

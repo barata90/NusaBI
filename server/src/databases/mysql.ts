@@ -80,6 +80,7 @@ export function mysqlDatabase(settings: MysqlSettings): Database {
   };
 
   return {
+    partly: true,
     async tables() {
       const connection = await connect();
       try {

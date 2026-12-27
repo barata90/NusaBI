@@ -74,6 +74,7 @@ export function ReaderShell() {
           {reading && status === 'ready' && (
             <p className="reader-data" data-testid="reader-data">
               <span>{t('team.home.data', { date: new Date(reading.at).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' }) })}</span>
+              {reading.live && <span>{reading.live === 1 ? t('team.home.live1') : t('team.home.live', { n: reading.live })}</span>}
               {reading.role && <span>{t('team.home.role', { role: reading.role })}</span>}
             </p>
           )}

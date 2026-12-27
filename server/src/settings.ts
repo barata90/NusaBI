@@ -8,7 +8,7 @@ import { postgres, type PostgresSettings } from './databases/postgres';
 import { sqlite, type SqliteSettings } from './databases/sqlite';
 import { sqlServer, type SqlServerSettings } from './databases/sqlserver';
 import type { Database } from './databases/types';
-import { isSchedule, type Schedule } from './schedule';
+import { isLive, isSchedule, type Schedule } from './schedule';
 
 /**
  * Pengaturan server, satu berkas JSON yang dibaca saat program dimulai. Nilai yang diawali `$` diambil dari variabel
@@ -78,7 +78,7 @@ export interface Settings {
   messages: MessageSettings[];
   mail?: MailSettings;
   /** Laporan yang disimpan di Git bersama pengaturan ini; diterbitkan saat server dimulai bila berkasnya berubah. */
-  reports: Record<string, { title: string; file: string; schedule?: Schedule }>;
+  reports: Record<string, { title: string; file: string; schedule?: Schedule; live?: number }>;
   /** Akun yang dibuat bila belum ada. Kata sandinya sebaiknya dari variabel lingkungan. */
   people: Record<string, { title?: string; password: string; email?: string; admin?: boolean; edits?: boolean; reads?: Record<string, string> }>;
   limits: { rows: number; seconds: number; threads?: number; memory?: string };
@@ -131,6 +131,7 @@ export function readSettings(raw: unknown, base: string, env: NodeJS.ProcessEnv 
   for (const [id, r] of Object.entries((s.reports ?? {}) as Record<string, Obj>)) {
     if (!r.title || !r.file) throw new SettingsError(`reports.${id} needs a title and a file.`);
     if (r.schedule !== undefined && !isSchedule(r.schedule)) throw new SettingsError(`reports.${id}.schedule must look like { "at": "06:30" } or { "minutes": 60 }.`);
+    if (r.live !== undefined && !isLive(r.live)) throw new SettingsError(`reports.${id}.live is a number of minutes from 1 to 60.`);
   }
   const timezone = String(s.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   try {

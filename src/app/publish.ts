@@ -86,7 +86,7 @@ export async function showTeam(): Promise<void> {
     try {
       const text = await teamSource(id, ask.get('version') ?? undefined);
       const found = (await team<TeamReport[]>('GET', '/api/reports')).find((r) => r.id === id);
-      useTeamStore.setState({ editing: { id, title: found?.title ?? id, schedule: found?.schedule ?? null } });
+      useTeamStore.setState({ editing: { id, title: found?.title ?? id, schedule: found?.schedule ?? null, live: found?.live ?? null } });
       document.title = found?.title ?? id;
       await openReportFile({ name: id, text });
     } catch (e) {

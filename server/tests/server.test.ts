@@ -170,7 +170,7 @@ describe('masuk', () => {
 describe('laporan dari database', () => {
   it('menampilkan sambungan tanpa alamat dan kata sandinya, dan membaca tabelnya', async () => {
     const v = await signedIn('editor');
-    expect((await v.json('GET', '/api/databases')).body).toEqual([{ id: 'hr', title: 'HR system', type: 'sqlite' }]);
+    expect((await v.json('GET', '/api/databases')).body).toEqual([{ id: 'hr', title: 'HR system', type: 'sqlite', partly: true }]);
     expect((await v.json('GET', '/api/databases/hr/tables')).body).toEqual([{ schema: null, name: 'staff', kind: 'table', rows: 4 }, { schema: null, name: 'units', kind: 'table', rows: 2 }]);
     const read = await v.send('POST', '/api/databases/hr/read', { table: { schema: null, name: 'staff' }, limit: 2 });
     expect(read.headers.get('content-type')).toBe('application/vnd.apache.arrow.stream');

@@ -72,6 +72,7 @@ export function postgres(settings: PostgresSettings): Database {
   };
 
   return {
+    partly: true,
     async tables() {
       const client = await connect();
       try {

@@ -66,6 +66,7 @@ export interface TeamReport {
   mail: boolean;
   /** Hanya untuk penyusun laporan. */
   schedule?: Schedule | null;
+  live?: number | null;
   next?: string | null;
   last?: { state: 'done' | 'held' | 'failed'; problems: number; at: string } | null;
 }
@@ -83,6 +84,11 @@ export interface Run {
   seconds: number;
   state: 'done' | 'held' | 'failed';
   rows: number;
+  /** Banyaknya baris yang dibaca dari sumbernya, bila baris lama tidak dibaca lagi. */
+  read?: number;
+  /** Pembaruan otomatis berturut-turut dengan hasil yang sama hari itu, dan kapan yang pertama. */
+  times?: number;
+  since?: string;
   by: string | null;
   rules: { ok: number; all: number };
   problems: Problem[];
@@ -91,6 +97,9 @@ export interface Run {
 export interface RunsView {
   title: string;
   schedule: Schedule | null;
+  live: number | null;
+  /** Ada tabel yang baris lamanya tidak dibaca setiap kali. */
+  partly: boolean;
   running: boolean;
   runs: Run[];
   versions: Array<{ id: string; at: string; by: string }>;
@@ -132,10 +141,10 @@ interface TeamState {
   me: Me | null;
   /** Kalimat di halaman masuk, mis. karena sesinya berakhir. */
   notice: string | null;
-  /** Laporan yang sedang dibaca lewat server. */
-  reading: { id: string; at: string; role: string | null; rules: Record<string, RuleResult | 'gone'> } | null;
+  /** Laporan yang sedang dibaca lewat server. `live`: datanya dibaca lagi setiap sekian menit selama ada yang membaca. */
+  reading: { id: string; at: string; live: number | null; role: string | null; rules: Record<string, RuleResult | 'gone'> } | null;
   /** Laporan di server yang sedang dibuka di penyunting. */
-  editing: { id: string; title: string; schedule: Schedule | null } | null;
+  editing: { id: string; title: string; schedule: Schedule | null; live: number | null } | null;
   dialog: 'database' | 'publish' | null;
 }
 
@@ -143,10 +152,14 @@ export const useTeamStore = create<TeamState>(() => ({ info: null, me: null, not
 
 export const setTeamDialog = (dialog: TeamState['dialog']) => useTeamStore.setState({ dialog });
 
+/** Halaman yang ditinggalkan tetap bertanya apakah datanya baru. Sesudah lima menit tanpa disentuh, sesinya tidak lagi diperpanjang. */
+const IDLE = 300_000;
+let touched = Date.now();
+
 async function call(method: string, path: string, body?: BodyInit): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(path, { method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body });
+    response = await fetch(path, { method, headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(Date.now() - touched > IDLE ? { 'x-nusabi-idle': '1' } : {}) }, body });
   } catch {
     throw new TeamError('offline');
   }
@@ -165,6 +178,7 @@ export async function team<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: s
 
 /** Dipanggil saat aplikasi mengetahui bahwa ia dijalankan oleh server NusaBI. */
 export async function startTeam(info: TeamInfo): Promise<void> {
+  for (const kind of ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const) window.addEventListener(kind, () => void (touched = Date.now()), { passive: true, capture: true });
   if (!hasChosenLang()) useLangStore.getState().setLang(info.lang, false);
   document.title = info.title;
   if (info.look) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/look/look.css' }));
@@ -199,22 +213,55 @@ export const companyAddress = () => {
 
 // ------------------------------------------------------------------ Membaca laporan
 
+let stopWatching = () => undefined as void;
+
+/** Bertanya terus selama halamannya terlihat. Begitu servernya memakai data baru, semua angka berganti sendiri. */
+function watch(path: string, saw: (run: string | null) => void): void {
+  stopWatching();
+  let timer: ReturnType<typeof setTimeout>;
+  const later = (ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void look(), ms);
+  };
+  const look = async () => {
+    const now = document.visibilityState === 'visible' && useTeamStore.getState().me ? await team<{ run: string | null; running: boolean }>('GET', `${path}/now`).catch(() => null) : null;
+    saw(now?.run ?? null);
+    later(now?.running ? 2_000 : 15_000);
+  };
+  const back = () => document.visibilityState === 'visible' && later(0);
+  document.addEventListener('visibilitychange', back);
+  stopWatching = () => {
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange', back);
+  };
+  later(1_000);
+}
+
+interface Opened {
+  file: ReportFile;
+  at: string;
+  live: number | null;
+  role: string | null;
+  rules: Record<string, RuleResult | 'gone'>;
+}
+
 export async function openTeamReport(id: string): Promise<string> {
   const path = `/api/reports/${encodeURIComponent(id)}`;
-  const opened = await team<{ file: ReportFile; at: string; role: string | null; rules: Record<string, RuleResult | 'gone'> }>('GET', path);
+  const opened = await team<Opened>('GET', path);
+  const reading = ({ at, live, role, rules }: Opened) => useTeamStore.setState({ reading: { id, at, live, role, rules } });
   const ask = async (sql: string) => {
     const response = await call('POST', `${path}/query`, JSON.stringify({ sql }));
     return { result: (await response.json()) as QueryResult, data: response.headers.get('x-nusabi-data') };
   };
-  setQueryEngine(
-    remoteEngine(ask, () => {
-      void team<typeof opened>('GET', path).then((o) => {
-        useTeamStore.setState({ reading: { id, at: o.at, role: o.role, rules: o.rules } });
-        useModelStore.getState().replaceAll(o.file.model);
-      }, () => undefined);
-    }),
-  );
-  useTeamStore.setState({ reading: { id, at: opened.at, role: opened.role, rules: opened.rules } });
+  const engine = remoteEngine(ask, () => {
+    void team<Opened>('GET', path).then((o) => {
+      reading(o);
+      useModelStore.getState().replaceAll(o.file.model);
+    }, () => undefined);
+  });
+  setQueryEngine(engine);
+  watch(path, engine.saw);
+  reading(opened);
   useModelStore.getState().replaceAll(opened.file.model);
   useReportStore.getState().replaceAll(opened.file.report);
   clearHistory();
@@ -224,8 +271,8 @@ export async function openTeamReport(id: string): Promise<string> {
 export const teamSource = async (id: string, version?: string): Promise<string> => (await call('GET', `/api/reports/${encodeURIComponent(id)}/source${version ? `?version=${encodeURIComponent(version)}` : ''}`)).text();
 
 /** Mengirim berkas laporan; `id` untuk versi baru dari laporan yang sudah ada. */
-export async function publishReport(file: Blob, title: string, schedule: Schedule | null, id?: string): Promise<{ id: string; title: string }> {
-  const q = new URLSearchParams({ title, schedule: JSON.stringify(schedule), ...(id ? { id } : {}) });
+export async function publishReport(file: Blob, title: string, schedule: Schedule | null, live: number | null, id?: string): Promise<{ id: string; title: string }> {
+  const q = new URLSearchParams({ title, schedule: JSON.stringify(schedule), live: JSON.stringify(live), ...(id ? { id } : {}) });
   return (await (await call('POST', `/api/reports?${q.toString()}`, file)).json()) as { id: string; title: string };
 }
 

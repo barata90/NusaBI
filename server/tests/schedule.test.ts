@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSchedule, localDate, nextRun } from '../src/schedule';
+import { isLive, isSchedule, localDate, nextRun } from '../src/schedule';
 import { readSettings, SettingsError } from '../src/settings';
 
 describe('jadwal', () => {
@@ -42,6 +42,13 @@ describe('pengaturan', () => {
     expect(() => read({ databases: { hr: { type: 'postgres', host: 'db', user: 'x' } } })).toThrow('databases.hr.database is missing.');
     expect(() => read({ databases: { hr: { type: 'access' } } })).toThrow(/must be one of/);
     expect(() => read({ timezone: 'Jakarta' })).toThrow(SettingsError);
+  });
+  it('menerima laporan yang mengikuti sumbernya setiap 1 sampai 60 menit', () => {
+    expect([1, 60].every(isLive)).toBe(true);
+    expect([0, 61, 1.5, '5', null].some(isLive)).toBe(false);
+    const report = { title: 'Kasir', file: 'kasir.nusabi.json' };
+    expect(read({ reports: { kasir: { ...report, live: 5 } } }).reports.kasir!.live).toBe(5);
+    expect(() => read({ reports: { kasir: { ...report, live: 0 } } })).toThrow('reports.kasir.live is a number of minutes from 1 to 60.');
   });
   it('tidak mau terbuka ke jaringan tanpa enkripsi', () => {
     expect(read({}).host).toBe('127.0.0.1');

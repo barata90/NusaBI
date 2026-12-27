@@ -18,10 +18,10 @@ export function Updates({ report, onClose }: { report: TeamReport; onClose(): vo
   const load = useCallback(() => team<RunsView>('GET', `${path}/runs`).then(setView, (e: unknown) => toast('error', teamErrorText(e, t))), [path, t]);
   useEffect(() => void load(), [load]);
 
-  const update = async () => {
+  const update = async (all = false) => {
     setBusy(true);
     try {
-      const run = await team<Run>('POST', `${path}/refresh`);
+      const run = await team<Run>('POST', `${path}/refresh`, { all });
       toast(run.state === 'done' ? 'success' : 'warning', t(run.state === 'done' ? 'team.updates.finished' : 'team.updates.notUsed', { title: report.title }));
       await load();
     } catch (e) {
@@ -51,6 +51,11 @@ export function Updates({ report, onClose }: { report: TeamReport; onClose(): vo
           <button type="button" className="btn btn-danger mr-auto" onClick={() => void remove()}>
             {t('team.updates.delete')}
           </button>
+          {view?.partly && (
+            <button type="button" className="btn" onClick={() => void update(true)} disabled={busy || view.running} data-testid="update-all">
+              {t('team.updates.all')}
+            </button>
+          )}
           <button type="button" className="btn btn-primary" onClick={() => void update()} disabled={busy || view?.running} data-testid="update-now">
             {busy || view?.running ? t('team.home.updating') : t('team.updates.now')}
           </button>
@@ -75,11 +80,17 @@ export function Updates({ report, onClose }: { report: TeamReport; onClose(): vo
             {view.runs.map((r, i) => (
               <Fragment key={r.id}>
                 <tr>
-                  <td className="whitespace-nowrap">{dateText(r.started, locale)}</td>
+                  <td className="whitespace-nowrap">
+                    {dateText(r.started, locale)}
+                    {r.since && <small>{t('team.updates.times', { n: r.times ?? 1, since: new Date(r.since).toLocaleTimeString(locale, { timeStyle: 'short' }) })}</small>}
+                  </td>
                   <td>
                     <StateMark state={MARK[r.state]} text={t(`team.updates.${r.state}`)} />
                   </td>
-                  <td className="tabular-nums">{r.state === 'done' ? n(r.rows) : ''}</td>
+                  <td className="tabular-nums">
+                    {r.state === 'done' ? n(r.rows) : ''}
+                    {r.state === 'done' && r.read !== undefined && <small>{t('team.updates.read', { n: n(r.read) })}</small>}
+                  </td>
                   <td className="tabular-nums">{r.rules.all ? `${r.rules.ok} / ${r.rules.all}` : ''}</td>
                   <td className="whitespace-nowrap tabular-nums">{t('team.updates.seconds', { n: n(r.seconds, 1) })}</td>
                   <td>{r.by ?? t('team.updates.schedule')}</td>

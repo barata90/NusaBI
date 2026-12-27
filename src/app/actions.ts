@@ -730,15 +730,15 @@ export async function rereadTables(ids?: string[]): Promise<void> {
  * Menerbitkan laporan ke server. Tabel dari database dikirim tanpa isinya, karena server membacanya sendiri secara lengkap;
  * tabel dari berkas ikut dengan isinya yang sekarang.
  */
-export async function publishToTeam(title: string, schedule: Schedule | null, id: string | undefined, readers: Record<string, string | null>): Promise<string | null> {
+export async function publishToTeam(title: string, schedule: Schedule | null, live: number | null, id: string | undefined, readers: Record<string, string | null>): Promise<string | null> {
   const ui = useUiStore.getState();
   ui.setBusy(t('team.publish.busy'));
   try {
     const file = await buildReportFile(title, true, true, (x) => x.source.format === 'database');
-    const info = await publishReport(reportFileBlob(file), title, schedule, id);
+    const info = await publishReport(reportFileBlob(file), title, schedule, live, id);
     if (Object.keys(readers).length) await team('PUT', `/api/reports/${encodeURIComponent(info.id)}/readers`, readers);
     markSaved();
-    useTeamStore.setState({ editing: { id: info.id, title, schedule } });
+    useTeamStore.setState({ editing: { id: info.id, title, schedule, live } });
     toast('success', t('team.publish.done', { title }));
     return info.id;
   } catch (e) {

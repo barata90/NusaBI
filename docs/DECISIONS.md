@@ -761,7 +761,7 @@ Tidak ada *framework* web: alamat `/api` adalah fungsi dari `Request` ke `Respon
 
 Setiap pembaruan menulis data baru di foldernya sendiri, menjalankan langkah dan aturan, dan baru sesudah semuanya beres mengganti data lama. Pembaca tidak pernah melihat data setengah jadi. Aturan berat yang dilanggar, kolom yang hilang, atau sumber yang tidak menjawab menahan data baru, dan pembaca tetap melihat data terakhir beserta tanggalnya.
 
-Bertanya langsung ke *database* pada setiap klik tidak dipilih untuk versi pertama: setiap jenis *database* memerlukan dialek sendiri untuk *time intelligence* dan statistik, dan beban pembaca pindah ke *database* kantor.
+Bertanya langsung ke *database* pada setiap klik tidak dipilih: setiap jenis *database* memerlukan dialek sendiri untuk *time intelligence* dan statistik, dan beban pembaca pindah ke *database* kantor. Penggantinya ada di butir 105.
 
 ## 101. Satu berkas data untuk setiap peran
 
@@ -780,3 +780,15 @@ Bila alamatnya dapat dibuka komputer lain, server menolak berjalan tanpa enkrips
 ## 104. Email menurut hak baca penerimanya
 
 Setiap orang meminta emailnya sendiri dan hanya ke alamat di akunnya, sehingga laporan tidak dapat dikirim ke orang yang tidak punya hak. Isinya disusun dengan kode yang sama dengan panduan halaman dan ekspor PowerPoint (`src/output/pageContent.ts`), dihitung dari berkas perannya. Paling banyak satu email setiap hari untuk setiap laporan. Kata sandi server email tidak pernah dikirim tanpa enkripsi. Akun perusahaan yang 60 hari tidak masuk berhenti menerima email, karena kelompoknya mungkin sudah berubah.
+
+## 105. Mengikuti sumbernya selama ada yang membaca
+
+Halaman yang terbuka bertanya ke server setiap 15 detik data mana yang sekarang dipakai (`GET /api/reports/:id/now`). Bila laporannya diatur mengikuti sumbernya dan datanya sudah lebih tua dari sekian menit, pertanyaan itu memulai satu pembaruan di belakang, berapa pun pembacanya. Begitu data baru dipakai, semua grafik menghitung ulang; grafik lama tetap tampil sampai hitungannya selesai, sehingga layarnya tidak berkedip. *Database* tidak ditanya bila tidak ada yang membaca.
+
+Cara ini dipilih, bukan sambungan yang terus terbuka (*WebSocket* atau *server-sent events*), karena bekerja di belakang semua jenis perantara jaringan kantor tanpa pengaturan tambahan. Nama data adalah waktunya, sehingga jawaban lama yang datang terlambat tidak dianggap sebagai data baru. Pertanyaan dari halaman yang lima menit tidak disentuh membawa tanda `x-nusabi-idle` dan tidak memperpanjang sesi.
+
+## 106. Tabel besar dibaca sebagian
+
+Pilihannya disimpan di sumber tabelnya (`source.database.recent`: kolom tanggal dan banyaknya hari). Baris mentah hasil pembaruan terakhir disimpan sebagai berkas Parquet di folder data yang sama, di luar berkas yang dibuka untuk pembaca, dan ikut diganti hanya bila pembaruannya dipakai. Pembaruan berikutnya mengambil baris yang lebih lama dari berkas itu dan membaca sisanya dari *database*, sehingga perubahan dan penghapusan di hari-hari itu ikut terbaca.
+
+Batas tanggalnya dihitung dari tanggal terbaru yang tersimpan, tetapi tidak melewati hari ini, karena kolom seperti akhir kontrak dapat berisi tanggal di masa depan. Baris tanpa tanggal selalu dibaca lagi. Semuanya dibaca lagi seminggu sekali dan bila nama kolomnya berubah, sehingga perubahan di baris lama tidak hilang selamanya.

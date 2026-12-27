@@ -3,7 +3,7 @@
 **NusaBI adalah versi Power BI yang saya bangun sendiri, dari mesin hitungnya sampai layarnya, dan masih terus dikembangkan.** Laporan disusun dan dibaca di browser. Setiap klik pada grafik atau tabel dijawab dengan penjelasan yang ditulis saat itu juga dari angkanya.
 
 > **In English.** NusaBI is my own version of Power BI, built by one person and still growing. You open a file or a database table, clean it in steps, write formulas in the language of Power BI, and get pages with charts. Every click on a chart or a table is answered with an explanation in words. It also checks the data with rules, tests whether a difference is real, looks ahead, and writes PowerPoint, Excel, Power BI and dbt projects.
-> A company can run the small server in `server/`: accounts, rights for every person, databases, new data every morning, email, and 100 million rows on a small computer. [How to try it and set it up](docs/SERVER.en.md).
+> A company can run the small server in `server/`: accounts, rights for every person, databases, new data every morning or every minute while somebody is reading, email, and 100 million rows on a small computer. [How to try it and set it up](docs/SERVER.en.md).
 > **[See it with real data](https://everyone-accounted-for.vercel.app/report)**, **[try it with your own file](https://everyone-accounted-for.vercel.app/report?new)**, or **[compare it with Power BI and Tableau](https://everyone-accounted-for.vercel.app/nusabi#compared)**. The rest of this page is in Indonesian. The app speaks Indonesian and English.
 
 NusaBI dapat dipakai dengan dua cara:
@@ -470,6 +470,7 @@ Server kecil di folder [`server/`](server) menambahkan yang biasanya hanya ada d
 
 **Data baru setiap pagi**
 - Jadwal per laporan. Data baru baru dipakai bila semua aturan pentingnya terpenuhi; selain itu pembaca tetap melihat data terakhir yang benar.
+- **Mengikuti sumbernya**: selama ada yang membaca, datanya dibaca lagi paling cepat setiap menit, dan angka di halaman yang terbuka berganti sendiri tanpa klik.
 - Riwayat pembaruan, 20 versi terakhir laporan, dan banyaknya pembaca.
 - Pesan ke Teams, Slack, atau email bila ada masalah.
 
@@ -478,6 +479,7 @@ Server kecil di folder [`server/`](server) menambahkan yang biasanya hanya ada d
 
 **Data besar**
 - Hitungan berjalan di server. Dengan 100 juta baris di komputer 2 prosesor, pembaruan memerlukan 11,7 detik, dan halaman yang sudah dihitung terbuka seketika.
+- Untuk tabel yang sangat besar, pembaruan dapat membaca hanya hari-hari terakhir. Dengan 20 juta baris di PostgreSQL, lamanya turun dari 55,9 menjadi sekitar 7,5 detik.
 
 **Uji**: `server/tests/` menjalankan semuanya terhadap *database* sungguhan di GitHub Actions, `e2e/server/` dari sudut pandang pembaca, penyusun, dan pengelola, dan contoh Docker dijalankan sampai emailnya diterima. Keputusannya ada di [docs/DECISIONS.md](docs/DECISIONS.md) butir 99 sampai 104.
 

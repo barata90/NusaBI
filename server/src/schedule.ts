@@ -8,6 +8,9 @@ export const isSchedule = (v: unknown): v is Schedule => {
   return typeof s.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s.at) && (s.days === undefined || (Array.isArray(s.days) && s.days.length > 0 && s.days.every((d) => Number.isInteger(d) && d >= 1 && d <= 7)));
 };
 
+/** Selama ada yang membaca, datanya dibaca lagi paling sering setiap sekian menit. */
+export const isLive = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 60;
+
 interface Local {
   year: number;
   month: number;

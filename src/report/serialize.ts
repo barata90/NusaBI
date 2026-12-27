@@ -492,6 +492,12 @@ export function validateReport(raw: Json): ReportFile {
         str((db.table as Record<string, Json>).name, `${p}.source.database.table.name`);
       }
       if (db.limit !== undefined) num(db.limit, `${p}.source.database.limit`);
+      if (db.recent !== undefined) {
+        obj(db.recent, `${p}.source.database.recent`);
+        const recent = db.recent as Record<string, Json>;
+        str(recent.column, `${p}.source.database.recent.column`);
+        expect(Number.isInteger(recent.days) && (recent.days as number) > 0, `${p}.source.database.recent.days`, 'a whole number above 0 is needed');
+      }
     }
     if (source.format === 'derived') str(source.baseTableId, `${p}.source.baseTableId`);
     if (source.format === 'calendar') {

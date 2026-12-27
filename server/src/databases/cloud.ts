@@ -130,6 +130,7 @@ export function snowflake(s: SnowflakeSettings): Database {
   };
 
   return {
+    partly: true,
     async tables() {
       const out: TableInfo[] = [];
       const source = await run(`SELECT table_schema, table_name, table_type, row_count FROM information_schema.tables WHERE table_schema <> 'INFORMATION_SCHEMA' ORDER BY 1, 2`);
@@ -258,13 +259,15 @@ export function bigquery(s: BigquerySettings): Database {
   };
 
   return {
+    partly: true,
     async tables() {
       const datasets = await list<{ datasetReference: { datasetId: string } }>('datasets', 'datasets');
       const all = await Promise.all(datasets.map((d) => list<{ tableReference: { datasetId: string; tableId: string }; type?: string }>(`datasets/${d.datasetReference.datasetId}/tables`, 'tables')));
       return all.flat().map((t): TableInfo => ({ schema: t.tableReference.datasetId, name: t.tableReference.tableId, kind: /VIEW/.test(t.type ?? '') ? 'view' : 'table', rows: null }));
     },
     async read(request: ReadRequest) {
-      const sql = selectOf(request, (n) => `\`${n.replaceAll('`', '')}\``);
+      // Teks dibaca BigQuery menurut jenis kolomnya: DATE, DATETIME, atau TIMESTAMP.
+      const sql = selectOf(request, (n) => `\`${n.replaceAll('`', '')}\``, (iso) => `'${iso}'`);
       const source = await run(request.limit === undefined ? sql : `SELECT * FROM (${sql}) LIMIT ${request.limit}`);
       return { columns: source.columns, batches: limited(source.batches, request.limit, () => undefined) };
     },
@@ -333,6 +336,7 @@ export function databricks(s: DatabricksSettings): Database {
   };
 
   return {
+    partly: true,
     async tables() {
       const out: TableInfo[] = [];
       const source = await run(`SELECT table_schema, table_name, table_type FROM information_schema.tables WHERE table_schema <> 'information_schema' ORDER BY 1, 2`);

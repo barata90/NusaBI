@@ -57,9 +57,9 @@ async function start(settings: Settings): Promise<void> {
   }
   const scheduler = new Scheduler(reports, settings.timezone);
   const mailer = settings.mail ? new Mailer({ ...settings, mail: settings.mail }, reports, accounts) : undefined;
-  reports.onRun = (info, run, at) => {
-    console.log(`${new Date().toISOString()} ${info.id}: ${run.state}, ${run.rows} rows, ${run.seconds} s${run.problems.map((p) => `\n  ${p.what}: ${p.text}`).join('')}`);
-    void sendMessages(settings, info, run, at, console.error, mailer?.send.bind(mailer));
+  reports.onRun = (info, run, at, again) => {
+    if (!again) console.log(`${new Date().toISOString()} ${info.id}: ${run.state}, ${run.rows} rows, ${run.seconds} s${run.problems.map((p) => `\n  ${p.what}: ${p.text}`).join('')}`);
+    if (!again) void sendMessages(settings, info, run, at, console.error, mailer?.send.bind(mailer));
     if (run.state === 'done') void mailer?.afterUpdate(info.id).then((n) => n && console.log(`${new Date().toISOString()} ${info.id}: ${n} mails sent`), (e: unknown) => console.error(messageOf(e)));
   };
   const app = createApp({ settings, accounts, reports, databases, assistant: process.env, ...(mailer ? { mailer } : {}), scheduled: () => scheduler.plan() });
@@ -68,8 +68,13 @@ async function start(settings: Settings): Promise<void> {
   const server = await listen(settings, createListener(settings, resolve(folder), app));
   for (const [id, r] of Object.entries(settings.reports)) {
     const text = await readFile(r.file, 'utf8');
-    if (text === (await reports.source(id).catch(() => null))) continue;
-    await reports.publish(id, r.title, r.schedule ?? null, text, 'settings');
+    const known = reports.list().find((x) => x.id === id);
+    if (known && text === (await reports.source(id).catch(() => null))) {
+      // Judul dan jadwal di pengaturan tetap berlaku, juga bila berkas laporannya sama.
+      if (JSON.stringify([known.title, known.schedule, known.live ?? null]) !== JSON.stringify([r.title, r.schedule ?? null, r.live ?? null])) await reports.setInfo({ ...known, title: r.title, schedule: r.schedule ?? null, live: r.live });
+      continue;
+    }
+    await reports.publish(id, r.title, r.schedule ?? null, text, 'settings', r.live ?? null);
     void reports.refresh(id, 'settings').catch(() => undefined);
   }
   await scheduler.start();

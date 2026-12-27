@@ -115,6 +115,7 @@ export function sqlServer(settings: SqlServerSettings): Database {
   };
 
   return {
+    partly: true,
     async tables() {
       const source = await ask(
         `SELECT s.name, o.name, o.type, (SELECT SUM(p.rows) FROM sys.partitions p WHERE p.object_id = o.object_id AND p.index_id IN (0, 1)) AS n
@@ -133,7 +134,8 @@ export function sqlServer(settings: SqlServerSettings): Database {
     },
 
     async read(request: ReadRequest): Promise<Source> {
-      const source = await ask(selectOf(request, quote));
+      // Tanpa tanda hubung, tanggalnya dibaca sama di semua pengaturan bahasa SQL Server.
+      const source = await ask(selectOf(request, quote, (iso) => `'${iso.replaceAll('-', '')}'`));
       return { columns: source.columns, batches: limited(source.batches, request.limit, source.close) };
     },
   };

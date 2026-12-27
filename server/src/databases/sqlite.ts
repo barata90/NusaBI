@@ -39,6 +39,7 @@ export function sqlite(settings: SqliteSettings): Database {
   };
 
   return {
+    partly: true,
     async tables() {
       const db = open();
       try {
@@ -50,7 +51,7 @@ export function sqlite(settings: SqliteSettings): Database {
     },
 
     async read(request: ReadRequest): Promise<Source> {
-      const sql = selectOf(request, quote);
+      const sql = selectOf(request, quote, (iso) => `'${iso}'`);
       const db = open();
       try {
         const statement = db.prepare(sql);

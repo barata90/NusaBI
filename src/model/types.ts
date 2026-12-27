@@ -70,6 +70,8 @@ export interface DatabaseSource {
   sql?: string;
   /** Di penyunting hanya sekian baris pertama yang dipakai; pembaruan di server selalu membaca semuanya. */
   limit?: number;
+  /** Tabel yang sangat besar: pembaruan hanya membaca baris sekian hari terakhir menurut kolom ini, dan semuanya seminggu sekali. */
+  recent?: { column: string; days: number };
 }
 
 export interface DataSource {

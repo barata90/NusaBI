@@ -58,6 +58,7 @@ export function oracle(settings: OracleSettings): Database {
   };
 
   return {
+    partly: true,
     async tables() {
       const connection = await connect();
       try {

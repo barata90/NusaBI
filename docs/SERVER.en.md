@@ -90,7 +90,7 @@ At the first start the program prints a name and a password for the first admini
 | `databases` | The connections, see below. |
 | `company` | Sign-in with the account of the company, see [People and rights](#people-and-rights). |
 | `mail`, `messages` | See [Email and messages](#email-and-messages). |
-| `reports`, `people` | Reports and accounts that are kept together with the settings, for example in Git. A report is published again when its file changes. An account is only made when it does not exist yet. |
+| `reports`, `people` | Reports and accounts that are kept together with the settings, for example in Git. A report has a `title`, a `file`, and if wanted a `schedule` (`{ "at": "06:30" }` or `{ "minutes": 60 }`) and `live` (follow the source every 1 to 60 minutes). A report is published again when its file changes. An account is only made when it does not exist yet. |
 | `limits` | `rows` (most rows for one chart, 200,000 by default), `seconds` (longest calculation, 60 by default), `memory` and `threads`. |
 
 When other computers can open the address, the program refuses to start without encryption (`https`, or an `address` that begins with `https://`).
@@ -114,7 +114,7 @@ When other computers can open the address, the program refuses to start without 
 
 Use a database account that can only read. NusaBI also opens every connection for reading only, and passes on nothing but one `SELECT`.
 
-In the editor, **File, Import from a database** lists the tables and shows their first rows. For a large table the first 100,000 rows are enough to build a report. Once it is published, the server always reads all rows.
+In the editor, **File, Import from a database** lists the tables and shows their first rows. For a large table the first 100,000 rows are enough to build a report. Once it is published, the server reads all rows, unless you choose [only the last days](#large-data).
 
 ## People and rights
 
@@ -151,6 +151,12 @@ The schedule is chosen when a report is published: every day, Monday to Friday, 
 
 When an important rule is broken, a column is missing or a database does not answer, the new data is not used. Readers still see the last good data with its date, and **Updates** says why. The same page keeps the last 20 versions of a report.
 
+**Follow the source.** Tick **Follow the source while somebody is reading** when you publish, and choose how often, at most every minute. As long as somebody has the report open, the data is read again and the numbers change by themselves, without a click. The database is asked once, no matter how many people read. When nobody reads, it is not asked at all. This works together with the normal schedule.
+
+Other reports change by themselves too: a page that stays open shows new data within 15 seconds after an update. A page that nobody has touched for five minutes does not keep its session alive, so the person still has to sign in again after 12 hours.
+
+Automatic updates with the same result are written down as one line, and are reported only once a day.
+
 ## Email and messages
 
 ```json
@@ -169,16 +175,20 @@ When an important rule is broken, a column is missing or a database does not ans
 
 The server calculates, and the browser only receives results. So reports also open fast on a phone.
 
+**Only the last days.** For a very large table, open **Very large tables** when you publish: choose the date column, and how many days are read again each time. Older rows come from the update before. Rows that were changed or deleted in those days are noticed, and rows without a date as well. A change in an older row arrives when all rows are read again: by itself once a week, when the columns of the table change, or with the button **Read all rows** under **Updates**. This works for every kind of database except files (`duckdb`, `folder`, `web`).
+
 Measured on a computer with 2 processors at 2.1 GHz:
 
 | What | Time |
 |---|---|
 | Full update with 100 million rows of sales (Parquet files, 1,036 MB), two rules and one role | 11.7 seconds |
-| One chart about these rows that nobody has opened before | 0.3 to 4.6 seconds |
+| Full update with 20 million rows from PostgreSQL | 55.9 seconds |
+| The same update, only the last 35 days (506,357 rows) | 7.0 to 8.2 seconds |
+| One chart about 100 million rows that nobody has opened before | 0.3 to 4.6 seconds |
 | A page with six charts after the update | 0.009 seconds |
 | 1,000 people sign in, 20 at the same time, and open the first page of a staff report (11 questions) | 55 seconds together |
 
-You can repeat the first three with `NUSABI_PERF_ROWS=100000000 npx vitest run tests/large.test.ts` in the folder `server/`. With a database, the time of an update depends on the database and the network.
+You can repeat what was measured with 100 million rows with `NUSABI_PERF_ROWS=100000000 npx vitest run tests/large.test.ts` in the folder `server/`. With a database, the time of an update depends on the database and the network.
 
 ## Security
 
@@ -194,8 +204,7 @@ Everything that needs a backup is in the folder `store`. Stop the program, copy 
 
 ## What is still missing
 
-- Data is copied at the chosen times, at most every five minutes. Charts that ask the database at every click do not exist yet.
-- Every update reads whole tables. Reading only the new rows does not exist yet.
+- The server keeps its own copy of the data, which can be up to one minute old. Charts that ask the database itself at every click do not exist.
 - One server serves one office. Work cannot be shared between several servers yet.
 - Snowflake and Databricks have never been tried with a real account.
 

@@ -271,7 +271,8 @@ function Home() {
                 {r.running ? <span aria-live="polite">{t('team.home.updating')}</span> : <span>{r.at ? t('team.home.data', { date: dateText(r.at, lang) }) : t('team.home.noData')}</span>}
                 {r.mail && <span>{t('team.mail.on')}</span>}
                 {r.role && <span>{t('team.home.role', { role: r.role })}</span>}
-                {me.edits && !r.running && <span>{r.next ? t('team.home.next', { date: dateText(r.next, lang) }) : t('team.home.manual')}</span>}
+                {me.edits && r.live && <span>{r.live === 1 ? t('team.home.live1') : t('team.home.live', { n: r.live })}</span>}
+                {me.edits && !r.running && (r.next || !r.live) && <span>{r.next ? t('team.home.next', { date: dateText(r.next, lang) }) : t('team.home.manual')}</span>}
               </p>
             </div>
             <Health r={r} />

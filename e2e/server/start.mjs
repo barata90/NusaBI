@@ -1,13 +1,16 @@
 /** Menjalankan server contoh di folder sementara, dengan laporan dan akun yang selalu sama di awal uji. */
 import { execFileSync, spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 // Paket server ada di foldernya sendiri.
 const { SMTPServer } = createRequire(resolve('server/package.json'))('smtp-server');
-const folder = mkdtempSync(join(tmpdir(), 'nusabi-e2e-'));
+// Letaknya tetap, supaya ujinya dapat mengubah isi database-nya (lihat server.spec.ts).
+const folder = join(tmpdir(), `nusabi-e2e-${process.argv[2] ?? 8181}`);
+rmSync(folder, { recursive: true, force: true });
+mkdirSync(folder);
 const node = [process.execPath, '--disable-warning=ExperimentalWarning'];
 execFileSync(node[0], [node[1], 'server/example/prepare.mjs', join(folder, 'data')], { stdio: 'inherit' });
 const settings = JSON.parse(readFileSync('server/example/nusabi-server.json', 'utf8'));
