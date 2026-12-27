@@ -198,9 +198,15 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       axisTick: { show: false },
     };
 
+    // Nama di ujung garis hanya bila grafiknya tetap mendapat ruang; di layar sempit nama panjang pindah ke atas.
+    const endRoom = type === 'line' && visual.options.endLabels ? 20 + 7.2 * Math.max(0, ...series.map((x) => x.name.length)) : 0;
+    const wide = Math.min(window.innerWidth, 1280) * (window.innerWidth < 640 ? 1 : visual.layout.w / 24);
+    const endLabels = endRoom > 0 && endRoom <= wide * 0.45;
+    const stackLegend = endRoom > 0 && !endLabels && series.length > 1;
+
     // Nama di ujung garis: nilai akhir yang berdekatan diberi jarak agar namanya tidak bertumpuk.
     const endOffset: number[] = [];
-    if (type === 'line' && visual.options.endLabels) {
+    if (endLabels) {
       const flat = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
       const unit = Math.max(1e-9, Math.max(...flat) - Math.min(0, ...flat)) / 200;
       const ends = series.map((s, si) => ({ si, y: (s.values.findLast((v) => v !== null) ?? 0) / unit })).sort((a, b) => b.y - a.y);
@@ -250,7 +256,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         smooth: isLine && visual.options.smooth ? 0.3 : false,
         connectNulls: false,
         step: isLine && visual.options.step ? 'middle' : undefined,
-        endLabel: type === 'line' && visual.options.endLabels ? { show: true, formatter: s.name, color: tokens.textPrimary, fontSize: 12, fontWeight: 600, distance: 8, offset: [0, endOffset[si] ?? 0] } : undefined,
+        endLabel: endLabels ? { show: true, formatter: s.name, color: tokens.textPrimary, fontSize: 12, fontWeight: 600, distance: 8, offset: [0, endOffset[si] ?? 0] } : undefined,
         emphasis: { focus: 'series' },
         labelLayout: { hideOverlap: true },
         label: visual.options.dataLabels
@@ -343,17 +349,14 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       });
     }
 
-    const endLabels = type === 'line' && !!visual.options.endLabels;
-    const showLegend = (visual.options.showLegend ?? true) && series.length > 1 && !endLabels;
-    // Ruang di kanan untuk nama terpanjang di ujung garis.
-    const endRoom = endLabels ? 20 + 7.2 * Math.max(...series.map((x) => x.name.length)) : 0;
+    const showLegend = ((visual.options.showLegend ?? true) && series.length > 1 && !endLabels) || stackLegend;
     return {
       animationDuration: 300,
       textStyle: baseTextStyle(env),
       aria: { enabled: true },
-      grid: { left: 8, right: endRoom || (horizontal && visual.options.dataLabels ? 72 : 16), top: showLegend ? 36 : visual.options.dataLabels && !horizontal ? 24 : 12, bottom: 8, containLabel: true },
+      grid: { left: 8, right: endLabels ? endRoom : horizontal && visual.options.dataLabels ? 72 : 16, top: stackLegend ? 16 + 22 * series.length : showLegend ? 36 : visual.options.dataLabels && !horizontal ? 24 : 12, bottom: 8, containLabel: true },
       legend: showLegend
-        ? { type: 'scroll', top: 0, left: 0, data: series.map((x) => x.name), textStyle: { ...baseTextStyle(env), color: tokens.textSecondary }, icon: 'circle', itemWidth: 10, itemHeight: 10 }
+        ? { ...(stackLegend ? { type: 'plain', orient: 'vertical', itemGap: 7 } : { type: 'scroll' }), top: 0, left: 0, data: series.map((x) => x.name), textStyle: { ...baseTextStyle(env), color: tokens.textSecondary }, icon: 'circle', itemWidth: 10, itemHeight: 10 }
         : undefined,
       tooltip: {
         ...tooltipBase(env),
@@ -402,7 +405,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       series: [...echSeries, ...bandSeries, ...fcSeries],
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pointStyle bergantung pada cf dan model
-  }, [model, visual.type, visual.options, env, axis, legend, valueFields, tooltipFields, selectedKeys, cf, anomaly, anomalyActive, forecast, fcActive]);
+  }, [model, visual.type, visual.options, visual.layout.w, env, axis, legend, valueFields, tooltipFields, selectedKeys, cf, anomaly, anomalyActive, forecast, fcActive]);
 
   const onClick = (e: ECElementEvent, native?: MouseEvent) => {
     if (e.componentType !== 'series') return;
