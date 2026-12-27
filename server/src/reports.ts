@@ -85,6 +85,8 @@ export interface OpenedReport {
   file: ReportFile;
   at: string;
   live: number | null;
+  /** Orang lain dapat melihat baris yang berbeda di laporan ini. */
+  split: boolean;
   role: string | null;
   rules: Current['rules'];
 }
@@ -227,7 +229,7 @@ export class Reports {
     if (!tables) throw new ReportError('noData');
     delete file.data;
     const govern = file.model.govern && { ...file.model.govern, roles: [] };
-    return { file: { ...file, name: info.title, model: { ...file.model, tables, ...(govern ? { govern } : {}) } }, at: current.at, live: info.live ?? null, role: named, rules: current.rules };
+    return { file: { ...file, name: info.title, model: { ...file.model, tables, ...(govern ? { govern } : {}) } }, at: current.at, live: info.live ?? null, split: Object.keys(current.tables).length > 1, role: named, rules: current.rules };
   }
 
   /**

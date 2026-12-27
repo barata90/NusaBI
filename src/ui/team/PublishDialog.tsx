@@ -124,13 +124,11 @@ export function PublishDialog() {
         <div className="text-sm">
           <label className="flex items-start gap-2">
             <input type="checkbox" className="mt-0.5" checked={live !== null} onChange={(e) => setLive(e.target.checked ? 5 : null)} aria-describedby="publish-live-hint" data-testid="publish-live" />
-            <span>
-              {t('team.publish.live')}
-              <span id="publish-live-hint" className="block text-[13px] text-[var(--text-muted)]">
-                {t('team.publish.liveHint')}
-              </span>
-            </span>
+            {t('team.publish.live')}
           </label>
+          <p id="publish-live-hint" className="ml-6 text-[13px] text-[var(--text-muted)]">
+            {t('team.publish.liveHint')}
+          </p>
           {live !== null && (
             <select className="input mt-2 ml-6 h-9 w-48" value={live} onChange={(e) => setLive(Number(e.target.value))} aria-label={t('team.publish.live')}>
               {MINUTES.map((n) => (

@@ -7,7 +7,7 @@ import { createApp } from './app';
 import type { Database } from './databases/types';
 import { createListener, listen } from './http';
 import { Mailer } from './mailer';
-import { addressOf, sendMessages } from './messages';
+import { addressOf, commentMessage, deliver, sendMessages } from './messages';
 import { messageOf, Reports } from './reports';
 import { Scheduler } from './scheduler';
 import { loadSettings, openDatabase, readSettings, type Settings } from './settings';
@@ -62,7 +62,7 @@ async function start(settings: Settings): Promise<void> {
     if (!again) void sendMessages(settings, info, run, at, console.error, mailer?.send.bind(mailer));
     if (run.state === 'done') void mailer?.afterUpdate(info.id).then((n) => n && console.log(`${new Date().toISOString()} ${info.id}: ${n} mails sent`), (e: unknown) => console.error(messageOf(e)));
   };
-  const app = createApp({ settings, accounts, reports, databases, assistant: process.env, ...(mailer ? { mailer } : {}), scheduled: () => scheduler.plan() });
+  const app = createApp({ settings, accounts, reports, databases, assistant: process.env, ...(mailer ? { mailer } : {}), scheduled: () => scheduler.plan(), commented: (id, comment, writer) => void deliver(settings, commentMessage(settings, reports.info(id), comment, writer), 'comment', console.error, mailer?.send.bind(mailer)) });
   const folder = process.env.NUSABI_APP ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist');
   if (!existsSync(join(folder, 'index.html'))) throw new Error(`The app is not built yet: run "npm run build" first (looked in ${resolve(folder)}).`);
   const server = await listen(settings, createListener(settings, resolve(folder), app));

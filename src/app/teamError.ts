@@ -11,7 +11,7 @@ export class TeamError extends Error {
   }
 }
 
-const KNOWN = ['offline', 'notAllowed', 'notFound', 'noData', 'tooManyRows', 'tooSlow', 'badFile'] as const;
+const KNOWN = ['offline', 'notAllowed', 'notFound', 'noData', 'tooManyRows', 'tooSlow', 'badFile', 'manyComments'] as const;
 
 export function teamErrorText(e: unknown, say: TFunction, locale = 'en-US'): string {
   if (!(e instanceof TeamError)) return e instanceof Error ? e.message : String(e);

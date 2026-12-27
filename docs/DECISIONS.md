@@ -792,3 +792,9 @@ Cara ini dipilih, bukan sambungan yang terus terbuka (*WebSocket* atau *server-s
 Pilihannya disimpan di sumber tabelnya (`source.database.recent`: kolom tanggal dan banyaknya hari). Baris mentah hasil pembaruan terakhir disimpan sebagai berkas Parquet di folder data yang sama, di luar berkas yang dibuka untuk pembaca, dan ikut diganti hanya bila pembaruannya dipakai. Pembaruan berikutnya mengambil baris yang lebih lama dari berkas itu dan membaca sisanya dari *database*, sehingga perubahan dan penghapusan di hari-hari itu ikut terbaca.
 
 Batas tanggalnya dihitung dari tanggal terbaru yang tersimpan, tetapi tidak melewati hari ini, karena kolom seperti akhir kontrak dapat berisi tanggal di masa depan. Baris tanpa tanggal selalu dibaca lagi. Semuanya dibaca lagi seminggu sekali dan bila nama kolomnya berubah, sehingga perubahan di baris lama tidak hilang selamanya.
+
+## 107. Komentar mengikuti hak baca penulisnya
+
+Komentar disimpan di folder laporannya (`comments.json`) dan ikut terhapus bersamanya. Sebuah komentar dapat menyebut angka dari baris yang tidak boleh dilihat pembaca lain. Karena itu bawaannya hanya terlihat oleh orang dengan peran yang sama dan oleh yang melihat semua baris; memperlihatkannya kepada semua pembaca adalah pilihan yang harus dicentang penulisnya. Nama masuk dan peran penulis tidak dikirim ke browser.
+
+Setiap komentar mencatat judul grafik, pilihan yang sedang aktif, dan umur datanya, karena angka di grafiknya akan berganti. Komentar baru diketahui lewat pertanyaan 15 detik yang sama dengan data baru (butir 105), sehingga tidak ada sambungan tambahan.

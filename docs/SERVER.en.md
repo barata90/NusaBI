@@ -169,7 +169,13 @@ Automatic updates with the same result are written down as one line, and are rep
 
 **Mails for readers.** Everybody asks for their own mail with the button **Email** in the list of reports, and it only goes to the address of their account. It comes every day after the first update, or only when a number passes a limit that the reader has set. It holds the numbers and conclusions of every page, calculated from the rows of the reader's role, with PowerPoint or Excel if wanted. The rights are checked again before every mail. An account of the company that has not signed in for 60 days gets no more mails.
 
-**Messages for the people who look after the data.** After an update a message can go to Microsoft Teams, Slack, another web address (`webhook`) or by email.
+**Messages for the people who look after the data.** A message can go to Microsoft Teams, Slack, another web address (`webhook`) or by email. The choices for `when` are `problem` (new data is not used, or a rule is broken), `done` (all is well) and `comment` (a reader wrote a comment).
+
+## Comments
+
+The button **Comments** opens a panel beside the page. Every reader can write about one chart or about the whole page, for example why a number changed. A comment keeps the date of the data and what was selected, so it stays clear which number it is about, even after new data has arrived. Other people see it within 15 seconds, without loading the page again.
+
+A comment can name a number. So it is only shown to people who see the same rows and to people who see all rows. The writer can choose to show it to everybody who reads the report. The writer and the people who build reports can remove it.
 
 ## Large data
 

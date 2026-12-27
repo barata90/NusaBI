@@ -6,6 +6,7 @@ import { effectiveDrill, hierarchyFields } from '../../report/filterContext';
 import { canDrillDown, drillDownPath, drillUp, levelAssignments, nextLevel, toggleCrossFilter } from '../../report/interactions';
 import { GRID_COLS, useReportStore } from '../../report/store';
 import { runButtonAction } from '../../app/navigation';
+import { openComments } from '../../app/comments';
 import { useUiStore } from '../../app/uiStore';
 import type { BreakdownStep, ButtonOptions, ButtonStyle, VisualConfig } from '../../report/types';
 import { tableSpec2c2 } from '../../visuals/dataTables2c2';
@@ -67,6 +68,8 @@ interface Props {
   visual: VisualConfig;
   pageId: string;
   selected: boolean;
+  /** Banyaknya komentar pembaca tentang visual ini. */
+  comments?: number;
 }
 
 /** Navigasi keyboard bingkai visual: Enter memilih; panah memindah, Shift+panah mengubah ukuran, Delete menghapus. */
@@ -259,7 +262,7 @@ function TextFrame({ visual, pageId, selected }: Props) {
   );
 }
 
-function DataVisualFrame({ visual, pageId, selected }: Props) {
+function DataVisualFrame({ visual, pageId, selected, comments }: Props) {
   const t = useT();
   const reader = usePublishStore((s) => s.status === 'ready');
   const base = useChartEnv();
@@ -386,6 +389,11 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
             <span className="click-ring" aria-hidden="true" />
             {t(hint)}
           </span>
+        )}
+        {!!comments && (
+          <button type="button" className="reader-note no-drag" onClick={() => openComments(visual.id)} aria-label={t('comment.count', { n: comments })} title={t('comment.count', { n: comments })} data-export-ignore="true">
+            <Icon name="comment" size={16} /> {comments}
+          </button>
         )}
         {crossFilteredByOther && !reader && (
           <span className="no-drag text-[var(--accent-text)]" title={t('visual.crossFiltered')}>

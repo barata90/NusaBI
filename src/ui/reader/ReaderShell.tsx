@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { editPublication, loadPublication, usePublishStore } from '../../app/publish';
 import { subscribeEngineStatus, getEngineStatus } from '../../engine/duckdb';
+import { closeComments, commentsOn, loadComments, openComments, useCommentStore } from '../../app/comments';
 import { useTeamStore } from '../../app/team';
 import { useUiStore } from '../../app/uiStore';
 import { useLocale, useT } from '../../i18n';
@@ -17,6 +18,7 @@ import { phoneHeight, phoneSpan, ROW } from './phone';
 const ExplainPanel = lazy(() => import('./ExplainPanel').then((m) => ({ default: m.ExplainPanel })));
 
 const Tour = lazy(() => import('./Tour').then((m) => ({ default: m.Tour })));
+const Comments = lazy(() => import('./Comments').then((m) => ({ default: m.Comments })));
 const AboutData = lazy(() => import('./AboutData').then((m) => ({ default: m.AboutData })));
 
 const PHONE = 760;
@@ -41,6 +43,13 @@ export function ReaderShell() {
   const reading = useTeamStore((s) => s.reading);
   const onServer = useTeamStore((s) => s.info !== null);
   const mayEdit = useTeamStore((s) => s.me?.edits ?? false);
+  // Komentar hanya ada bila laporannya dibaca lewat server.
+  const said = useTeamStore((s) => s.comments);
+  const { list: comments, open: commenting } = useCommentStore();
+  const id = reading?.id;
+  useEffect(() => {
+    if (id && said !== null) void loadComments(id);
+  }, [id, said]);
 
   useEffect(() => subscribeEngineStatus(setEngine), []);
   useEffect(() => {
@@ -65,6 +74,7 @@ export function ReaderShell() {
   const smallest = useModelStore((s) => Math.max(0, ...s.measures.map((m) => m.smallest?.min ?? 0)));
   const visuals = [...page.visuals].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
   const what = filter?.tuples.map((tp) => tp.map((v) => String(v ?? '')).join(', ')).join('; ');
+  const saidHere = commentsOn(comments, page.id, pages);
 
   return (
     <div className="reader flex h-full flex-col">
@@ -97,6 +107,11 @@ export function ReaderShell() {
                   { label: t('out.summary'), onSelect: () => void import('../../app/office').then((m) => m.copySummary()) },
                 ]}
               />
+            )}
+            {status === 'ready' && reading && (
+              <button type="button" onClick={() => (commenting ? closeComments() : openComments())} aria-expanded={commenting} data-testid="comments-open">
+                {saidHere.length ? t('comment.openSome', { n: saidHere.length }) : t('comment.open')}
+              </button>
             )}
             {status === 'ready' && (
               <button type="button" onClick={() => setAbout(true)} data-testid="about-data">
@@ -131,8 +146,9 @@ export function ReaderShell() {
           </div>
         )}
       </header>
+      <div className="flex min-h-0 flex-1">
       {/* Kunci berbeda saat siap: isinya muncul di tempatnya, tidak bergeser ketika tab halaman tampil di atasnya. */}
-      <main key={status === 'ready' ? 'ready' : 'wait'} id="main" ref={main} className="relative min-h-0 flex-1 overflow-y-auto">
+      <main key={status === 'ready' ? 'ready' : 'wait'} id="main" ref={main} className="relative min-w-0 flex-1 overflow-y-auto">
         {(status === 'loading' || status === 'error') && (
           <div className="reader-wait" role="status">
             {status === 'error' ? (
@@ -164,7 +180,7 @@ export function ReaderShell() {
             {visuals.map((v, i) => (
               <div key={v.id} style={phone ? { height: phoneHeight(v), gridColumn: `span ${phoneSpan(visuals, i)}` } : { gridColumn: `${v.layout.x + 1} / span ${v.layout.w}`, gridRow: `${v.layout.y + 1} / span ${v.layout.h}` }}>
                 <ErrorBoundary scope="visual" label={v.title} resetKeys={[v]}>
-                  <VisualFrame visual={v} pageId={page.id} selected={false} />
+                  <VisualFrame visual={v} pageId={page.id} selected={false} comments={saidHere.filter((c) => c.visual === v.id).length} />
                 </ErrorBoundary>
               </div>
             ))}
@@ -189,6 +205,12 @@ export function ReaderShell() {
           </ErrorBoundary>
         )}
       </main>
+      {status === 'ready' && reading && commenting && (
+        <Suspense fallback={null}>
+          <Comments page={page} here={saidHere} seen={what ?? null} />
+        </Suspense>
+      )}
+      </div>
       <Overlays />
     </div>
   );

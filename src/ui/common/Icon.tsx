@@ -33,6 +33,7 @@ const PATHS = {
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
   unlock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 7.5-2',
   filter: 'M3 5h18l-7 8v6l-4 2v-8z',
+  comment: 'M4 5h16v11H11l-5 4v-4H4z',
   pencil: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   sync: 'M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4',
   image: 'M4 4h16v16H4zM4 16l5-5 4 4 3-3 4 4M15 8h.01',

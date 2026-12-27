@@ -906,6 +906,124 @@ body {
   color: var(--text-muted);
   font-size: 14px;
 }
+.reader-note {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 650;
+}
+.reader-note:hover {
+  border-color: var(--text-primary);
+}
+.reader-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex-shrink: 0;
+  width: 380px;
+  padding: 18px 20px 24px;
+  overflow-y: auto;
+  border-left: 1.5px solid var(--border);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.reader-comments-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.reader-comments h2 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.reader-comments form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.reader-comments form > label {
+  display: block;
+  width: 100%;
+  font-weight: 600;
+}
+.reader-comments select,
+.reader-comments textarea {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  font-weight: 400;
+}
+.reader-comments textarea {
+  resize: vertical;
+}
+.reader-comments-check label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+.reader-comments-check input {
+  margin-top: 5px;
+}
+.reader-comments-check small {
+  margin: 2px 0 0 22px;
+}
+.reader-comments small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 13.5px;
+}
+.reader-comments-none {
+  color: var(--text-secondary);
+}
+.reader-comments li {
+  position: relative;
+  padding: 13px 0;
+  border-top: 1px solid var(--border);
+}
+.reader-comments li > p {
+  margin: 3px 0 5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.reader-comments-about {
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.reader-comments-remove {
+  margin-top: 5px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .reader-comments {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    width: auto;
+    border-left: 0;
+  }
+}
 @media (max-width: 760px) {
   .reader-explain {
     flex-direction: column;

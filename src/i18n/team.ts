@@ -16,6 +16,7 @@ export const teamId = {
   'team.message.old': 'Pembaca tetap melihat data {date}.',
   'team.message.none': 'Laporan ini belum punya data.',
   'team.message.open': 'Buka laporan',
+  'team.message.comment': '{name} menulis komentar di laporan "{title}".',
 
   'team.signIn.title': 'Masuk',
   'team.signIn.name': 'Nama',
@@ -149,6 +150,22 @@ export const teamId = {
   'team.db.source': 'Dari {name}',
   'team.db.sourceQuery': 'Hasil SELECT di {name}',
 
+  'comment.open': 'Komentar',
+  'comment.openSome': 'Komentar ({n})',
+  'comment.title': 'Komentar di halaman ini',
+  'comment.none': 'Belum ada. Tulis misalnya mengapa sebuah angka berubah, atau tanyakan apa artinya.',
+  'comment.about': 'Tentang',
+  'comment.page': 'Seluruh halaman',
+  'comment.text': 'Komentar Anda',
+  'comment.everybody': 'Perlihatkan kepada semua pembaca laporan ini',
+  'comment.everybodyHint': 'Tanpa ini, komentar Anda hanya terlihat oleh orang yang melihat baris yang sama, dan oleh yang melihat semua baris.',
+  'comment.save': 'Simpan komentar',
+  'comment.remove': 'Hapus',
+  'comment.removeAsk': 'Hapus komentar {name}?',
+  'comment.data': 'data {date}',
+  'comment.seen': 'pilihan: {what}',
+  'comment.count': '{n} komentar',
+
   'team.publish.menu': 'Terbitkan ke server',
   'team.publish.title': 'Terbitkan laporan',
   'team.publish.name': 'Judul laporan',
@@ -223,6 +240,7 @@ export const teamId = {
   'team.error.tooManyRows': 'Hasilnya lebih dari {n} baris. Persempit dengan filter.',
   'team.error.tooSlow': 'Hitungannya lebih lama dari {n} detik dan dihentikan. Persempit dengan filter.',
   'team.error.badFile': 'Berkas laporan ini tidak dapat dibaca.',
+  'team.error.manyComments': 'Laporan ini sudah punya 1.000 komentar. Hapus yang lama lebih dulu.',
   'team.error.other': 'Server menjawab dengan kesalahan: {message}',
 };
 
@@ -243,6 +261,7 @@ export const teamEn: Record<keyof typeof teamId, string> = {
   'team.message.old': 'Readers still see the data of {date}.',
   'team.message.none': 'This report has no data yet.',
   'team.message.open': 'Open the report',
+  'team.message.comment': '{name} wrote a comment in the report "{title}".',
 
   'team.signIn.title': 'Sign in',
   'team.signIn.name': 'Name',
@@ -376,6 +395,22 @@ export const teamEn: Record<keyof typeof teamId, string> = {
   'team.db.source': 'From {name}',
   'team.db.sourceQuery': 'Result of a SELECT in {name}',
 
+  'comment.open': 'Comments',
+  'comment.openSome': 'Comments ({n})',
+  'comment.title': 'Comments on this page',
+  'comment.none': 'There are none yet. Write why a number changed, for example, or ask what it means.',
+  'comment.about': 'About',
+  'comment.page': 'The whole page',
+  'comment.text': 'Your comment',
+  'comment.everybody': 'Show it to everybody who reads this report',
+  'comment.everybodyHint': 'Without this, only people who see the same rows and people who see all rows can read your comment.',
+  'comment.save': 'Save comment',
+  'comment.remove': 'Remove',
+  'comment.removeAsk': 'Remove the comment by {name}?',
+  'comment.data': 'data of {date}',
+  'comment.seen': 'selected: {what}',
+  'comment.count': '{n} {n|comment|comments}',
+
   'team.publish.menu': 'Publish on the server',
   'team.publish.title': 'Publish the report',
   'team.publish.name': 'Title of the report',
@@ -450,5 +485,6 @@ export const teamEn: Record<keyof typeof teamId, string> = {
   'team.error.tooManyRows': 'The result has more than {n} rows. Please narrow it down with a filter.',
   'team.error.tooSlow': 'The calculation took longer than {n} seconds and was stopped. Please narrow it down with a filter.',
   'team.error.badFile': 'This report file cannot be read.',
+  'team.error.manyComments': 'This report already has 1,000 comments. Please remove old ones first.',
   'team.error.other': 'The server answered with an error: {message}',
 };

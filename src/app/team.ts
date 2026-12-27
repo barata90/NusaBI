@@ -142,13 +142,15 @@ interface TeamState {
   /** Kalimat di halaman masuk, mis. karena sesinya berakhir. */
   notice: string | null;
   /** Laporan yang sedang dibaca lewat server. `live`: datanya dibaca lagi setiap sekian menit selama ada yang membaca. */
-  reading: { id: string; at: string; live: number | null; role: string | null; rules: Record<string, RuleResult | 'gone'> } | null;
+  reading: { id: string; at: string; live: number | null; split: boolean; role: string | null; rules: Record<string, RuleResult | 'gone'> } | null;
+  /** Berganti setiap kali ada komentar baru di laporan yang sedang dibaca. */
+  comments: string | null;
   /** Laporan di server yang sedang dibuka di penyunting. */
   editing: { id: string; title: string; schedule: Schedule | null; live: number | null } | null;
   dialog: 'database' | 'publish' | null;
 }
 
-export const useTeamStore = create<TeamState>(() => ({ info: null, me: null, notice: null, reading: null, editing: null, dialog: null }));
+export const useTeamStore = create<TeamState>(() => ({ info: null, me: null, notice: null, reading: null, comments: null, editing: null, dialog: null }));
 
 export const setTeamDialog = (dialog: TeamState['dialog']) => useTeamStore.setState({ dialog });
 
@@ -224,8 +226,9 @@ function watch(path: string, saw: (run: string | null) => void): void {
     timer = setTimeout(() => void look(), ms);
   };
   const look = async () => {
-    const now = document.visibilityState === 'visible' && useTeamStore.getState().me ? await team<{ run: string | null; running: boolean }>('GET', `${path}/now`).catch(() => null) : null;
+    const now = document.visibilityState === 'visible' && useTeamStore.getState().me ? await team<{ run: string | null; running: boolean; comments: string }>('GET', `${path}/now`).catch(() => null) : null;
     saw(now?.run ?? null);
+    if (now && now.comments !== useTeamStore.getState().comments) useTeamStore.setState({ comments: now.comments });
     later(now?.running ? 2_000 : 15_000);
   };
   const back = () => document.visibilityState === 'visible' && later(0);
@@ -241,6 +244,7 @@ interface Opened {
   file: ReportFile;
   at: string;
   live: number | null;
+  split: boolean;
   role: string | null;
   rules: Record<string, RuleResult | 'gone'>;
 }
@@ -248,7 +252,7 @@ interface Opened {
 export async function openTeamReport(id: string): Promise<string> {
   const path = `/api/reports/${encodeURIComponent(id)}`;
   const opened = await team<Opened>('GET', path);
-  const reading = ({ at, live, role, rules }: Opened) => useTeamStore.setState({ reading: { id, at, live, role, rules } });
+  const reading = ({ at, live, split, role, rules }: Opened) => useTeamStore.setState({ reading: { id, at, live, split, role, rules } });
   const ask = async (sql: string) => {
     const response = await call('POST', `${path}/query`, JSON.stringify({ sql }));
     return { result: (await response.json()) as QueryResult, data: response.headers.get('x-nusabi-data') };

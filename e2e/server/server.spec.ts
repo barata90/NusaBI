@@ -192,6 +192,45 @@ test('laporan mengikuti database selama dibaca, dan hanya membaca hari-hari tera
   inDatabase(`DELETE FROM penjualan WHERE id_transaksi = 'TRX-900001'`);
 });
 
+test('komentar di samping grafik sampai ke orang yang boleh melihatnya, tanpa memuat ulang halaman', async ({ page, browser }) => {
+  await signIn(page, 'direktur');
+  await page.getByRole('link', { name: 'Penjualan NusaMart' }).click();
+  await expect(page.locator('[data-visual-id="bar_kat"]')).toHaveAttribute('data-status', 'ready');
+  const manager = await visitor(browser);
+  await signIn(manager, 'manajer');
+  await manager.getByRole('link', { name: 'Penjualan NusaMart' }).click();
+  await expect(manager.locator('[data-visual-id="c_total"]')).toContainText('Rp');
+
+  await page.getByTestId('comments-open').click();
+  const panel = page.getByTestId('comments');
+  const title = (await page.locator('[data-visual-id="bar_kat"]').getAttribute('aria-label'))!;
+  await panel.getByLabel('Tentang').selectOption({ label: title });
+  await panel.getByLabel('Komentar Anda').fill('Stok kategori ini perlu dibahas di rapat Senin.');
+  await panel.getByRole('button', { name: 'Simpan komentar' }).click();
+  await expect(panel.getByRole('listitem')).toHaveCount(1);
+  await expect(panel.getByRole('listitem')).toContainText('Dewi, direktur');
+  await expect(page.locator('[data-visual-id="bar_kat"]').getByRole('button', { name: '1 komentar' })).toBeVisible();
+  await panel.getByLabel('Tentang').selectOption({ label: 'Seluruh halaman' });
+  await panel.getByLabel('Komentar Anda').fill('Angka Desember baru lengkap minggu depan.');
+  await panel.getByLabel('Perlihatkan kepada semua pembaca laporan ini').check();
+  await panel.getByRole('button', { name: 'Simpan komentar' }).click();
+  await expect(page.getByTestId('comments-open')).toHaveText('Komentar (2)');
+
+  // Manajer wilayah hanya mendapat yang diperlihatkan kepada semua orang, di halaman yang sudah terbuka.
+  await expect(manager.getByTestId('comments-open')).toHaveText('Komentar (1)', { timeout: 25_000 });
+  await manager.getByTestId('comments-open').click();
+  await expect(manager.getByTestId('comments').getByRole('listitem')).toContainText('Angka Desember baru lengkap minggu depan.');
+  await expect(manager.getByTestId('comments').getByRole('button', { name: /^Hapus/ })).toHaveCount(0);
+  await manager.getByLabel('Komentar Anda').fill('Baik, saya tunggu.');
+  await manager.getByRole('button', { name: 'Simpan komentar' }).click();
+  await expect(page.getByTestId('comments-open')).toHaveText('Komentar (3)', { timeout: 25_000 });
+
+  await panel.getByRole('listitem').filter({ hasText: 'rapat Senin' }).getByRole('button', { name: /^Hapus/ }).click();
+  await page.getByRole('dialog').getByRole('button').last().click();
+  await expect(panel.getByRole('listitem')).toHaveCount(2);
+  await expect(page.locator('[data-visual-id="bar_kat"]').getByRole('button', { name: /komentar/ })).toHaveCount(0);
+});
+
 test('pembaca meminta laporannya lewat email, dengan batas angka dan slide', async ({ page }) => {
   await signIn(page, 'direktur');
   const row = page.getByTestId('team-reports').getByRole('listitem').filter({ hasText: 'Penjualan NusaMart' });

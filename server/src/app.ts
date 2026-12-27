@@ -1,6 +1,7 @@
 import { handleAssistantRequest, handleAssistantStatus, type AssistantEnv } from '../../src/assistant/server/handler';
 import { arrowStream } from './arrowOut';
 import { emailOf, goodEmail, goodName, goodPassword, hashPassword, newPassword, Patience, samePassword, SESSION_HOURS, type Accounts, type Person, type Reads } from './accounts';
+import { Comments, type Comment } from './comments';
 import { Company, CompanyError, type Pending } from './company';
 import { DatabaseError, type Database, type ReadRequest } from './databases/types';
 import { isWish, type Mailer } from './mailer';
@@ -24,6 +25,8 @@ export interface Context {
   mailer?: Mailer;
   /** Dipanggil saat jadwal sebuah laporan berubah. */
   scheduled?: () => void;
+  /** Dipanggil saat seorang pembaca menulis komentar. */
+  commented?: (report: string, comment: Comment, writer: string) => void;
 }
 
 class Refused extends Error {
@@ -66,6 +69,7 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
   const { settings, accounts, reports } = ctx;
   const secure = addressOf(settings).startsWith('https://');
   const patience = new Patience();
+  const comments = new Comments(settings.store);
   const company = settings.company ? new Company(settings.company) : null;
   const back = `${addressOf(settings)}/api/company/back`;
 
@@ -81,6 +85,7 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
     return role;
   };
   const view = (me: Me) => ({ name: me.person.name, title: me.person.title, admin: me.admin, edits: me.edits, change: !!me.person.change, company: me.person.password === null, mail: ctx.mailer ? { address: emailOf(me.person) } : null });
+  const shown = ({ by, role: _role, ...c }: Comment, me: Me) => ({ ...c, name: accounts.find(by)?.title ?? by, mayRemove: me.edits || by === me.person.name });
   const databaseOf = (id: string): Database => {
     if (!Object.hasOwn(ctx.databases, id)) throw new Refused(404, 'noConnection');
     return ctx.databases[id]!;
@@ -136,7 +141,15 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
       },
     ],
     // Ditanyakan terus oleh halaman yang terbuka, supaya angkanya berganti sendiri begitu datanya baru.
-    ['GET', /^\/api\/reports\/(?<id>[^/]+)\/now$/, 'anyone', async (_, me, { id }) => (readable(me, id!), json(await reports.watch(id!)))],
+    [
+      'GET',
+      /^\/api\/reports\/(?<id>[^/]+)\/now$/,
+      'anyone',
+      async (_, me, { id }) => {
+        const role = readable(me, id!);
+        return json({ ...(await reports.watch(id!)), comments: await comments.mark(id!, me.person.name, role) });
+      },
+    ],
     [
       'POST',
       /^\/api\/reports\/(?<id>[^/]+)\/query$/,
@@ -147,6 +160,41 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
         if (typeof sql !== 'string' || sql.length > 500_000) throw new Refused(400, 'badRequest');
         const { result, run } = await reports.ask(id!, role, sql);
         return json(result, 200, { 'x-nusabi-data': run });
+      },
+    ],
+
+    // ------------------------------------------------------------ Komentar
+    [
+      'GET',
+      /^\/api\/reports\/(?<id>[^/]+)\/comments$/,
+      'anyone',
+      async (_, me, { id }) => json((await comments.list(id!, me.person.name, readable(me, id!))).map((c) => shown(c, me))),
+    ],
+    [
+      'POST',
+      /^\/api\/reports\/(?<id>[^/]+)\/comments$/,
+      'anyone',
+      async (request, me, { id }) => {
+        const role = readable(me, id!);
+        const b = await bodyOf<Partial<Record<keyof Comment, unknown>>>(request);
+        const text = typeof b.text === 'string' ? b.text.trim() : '';
+        const short = (v: unknown, most = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, most) : null);
+        const page = short(b.page);
+        if (!text || text.length > 2000 || !page) throw new Refused(400, 'badRequest');
+        const made = await comments.add(id!, { page, visual: short(b.visual), about: short(b.about) ?? page, seen: short(b.seen), data: (await reports.current(id!))?.at ?? null, text, by: me.person.name, role, everybody: b.everybody === true });
+        if (!made) throw new Refused(409, 'manyComments');
+        ctx.commented?.(id!, made, me.person.title);
+        return json(shown(made, me), 201);
+      },
+    ],
+    [
+      'DELETE',
+      /^\/api\/reports\/(?<id>[^/]+)\/comments\/(?<comment>[\w-]+)$/,
+      'anyone',
+      async (_, me, { id, comment }) => {
+        readable(me, id!);
+        if (!(await comments.remove(id!, comment!, (c) => me.edits || c.by === me.person.name))) throw new Refused(404, 'notFound');
+        return json({ ok: true });
       },
     ],
 

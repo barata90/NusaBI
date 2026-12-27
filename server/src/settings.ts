@@ -33,7 +33,7 @@ export interface MessageSettings {
   type: 'teams' | 'slack' | 'webhook' | 'mail';
   address: string;
   /** Kapan pesan dikirim; bawaan hanya saat ada masalah. */
-  when?: Array<'problem' | 'done'>;
+  when?: Array<'problem' | 'done' | 'comment'>;
 }
 
 /** Server email perusahaan (SMTP), untuk ringkasan harian dan peringatan. */

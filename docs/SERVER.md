@@ -169,7 +169,13 @@ Pembaruan otomatis berturut-turut dengan hasil yang sama dicatat sebagai satu ba
 
 **Email untuk pembaca.** Setiap orang memintanya sendiri lewat tombol **Email** di daftar laporan, dan hanya ke alamat di akunnya. Pilihannya: setiap hari sesudah pembaruan pertama, atau hanya bila sebuah angka melewati batas yang ia tentukan. Isinya angka dan kesimpulan setiap halaman, dihitung dari baris perannya, dengan slide PowerPoint atau lembar Excel bila diminta. Hak bacanya diperiksa lagi setiap kali. Akun perusahaan yang 60 hari tidak masuk berhenti menerima email.
 
-**Pesan untuk yang mengurus data.** Sesudah pembaruan, pesan dapat dikirim ke Microsoft Teams, Slack, alamat web lain (`webhook`), atau email.
+**Pesan untuk yang mengurus data.** Pesan dapat dikirim ke Microsoft Teams, Slack, alamat web lain (`webhook`), atau email. Pilihan `when`: `problem` (data baru tidak dipakai, atau ada aturan yang dilanggar), `done` (semuanya baik), dan `comment` (seorang pembaca menulis komentar).
+
+## Komentar
+
+Tombol **Komentar** membuka panel di samping halamannya. Setiap pembaca dapat menulis tentang sebuah grafik atau tentang seluruh halaman, mis. mengapa sebuah angka berubah. Komentarnya mencatat umur data dan pilihan yang sedang aktif, jadi tetap jelas angka mana yang dibicarakan sesudah datanya berganti. Orang lain melihatnya dalam 15 detik, tanpa memuat ulang halaman.
+
+Sebuah komentar dapat menyebut angka. Karena itu ia hanya terlihat oleh orang yang melihat baris yang sama dan oleh yang melihat semua baris. Penulisnya dapat memilih untuk memperlihatkannya kepada semua pembaca laporan itu. Komentar dapat dihapus oleh penulisnya dan oleh penyusun laporan.
 
 ## Data besar
 

@@ -238,7 +238,7 @@ describe('alamat untuk halaman yang terbuka', () => {
     const { id } = await publish({ column: 'sold', days: 30 }, [], 5);
     const old = Date.now() - 2 * 3_600_000;
     const answer = await ask('/api/reports/sales/now', accounts.session(lead, old), { 'x-nusabi-idle': '1' });
-    expect(await answer.json()).toEqual({ run: id, running: false });
+    expect(await answer.json()).toMatchObject({ run: id, running: false });
     expect(answer.headers.has('set-cookie')).toBe(false);
     expect((await ask('/api/reports/sales/now', accounts.session(lead, old))).headers.has('set-cookie')).toBe(true);
     expect((await ask('/api/reports/sales/now', accounts.session(other))).status).toBe(404);
