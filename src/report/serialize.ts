@@ -310,7 +310,7 @@ function visualOptions12(o: Record<string, Json>, path: string): void {
     arr(o.slots, `${path}.slots`);
     for (const n of o.slots as Json[]) expect(typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < 8, `${path}.slots`, 'expected palette numbers from 0 to 7');
   }
-  for (const k of ['step', 'endLabels', 'wrap', 'overlap', 'required']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
+  for (const k of ['step', 'endLabels', 'wrap', 'overlap', 'required', 'near']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
 }
 
 /** Opsi visual Sub-fase 3D (v10): peramalan garis/area. */

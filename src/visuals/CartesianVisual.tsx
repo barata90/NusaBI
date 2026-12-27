@@ -157,15 +157,18 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       return selection.has(selectionKey(keyVals)) || selection.has(selectionKey([categories[ci]!]));
     };
 
+    const top = Math.max(0, ...series.flatMap((s) => s.values.map((v) => Math.abs(v ?? 0))));
+    const decimals = percent || top > 0.05 ? 0 : top > 0.005 ? 1 : 2;
     const valueAxis = {
       type: 'value',
+      scale: type === 'line' && visual.options.near === true,
       max: percent ? 1 : undefined,
       axisLabel: {
         ...baseTextStyle(env),
         color: tokens.muted,
         // Visual sempit (mis. bar horizontal di kolom kecil): label nilai yang bertumpuk disembunyikan.
         hideOverlap: true,
-        formatter: (v: number) => (percent || percentValue ? `${Math.round(v * 100)}%` : formatCompact(v, env.locale)),
+        formatter: (v: number) => (percent || percentValue ? `${(v * 100).toFixed(decimals)}%` : formatCompact(v, env.locale)),
       },
       splitLine: { lineStyle: { color: tokens.grid, width: 1, type: 'solid' } },
       axisLine: { show: false },

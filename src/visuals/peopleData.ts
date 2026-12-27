@@ -76,8 +76,14 @@ export function flowLayout(queries: VisualQueries, results: Results, env: ChartE
   const [a, b] = queries.mainKeys as [NonNullable<VisualQueries['mainKeys'][0]>, NonNullable<VisualQueries['mainKeys'][0]>];
   const rows = results.main!.rows.map((r) => ({ from: r[0] ?? null, to: r[1] ?? null, amount: num(r[2]) })).filter((r) => r.amount > 0);
   rows.sort((x, y) => y.amount - x.amount);
-  const kept = rows.slice(0, most);
-  const rest = rows.slice(most);
+  const smallest = 22;
+  const gap = 10;
+  // Hanya sebanyak yang muat: setiap nama butuh satu baris di kiri dan di kanan.
+  const fits = (n: number) => Math.max(...(['from', 'to'] as const).map((k) => new Set(rows.slice(0, n).map((r) => JSON.stringify(r[k]))).size)) * (smallest + gap) <= height;
+  let size = Math.min(most, rows.length);
+  while (size > 1 && !fits(size)) size--;
+  const kept = rows.slice(0, size);
+  const rest = rows.slice(size);
   const side = (key: 'from' | 'to', field: typeof a): FlowNode[] => {
     const sum = new Map<string, FlowNode>();
     for (const r of kept) {
@@ -90,21 +96,27 @@ export function flowLayout(queries: VisualQueries, results: Results, env: ChartE
   };
   const [left, right] = [side('from', a), side('to', b)];
   const total = kept.reduce((s, r) => s + r.amount, 0) || 1;
-  const slots = Math.max(left.length, right.length, 1);
-  const smallest = 22;
-  const free = Math.max(40, height - slots * smallest - (slots - 1) * 10);
+  // Satu skala untuk semua garis: tebalnya selalu sebanding dengan jumlah orang. Yang kecil hanya diberi ruang untuk namanya.
+  const tall = (unit: number) => Math.max(...[left, right].map((nodes) => nodes.reduce((s, n) => s + Math.max(smallest, n.amount * unit), 0) + (nodes.length - 1) * gap));
+  let [low, high] = [0, height / total];
+  for (let i = 0; i < 40; i++) {
+    const mid = (low + high) / 2;
+    if (tall(mid) <= height) low = mid;
+    else high = mid;
+  }
+  const unit = low;
   for (const nodes of [left, right]) {
-    const full = nodes.reduce((s, n) => s + smallest + (n.amount / total) * free, 0) + (nodes.length - 1) * 10;
+    const full = nodes.reduce((s, n) => s + Math.max(smallest, n.amount * unit), 0) + (nodes.length - 1) * gap;
     let y = Math.max(0, (height - full) / 2);
     for (const n of nodes) {
       n.y = y;
-      n.h = smallest + (n.amount / total) * free;
-      y += n.h + 10;
+      n.h = Math.max(smallest, n.amount * unit);
+      y += n.h + gap;
     }
   }
   const used = new Map<FlowNode, number>();
   const take = (n: FlowNode, h: number) => {
-    const at = used.get(n) ?? 0;
+    const at = used.get(n) ?? (n.h - n.amount * unit) / 2;
     used.set(n, at + h);
     return n.y + at;
   };
@@ -112,9 +124,8 @@ export function flowLayout(queries: VisualQueries, results: Results, env: ChartE
     const from = left.findIndex((n) => n.value === r.from);
     const to = right.findIndex((n) => n.value === r.to);
     const [f, t] = [left[from]!, right[to]!];
-    const h0 = (r.amount / f.amount) * f.h;
-    const h1 = (r.amount / t.amount) * t.h;
-    return { key: JSON.stringify([r.from, r.to]), from, to, amount: r.amount, y0: take(f, h0) + h0 / 2, y1: take(t, h1) + h1 / 2, h: Math.max(1.5, Math.min(h0, h1)) };
+    const h = r.amount * unit;
+    return { key: JSON.stringify([r.from, r.to]), from, to, amount: r.amount, y0: take(f, h) + h / 2, y1: take(t, h) + h / 2, h: Math.max(1.5, h) };
   });
   return { left, right, links, rest: { n: rest.length, amount: rest.reduce((s, r) => s + r.amount, 0) } };
 }

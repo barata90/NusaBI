@@ -139,6 +139,8 @@ export interface VisualOptions {
   overlap?: boolean;
   /** Slicer satu pilihan: selalu ada satu nilai terpilih (tidak dapat dikosongkan). */
   required?: boolean;
+  /** Garis: sumbu mulai di dekat nilai terendah, bukan dari nol. Dipakai bila perubahan kecil itulah yang dibaca. */
+  near?: boolean;
   /** Tabel: teks panjang dibungkus ke baris berikutnya, bukan dipotong. */
   wrap?: boolean;
   /** Titik satuan: banyaknya baris yang diwakili satu titik (kosong = dipilih otomatis). */

@@ -10,7 +10,7 @@ export function BoardVisual({ visual, queries, results, env, selectedKeys, onPoi
   const { rows, cols, cells, states } = useMemo(() => boardCells(queries, results, env), [queries, results, env]);
   const [rowF, colF] = [queries.mainKeys[0]!, queries.mainKeys[1]!];
   const measure = queries.mainMeasures[0]!;
-  const nameW = area.w < 560 ? 108 : 168;
+  const nameW = area.w < 560 ? 108 : Math.min(260, Math.max(108, Math.max(0, ...rows.map((r) => r.label.length)) * 7.2 + 18));
   const cw = Math.max(area.w < 560 ? 20 : 12, (area.w - nameW) / Math.max(1, cols.length));
   const head = 24;
   const rh = Math.max(19, Math.min(30, (area.h - head - 4) / Math.max(1, rows.length)));

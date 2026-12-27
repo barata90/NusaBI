@@ -31,6 +31,14 @@ describe('visual data karyawan', () => {
     expect(rest).toEqual({ n: 1, amount: 2 });
     expect(right[0]!.y + right[0]!.h).toBeLessThanOrEqual(300.01);
   });
+  it('perpindahan: tebal garis sebanding, dan hanya sebanyak nama yang muat', () => {
+    const many = Array.from({ length: 20 }, (_, i): [string, string, number] => [`A${i}`, `B${i}`, 1000 / (i + 1)]);
+    const { left, links, rest } = flowLayout(q(2, 1), { main: result(many) }, env, 320, 14);
+    expect(left).toHaveLength(10);
+    expect(rest.n).toBe(10);
+    expect(links[0]!.h / links[1]!.h).toBeCloseTo(2, 5);
+    expect(left.at(-1)!.y + left.at(-1)!.h).toBeLessThanOrEqual(320.01);
+  });
   it('papan status: nomor status mengikuti urutan model', () => {
     const { rows, cols, cells } = boardCells(q(3, 1), { main: result([['Army', '2026-09', 'Hold', 12], ['Navy', '2026-09', 'Fine', 0]]), 'order:0': result([['Navy'], ['Army']]), 'order:1': result([['2026-09']]), 'order:2': result([['Fine'], ['Note'], ['Hold']]) }, env);
     expect(rows.map((r) => r.label)).toEqual(['Navy', 'Army']);

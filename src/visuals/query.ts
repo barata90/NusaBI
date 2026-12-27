@@ -384,7 +384,7 @@ export class VisualQueryBuilder {
         mainMeasures = list('values');
         const compiled = mainMeasures.map((m) => this.compile(m));
         limit = 5000;
-        const sort = runtime.tableSort ? [runtime.tableSort] : mainKeys.length ? [] : [];
+        const sort = runtime.tableSort ? [runtime.tableSort] : opts.sort === 'valueDesc' && compiled.length ? [{ kind: 'measure' as const, index: 0, dir: 'desc' as const }] : [];
         plans.main = this.plan(mainKeys, compiled, filters, { sort, limit: limit + 1 });
         cfKeys.main = mainKeys;
         if (opts.totals !== false && compiled.length && mainKeys.length) {
