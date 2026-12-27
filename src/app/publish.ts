@@ -1,13 +1,15 @@
 import { create } from 'zustand';
-import { useLangStore } from '../i18n';
+import { t, useLangStore } from '../i18n';
 import { openReportFile } from './actions';
 import { isPublication, type Publication } from './publication';
-import { useUiStore, type GovernTab } from './uiStore';
+import { openTeamReport, startTeam, team, teamErrorText, teamSource, useTeamStore, type TeamInfo, type TeamReport } from './team';
+import { toast, useUiStore, type GovernTab } from './uiStore';
 
 const GOVERN_TABS: GovernTab[] = ['quality', 'catalog', 'lineage', 'access'];
 
 interface PublishState {
-  status: 'checking' | 'none' | 'loading' | 'ready' | 'error' | 'editing';
+  /** `team`: dijalankan oleh server NusaBI, di luar laporan (masuk, daftar laporan, orang). */
+  status: 'checking' | 'none' | 'loading' | 'ready' | 'error' | 'editing' | 'team';
   publication: Publication | null;
   error: string;
 }
@@ -21,6 +23,8 @@ export async function loadPublication(): Promise<void> {
     try {
       const response = await fetch(`${base}publish.json`);
       const raw: unknown = response.ok && (response.headers.get('content-type') ?? '').includes('json') ? await response.json() : null;
+      const server = (raw as { server?: TeamInfo } | null)?.server;
+      if (server) return openTeam(server);
       if (!isPublication(raw)) return usePublishStore.setState({ status: 'none' });
       publication = raw;
     } catch {
@@ -60,7 +64,52 @@ export async function loadPublication(): Promise<void> {
   }
 }
 
+/**
+ * Aplikasi yang dijalankan server NusaBI. Alamatnya menentukan yang dibuka: `/` daftar laporan, `?report=id` membaca,
+ * `?report=id&edit` menyunting, `?new` laporan baru, `?people` orang dan hak baca.
+ */
+async function openTeam(info: TeamInfo): Promise<void> {
+  if (!useTeamStore.getState().info) await startTeam(info);
+  await showTeam();
+}
+
+/** Membuka yang diminta alamatnya, begitu orangnya sudah masuk. */
+export async function showTeam(): Promise<void> {
+  const { me, info } = useTeamStore.getState();
+  const ask = new URLSearchParams(location.search);
+  const id = ask.get('report');
+  if (!me || me.change || (!id && !ask.has('new'))) return usePublishStore.setState({ status: 'team' });
+  if (me.edits && (ask.has('new') || ask.has('edit'))) {
+    useUiStore.getState().setReportMode('edit');
+    usePublishStore.setState({ status: 'editing' });
+    if (!id) return;
+    try {
+      const text = await teamSource(id, ask.get('version') ?? undefined);
+      const found = (await team<TeamReport[]>('GET', '/api/reports')).find((r) => r.id === id);
+      useTeamStore.setState({ editing: { id, title: found?.title ?? id, schedule: found?.schedule ?? null } });
+      document.title = found?.title ?? id;
+      await openReportFile({ name: id, text });
+    } catch (e) {
+      toast('error', teamErrorText(e, t));
+    }
+    return;
+  }
+  const home = { label: t('team.home.all'), href: '/' };
+  usePublishStore.setState({ status: 'loading', publication: { report: '', title: info!.title, home }, error: '' });
+  try {
+    useUiStore.getState().setReportMode('read');
+    const title = await openTeamReport(id!);
+    document.title = title;
+    usePublishStore.setState({ status: 'ready', publication: { report: '', title, home } });
+    if (ask.has('tour')) useUiStore.getState().setTouring(true);
+  } catch (e) {
+    usePublishStore.setState(useTeamStore.getState().me ? { status: 'error', error: teamErrorText(e, t) } : { status: 'team' });
+  }
+}
+
 export function editPublication(): void {
+  const { reading } = useTeamStore.getState();
+  if (reading) return location.assign(`/?report=${encodeURIComponent(reading.id)}&edit`);
   useUiStore.getState().setReportMode('edit');
   usePublishStore.setState({ status: 'editing' });
 }

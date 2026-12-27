@@ -136,7 +136,7 @@ export class Reports {
   isRunning = (id: string) => this.running.has(id);
 
   /** Berkas laporan utuh, untuk disunting lagi. */
-  source(id: string, version?: string): Promise<string> {
+  async source(id: string, version?: string): Promise<string> {
     this.info(id);
     if (version !== undefined && !/^[\d-]+$/.test(version)) throw new ReportError('notFound');
     return readFile(version === undefined ? this.path(id, 'report.json') : this.path(id, 'versions', `${version}.json`), 'utf8').catch(() => {
@@ -198,7 +198,7 @@ export class Reports {
   }
 
   /** Query dari pembaca, dijalankan atas berkas yang hanya berisi baris perannya. */
-  async ask(id: string, role: string, sql: string): Promise<QueryResult> {
+  async ask(id: string, role: string, sql: string): Promise<{ result: QueryResult; run: string }> {
     this.info(id);
     const current = await this.current(id);
     if (!current?.tables[role]) throw new ReportError('noData');
@@ -212,7 +212,7 @@ export class Reports {
       await this.closeIdle();
     }
     entry.used = Date.now();
-    return (await entry.db).ask(sql, this.settings.limits);
+    return { result: await (await entry.db).ask(sql, this.settings.limits), run: current.run };
   }
 
   private async closeIdle(most = 24): Promise<void> {

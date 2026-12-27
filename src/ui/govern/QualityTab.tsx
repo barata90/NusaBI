@@ -20,12 +20,12 @@ const MARK: Record<RuleState, { sign: string; className: string }> = {
   gone: { sign: '–', className: 'gov-gone' },
 };
 
-export function StateMark({ state }: { state: RuleState }) {
+export function StateMark({ state, text }: { state: RuleState; text?: string }) {
   const t = useT();
   return (
     <span className={`gov-mark ${MARK[state].className}`}>
       <span aria-hidden="true">{MARK[state].sign}</span>
-      {t(`q.state.${state}`)}
+      {text ?? t(`q.state.${state}`)}
     </span>
   );
 }

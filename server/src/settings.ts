@@ -7,6 +7,7 @@ import { postgres, type PostgresSettings } from './databases/postgres';
 import { sqlite, type SqliteSettings } from './databases/sqlite';
 import { sqlServer, type SqlServerSettings } from './databases/sqlserver';
 import type { Database } from './databases/types';
+import { isSchedule, type Schedule } from './schedule';
 
 /**
  * Pengaturan server, satu berkas JSON yang dibaca saat program dimulai. Nilai yang diawali `$` diambil dari variabel
@@ -55,6 +56,10 @@ export interface Settings {
   databases: Record<string, DatabaseSettings>;
   company?: CompanySettings;
   messages: MessageSettings[];
+  /** Laporan yang disimpan di Git bersama pengaturan ini; diterbitkan saat server dimulai bila berkasnya berubah. */
+  reports: Record<string, { title: string; file: string; schedule?: Schedule }>;
+  /** Akun yang dibuat bila belum ada. Kata sandinya sebaiknya dari variabel lingkungan. */
+  people: Record<string, { title?: string; password: string; admin?: boolean; edits?: boolean; reads?: Record<string, string> }>;
   limits: { rows: number; seconds: number; threads?: number; memory?: string };
 }
 
@@ -99,6 +104,10 @@ export function readSettings(raw: unknown, base: string, env: NodeJS.ProcessEnv 
     // Alamat berkas dihitung dari letak berkas pengaturan.
     if (typeof d.path === 'string') d.path = resolve(base, d.path);
   }
+  for (const [id, r] of Object.entries((s.reports ?? {}) as Record<string, Obj>)) {
+    if (!r.title || !r.file) throw new SettingsError(`reports.${id} needs a title and a file.`);
+    if (r.schedule !== undefined && !isSchedule(r.schedule)) throw new SettingsError(`reports.${id}.schedule must look like { "at": "06:30" } or { "minutes": 60 }.`);
+  }
   const timezone = String(s.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
   try {
     new Intl.DateTimeFormat('en', { timeZone: timezone });
@@ -118,6 +127,8 @@ export function readSettings(raw: unknown, base: string, env: NodeJS.ProcessEnv 
     databases: databases as unknown as Settings['databases'],
     ...(s.company ? { company: s.company as CompanySettings } : {}),
     messages: (s.messages ?? []) as MessageSettings[],
+    reports: Object.fromEntries(Object.entries((s.reports ?? {}) as Settings['reports']).map(([id, r]) => [id, { ...r, file: resolve(base, r.file) }])),
+    people: (s.people ?? {}) as Settings['people'],
     limits: { rows: 200_000, seconds: 60, ...(s.limits as object) },
   };
   // Kata sandi tidak boleh lewat jaringan tanpa enkripsi.

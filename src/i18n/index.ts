@@ -35,16 +35,26 @@ function initialLang(): Lang {
   return 'id';
 }
 
+/** Apakah bahasanya pernah dipilih sendiri; bila belum, server boleh menentukan bahasa pertamanya. */
+export function hasChosenLang(): boolean {
+  try {
+    return new URLSearchParams(location.search).has('lang') || localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 interface LangState {
   lang: Lang;
-  setLang(lang: Lang): void;
+  /** `keep = false`: bahasa bawaan server, tidak dicatat sebagai pilihan orangnya. */
+  setLang(lang: Lang, keep?: boolean): void;
 }
 
 export const useLangStore = create<LangState>((set) => ({
   lang: typeof window === 'undefined' ? 'id' : initialLang(),
-  setLang: (lang) => {
+  setLang: (lang, keep = true) => {
     try {
-      localStorage.setItem(STORAGE_KEY, lang);
+      if (keep) localStorage.setItem(STORAGE_KEY, lang);
     } catch {
       // abaikan
     }

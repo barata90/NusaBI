@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { runQuery } from '../app/services';
+import { useTeamStore } from '../app/team';
 import { useModelStore } from '../model/store';
 import { localToday } from '../report/filterPane';
 import { readRule, ruleProblem, ruleSql, type RuleResult } from './quality';
@@ -8,9 +9,12 @@ import { readRule, ruleProblem, ruleSql, type RuleResult } from './quality';
 export function useQualityResults(): { results: Map<string, RuleResult | 'gone'>; busy: boolean; again(): void } {
   const rules = useModelStore((s) => s.govern.rules);
   const dataVersion = useModelStore((s) => s.dataVersion);
+  // Dibaca lewat server: aturannya sudah dijalankan di sana atas semua baris, bukan hanya baris peran pembacanya.
+  const server = useTeamStore((s) => s.reading?.rules ?? null);
   const [turn, setTurn] = useState(0);
   const [state, setState] = useState<{ results: Map<string, RuleResult | 'gone'>; busy: boolean }>({ results: new Map(), busy: false });
   useEffect(() => {
+    if (server) return setState({ results: new Map(Object.entries(server)), busy: false });
     let cancelled = false;
     const { tables, relationships, measures } = useModelStore.getState();
     const model = { tables, relationships, measures };
@@ -29,6 +33,6 @@ export function useQualityResults(): { results: Map<string, RuleResult | 'gone'>
     return () => {
       cancelled = true;
     };
-  }, [rules, dataVersion, turn]);
+  }, [rules, dataVersion, turn, server]);
   return { ...state, again: useCallback(() => setTurn((n) => n + 1), []) };
 }

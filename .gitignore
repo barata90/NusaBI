@@ -171,3 +171,4 @@ uji-data/*
 
 # Tautan proyek dan hasil build lokal Vercel CLI (vercel link / pull / build)
 .vercel/
+server/example/data/

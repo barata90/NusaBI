@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Accounts, goodName, hashPassword, newPassword } from './accounts';
@@ -45,10 +46,13 @@ async function open(settings: Settings) {
 
 async function start(settings: Settings): Promise<void> {
   const { databases, accounts, reports } = await open(settings);
-  if (accounts.count === 0) {
+  if (accounts.count === 0 && !Object.values(settings.people).some((p) => p.admin)) {
     const once = newPassword();
     await accounts.put('admin', { title: 'Admin', admin: true, edits: true, password: await hashPassword(once), change: true });
     console.log(`\nFirst sign-in\n  name      admin\n  password  ${once}\nYou choose your own password after that. This one is shown only now.\n`);
+  }
+  for (const [name, p] of Object.entries(settings.people)) {
+    if (!accounts.find(name)) await accounts.put(name, { title: p.title ?? name, admin: p.admin ?? false, edits: p.edits ?? false, reads: p.reads ?? {}, password: await hashPassword(p.password) });
   }
   const scheduler = new Scheduler(reports, settings.timezone);
   reports.onRun = (info, run, at) => {
@@ -59,6 +63,12 @@ async function start(settings: Settings): Promise<void> {
   const folder = process.env.NUSABI_APP ?? join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist');
   if (!existsSync(join(folder, 'index.html'))) throw new Error(`The app is not built yet: run "npm run build" first (looked in ${resolve(folder)}).`);
   const server = await listen(settings, createListener(settings, resolve(folder), app));
+  for (const [id, r] of Object.entries(settings.reports)) {
+    const text = await readFile(r.file, 'utf8');
+    if (text === (await reports.source(id).catch(() => null))) continue;
+    await reports.publish(id, r.title, r.schedule ?? null, text, 'settings');
+    void reports.refresh(id, 'settings').catch(() => undefined);
+  }
   await scheduler.start();
   console.log(`NusaBI is ready at ${addressOf(settings)}`);
   const stop = () => {

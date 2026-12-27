@@ -40,6 +40,7 @@ import {
   sqlTypeForDataType,
   type CalendarSpec,
   type CsvOptions,
+  type DatabaseSource,
   type DataType,
   type ExcelOptions,
   type Relationship,
@@ -70,6 +71,7 @@ import { encodeEmbedded } from '../report/embedEncode';
 import { collectTextRuns } from './pdfText';
 import { fileForRole } from './role';
 import { queryCache } from './services';
+import { publishReport, readDatabase, sourceLabel, team, useTeamStore, type Schedule } from './team';
 import type { AccessRole } from '../govern/types';
 
 const engine: ImportEngine = browserEngine;
@@ -214,14 +216,33 @@ const updateTable = (id: string, patch: Partial<TableMeta>) => useModelStore.get
  * tabel yang bergantung padanya. Kolom yang hilang dilaporkan; langkah yang merujuknya
  * ditandai galat tanpa merusak aplikasi.
  */
-export async function reloadTableFromFile(
-  meta: TableMeta,
-  file: File,
-): Promise<{ missing: string[]; issues: StepIssue[]; typeChanges: Array<{ column: string; from: DataType; to: DataType }> }> {
+export async function reloadTableFromFile(meta: TableMeta, file: File): Promise<Reloaded> {
+  // Tabel dari database yang dibuka tanpa server dapat dihubungkan ke berkas; cara bacanya mengikuti berkasnya.
+  const own = meta.source.format !== 'database';
+  const format = own ? (meta.source.format as SourceFormat) : formatOf(file);
+  return replaceRaw(meta, (tmp) => loadIntoTable(file, tmp, format, meta.source.csv, meta.source.excel, own ? (meta.source.importRules ?? 1) : IMPORT_RULES), {
+    ...meta.source,
+    fileName: file.name,
+    fileSize: file.size,
+    ...(own ? {} : { format, database: undefined, importRules: IMPORT_RULES }),
+  });
+}
+
+/** Membaca ulang sebuah tabel dari database lewat server NusaBI. */
+export async function rereadTable(meta: TableMeta): Promise<Reloaded> {
+  return replaceRaw(meta, async (tmp) => browserEngine.importIPC(await readDatabase(meta.source.database!), tmp), meta.source);
+}
+
+interface Reloaded {
+  missing: string[];
+  issues: StepIssue[];
+  typeChanges: Array<{ column: string; from: DataType; to: DataType }>;
+}
+
+async function replaceRaw(meta: TableMeta, load: (sqlName: string) => Promise<unknown>, source: TableMeta['source']): Promise<Reloaded> {
   if (isGeneratedTable(meta)) return { missing: [], issues: [], typeChanges: [] };
-  const format = meta.source.format as SourceFormat;
   const tmp = makeSqlTableName(`${meta.name} tmp`, physicalNames(getTables()));
-  await loadIntoTable(file, tmp, format, meta.source.csv, meta.source.excel, meta.source.importRules ?? 1);
+  await load(tmp);
   const cols = await tableColumns(engine, tmp);
   const expected = meta.rawColumns ?? meta.columns;
   const missing = expected.filter((c) => !cols.some((x) => x.name === c.name)).map((c) => c.name);
@@ -233,7 +254,7 @@ export async function reloadTableFromFile(
   const raw = rawTableName(meta);
   await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(raw)}`);
   await engine.exec(`ALTER TABLE ${quoteIdent(tmp)} RENAME TO ${quoteIdent(raw)}`);
-  updateTable(meta.id, { source: { ...meta.source, fileName: file.name, fileSize: file.size } });
+  updateTable(meta.id, { source });
   const outcomes = await materializeWithDependents(engine, meta.id, getTables, updateTable);
   return { missing, issues: outcomes[0]?.patch.stepIssues ?? [], typeChanges };
 }
@@ -631,7 +652,7 @@ export function download(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-export async function buildReportFile(name: string, embed: boolean, embedGeo = true): Promise<ReportFile> {
+export async function buildReportFile(name: string, embed: boolean, embedGeo = true, without: (t: TableMeta) => boolean = () => false): Promise<ReportFile> {
   const model = modelSnapshot();
   const { pages, theme, bookmarks, geo, filters, glossary } = useReportStore.getState();
   const file: ReportFile = {
@@ -649,13 +670,83 @@ export async function buildReportFile(name: string, embed: boolean, embedGeo = t
     for (const table of model.tables) {
       // Yang disimpan adalah data mentah, sehingga langkah transformasi tetap dapat diubah.
       // Tabel turunan dan tabel tanggal dibangun ulang dari tabel lain, jadi tidak disimpan.
-      if (isGeneratedTable(table)) continue;
+      if (isGeneratedTable(table) || without(table)) continue;
       const raw = rawTableName(table);
       const ipc = await browserEngine.exportIPC(`SELECT * FROM ${quoteIdent(raw)}`);
       file.data[table.id] = await encodeEmbedded(ipc, await tableRowCount(engine, raw));
     }
   }
   return file;
+}
+
+/** Tabel baru dari database lewat server NusaBI. Yang disimpan di laporan adalah asalnya, bukan alamat atau kata sandinya. */
+export async function importFromDatabase(name: string, source: DatabaseSource): Promise<TableMeta | null> {
+  const ui = useUiStore.getState();
+  ui.setBusy(t('team.db.importing'));
+  const model = useModelStore.getState();
+  const sqlName = makeSqlTableName(name, physicalNames(model.tables));
+  try {
+    await browserEngine.importIPC(await readDatabase(source), sqlName);
+    const columns = await tableColumns(engine, sqlName);
+    const rowCount = await tableRowCount(engine, sqlName);
+    const meta: TableMeta = { id: newId('tbl'), name, sqlName, columns, rowCount, source: { format: 'database', fileName: sourceLabel(source), database: source } };
+    model.addTable(meta);
+    ui.selectTable(meta.id);
+    toast('success', t('import.done', { name, rows: rowCount.toLocaleString(localeOf(useLangStore.getState().lang)), cols: columns.length }));
+    return meta;
+  } catch (e) {
+    toast('error', t('import.failed', { message: tr(e) }));
+    return null;
+  } finally {
+    ui.setBusy(null);
+  }
+}
+
+/** Membaca ulang satu atau semua tabel yang berasal dari database. */
+export async function rereadTables(ids?: string[]): Promise<void> {
+  const ui = useUiStore.getState();
+  ui.setBusy(t('team.db.importing'));
+  try {
+    for (const meta of getTables().filter((x) => x.source.format === 'database' && (!ids || ids.includes(x.id)))) {
+      try {
+        const { missing, issues, typeChanges } = await rereadTable(meta);
+        if (missing.length) toast('warning', t('relink.columnsMissing', { file: meta.source.fileName, columns: missing.join(', ') }));
+        if (typeChanges.length) toast('warning', typeChangeText(meta.source.fileName, typeChanges));
+        reportIssues(meta.id, issues);
+        if (!missing.length && !issues.length && !typeChanges.length && ids) {
+          const n = getTables().find((x) => x.id === meta.id)?.rowCount ?? 0;
+          toast('success', t('team.db.rereadDone', { name: meta.name, n: n.toLocaleString(localeOf(useLangStore.getState().lang)) }));
+        }
+      } catch (e) {
+        toast('error', `${meta.name}: ${tr(e)}`);
+      }
+    }
+  } finally {
+    ui.setBusy(null);
+  }
+}
+
+/**
+ * Menerbitkan laporan ke server. Tabel dari database dikirim tanpa isinya, karena server membacanya sendiri secara lengkap;
+ * tabel dari berkas ikut dengan isinya yang sekarang.
+ */
+export async function publishToTeam(title: string, schedule: Schedule | null, id: string | undefined, readers: Record<string, string | null>): Promise<string | null> {
+  const ui = useUiStore.getState();
+  ui.setBusy(t('team.publish.busy'));
+  try {
+    const file = await buildReportFile(title, true, true, (x) => x.source.format === 'database');
+    const info = await publishReport(reportFileBlob(file), title, schedule, id);
+    if (Object.keys(readers).length) await team('PUT', `/api/reports/${encodeURIComponent(info.id)}/readers`, readers);
+    markSaved();
+    useTeamStore.setState({ editing: { id: info.id, title, schedule } });
+    toast('success', t('team.publish.done', { title }));
+    return info.id;
+  } catch (e) {
+    toast('error', t('team.publish.failed', { message: tr(e) }));
+    return null;
+  } finally {
+    ui.setBusy(null);
+  }
 }
 
 /** Hasil query pembaca menjadi tabel model yang baru, tanpa hubungan dengan query-nya. */
@@ -745,7 +836,13 @@ export async function openReportFile(fileOrText: File | { name: string; text: st
   try {
     const text = fileOrText instanceof File ? await fileOrText.text() : fileOrText.text;
     const report = parseReportText(text);
-    const pending = await applyReportFile(report);
+    let pending = await applyReportFile(report);
+    // Tabel dari database dibaca lewat server; tanpa server, orangnya diminta memilih berkas seperti biasa.
+    if (useTeamStore.getState().me) {
+      await rereadTables();
+      ui.setBusy(t('open.loadingData'));
+      pending = pending.filter((x) => x.source.format !== 'database');
+    }
     markSaved();
     ui.setView('report');
     const withIssues = getTables().filter((x) => x.stepIssues?.length);

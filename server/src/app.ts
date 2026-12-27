@@ -140,7 +140,8 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
         const role = readable(me, id!);
         const { sql } = await bodyOf<{ sql?: string }>(request);
         if (typeof sql !== 'string' || sql.length > 500_000) throw new Refused(400, 'badRequest');
-        return json(await reports.ask(id!, role, sql));
+        const { result, run } = await reports.ask(id!, role, sql);
+        return json(result, 200, { 'x-nusabi-data': run });
       },
     ],
 

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { compareWithFile, exportPage, handleDroppedFiles, loadSample, newReport, openReportFile } from '../app/actions';
+import { compareWithFile, exportPage, handleDroppedFiles, loadSample, newReport, openReportFile, rereadTables } from '../app/actions';
 import { redo, undo, useHistoryStore } from '../app/history';
+import { setTeamDialog, useTeamStore } from '../app/team';
 import { useUiStore, type ReportMode } from '../app/uiStore';
 import { getEngineStatus, subscribeEngineStatus, type EngineStatus } from '../engine/duckdb';
 import { LANGS, useLangStore, useT } from '../i18n';
+import { useModelStore } from '../model/store';
 import { useReportStore } from '../report/store';
 import type { PaletteId } from '../report/types';
 import { PALETTE_IDS, PALETTES } from '../visuals/theme';
@@ -33,6 +35,8 @@ export function Header() {
   const setAssistantOpen = useUiStore((s) => s.setAssistantOpen);
   const assistantOpen = useUiStore((s) => s.assistantOpen);
   const status = useEngineStatus();
+  const onServer = useTeamStore((s) => s.me !== null);
+  const fromDatabase = useModelStore((s) => s.tables.some((x) => x.source.format === 'database'));
   const openInput = useRef<HTMLInputElement>(null);
   const importInput = useRef<HTMLInputElement>(null);
   const compareInput = useRef<HTMLInputElement>(null);
@@ -42,6 +46,11 @@ export function Header() {
       <div className="flex items-center gap-2 pr-2">
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-7 w-7" />
         <span className="text-base font-semibold tracking-tight">NusaBI</span>
+        {onServer && (
+          <a href="/" className="text-sm underline underline-offset-2">
+            {t('team.home.all')}
+          </a>
+        )}
       </div>
       <Menu
         label={t('file.menu')}
@@ -54,9 +63,16 @@ export function Header() {
           { label: t('file.new'), onSelect: () => void newReport(), icon: <Icon name="file" size={16} /> },
           { label: t('file.open'), onSelect: () => openInput.current?.click(), icon: <Icon name="folder" size={16} /> },
           { label: t('file.save'), onSelect: () => setSaveOpen(true), icon: <Icon name="save" size={16} /> },
+          ...(onServer ? [{ label: t('team.publish.menu'), onSelect: () => setTeamDialog('publish'), icon: <Icon name="arrowUp" size={16} /> }] : []),
           { label: t('cmpv.menu'), onSelect: () => compareInput.current?.click(), icon: <Icon name="copy" size={16} /> },
           'separator',
           { label: t('file.import'), onSelect: () => importInput.current?.click(), icon: <Icon name="upload" size={16} /> },
+          ...(onServer
+            ? [
+                { label: t('team.db.menu'), onSelect: () => setTeamDialog('database'), icon: <Icon name="table" size={16} /> },
+                { label: t('team.db.rereadAll'), onSelect: () => void rereadTables(), icon: <Icon name="sync" size={16} />, disabled: !fromDatabase },
+              ]
+            : []),
           { label: t('file.sample'), onSelect: () => void loadSample(), icon: <Icon name="report" size={16} /> },
           { label: t('file.template'), onSelect: () => setTemplateOpen(true), icon: <Icon name="wand" size={16} /> },
           'separator',
