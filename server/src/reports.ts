@@ -1,6 +1,7 @@
 import { appendFile, mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describeRelation } from '../../src/engine/import/importer';
+import { QueryCache } from '../../src/engine/queryCache';
 import type { QueryResult } from '../../src/engine/result';
 import { quoteIdent, quoteString } from '../../src/engine/sql';
 import { materializeAll, rawTableName } from '../../src/engine/transform/materialize';
@@ -17,6 +18,7 @@ import { loadSource, type LoadResult } from './load';
 import { NativeDb } from './native';
 import { localDate, type Schedule } from './schedule';
 import type { Settings } from './settings';
+import { calculatePages } from './warm';
 
 /**
  * Laporan di server: susunannya, datanya, dan pembaruannya. Setiap pembaruan menulis data baru di folder sendiri, menjalankan
@@ -95,7 +97,10 @@ export class Reports {
   private infos: ReportInfo[] = [];
   private readonly running = new Map<string, Promise<Run>>();
   /** Berkas data yang sedang terbuka untuk pembaca. */
-  private readonly open = new Map<string, { db: Promise<NativeDb>; used: number }>();
+  private readonly open = new Map<string, { db: Promise<NativeDb>; cache: QueryCache; used: number }>();
+  /** Halaman yang sedang dihitung lebih dulu, satu laporan sekaligus. */
+  private warming: Promise<unknown> = Promise.resolve();
+  private closing = false;
   /** Dipanggil sesudah setiap pembaruan, mis. untuk mengirim pesan. */
   onRun: (info: ReportInfo, run: Run, dataAt: string | null) => void = () => undefined;
 
@@ -202,17 +207,39 @@ export class Reports {
     this.info(id);
     const current = await this.current(id);
     if (!current?.tables[role]) throw new ReportError('noData');
-    const key = `${id}/${current.run}/${role}`;
+    return { result: await (await this.data(id, current.run, role)).query(sql, 0), run: current.run };
+  }
+
+  /** Data sebuah peran, beserta jawaban yang sudah pernah dihitung. */
+  private async data(id: string, run: string, role: string): Promise<QueryCache> {
+    const key = `${id}/${run}/${role}`;
     let entry = this.open.get(key);
     if (!entry) {
       const { threads, memory } = this.settings.limits;
-      entry = { db: NativeDb.open(this.path(id, 'data', current.run, fileOf(role)), { locked: true, threads, memory }), used: 0 };
+      const db = NativeDb.open(this.path(id, 'data', run, fileOf(role)), { locked: true, threads, memory });
+      entry = { db, cache: new QueryCache({ query: async (sql) => (await db).ask(sql, this.settings.limits) }, 2000, 20_000), used: 0 };
       this.open.set(key, entry);
-      entry.db.catch(() => this.open.delete(key));
+      db.catch(() => this.open.delete(key));
       await this.closeIdle();
     }
     entry.used = Date.now();
-    return { result: await (await entry.db).ask(sql, this.settings.limits), run: current.run };
+    return entry.cache;
+  }
+
+  /** Menghitung setiap halaman lebih dulu, untuk semua baris dan setiap peran. Berjalan di belakang, satu query sekaligus. */
+  warm(id: string): Promise<void> {
+    const work = this.warming.then(async () => {
+      const current = await this.current(id);
+      if (!current || this.closing) return;
+      const file = parseReportText(await this.source(id));
+      const stop = Date.now() + 600_000;
+      for (const role of Object.keys(current.tables)) {
+        const cache = await this.data(id, current.run, role);
+        await calculatePages(file, { ...file.model, tables: current.tables[role]! }, localDate(new Date(), this.settings.timezone), (sql) => cache.query(sql, 0), () => this.closing || Date.now() > stop || !this.open.has(`${id}/${current.run}/${role}`));
+      }
+    });
+    this.warming = work.catch(() => undefined);
+    return work.catch(() => undefined);
   }
 
   private async closeIdle(most = 24): Promise<void> {
@@ -233,7 +260,8 @@ export class Reports {
   }
 
   async closeAll(): Promise<void> {
-    await Promise.allSettled([...this.running.values()]);
+    this.closing = true;
+    await Promise.allSettled([...this.running.values(), this.warming]);
     for (const entry of this.open.values()) await entry.db.then((db) => db.close()).catch(() => undefined);
     this.open.clear();
   }
@@ -278,7 +306,10 @@ export class Reports {
     }
     db?.close();
     run.seconds = Math.round((Date.now() - started.getTime()) / 100) / 10;
-    if (run.state === 'done') await this.release(info.id, id);
+    if (run.state === 'done') {
+      await this.release(info.id, id);
+      void this.warm(info.id);
+    }
     await this.sweep(info.id, run.state === 'done' ? id : null);
     const before = await readJson<Run[]>(this.path(info.id, 'runs.json'), []);
     await writeJson(this.path(info.id, 'runs.json'), [...before, run].slice(-KEEP_RUNS));

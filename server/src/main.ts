@@ -70,6 +70,8 @@ async function start(settings: Settings): Promise<void> {
     void reports.refresh(id, 'settings').catch(() => undefined);
   }
   await scheduler.start();
+  // Sesudah server dimulai ulang, halamannya dihitung lagi sebelum pembaca pertama datang.
+  for (const r of reports.list()) void reports.warm(r.id);
   console.log(`NusaBI is ready at ${addressOf(settings)}`);
   const stop = () => {
     scheduler.stop();

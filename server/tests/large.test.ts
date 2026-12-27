@@ -22,12 +22,25 @@ let reports: Reports;
 const time = async <T>(langkah: string, work: () => Promise<T>): Promise<T> => {
   const start = performance.now();
   const out = await work();
-  timings.push({ langkah, detik: Math.round((performance.now() - start) / 10) / 100 });
+  timings.push({ langkah, detik: Math.round(performance.now() - start) / 1000 });
   return out;
 };
 const c = (name: string, dataType: string, sqlType: string) => ({ name, dataType, sqlType });
 const measure = (id: string, name: string, expression: string) => ({ id, name, tableId: 'jual', expression, format: { kind: 'auto' } });
 const source = (name: string) => ({ format: 'database', fileName: name, database: { connection: 'berkas', table: { schema: null, name } } });
+
+const ref = (tableId: string, column: string): FieldRef => ({ kind: 'column', tableId, column });
+const m = (measureId: string): FieldRef => ({ kind: 'measure', measureId });
+const visual = (id: string, type: VisualType, fields: VisualConfig['fields'], options: VisualConfig['options'] = {}): VisualConfig => ({ id, type, layout: { x: 0, y: 0, w: 8, h: 8 }, fields, options });
+/** Enam visual yang lazim ada di satu halaman. */
+const page = [
+  visual('total', 'card', { values: [m('m_s')] }),
+  visual('pelanggan_berbeda', 'card', { values: [m('m_c')] }),
+  visual('garis_per_bulan', 'line', { axis: [ref('kal', 'tahun'), ref('kal', 'bulan')], values: [m('m_s')] }),
+  visual('batang_per_kota', 'bar', { axis: [ref('toko', 'kota')], values: [m('m_s'), m('m_n')] }),
+  visual('matriks_pulau_dan_tahun', 'matrix', { rows: [ref('toko', 'pulau')], columns: [ref('kal', 'tahun')], values: [m('m_s')] }, { totals: true }),
+  visual('tabel_dibanding_tahun_lalu', 'table', { columns: [ref('kal', 'tahun')], values: [m('m_s'), m('m_ly'), m('m_yoy')] }),
+];
 
 const file = {
   format: REPORT_FORMAT,
@@ -48,7 +61,7 @@ const file = {
     measures: [measure('m_s', 'Sales', 'SUM(Penjualan[nilai])'), measure('m_n', 'Transaksi', 'COUNTROWS(Penjualan)'), measure('m_c', 'Pelanggan', 'DISTINCTCOUNT(Penjualan[pelanggan])'), measure('m_ly', 'Sales LY', 'CALCULATE([Sales], SAMEPERIODLASTYEAR(Kalender[tanggal]))'), measure('m_yoy', 'YoY', 'DIVIDE([Sales] - [Sales LY], [Sales LY])')],
     govern: { rules: [{ id: 'q', tableId: 'jual', column: 'jumlah', kind: 'range', min: 1, level: 'stop' }, { id: 'q2', tableId: 'jual', column: 'id_toko', kind: 'inTable', other: { tableId: 'toko', column: 'id_toko' }, level: 'stop' }], entries: {}, roles: [{ id: 'jawa', name: 'Jawa', rules: [{ tableId: 'toko', column: 'pulau', values: ['Pulau 1'] }] }] },
   },
-  report: { pages: [{ id: 'p', name: 'P', visuals: [] }], theme: { mode: 'light', paletteId: 'standar' } },
+  report: { pages: [{ id: 'p', name: 'P', visuals: page }], theme: { mode: 'light', paletteId: 'standar' } },
 };
 
 beforeAll(async () => {
@@ -75,9 +88,6 @@ afterAll(async () => {
   rmSync(folder, { recursive: true, force: true });
 });
 
-const ref = (tableId: string, column: string): FieldRef => ({ kind: 'column', tableId, column });
-const m = (measureId: string): FieldRef => ({ kind: 'measure', measureId });
-
 describe(`data besar di server (${ROWS.toLocaleString('id-ID')} baris)`, () => {
   it('dimuat, diperiksa, dan dibagi menurut peran', async () => {
     const run = await time('pembaruan: baca, dua aturan, satu peran', () => reports.refresh('besar', null));
@@ -85,29 +95,38 @@ describe(`data besar di server (${ROWS.toLocaleString('id-ID')} baris)`, () => {
     if (process.env.NUSABI_PERF_ROWS) console.log(`berkas sumber ${Math.round(statSync(join(folder, 'files', 'penjualan.parquet')).size / 1e6)} MB`);
   }, 1_800_000);
 
-  it('menjawab seluruh halaman selagi orang menunggu', async () => {
+  /** Semua query halaman itu, seperti yang dikirim browser pembacanya. */
+  const readPage = async (label: string) => {
     const { file: opened } = await reports.opened('besar', '*');
     const builder = new VisualQueryBuilder(opened.model);
-    const visual = (type: VisualType, fields: VisualConfig['fields'], options: VisualConfig['options'] = {}): VisualConfig => ({ id: type, type, layout: { x: 0, y: 0, w: 8, h: 8 }, fields, options });
-    const page: Array<[string, VisualConfig]> = [
-      ['kartu: total', visual('card', { values: [m('m_s')] })],
-      ['kartu: pelanggan berbeda', visual('card', { values: [m('m_c')] })],
-      ['garis: per bulan', visual('line', { axis: [ref('kal', 'tahun'), ref('kal', 'bulan')], values: [m('m_s')] })],
-      ['batang: per kota', visual('bar', { axis: [ref('toko', 'kota')], values: [m('m_s'), m('m_n')] })],
-      ['matriks: pulau dan tahun', visual('matrix', { rows: [ref('toko', 'pulau')], columns: [ref('kal', 'tahun')], values: [m('m_s')] }, { totals: true })],
-      ['tabel: dibanding tahun lalu', visual('table', { columns: [ref('kal', 'tahun')], values: [m('m_s'), m('m_ly'), m('m_yoy')] })],
-    ];
     const answers: Record<string, unknown[][]> = {};
-    await time('halaman dengan enam visual, semuanya', async () => {
-      for (const [name, v] of page) {
-        const { plans } = builder.build(v, [], undefined);
-        await time(name, async () => {
-          for (const [k, p] of Object.entries(plans)) answers[`${name}/${k}`] = (await reports.ask('besar', '*', p.sql)).result.rows;
+    await time(`${label}, enam visual`, async () => {
+      for (const v of page) {
+        await time(`  ${v.id}`, async () => {
+          for (const [k, p] of Object.entries(builder.build(v, [], undefined).plans)) answers[`${v.id}/${k}`] = (await reports.ask('besar', '*', p.sql)).result.rows;
         });
       }
     });
+    return answers;
+  };
+
+  it('menjawab pertanyaan baru dalam hitungan detik, dan halaman yang sudah dihitung seketika', async () => {
+    // Penghitungan di belakang dihentikan dulu, supaya yang terukur adalah pertanyaan yang benar-benar baru.
+    const cold = new Reports(readSettings({ store: join(folder, 'store'), limits: { seconds: 120 } }, folder), () => null);
+    await cold.start();
+    await reports.warm('besar');
+    const warm = await readPage('halaman yang sudah dihitung');
+    const kept = reports;
+    reports = cold;
+    const answers = await readPage('halaman yang belum pernah dibuka');
+    reports = kept;
+    await cold.closeAll();
+    // Urutan penjumlahan pada beberapa prosesor dapat menggeser angka terakhir sebuah pecahan.
+    const rounded = (v: unknown) => JSON.parse(JSON.stringify(v, (_, x: unknown) => (typeof x === 'number' ? Number(x.toPrecision(9)) : x))) as unknown;
+    expect(rounded(answers)).toEqual(rounded(warm));
+    expect(timings.find((x) => x.langkah.startsWith('halaman yang sudah'))!.detik).toBeLessThan(1);
     const direct = (await reports.ask('besar', '*', 'SELECT sum(nilai), count(DISTINCT pelanggan) FROM penjualan')).result.rows[0]!;
-    expect(answers['kartu: total/main']![0]![0]).toBeCloseTo(direct[0] as number, 2);
-    expect(answers['kartu: pelanggan berbeda/main']![0]![0]).toBe(direct[1]);
+    expect(answers['total/main']![0]![0]).toBeCloseTo(direct[0] as number, 2);
+    expect(answers['pelanggan_berbeda/main']![0]![0]).toBe(direct[1]);
   }, 600_000);
 });
