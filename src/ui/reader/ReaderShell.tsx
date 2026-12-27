@@ -72,7 +72,7 @@ export function ReaderShell() {
                 {t('tour.start')}
               </button>
             )}
-            {smallest > 0 && <span className="reader-privacy">{t('reader.privacy', { n: smallest })}</span>}
+            {status === 'ready' && smallest > 0 && <span className="reader-privacy">{t('reader.privacy', { n: smallest })}</span>}
             {status === 'ready' && (
               <Menu
                 label={t('out.menu')}
