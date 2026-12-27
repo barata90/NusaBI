@@ -126,3 +126,9 @@ test('membandingkan dengan versi lain menampilkan apa yang berubah', async ({ pa
   await expect(list.filter({ hasText: 'Unit Terjual' })).toContainText('COUNT(Penjualan[jumlah]) SUM(Penjualan[jumlah])');
   await expect(list.filter({ hasText: 'Peramalan' })).toContainText('Ramalan');
 });
+
+test('alamat ?lang=en membuka aplikasi dalam bahasa Inggris', async ({ page }) => {
+  await page.goto('/?lang=en');
+  await expect(nav(page, 'Govern')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});

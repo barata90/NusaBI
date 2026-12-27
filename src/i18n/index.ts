@@ -24,6 +24,9 @@ const STORAGE_KEY = 'nusabi.lang';
 
 function initialLang(): Lang {
   try {
+    // ?lang=en di alamat, mis. dari tautan di situs berbahasa Inggris, mendahului pilihan yang tersimpan.
+    const asked = new URLSearchParams(location.search).get('lang');
+    if (asked === 'id' || asked === 'en') return asked;
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'id' || saved === 'en') return saved;
   } catch {

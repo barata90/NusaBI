@@ -737,7 +737,7 @@ Format laporan naik ke versi 16. Bentuk tunggal bahasa Inggris didukung di kamus
 
 ## 97. Alamat yang membuka satu bagian, dan nama penyedia
 
-Situs yang memuat sebuah laporan sering ingin menunjukkan satu bagian saja. Alamat papan baca menerima `?tour` (panduan halaman), `?about` (tentang datanya), `?edit` (penyunting), `?edit=quality`, `?edit=catalog`, `?edit=lineage`, `?edit=access` (bagian Tata kelola), dan `?edit=sql` (layar SQL; `&sql=SELECT…` membuka query itu dengan jawabannya). Contoh query pertama di layar SQL memakai tanggal terakhir saja, karena jumlah orang atau stok tidak boleh dijumlahkan antarbulan.
+Situs yang memuat sebuah laporan sering ingin menunjukkan satu bagian saja. `?lang=en` atau `?lang=id` memilih bahasa antarmuka. Alamat papan baca menerima `?tour` (panduan halaman), `?about` (tentang datanya), `?edit` (penyunting), `?edit=quality`, `?edit=catalog`, `?edit=lineage`, `?edit=access` (bagian Tata kelola), dan `?edit=sql` (layar SQL; `&sql=SELECT…` membuka query itu dengan jawabannya). Contoh query pertama di layar SQL memakai tanggal terakhir saja, karena jumlah orang atau stok tidak boleh dijumlahkan antarbulan.
 
 Penyedia asisten yang pertama bernama `anthropic` di kode, di kontrak `/api/asisten`, dan di variabel `ASSISTANT_PROVIDER`. Nilai lama yang tidak dikenal lagi, baik di variabel itu maupun pilihan yang tersimpan di browser, jatuh ke penyedia pertama yang kuncinya terpasang, sehingga pemasangan yang ada tetap berjalan.
 
