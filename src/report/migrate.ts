@@ -47,8 +47,13 @@
  *   `end`, `before`, `after`, `when`; opsi `subtitle`, `step`, `endLabels`, `today`; palet `cetak`.
  *   Semua bagian baru opsional, sehingga migrasi v10 → v12 tidak mengubah isi berkas; aplikasi versi
  *   10 menolak berkas v12 karena tidak mengenal visual baru.
+ * - 13: visual `lines` (Peta jalur) dan `calendar` (Kalender), serta palet `jalur`. Sumurnya memakai
+ *   nama yang sudah ada, sehingga migrasi v12 → v13 tidak mengubah isi berkas.
+ * - 14: visual `dots` (Titik satuan), `process` (Alur proses), dan `reading` (Bacaan otomatis), opsi `unit`, `slots`,
+ *   `wrap`, dan `words`, skala warna `pink`, serta palet `periksa`.
+ *   Semua bagian baru opsional, sehingga migrasi v13 → v14 tidak mengubah isi berkas.
  */
-export const LATEST_REPORT_VERSION = 12;
+export const LATEST_REPORT_VERSION = 14;
 
 type Obj = Record<string, unknown>;
 

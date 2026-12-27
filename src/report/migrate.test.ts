@@ -303,7 +303,7 @@ describe('migrasi berkas .nusabi.json', () => {
       return '';
     };
     const vis = (r: ReportFile, id: string) => r.report.pages[0]!.visuals.find((v) => v.id === id)!;
-    expect(reason((r) => (vis(r, 'peta').options.colorScale = 'pink' as 'blue'))).toMatch(/options\.colorScale/);
+    expect(reason((r) => (vis(r, 'peta').options.colorScale = 'rainbow' as 'blue'))).toMatch(/options\.colorScale/);
     expect(reason((r) => (vis(r, 'peta').options.map = { property: 'nama' } as never))).toMatch(/options\.map\.geoId/);
     expect(reason((r) => (vis(r, 'gg').options.gaugeMax = 'sepuluh' as never))).toMatch(/options\.gaugeMax/);
     expect(reason((r) => (vis(r, 'fn').options.funnelPercent = 'last' as never))).toMatch(/options\.funnelPercent/);
@@ -530,7 +530,7 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(v9.version).toBe(9);
     const report = parseReportText(FASE3A);
     expect(report.version).toBe(LATEST_REPORT_VERSION);
-    expect(LATEST_REPORT_VERSION).toBe(12);
+    expect(LATEST_REPORT_VERSION).toBe(14);
     expect(report.model).toEqual(v9.model);
     expect(report.report).toEqual(v9.report);
     const visuals = report.report.pages.flatMap((p) => p.visuals);

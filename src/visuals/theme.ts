@@ -28,9 +28,20 @@ export const PALETTES: Record<PaletteId, { light: string[]; dark: string[] }> = 
     light: ['#1d5fbf', '#0e8f7e', '#9a3f97', '#b8820a', '#3f8fb5', '#5f6f1c', '#7a5bd0', '#9a5a2c'],
     dark: ['#4f8fe6', '#23a893', '#c06abd', '#c48f1f', '#4fa3c9', '#8a9c37', '#9a80e6', '#c07a48'],
   },
+  // Satu biru tenang di depan. Merah tidak ada, karena di Peta jalur merah berarti perlu dilihat.
+  // Empat keadaan pemeriksaan: dihentikan, dijelaskan, tidak dapat diperiksa, terbuka. Semua pasangan lolos uji buta warna (ΔE ≥ 8).
+  // Warna kelima sengaja pucat: baris yang wajar menjadi latar, bukan berita.
+  periksa: {
+    light: ['#086b47', '#4a8fd0', '#bf8210', '#de2a78', '#a9d3b9', '#6d5bb0', '#7b8a1f', '#5c6b64'],
+    dark: ['#2fa576', '#6aa9e4', '#d59a2e', '#f0609c', '#35574a', '#9d8be0', '#a3b340', '#93a39b'],
+  },
+  jalur: {
+    light: ['#23709c', '#cf7a00', '#7a5bd0', '#12a37a', '#a0562a', '#c2478f', '#6f7f1c', '#4a9cc9'],
+    dark: ['#4a9ccb', '#c98a1a', '#9a80e6', '#23a883', '#c07a48', '#d06ab0', '#93a03a', '#4ab0c0'],
+  },
 };
 
-export const PALETTE_IDS: PaletteId[] = ['standar', 'laut', 'senja', 'hutan', 'cetak'];
+export const PALETTE_IDS: PaletteId[] = ['standar', 'laut', 'senja', 'hutan', 'cetak', 'jalur', 'periksa'];
 
 /** Token "tinta" grafik: teks tidak pernah memakai warna seri. */
 export interface ChartTokens {

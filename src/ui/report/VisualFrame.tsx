@@ -16,6 +16,11 @@ import { MatrixVisual } from '../../visuals/MatrixVisual';
 import { SlicerVisual } from '../../visuals/SlicerVisual';
 import { TableVisual } from '../../visuals/TableVisual';
 import { ChangesVisual } from '../../visuals/ChangesVisual';
+import { CalendarVisual } from '../../visuals/CalendarVisual';
+import { DotsVisual } from '../../visuals/DotsVisual';
+import { LinesVisual } from '../../visuals/LinesVisual';
+import { ProcessVisual } from '../../visuals/ProcessVisual';
+import { ReadingVisual } from '../../visuals/ReadingVisual';
 import { TimelineVisual } from '../../visuals/TimelineVisual';
 import { usePublishStore } from '../../app/publish';
 
@@ -237,7 +242,10 @@ function TextFrame({ visual, pageId, selected }: Props) {
 function DataVisualFrame({ visual, pageId, selected }: Props) {
   const t = useT();
   const reader = usePublishStore((s) => s.status === 'ready');
-  const env = useChartEnv();
+  const base = useChartEnv();
+  const slots = visual.options.slots;
+  // Warna pilihan pengguna: palet disusun ulang, sehingga semua visual memakainya tanpa kode tambahan.
+  const env = useMemo(() => (slots?.length ? { ...base, palette: [...slots.map((i) => base.palette[i] ?? base.palette[0]!), ...base.palette.filter((_, i) => !slots.includes(i))] } : base), [base, slots]);
   const reading = useUiStore((s) => s.reportMode === 'read');
   const [tableSort, setTableSort] = useState<SortSpec | null>(null);
   const [showData, setShowData] = useState(false);
@@ -495,6 +503,21 @@ function VisualContent({
         break;
       case 'changes':
         body = <ChangesVisual {...props} />;
+        break;
+      case 'lines':
+        body = <LinesVisual {...props} />;
+        break;
+      case 'calendar':
+        body = <CalendarVisual {...props} />;
+        break;
+      case 'dots':
+        body = <DotsVisual {...props} />;
+        break;
+      case 'process':
+        body = <ProcessVisual {...props} />;
+        break;
+      case 'reading':
+        body = <ReadingVisual {...props} />;
         break;
       case 'matrix':
         body = <MatrixVisual {...props} />;

@@ -5,9 +5,9 @@ export const ROW = 34;
 
 /** Tinggi visual di layar ponsel (satu kolom): grafik padat diberi ruang, kartu dan slicer dibuat pendek. */
 export function phoneHeight(v: Pick<VisualConfig, 'type' | 'layout' | 'options'>): number | undefined {
-  if (v.type === 'text') return undefined;
-  if (v.type === 'card' || v.type === 'kpi') return 112;
-  if (v.type === 'slicer') return v.options.slicerMode === 'dropdown' ? 78 : 220;
+  if (v.type === 'text' || v.type === 'reading') return undefined;
+  if (v.type === 'card' || v.type === 'kpi') return 92;
+  if (v.type === 'slicer') return v.options.slicerMode === 'dropdown' ? 112 : 220;
   return Math.max(320, Math.min(560, v.layout.h * ROW));
 }
 

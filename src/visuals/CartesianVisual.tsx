@@ -146,10 +146,10 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
     const display = (v: number | null, ci: number) => (percent ? (v == null || !totalsPerCat[ci] ? null : v / totalsPerCat[ci]!) : v);
 
     // Deret bulanan (semua tanggal jatuh di tanggal 1) ditulis sebagai bulan dan tahun.
-    const monthly = isLine && axis.dataType === 'date' && categories.length > 2 && categories.every((c) => /^\d{4}-\d{2}-01/.test(String(c)));
+    const monthly = axis.dataType === 'date' && categories.length > 2 && categories.every((c) => /^\d{4}-\d{2}-01/.test(String(c)));
     const month = new Intl.DateTimeFormat(env.locale, { month: 'short', year: 'numeric', timeZone: 'UTC' });
     const catLabels = [...categories, ...(fcActive ? forecast!.futureKeys : [])].map((c) => (monthly && /^\d{4}-\d{2}-01/.test(String(c)) ? month.format(new Date(`${String(c).slice(0, 10)}T00:00:00Z`)) : env.keyText(axis, c)));
-    const manyPoints = categories.length > 60;
+    const manyPoints = categories.length > 30;
     const selection = selectedKeys;
     const isSelected = (ci: number, s: SeriesData) => {
       if (!selection || selection.size === 0) return true;
@@ -181,8 +181,10 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         hideOverlap: true,
         // Kategori panjang di sumbu horizontal dimiringkan dan dipotong agar tidak bertumpuk.
         rotate: !horizontal && !isLine && categories.length > 6 ? 30 : 0,
-        width: horizontal ? 120 : 110,
-        overflow: 'truncate',
+        // Batang mendatar: nama panjang ditulis dalam dua baris selama kategorinya sedikit.
+        width: horizontal ? 150 : 110,
+        overflow: horizontal && categories.length <= 14 ? 'break' : 'truncate',
+        lineHeight: 15,
       },
       axisLine: { lineStyle: { color: tokens.axis } },
       axisTick: { show: false },
@@ -242,11 +244,13 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         step: isLine && visual.options.step ? 'middle' : undefined,
         endLabel: type === 'line' && visual.options.endLabels ? { show: true, formatter: s.name, color: tokens.textPrimary, fontSize: 12, fontWeight: 600, distance: 8, offset: [0, endOffset[si] ?? 0] } : undefined,
         emphasis: { focus: 'series' },
+        labelLayout: { hideOverlap: true },
         label: visual.options.dataLabels
           ? {
               show: true,
               position: stacked ? 'inside' : horizontal ? 'right' : 'top',
-              color: stacked ? '#ffffff' : tokens.textSecondary,
+              // Tulisan di dalam batang memakai tinta yang terbaca di atas warnanya.
+              color: stacked ? readableInk(color) : tokens.textSecondary,
               fontSize: 12,
               formatter: (p: { data: { raw: number | null; value: number | null } }) =>
                 p.data.raw == null ? '' : percent ? `${Math.round((p.data.value ?? 0) * 100)}%` : env.valueText(valueFields[legend ? 0 : si] ?? valueFields[0]!, p.data.raw),

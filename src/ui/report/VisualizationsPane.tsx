@@ -24,6 +24,7 @@ import type {
   VisualType,
 } from '../../report/types';
 import { fieldLabel } from '../../visuals/chartEnv';
+import { PALETTES } from '../../visuals/theme';
 import { formatBytes } from '../../visuals/format';
 import { GEO_EMBED_LIMIT, propertyMatchCounts, suggestProperty } from '../../visuals/geo';
 import { useQueryBuilder, useVisualData } from '../../visuals/useVisualData';
@@ -61,6 +62,11 @@ export const VISUAL_ICON: Record<VisualType, IconName> = {
   text: 'vText',
   timeline: 'vTimeline',
   changes: 'vChanges',
+  lines: 'vLines',
+  calendar: 'vCalendar',
+  dots: 'vDots',
+  process: 'vProcess',
+  reading: 'vReading',
 };
 
 export function VisualizationsPane() {
@@ -177,7 +183,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
   const o = visual.options;
   const type = visual.type;
   const check = (
-    key: 'step' | 'endLabels' | 'showLegend' | 'dataLabels' | 'donut' | 'smooth' | 'totals' | 'singleSelect' | 'showTotal' | 'subtotals',
+    key: 'step' | 'endLabels' | 'wrap' | 'overlap' | 'required' | 'showLegend' | 'dataLabels' | 'donut' | 'smooth' | 'totals' | 'singleSelect' | 'showTotal' | 'subtotals',
     label: MessageKey,
     def: boolean,
     disabled = false,
@@ -272,6 +278,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
                 {t('opt.scaleSequential', { color: t(`cf.color.${c}`).toLowerCase() })}
               </option>
             ))}
+            <option value="pink">{t('opt.scaleSequential', { color: t('cf.color.pink').toLowerCase() })}</option>
             <option value="diverging">{t('opt.scaleDiverging')}</option>
           </select>
         </div>
@@ -282,6 +289,19 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
       {(type === 'line' || type === 'area') && check('step', 'opt.step', false)}
       {type === 'line' && check('endLabels', 'opt.endLabels', false)}
       {(type === 'table' || type === 'matrix') && check('totals', 'opt.totals', true)}
+      {type === 'table' && check('wrap', 'opt.wrap', false)}
+      {type === 'reading' && check('overlap', 'opt.overlap', false)}
+      {type === 'slicer' && o.singleSelect && check('required', 'opt.required', false)}
+      {type === 'reading' &&
+        (['one', 'many'] as const).map((k) => (
+          <div key={k}>
+            <label className="label" htmlFor={`opt-word-${k}`}>
+              {t(`opt.word.${k}`)}
+            </label>
+            <input id={`opt-word-${k}`} className="input h-8" value={o.words?.[k] ?? ''} placeholder={t(`reading.${k}`)} onChange={(e) => update(visual.id, { words: { ...o.words, [k]: e.target.value } })} />
+          </div>
+        ))}
+      {isCartesian && !visual.fields.legend?.length && <SeriesColors visual={visual} />}
       {type === 'slicer' && (
         <>
           <div>
@@ -1000,5 +1020,35 @@ function Well({ visual, well }: { visual: VisualConfig; well: WellDef }) {
         })}
       </ul>
     </div>
+  );
+}
+
+/** Warna satu seri: contoh warna dari palet laporan; pilihan disimpan sebagai nomor warna, jadi ikut berganti bila paletnya diganti. */
+function SeriesColors({ visual }: { visual: VisualConfig }) {
+  const t = useT();
+  const update = useReportStore((s) => s.updateOptions);
+  const { mode, paletteId } = useReportStore((s) => s.theme);
+  const slots = visual.options.slots ?? [];
+  const count = Math.max(1, Math.min(4, visual.fields.values?.length ?? 1));
+  const choose = (series: number, slot: number) => update(visual.id, { slots: Array.from({ length: count }, (_, i) => (i === series ? slot : (slots[i] ?? i))) });
+  return (
+    <fieldset>
+      <legend className="label">{t('opt.seriesColor')}</legend>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="mb-1 flex gap-1.5">
+          {PALETTES[paletteId][mode].map((color, slot) => (
+            <button
+              key={color}
+              type="button"
+              aria-label={t('opt.seriesColorOf', { series: i + 1, slot: slot + 1 })}
+              aria-pressed={(slots[i] ?? i) === slot}
+              className={`h-5 w-5 rounded-sm border ${(slots[i] ?? i) === slot ? 'border-[var(--text-primary)] ring-2 ring-[var(--accent)]/40' : 'border-[var(--border)]'}`}
+              style={{ backgroundColor: color }}
+              onClick={() => choose(i, slot)}
+            />
+          ))}
+        </div>
+      ))}
+    </fieldset>
   );
 }

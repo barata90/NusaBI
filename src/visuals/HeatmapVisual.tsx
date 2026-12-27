@@ -4,7 +4,7 @@ import type { ColorScaleId } from '../report/types';
 import { scaleColor } from './colorScale';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
 import { EChart, registerCharts } from './EChart';
-import { formatCompact } from './format';
+import { compactLabel } from './format';
 import { HEATMAP_MAX_COLS, HEATMAP_MAX_ROWS } from './heatmapData';
 import { heatmapView } from './models2c2';
 import { Notes, ScaleLegend, stripeFill } from './VisualNotes';
@@ -63,7 +63,7 @@ export function HeatmapVisual({ visual, queries, results, env, selectedKeys, onP
         type: 'category',
         data: rowLabels,
         inverse: true,
-        axisLabel: { ...baseTextStyle(env), color: tokens.muted, interval: 0, hideOverlap: true, width: 120, overflow: 'truncate' },
+        axisLabel: { ...baseTextStyle(env), color: tokens.muted, interval: 0, hideOverlap: true, width: 150, overflow: model.rows.length <= 14 ? 'break' : 'truncate', lineHeight: 15 },
         axisLine: { show: false },
         axisTick: { show: false },
         splitArea: { show: false },
@@ -82,7 +82,7 @@ export function HeatmapVisual({ visual, queries, results, env, selectedKeys, onP
             return {
               value: [c.ci, c.ri, c.value],
               itemStyle: { color: fill, borderColor: tokens.surface, borderWidth: 2, opacity: selected ? 1 : 0.3 },
-              label: { show: showLabels, color: ink, fontSize: 12, formatter: () => formatCompact(c.value!, env.locale) },
+              label: { show: showLabels, color: ink, fontSize: 12, formatter: () => compactLabel(c.value!, env.locale, view.value.format) },
             };
           }),
         },

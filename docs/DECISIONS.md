@@ -652,3 +652,21 @@ Laporan yang sudah jadi perlu dibaca orang yang tidak mengenal NusaBI. Bila `pub
 Format laporan naik ke versi 12 dengan tiga visual. **Teks** untuk kepala dan paragraf. **Linimasa** untuk hal yang punya tanggal mulai dan selesai, mis. kampanye, dengan garis hari ini. **Perubahan** untuk pasangan nilai lama dan baru, ditulis seperti koreksi naskah. Garis mendapat opsi bertangga dan nama di ujung garis, visual mendapat subjudul, dan ada palet `cetak` tanpa merah karena merah di visual Perubahan berarti berubah.
 
 Aplikasi dapat dirakit untuk subfolder situs lain (`NUSABI_BASE`) dan memakai berkas mesin yang sudah ada di situs itu (`VITE_DUCKDB_URL`).
+
+## 89. Peta jalur dan Kalender
+
+Dua bentuk data yang sering dipakai belum punya visual yang pas. Yang pertama adalah titik yang berurutan: stasiun di satu jalur, langkah pesanan, tahap penjualan. **Peta jalur** (`LinesVisual.tsx`, `linesData.ts`) menggambar setiap jalur sebagai garis dengan pemberhentiannya. Batang ke atas adalah nilai pertama (masuk), batang ke bawah nilai kedua (keluar), garis pendek hitam nilai pembanding. Kolom status menandai pemberhentian yang perlu dilihat dengan merah. Nama ditulis hanya untuk ujung jalur dan pemberhentian yang ditandai, agar jalur dengan 37 stasiun tetap terbaca.
+
+Yang kedua adalah satu nilai per hari selama beberapa tahun. **Kalender** (`CalendarVisual.tsx`, `calendarData.ts`) menggambar satu kotak per hari dengan warna dua arah dari nol, dan titik untuk hari yang diberi nama, mis. hari libur. Batas warnanya mengikuti sebaran nilai, jadi satu hari ekstrem tidak membuat hari lain pucat.
+
+Format laporan naik ke versi 13. Garis dengan lebih dari 30 titik tidak lagi memakai penanda titik. Ada palet `jalur`, dan huruf di dalam grafik dapat mengikuti halaman (`--chart-font`). Di mode baca, slicer *dropdown* diberi ruang untuk tombol hapus pilihan. Alamat dengan `?edit` membuka laporan terbitan langsung di penyunting.
+
+## 90. Titik satuan, Alur proses, dan Bacaan otomatis
+
+Pemeriksaan semua baris (*full-population test*) menghasilkan bagian yang sangat kecil: 2.796 baris di antara 3,3 juta. Di batang bertumpuk bagian itu hilang. **Titik satuan** (`DotsVisual.tsx`, `dotsData.ts`) menggambar satu titik untuk sejumlah baris yang sama, dan bagian yang ada isinya selalu mendapat sedikitnya satu titik.
+
+**Alur proses** (`ProcessVisual.tsx`, `processData.ts`) menggambar langkah-langkah menurut urutan yang direncanakan dan setiap jalur setebal jumlah barisnya. Lompatan digambar di atas, langkah mundur di bawah, dan jalur yang perlu ditanyakan selalu berwarna serta bertuliskan jumlahnya. Di ponsel alurnya menurun.
+
+**Bacaan otomatis** (`ReadingVisual.tsx`, `readingData.ts`) menulis satu kesimpulan dan paling banyak tiga alasan dari hasil query yang sedang tampil: siapa yang terbesar, berapa item yang mencakup 80%, apa yang menonjol, dan perubahan titik terakhir. Kalimatnya disusun dengan aturan tetap, bukan model bahasa, sehingga tidak dapat menyebut angka yang tidak ada dan tidak meramal. Untuk rasio dan item yang tumpang tindih, total dan bagiannya tidak disebut.
+
+Opsi baru: warna per seri (`slots`), teks tabel dibungkus (`wrap`), slicer yang selalu punya satu pilihan (`required`), kata untuk item bacaan (`words`), dan item tumpang tindih (`overlap`). Label di dalam heatmap dan peta mengikuti format measure, nama batang mendatar ditulis dua baris, dan tulisan di dalam batang bertumpuk memakai tinta yang terbaca. Ada skala `pink` dan palet `periksa` yang semua pasangan warnanya lolos uji buta warna. Format laporan naik ke versi 14.

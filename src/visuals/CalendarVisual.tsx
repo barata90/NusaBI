@@ -1,0 +1,100 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { Scalar } from '../model/filters';
+import { calendarYears, type Day } from './calendarData';
+import { selectionKey, type VisualBodyProps } from './common';
+import { scaleColor, scaleGradientCss } from './colorScale';
+import { dayText } from './rowReader';
+
+/**
+ * Kalender: satu kotak per hari, satu baris per tahun, Senin di atas. Warna memuat ukuran, dan titik kecil
+ * menandai hari yang jenisnya bukan jenis pertama (mis. hari libur), sehingga pola dan pengecualiannya
+ * terlihat sekaligus.
+ */
+export function CalendarVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [tip, setTip] = useState<{ day: Day; x: number; y: number } | null>(null);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const { years, domain, calm } = useMemo(() => calendarYears(queries, results, env, visual.options.colorScale === 'diverging'), [queries, results, env, visual.options.colorScale]);
+  const scale = visual.options.colorScale ?? 'diverging';
+  const measure = queries.fields.values![0]!;
+  const label = 40;
+  const cell = Math.max(9, Math.min(22, (width - label - 16) / 54));
+  const gap = cell > 13 ? 3 : 2;
+  const active = selectedKeys && selectedKeys.size > 0 ? selectedKeys : null;
+  const month = (m: number) => new Intl.DateTimeFormat(env.locale, { month: 'short', timeZone: 'UTC' }).format(Date.UTC(2024, m, 1));
+
+  return (
+    <div className="flex h-full flex-col" role="group" aria-label={visual.title ?? env.t('vt.calendar')} data-chart-ready={width > 0 ? 'true' : undefined}>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 px-3 pb-2 text-xs text-[var(--text-secondary)]">
+        {domain && (
+          <span className="flex items-center gap-2">
+            {env.valueText(measure, domain.min)}
+            <span aria-hidden="true" className="inline-block h-2.5 w-28 rounded-[3px]" style={{ background: scaleGradientCss(scale, env.mode) }} />
+            {env.valueText(measure, domain.max)}
+          </span>
+        )}
+        {calm !== null && (
+          <span className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--text-primary)]" />
+            {env.t('calendar.special')}
+          </span>
+        )}
+      </div>
+      <div ref={box} className="relative min-h-0 flex-1 overflow-auto px-3" onMouseLeave={() => setTip(null)}>
+        {width > 0 &&
+          years.map(({ year, days }) => (
+            <section key={year} className="relative mb-3" style={{ height: cell * 7 + 18, width: label + cell * 54 }}>
+              <h4 className="absolute top-[16px] left-0 text-[13px] font-semibold text-[var(--text-primary)]">{year}</h4>
+              {days
+                .filter((d) => d.date.getUTCDate() === 1)
+                .map((d) => (
+                  <span key={d.key} aria-hidden="true" className="absolute top-0 text-[11px] leading-none text-[var(--text-muted)]" style={{ left: label + d.week * cell }}>
+                    {month(d.date.getUTCMonth())}
+                  </span>
+                ))}
+              {days.map((d) => {
+                const dim = active && !active.has(selectionKey([d.value]));
+                const paint = d.measure === null || !domain ? null : scaleColor(Math.max(domain.min, Math.min(domain.max, d.measure)), domain, scale, env.mode);
+                const x = label + d.week * cell;
+                const y = 15 + d.weekday * cell;
+                return (
+                  <button
+                    key={d.key}
+                    type="button"
+                    tabIndex={-1}
+                    className="absolute rounded-[2px] hover:outline-2 hover:outline-[var(--text-primary)]"
+                    style={{ left: x, top: y, width: cell - gap, height: cell - gap, backgroundColor: paint?.fill ?? 'transparent', border: paint ? undefined : '1px solid var(--border-strong)', opacity: dim ? 0.25 : 1 }}
+                    onClick={(e) => onPoint([{ field: queries.fields.when![0]!, value: d.value as Scalar }], e.ctrlKey || e.metaKey)}
+                    onMouseEnter={() => setTip({ day: d, x, y })}
+                    aria-label={`${dayText(d.day, env.locale)}, ${env.valueText(measure, d.measure)}`}
+                  >
+                    {calm !== null && d.kind !== calm && <span aria-hidden="true" className="absolute top-1/2 left-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ backgroundColor: paint?.ink ?? 'var(--text-primary)' }} />}
+                  </button>
+                );
+              })}
+              {tip && tip.day.date.getUTCFullYear() === year && (
+                <div className="pointer-events-none absolute z-30 w-52 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs shadow-lg" style={{ left: Math.max(0, Math.min(tip.x + 18, label + cell * 54 - 212)), top: tip.y + 18 }}>
+                  <p className="font-semibold text-[var(--text-primary)]">{dayText(tip.day.day, env.locale)}</p>
+                  {tip.day.kind && <p className="text-[var(--text-secondary)]">{tip.day.kind}</p>}
+                  {[measure, ...(queries.fields.tooltips ?? [])].map((f, i) => (
+                    <p key={i} className="mt-0.5 flex justify-between gap-3 text-[var(--text-secondary)]">
+                      <span>{env.fieldLabel(f)}</span>
+                      <span className="font-semibold tabular-nums text-[var(--text-primary)]">{env.valueText(f, (i ? tip.day.tips[i - 1] : tip.day.measure) ?? null)}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+            </section>
+          ))}
+      </div>
+    </div>
+  );
+}

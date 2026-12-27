@@ -403,6 +403,48 @@ export class VisualQueryBuilder {
         plans.main = this.plan(mainKeys, [], filters, { limit: limit + 1 });
         break;
       }
+      case 'lines': {
+        need(list('details').length > 0 && list('values').length > 0);
+        mainKeys = [list('details')[0]!, ...list('group').slice(0, 1), ...list('legend').slice(0, 1)];
+        mainMeasures = [list('values')[0]!, ...list('y').slice(0, 1), ...list('target').slice(0, 1)];
+        limit = 2000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
+      case 'calendar': {
+        need(list('when').length > 0 && list('values').length > 0);
+        mainKeys = [list('when')[0]!, ...list('legend').slice(0, 1)];
+        mainMeasures = [list('values')[0]!, ...list('tooltips')];
+        limit = 6000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: limit + 1 });
+        break;
+      }
+      case 'dots': {
+        need(list('legend').length > 0 && list('values').length > 0);
+        mainKeys = [list('legend')[0]!, ...list('group').slice(0, 1)];
+        mainMeasures = [list('values')[0]!];
+        limit = 2000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
+      case 'process': {
+        need(list('start').length > 0 && list('end').length > 0 && list('values').length > 0);
+        mainKeys = [list('start')[0]!, list('end')[0]!, ...list('legend').slice(0, 1)];
+        mainMeasures = [list('values')[0]!, ...list('tooltips')];
+        limit = 400;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
+      case 'reading': {
+        need(list('axis').length > 0 && list('values').length > 0);
+        mainKeys = [list('axis')[0]!];
+        mainMeasures = [list('values')[0]!];
+        limit = 5000;
+        const compiled = [this.compile(mainMeasures[0]!)];
+        plans.main = this.plan(mainKeys, compiled, filters, { sort: [{ kind: 'measure', index: 0, dir: 'desc' }], limit: limit + 1 });
+        plans.total = this.plan([], compiled, filters);
+        break;
+      }
       case 'matrix': {
         const rows = list('rows');
         const cols = list('columns');
@@ -529,6 +571,8 @@ export class VisualQueryBuilder {
     if (['bar', 'column', 'line', 'area', 'scatter', 'heatmap'].includes(visual.type) && mainKeys.length > 1) clientSorted.push(1);
     if (visual.type === 'pie' && others && (opts.sort === 'axisAsc' || opts.sort === 'axisDesc')) clientSorted.push(0);
     // Linimasa: urutan grup dan warna legenda mengikuti kolom pengurut.
+    if (visual.type === 'lines' || visual.type === 'calendar') for (let i = 1; i < mainKeys.length; i++) clientSorted.push(i);
+    if (visual.type === 'dots' || visual.type === 'process') for (let i = 0; i < mainKeys.length; i++) clientSorted.push(i);
     if (visual.type === 'timeline') for (const [i, k] of mainKeys.entries()) if (k === list('group')[0] || k === list('legend')[0]) clientSorted.push(i);
     for (const i of clientSorted) {
       const key = mainKeys[i];

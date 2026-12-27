@@ -156,6 +156,14 @@ body {
   opacity: 1;
 }
 
+/* Slicer dropdown: daftar pilihannya lebih tinggi daripada kotaknya. Selama daftar terbuka, kotak tidak memotongnya dan daftar berada di atas visual di bawahnya. */
+[data-testid='visual-slicer']:has([aria-haspopup='listbox'][aria-expanded='true']) {
+  overflow: visible;
+}
+.react-grid-item:has([aria-haspopup='listbox'][aria-expanded='true']) {
+  z-index: 40;
+}
+
 /* Slider dua sisi */
 .dual-range input[type='range'] {
   position: absolute;

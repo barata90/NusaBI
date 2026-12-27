@@ -34,7 +34,9 @@ export async function loadPublication(): Promise<void> {
     useUiStore.getState().setReportMode('read');
     await openReportFile({ name: publication.report, text: await response.text() });
     useUiStore.setState({ toasts: [] });
-    usePublishStore.setState({ status: 'ready' });
+    // ?edit membuka penyunting langsung, mis. dari tautan "lihat cara laporan ini dibuat".
+    if (new URLSearchParams(location.search).has('edit')) editPublication();
+    else usePublishStore.setState({ status: 'ready' });
   } catch (e) {
     usePublishStore.setState({ status: 'error', error: e instanceof Error ? e.message : String(e) });
   }

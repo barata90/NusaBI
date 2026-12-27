@@ -31,7 +31,9 @@ export function selectionKey(values: Scalar[]): string {
   return JSON.stringify(values);
 }
 
-export const FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+/** Huruf grafik mengikuti `--chart-font` bila situs yang memuat laporan menetapkannya (lihat papan baca). */
+export const FONT_FAMILY =
+  (typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue('--chart-font').trim()) || 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 export function baseTextStyle(env: ChartEnv) {
   return { fontFamily: FONT_FAMILY, fontSize: 12, color: env.tokens.textSecondary };

@@ -31,6 +31,7 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
   const truncated = results.main!.rows.length > limit;
   const total = results.total?.rows[0];
   const cf = useMemo(() => tableCf(visual, queries, results, env.mode, limit), [visual, queries, results, env.mode, limit]);
+  const wrap = visual.options.wrap ?? false;
   const parentRef = useRef<HTMLDivElement>(null);
   const totalRef = useRef<HTMLDivElement>(null);
   const virtualizer = useVirtualizer({
@@ -48,6 +49,8 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
           // Kolom teks selebar isinya (sampai 260 px) agar kalimat pendek terbaca utuh.
           let text = 0;
           if (c.field.dataType === 'text') for (let i = 0; i < Math.min(rows.length, 200); i++) text = Math.max(text, env.keyText(c.field, rows[i]![c.index] ?? null).length);
+          // Teks yang dibungkus: kolom pendek tetap sempit, kolom panjang mendapat sisa lebar.
+          if (wrap) return c.field.dataType === 'text' ? Math.max(76, Math.min(330, Math.ceil(text * 7 + 22))) : 72;
           return Math.max(96, Math.min(260, Math.ceil(text * 7.2 + 20)));
         }
         const col = keys.length + c.index;
@@ -55,7 +58,7 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
         for (let i = 0; i < Math.min(rows.length, 2000); i++) longest = Math.max(longest, env.valueText(c.field, rows[i]![col] ?? null).length);
         return Math.max(96, Math.min(320, Math.ceil(longest * 8 + 24)));
       }),
-    [columns, keys.length, rows, total, env],
+    [columns, keys.length, rows, total, env, wrap],
   );
   // Bila kolom tidak muat, teks tabel mengecil (sampai 72%) sebelum memakai gulir mendatar, agar angka
   // tetap utuh dan kolom tidak terpotong di tepi visual (juga di hasil ekspor).
@@ -76,7 +79,7 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
   }, []);
   const natural = widths.reduce((a, b) => a + b, 0);
   const scale = avail > 0 && natural > avail ? Math.max(0.72, avail / natural) : 1;
-  const template = widths.map((w) => `minmax(${Math.floor(w * scale)}px, 1fr)`).join(' ');
+  const template = widths.map((w) => `minmax(${Math.floor(w * scale)}px, ${wrap ? w : 1}fr)`).join(' ');
   const minWidth = Math.floor(natural * scale);
 
   const toggleSort = (kind: 'key' | 'measure', index: number) => {
@@ -134,12 +137,14 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
               return (
                 <div
                   key={vr.key}
+                  ref={wrap ? virtualizer.measureElement : undefined}
+                  data-index={vr.index}
                   role="row"
                   aria-rowindex={vr.index + 2}
                   className={`absolute left-0 grid w-full cursor-default border-b border-[var(--border)] hover:bg-[var(--hover)] ${
                     hasSelection && !isSel ? 'opacity-50' : ''
                   } ${isSel ? 'bg-[var(--selected)]' : ''}`}
-                  style={{ top: vr.start, height: ROW_HEIGHT, gridTemplateColumns: template }}
+                  style={{ top: vr.start, height: wrap ? undefined : ROW_HEIGHT, gridTemplateColumns: template }}
                   onClick={(e) => keys.length && onPoint(keys.map((f, i) => ({ field: f, value: keyValues[i]! })), e.ctrlKey || e.metaKey)}
                 >
                   {columns.map((c) => {
@@ -152,7 +157,7 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
                       <div
                         role="cell"
                         key={`${c.kind}${c.index}`}
-                        className={`relative truncate px-2 leading-[30px] text-[var(--text-primary)] ${right ? 'text-right tabular-nums' : ''}`}
+                        className={`relative px-2 text-[var(--text-primary)] ${wrap ? 'py-2 leading-snug break-words' : 'truncate leading-[30px]'} ${right ? 'text-right tabular-nums' : ''}`}
                         title={fmt?.labels.length ? `${text} (${fmt.labels.join('; ')})` : text}
                         style={fmt?.style}
                         {...fmt?.data}

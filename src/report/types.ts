@@ -24,7 +24,12 @@ export type VisualType =
   | 'insight'
   | 'text'
   | 'timeline'
-  | 'changes';
+  | 'changes'
+  | 'lines'
+  | 'calendar'
+  | 'dots'
+  | 'process'
+  | 'reading';
 
 export type WellId =
   | 'values'
@@ -120,6 +125,18 @@ export interface VisualOptions {
   step?: boolean;
   /** Garis: nama seri di ujung kanan garis, sehingga legenda tidak diperlukan. */
   endLabels?: boolean;
+  /** Warna per seri: nomor warna palet (0–7) untuk seri pertama, kedua, dan seterusnya. Kosong = urutan palet. */
+  slots?: number[];
+  /** Bacaan otomatis: kata untuk satu dan banyak item, mis. `state` dan `states`. */
+  words?: { one?: string; many?: string };
+  /** Bacaan otomatis: item saling tumpang tindih, sehingga total dan bagiannya tidak disebut. */
+  overlap?: boolean;
+  /** Slicer satu pilihan: selalu ada satu nilai terpilih (tidak dapat dikosongkan). */
+  required?: boolean;
+  /** Tabel: teks panjang dibungkus ke baris berikutnya, bukan dipotong. */
+  wrap?: boolean;
+  /** Titik satuan: banyaknya baris yang diwakili satu titik (kosong = dipilih otomatis). */
+  unit?: number;
   /** Linimasa: garis penanda "hari ini" (tanggal ISO). */
   today?: string;
 }
@@ -176,7 +193,8 @@ export interface OthersOptions {
   percent?: number;
 }
 
-export type ColorScaleId = CfColor | 'diverging';
+/** Skala berurutan satu warna (termasuk `pink`, dipakai untuk hal yang masih harus ditanyakan) atau divergen. */
+export type ColorScaleId = CfColor | 'pink' | 'diverging';
 
 export interface MapOptions {
   /** Id aset GeoJSON di `report.geo`. */
@@ -391,7 +409,7 @@ export interface Page {
   filters?: FilterCard[];
 }
 
-export type PaletteId = 'standar' | 'laut' | 'senja' | 'hutan' | 'cetak';
+export type PaletteId = 'standar' | 'laut' | 'senja' | 'hutan' | 'cetak' | 'jalur' | 'periksa';
 
 export interface ThemeSettings {
   mode: 'light' | 'dark';

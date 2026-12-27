@@ -88,6 +88,11 @@ export function formatCompact(value: number, locale: string): string {
   return nf(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 }
 
+/** Label ringkas di dalam grafik: persen dan format ringkas milik measure dipertahankan. */
+export function compactLabel(value: number, locale: string, spec?: FormatSpec): string {
+  return spec?.kind === 'percent' || spec?.compact ? formatNumber(value, locale, spec) : formatCompact(value, locale);
+}
+
 /** Nilai measure atau sel tabel. */
 export function formatValue(value: Scalar, dataType: DataType, locale: string, spec?: FormatSpec, blank = ''): string {
   if (value === null) return blank;

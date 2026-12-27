@@ -42,6 +42,7 @@ function ListSlicer({ visual, queries, results, env, dropdown }: VisualBodyProps
     [visual.selection],
   );
   const single = visual.options.singleSelect ?? false;
+  const required = single && (visual.options.required ?? false);
   const filtered = search
     ? values.filter((v) => env.keyText(field, v).toLowerCase().includes(search.toLowerCase()))
     : values;
@@ -59,7 +60,7 @@ function ListSlicer({ visual, queries, results, env, dropdown }: VisualBodyProps
   const toggleValue = (v: Scalar) => {
     const k = selectionKey([v]);
     const current = visual.selection?.kind === 'in' ? visual.selection.values : [];
-    if (single) commit(selected.has(k) ? [] : [v]);
+    if (single) commit(selected.has(k) && !required ? [] : [v]);
     else commit(selected.has(k) ? current.filter((x) => selectionKey([x]) !== k) : [...current, v]);
   };
 
@@ -78,7 +79,7 @@ function ListSlicer({ visual, queries, results, env, dropdown }: VisualBodyProps
         onChange={(e) => setSearch(e.target.value)}
         placeholder={env.t('slicer.search')}
         aria-label={env.t('slicer.search')}
-        className="input h-8 text-sm"
+        className="input h-8 shrink-0 text-sm"
       />
       <ul id={listId} role="listbox" aria-multiselectable={!single} className="min-h-0 flex-1 overflow-auto" aria-label={env.fieldLabel(field)}>
         {filtered.map((v) => {
@@ -100,7 +101,7 @@ function ListSlicer({ visual, queries, results, env, dropdown }: VisualBodyProps
 
   return (
     <div ref={rootRef} className="relative flex h-full flex-col gap-1 p-2 text-sm">
-      {selected.size > 0 && (
+      {selected.size > 0 && !dropdown && (
         <button type="button" className="self-end text-xs text-[var(--accent-text)] hover:underline" onClick={() => commit([])}>
           {env.t('slicer.clear')}
         </button>
@@ -119,6 +120,11 @@ function ListSlicer({ visual, queries, results, env, dropdown }: VisualBodyProps
             <span className="truncate">{summary}</span>
             <span aria-hidden="true">▾</span>
           </button>
+          {selected.size > 0 && !open && !required && (
+            <button type="button" className="self-end text-xs text-[var(--accent-text)] hover:underline" onClick={() => commit([])}>
+              {env.t('slicer.clear')}
+            </button>
+          )}
           {open && (
             <div
               className="absolute left-2 right-2 top-12 z-30 flex max-h-72 flex-col rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] p-2 shadow-lg"

@@ -29,6 +29,7 @@ export function scaleDomain(values: Array<number | null>): ScaleDomain | null {
 export function scaleStops(scale: ColorScaleId, mode: 'light' | 'dark'): string[] {
   const neutral = CF_NEUTRAL[mode].scale;
   if (scale === 'diverging') return [CF_COLORS[mode].orange.scale, neutral, CF_COLORS[mode].blue.scale];
+  if (scale === 'pink') return [neutral, mode === 'light' ? '#de2a78' : '#f0609c'];
   return [neutral, CF_COLORS[mode][scale].scale];
 }
 
