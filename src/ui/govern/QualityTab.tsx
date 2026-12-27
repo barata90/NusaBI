@@ -36,7 +36,7 @@ export function QualityTab() {
   const locale = useLocale();
   const model = useModelStore();
   const rules = model.govern.rules;
-  const { results, busy, again } = useQualityResults();
+  const { results, again } = useQualityResults();
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const summary = summaryText(rules, results, model, t);
@@ -64,7 +64,7 @@ export function QualityTab() {
   return (
     <div className="gov-page">
       <p className="gov-lead" data-testid="quality-summary" data-level={summary.level} aria-live="polite">
-        {busy && results.size === 0 ? t('common.loading') : summary.text}
+        {summary.text}
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-primary" onClick={() => void suggest()} data-testid="suggest-rules">

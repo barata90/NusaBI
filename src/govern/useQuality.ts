@@ -5,20 +5,19 @@ import { useModelStore } from '../model/store';
 import { localToday } from '../report/filterPane';
 import { readRule, ruleProblem, ruleSql, type RuleResult } from './quality';
 
-/** Menjalankan semua aturan setiap kali data atau aturannya berubah. */
-export function useQualityResults(): { results: Map<string, RuleResult | 'gone'>; busy: boolean; again(): void } {
+/** Menjalankan semua aturan setiap kali data atau aturannya berubah. Sampai selesai, hasil sebelumnya tetap tampil. */
+export function useQualityResults(): { results: Map<string, RuleResult | 'gone'>; again(): void } {
   const rules = useModelStore((s) => s.govern.rules);
   const dataVersion = useModelStore((s) => s.dataVersion);
   // Dibaca lewat server: aturannya sudah dijalankan di sana atas semua baris, bukan hanya baris peran pembacanya.
   const server = useTeamStore((s) => s.reading?.rules ?? null);
   const [turn, setTurn] = useState(0);
-  const [state, setState] = useState<{ results: Map<string, RuleResult | 'gone'>; busy: boolean }>({ results: new Map(), busy: false });
+  const [results, setResults] = useState<Map<string, RuleResult | 'gone'>>(new Map());
   useEffect(() => {
-    if (server) return setState({ results: new Map(Object.entries(server)), busy: false });
+    if (server) return setResults(new Map(Object.entries(server)));
     let cancelled = false;
     const { tables, relationships, measures } = useModelStore.getState();
     const model = { tables, relationships, measures };
-    setState((s) => ({ ...s, busy: rules.length > 0 }));
     void Promise.all(
       rules.map(async (r): Promise<[string, RuleResult | 'gone']> => {
         if (ruleProblem(r, model)) return [r.id, 'gone'];
@@ -29,10 +28,10 @@ export function useQualityResults(): { results: Map<string, RuleResult | 'gone'>
           return [r.id, 'gone'];
         }
       }),
-    ).then((all) => !cancelled && setState({ results: new Map(all), busy: false }));
+    ).then((all) => !cancelled && setResults(new Map(all)));
     return () => {
       cancelled = true;
     };
   }, [rules, dataVersion, turn, server]);
-  return { ...state, again: useCallback(() => setTurn((n) => n + 1), []) };
+  return { results, again: useCallback(() => setTurn((n) => n + 1), []) };
 }

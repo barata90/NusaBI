@@ -13,7 +13,7 @@ export function AboutData({ onClose }: { onClose(): void }) {
   const t = useT();
   const locale = useLocale();
   const model = useModelStore();
-  const { results, busy } = useQualityResults();
+  const { results } = useQualityResults();
   const rules = model.govern.rules;
   const summary = summaryText(rules, results, model, t);
   const words = useMemo(() => catalogItems(model).filter((i) => i.kind === 'measure' && i.entry.description), [model]);
@@ -29,7 +29,7 @@ export function AboutData({ onClose }: { onClose(): void }) {
           <section>
             <h3>{t('about.rules')}</h3>
             <p className="about-lead" aria-live="polite" data-testid="about-summary">
-              {busy && !results.size ? t('common.loading') : summary.text}
+              {summary.text}
             </p>
             <table className="gov-table">
               <tbody>

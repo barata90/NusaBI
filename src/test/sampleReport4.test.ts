@@ -111,6 +111,10 @@ describe('aturan kualitas dan peran laporan contoh', () => {
     expect(summaryText(rules, results, model, t).text).toBe('4 dari 5 aturan dipenuhi. Beri catatan pada angkanya: Penjualan[id_produk].');
   });
 
+  it('selama belum ada aturan yang selesai diperiksa, belum ada kesimpulan', () => {
+    expect(summaryText(model.govern!.rules, new Map(), model, t)).toEqual({ level: 'none', text: t('common.loading') });
+  });
+
   it('peran Kepala wilayah Jawa hanya melihat transaksi Jawa', () => {
     const { model: limited, views } = modelForRole(model, model.govern!.roles[0]!);
     for (const v of views) db.run(`CREATE OR REPLACE VIEW "${v.name}" AS ${v.sql}`);

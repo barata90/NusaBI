@@ -51,6 +51,8 @@ export const stateOf = (r: QualityRule, x: RuleResult | 'gone'): RuleState => (x
 export function summaryText(rules: QualityRule[], results: Map<string, RuleResult | 'gone'>, model: ModelSnapshot, t: TFunction): { level: RuleState | 'none'; text: string } {
   if (!rules.length) return { level: 'none', text: t('q.sum.none') };
   const known = rules.filter((r) => results.has(r.id));
+  // Belum satu pun selesai diperiksa: jangan sampai terbaca "semua 0 aturan dipenuhi".
+  if (!known.length) return { level: 'none', text: t('common.loading') };
   const states = known.map((r) => ({ r, s: stateOf(r, results.get(r.id)!) }));
   const ok = states.filter((x) => x.s === 'ok').length;
   const stop = states.filter((x) => x.s === 'stop');
