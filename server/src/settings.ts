@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { bigquery, databricks, snowflake, type BigquerySettings, type DatabricksSettings, type SnowflakeSettings } from './databases/cloud';
 import { duckdbFile, folder, web, type DuckdbSettings, type FolderSettings, type WebSettings } from './databases/files';
 import { mysqlDatabase, type MysqlSettings } from './databases/mysql';
 import { oracle, type OracleSettings } from './databases/oracle';
@@ -18,6 +19,9 @@ export type DatabaseSettings = { title?: string } & (
   | ({ type: 'mysql' } & MysqlSettings)
   | ({ type: 'sqlserver' } & SqlServerSettings)
   | ({ type: 'oracle' } & OracleSettings)
+  | ({ type: 'snowflake' } & SnowflakeSettings)
+  | ({ type: 'bigquery' } & BigquerySettings)
+  | ({ type: 'databricks' } & DatabricksSettings)
   | ({ type: 'sqlite' } & SqliteSettings)
   | ({ type: 'duckdb' } & DuckdbSettings)
   | ({ type: 'folder' } & FolderSettings)
@@ -70,6 +74,9 @@ const NEEDS: Record<DatabaseSettings['type'], string[]> = {
   mysql: ['host', 'database', 'user'],
   sqlserver: ['host', 'database', 'user'],
   oracle: ['host', 'database', 'user'],
+  snowflake: ['account', 'database', 'warehouse', 'user'],
+  bigquery: ['project'],
+  databricks: ['host', 'warehouse', 'catalog', 'token'],
   sqlite: ['path'],
   duckdb: ['path'],
   folder: ['path'],
@@ -151,6 +158,12 @@ export function openDatabase(s: DatabaseSettings): Database {
       return sqlServer(s);
     case 'oracle':
       return oracle(s);
+    case 'snowflake':
+      return snowflake(s);
+    case 'bigquery':
+      return bigquery(s);
+    case 'databricks':
+      return databricks(s);
     case 'sqlite':
       return sqlite(s);
     case 'duckdb':
