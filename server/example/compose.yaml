@@ -1,0 +1,20 @@
+# Contoh lengkap dengan PostgreSQL. Dari folder ini: docker compose up --build, lalu buka http://localhost:8080
+# Akun contoh: admin, direktur, dan manajer. Kata sandinya ada di compose.settings.json.
+services:
+  database:
+    image: postgres:17-alpine
+    environment: { POSTGRES_DB: nusamart, POSTGRES_PASSWORD: contoh }
+    volumes:
+      - ./database.sql:/docker-entrypoint-initdb.d/1.sql:ro
+      - ../../samples:/samples:ro
+    healthcheck: { test: ['CMD', 'pg_isready', '-U', 'postgres', '-d', 'nusamart', '-h', '127.0.0.1'], interval: 2s, retries: 30 }
+  nusabi:
+    build: { context: ../.., dockerfile: server/Dockerfile }
+    ports: ['127.0.0.1:8080:8080']
+    environment: { DATABASE_PASSWORD: baca-saja }
+    volumes:
+      - ./compose.settings.json:/settings/nusabi-server.json:ro
+      - data:/data
+    depends_on: { database: { condition: service_healthy } }
+volumes:
+  data:

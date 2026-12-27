@@ -1,0 +1,48 @@
+{
+  "title": "NusaMart",
+  "language": "id",
+  "store": "/data",
+  "host": "0.0.0.0",
+  "withoutEncryption": true,
+  "timezone": "Asia/Jakarta",
+  "databases": {
+    "penjualan": {
+      "type": "postgres",
+      "title": "Database penjualan",
+      "host": "database",
+      "database": "nusamart",
+      "user": "nusabi",
+      "password": "$DATABASE_PASSWORD"
+    }
+  },
+  "reports": {
+    "penjualan": {
+      "title": "Penjualan NusaMart",
+      "file": "/app/example/penjualan.nusabi.json",
+      "schedule": {
+        "at": "06:30"
+      }
+    }
+  },
+  "people": {
+    "admin": {
+      "title": "Rina, pengelola",
+      "password": "coba-nusabi-admin",
+      "admin": true
+    },
+    "direktur": {
+      "title": "Dewi, direktur",
+      "password": "coba-nusabi-direktur",
+      "reads": {
+        "penjualan": "*"
+      }
+    },
+    "manajer": {
+      "title": "Bagus, manajer wilayah",
+      "password": "coba-nusabi-manajer",
+      "reads": {
+        "penjualan": "peran_jawa"
+      }
+    }
+  }
+}

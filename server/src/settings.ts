@@ -131,9 +131,10 @@ export function readSettings(raw: unknown, base: string, env: NodeJS.ProcessEnv 
     people: (s.people ?? {}) as Settings['people'],
     limits: { rows: 200_000, seconds: 60, ...(s.limits as object) },
   };
-  // Kata sandi tidak boleh lewat jaringan tanpa enkripsi.
-  if (!isLocal(out.host) && !out.https && !out.address?.startsWith('https://')) {
-    throw new SettingsError('Other computers can reach this address, so it needs encryption: set "https" with a certificate, or "address" with the https address in front of this server.');
+  // Kata sandi tidak boleh lewat jaringan tanpa enkripsi. Di dalam wadah Docker yang hanya terbuka untuk komputer ini,
+  // `withoutEncryption` menyatakan bahwa hal itu memang disengaja.
+  if (!isLocal(out.host) && !out.https && !out.address?.startsWith('https://') && s.withoutEncryption !== true) {
+    throw new SettingsError('Other computers can reach this address, so it needs encryption: set "https" with a certificate, or "address" with the https address in front of this server. Only if nobody else can reach it, set "withoutEncryption" to true.');
   }
   return out;
 }
