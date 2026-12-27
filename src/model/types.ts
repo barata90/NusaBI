@@ -1,3 +1,4 @@
+import type { Governance } from '../govern/types';
 import type { TransformStep } from '../engine/transform/types';
 
 /** Tipe logis kolom yang dipakai UI dan kompilator; `sqlType` menyimpan tipe asli DuckDB. */
@@ -152,12 +153,16 @@ export interface Measure {
   hidden?: boolean;
   /** Aturan kelompok kecil: hasil dikosongkan bila measure `of` (jumlah orang) lebih kecil dari `min`. */
   smallest?: { of: string; min: number };
+  /** Penggeser skenario (Sub-fase 4A): `expression` berisi satu angka yang dapat digeser pembaca di antara `min` dan `max`. */
+  parameter?: { min: number; max: number; step: number };
 }
 
 export interface ModelSnapshot {
   tables: TableMeta[];
   relationships: Relationship[];
   measures: Measure[];
+  /** Aturan kualitas, kamus, dan peran (Sub-fase 4B). */
+  govern?: Governance;
 }
 
 /** Tabel yang datanya dibangun dari tabel lain (tanpa data mentah sendiri). */

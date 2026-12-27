@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { editPublication, loadPublication, usePublishStore } from '../../app/publish';
 import { subscribeEngineStatus, getEngineStatus } from '../../engine/duckdb';
 import { useT } from '../../i18n';
@@ -6,8 +6,11 @@ import { useModelStore } from '../../model/store';
 import { useActivePage, useReportStore } from '../../report/store';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { VisualFrame } from '../report/VisualFrame';
-import { ExplainPanel } from './ExplainPanel';
+import { clickHint, EXAMPLE_ORDER } from './clickHint';
 import { phoneHeight, phoneSpan, ROW } from './phone';
+
+// Penjelasan dimuat sesudah laporan tampil, karena memuat pustaka uji statistik.
+const ExplainPanel = lazy(() => import('./ExplainPanel').then((m) => ({ default: m.ExplainPanel })));
 
 const PHONE = 760;
 
@@ -117,12 +120,42 @@ export function ReaderShell() {
             ))}
           </div>
         )}
+        {status === 'ready' && !filter && visuals.some((v) => clickHint(v) !== null && v.type !== 'parameter') && <Invite key={page.id} />}
         {filter && (
           <ErrorBoundary scope="visual" label={what} resetKeys={[filter]}>
-            <ExplainPanel page={page} filter={filter} onClear={() => clear(page.id, null)} />
+            <Suspense fallback={null}>
+              <ExplainPanel page={page} filter={filter} onClear={() => clear(page.id, null)} />
+            </Suspense>
           </ErrorBoundary>
         )}
       </main>
     </div>
+  );
+}
+
+/**
+ * Ajakan mengeklik, di tempat penjelasan akan muncul. Tombol contohnya benar-benar mengeklik sebuah titik,
+ * sehingga pembaca melihat apa yang terjadi: halaman tersaring dan penjelasannya ditulis.
+ */
+function Invite() {
+  const t = useT();
+  const show = () => {
+    const frames = [...document.querySelectorAll<HTMLElement>('.reader [data-visual-id]')];
+    for (const type of EXAMPLE_ORDER) {
+      const frame = frames.find((f) => f.dataset.testid === `visual-${type}` && f.dataset.status === 'ready');
+      if (!frame) continue;
+      frame.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      window.dispatchEvent(new CustomEvent('nusabi:example', { detail: frame.dataset.visualId }));
+      return;
+    }
+  };
+  return (
+    <aside className="reader-invite" data-testid="invite">
+      <span className="click-ring" aria-hidden="true" />
+      <p>{t('auto.invite')}</p>
+      <button type="button" onClick={show}>
+        {t('auto.show')}
+      </button>
+    </aside>
   );
 }

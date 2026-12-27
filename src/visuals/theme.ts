@@ -57,6 +57,8 @@ export interface ChartTokens {
   grid: string;
   axis: string;
   other: string;
+  /** Tinta untuk satu deret netral (mis. banyaknya orang), bila warna akan menyiratkan arti yang tidak ada. */
+  ink: string;
   good: string;
   critical: string;
   tooltipBg: string;
@@ -72,6 +74,7 @@ export const CHART_TOKENS: Record<'light' | 'dark', ChartTokens> = {
     grid: '#e1e0d9',
     axis: '#c3c2b7',
     other: '#9a9890',
+    ink: '#5c5a55',
     good: '#006300',
     critical: '#c02f2f',
     tooltipBg: '#ffffff',
@@ -85,12 +88,25 @@ export const CHART_TOKENS: Record<'light' | 'dark', ChartTokens> = {
     grid: '#2c2c2a',
     axis: '#45453f',
     other: '#6f6e68',
+    ink: '#b7b5ac',
     good: '#3fbf3f',
     critical: '#f07272',
     tooltipBg: '#26272b',
     tooltipBorder: 'rgba(255,255,255,0.14)',
   },
 };
+
+/** Nomor warna untuk tinta netral, sesudah delapan warna palet. */
+export const INK_SLOT = 8;
+
+/** Situs yang memuat laporan dapat menyesuaikan tinta grafik dengan warnanya sendiri (lihat papan baca). */
+export function chartTokens(mode: 'light' | 'dark'): ChartTokens {
+  const base = CHART_TOKENS[mode];
+  if (mode === 'dark' || typeof document === 'undefined') return base;
+  const css = getComputedStyle(document.documentElement);
+  const own = (name: string, fallback: string) => css.getPropertyValue(`--chart-${name}`).trim() || fallback;
+  return { ...base, textPrimary: own('text', base.textPrimary), textSecondary: own('text-2', base.textSecondary), muted: own('muted', base.muted), grid: own('grid', base.grid), axis: own('axis', base.axis), ink: own('ink', base.ink) };
+}
 
 export function seriesColor(palette: string[], index: number, tokens: ChartTokens): string {
   return index < palette.length ? palette[index]! : tokens.other;

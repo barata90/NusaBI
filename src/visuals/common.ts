@@ -1,6 +1,6 @@
 import type { VisualDerived } from './forecastData';
 import type { QueryResult } from '../engine/result';
-import type { Scalar } from '../model/filters';
+import type { FieldTarget, Scalar } from '../model/filters';
 import type { VisualConfig } from '../report/types';
 import type { ChartEnv } from './chartEnv';
 import type { ResolvedField, VisualQueries } from './query';
@@ -17,7 +17,11 @@ export interface VisualBodyProps {
   env: ChartEnv;
   /** Kunci (JSON array nilai) yang sedang dipilih sebagai cross-filter oleh visual ini. */
   selectedKeys: Set<string> | null;
+  /** Kolom yang dipakai pilihan itu (visual yang memuat beberapa kolom, mis. Faktor yang membedakan). */
+  selectedTargets?: FieldTarget[] | null;
   onPoint(keys: PointKey[], multi: boolean): void;
+  /** Memilih banyak nilai satu kolom sekaligus (mis. semua anggota sebuah kelompok). */
+  onSet?(field: ResolvedField, values: Scalar[]): void;
   /** Hasil turunan sesudah query (peramalan, Sub-fase 3D). */
   derived?: VisualDerived;
 }

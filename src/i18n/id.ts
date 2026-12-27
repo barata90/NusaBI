@@ -1,3 +1,5 @@
+import { analysisId } from './analysis';
+
 /** Kamus bahasa Indonesia (bahasa utama). Kunci kamus lain wajib identik (lihat en.ts). */
 export const id = {
   'app.name': 'NusaBI',
@@ -1162,6 +1164,7 @@ export const id = {
   'history.kind.relationship': 'ubah relasi',
   'history.kind.transform': 'langkah transformasi',
   'history.kind.model': 'ubah model',
+  'history.kind.govern': 'ubah tata kelola',
   'mode.label': 'Mode laporan',
   'mode.edit': 'Edit',
   'mode.read': 'Baca',
@@ -1823,4 +1826,5 @@ export const id = {
   'agent.problem.rowSize': 'Setiap baris memuat 1 sampai 6 visual.',
   'agent.problem.notOnPage': 'Visual {id} tidak ada di halaman "{page}".',
   'agent.problem.duplicateVisual': 'Visual {id} disebut lebih dari sekali.',
+  ...analysisId,
 } as const;

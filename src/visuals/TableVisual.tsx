@@ -56,7 +56,10 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
         const col = keys.length + c.index;
         let longest = c.kind === 'measure' && total ? env.valueText(c.field, total[c.index] ?? null).length : 0;
         for (let i = 0; i < Math.min(rows.length, 2000); i++) longest = Math.max(longest, env.valueText(c.field, rows[i]![col] ?? null).length);
-        return Math.max(96, Math.min(320, Math.ceil(longest * 8 + 24)));
+        // Kepala kolom ditulis utuh dalam paling banyak tiga baris.
+        const head = env.fieldLabel(c.field);
+        const word = Math.max(...head.split(/\s+/).map((w) => w.length));
+        return Math.max(76, Math.min(320, Math.ceil(Math.max(longest * 8, word * 7.6, (head.length / 2.4) * 7.2) + 22)));
       }),
     [columns, keys.length, rows, total, env, wrap],
   );
@@ -116,11 +119,11 @@ export function TableVisual({ visual, queries, results, env, selectedKeys, onPoi
                 <div role="columnheader" key={`${c.kind}${c.index}`} aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                   <button
                     type="button"
-                    className={`flex w-full items-center gap-1 px-2 py-1.5 text-left hover:text-[var(--text-primary)] ${alignRight(c.field) ? 'justify-end' : ''}`}
+                    className={`flex h-full w-full items-end gap-1 px-2 py-1.5 leading-tight hover:text-[var(--text-primary)] ${alignRight(c.field) ? 'justify-end text-right' : 'text-left'}`}
                     onClick={() => toggleSort(c.kind, c.index)}
                     title={env.fieldLabel(c.field)}
                   >
-                    <span className="line-clamp-2 break-words">{env.fieldLabel(c.field)}</span>
+                    <span className="line-clamp-3">{env.fieldLabel(c.field)}</span>
                     <span aria-hidden="true" className="text-xs">
                       {active ? (sort.dir === 'asc' ? '▲' : '▼') : ''}
                     </span>

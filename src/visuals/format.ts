@@ -6,12 +6,19 @@ import type { DataType, DatePart, FormatSpec } from '../model/types';
  * Instans Intl di-cache karena pembuatannya relatif mahal.
  */
 
-const nfCache = new Map<string, Intl.NumberFormat>();
-function nf(locale: string, opts: Intl.NumberFormatOptions): Intl.NumberFormat {
+interface Writer {
+  format(v: number): string;
+}
+
+const nfCache = new Map<string, Writer>();
+function nf(locale: string, opts: Intl.NumberFormatOptions): Writer {
   const key = `${locale}|${JSON.stringify(opts)}`;
   let f = nfCache.get(key);
   if (!f) {
-    f = new Intl.NumberFormat(locale, opts);
+    // Tanda minus hanya untuk nilai yang benar-benar negatif: −0,04% ditulis 0,0%, bukan −0,0%.
+    const plain = new Intl.NumberFormat(locale, { signDisplay: 'negative', ...opts });
+    // Tanda minus yang benar (U+2212) selebar angka, sehingga kolom angka tetap lurus.
+    f = { format: (v) => plain.format(v).replace(/^-/, '−') };
     nfCache.set(key, f);
   }
   return f;

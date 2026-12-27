@@ -1,3 +1,4 @@
+import { analysisEn } from './analysis';
 import type { Dictionary } from './index';
 
 /** English dictionary. TypeScript enforces that every Indonesian key is translated. */
@@ -1163,6 +1164,7 @@ export const en: Dictionary = {
   'history.kind.relationship': 'relationship change',
   'history.kind.transform': 'transformation steps',
   'history.kind.model': 'model change',
+  'history.kind.govern': 'change governance',
   'mode.label': 'Report mode',
   'mode.edit': 'Edit',
   'mode.read': 'Read',
@@ -1824,4 +1826,5 @@ export const en: Dictionary = {
   'agent.problem.rowSize': 'Each row holds 1 to 6 visuals.',
   'agent.problem.notOnPage': 'Visual {id} is not on page "{page}".',
   'agent.problem.duplicateVisual': 'Visual {id} is listed more than once.',
+  ...analysisEn,
 };

@@ -1,3 +1,4 @@
+import { AnalysisOptions } from './AnalysisOptions';
 import { useDroppable } from '@dnd-kit/core';
 import { useId, useMemo, useRef, useState } from 'react';
 import { importGeoFile } from '../../app/actions';
@@ -71,6 +72,14 @@ export const VISUAL_ICON: Record<VisualType, IconName> = {
   pyramid: 'vPyramid',
   flow: 'vFlow',
   board: 'vBoard',
+  compare: 'vCompare',
+  drivers: 'vDrivers',
+  breakdown: 'vBreakdown',
+  groups: 'vGroups',
+  cohort: 'vCohort',
+  multiples: 'vMultiples',
+  parameter: 'vParameter',
+  sensitivity: 'vSensitivity',
 };
 
 export function VisualizationsPane() {
@@ -199,7 +208,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
   );
   const isCartesian = ['bar', 'column', 'line', 'area'].includes(type);
   const sorted = isCartesian || type === 'pie' || type === 'waterfall' || type === 'funnel';
-  const limited = isCartesian || type === 'pie' || type === 'scatter' || type === 'waterfall' || type === 'funnel' || type === 'treemap';
+  const limited = isCartesian || type === 'pie' || type === 'scatter' || type === 'waterfall' || type === 'funnel' || type === 'treemap' || type === 'multiples';
   const labelled = ['waterfall', 'funnel', 'treemap', 'heatmap', 'map'].includes(type);
   return (
     <>
@@ -326,6 +335,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
       {(type === 'pie' || type === 'treemap') && <OthersSettings visual={visual} />}
       {(type === 'line' || type === 'area') && <AnomalySettings visual={visual} />}
       {type === 'insight' && <InsightSettings visual={visual} />}
+      <AnalysisOptions visual={visual} />
     </>
   );
 }

@@ -207,13 +207,241 @@ body {
   overflow: hidden !important;
 }
 
+/* Penanda klik dan tanda "Otomatis": pembaca tahu di mana mengeklik, dan tahu teks mana yang ditulis dari angka. */
+.auto-badge {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 1px 7px 2px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--accent) 13%, var(--surface));
+  color: var(--accent-text);
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: 0;
+  vertical-align: 0.14em;
+  white-space: nowrap;
+}
+.click-hint {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.click-ring {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--mark, var(--accent));
+}
+.click-ring::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--mark, var(--accent));
+  animation: click-ring 2.4s ease-out infinite;
+}
+.reader-invite {
+  position: sticky;
+  bottom: 14px;
+  z-index: 39;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: 0 auto;
+  padding: 10px 12px 10px 18px;
+  border-radius: 999px;
+  background: var(--text-primary);
+  color: var(--surface);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
+  font-size: 15px;
+  line-height: 1.4;
+}
+.reader-invite button {
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 650;
+}
+.reader-explain-auto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
+  margin: 0 0 8px !important;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.reader-explain-auto b {
+  color: var(--accent-text);
+}
+@keyframes click-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(2.5);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auto-badge,
+  .auto-now {
+    animation: auto-new 1.4s ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .click-ring::after {
+    animation: none;
+    opacity: 0.45;
+    transform: scale(1.7);
+  }
+}
+@keyframes auto-new {
+  from {
+    background: var(--accent);
+    color: var(--accent-contrast);
+  }
+}
+@media (max-width: 760px) {
+  .reader-invite {
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px 10px 16px;
+    border-radius: 16px;
+    font-size: 14px;
+  }
+  .click-hint {
+    font-size: 12.5px;
+  }
+}
+
+/* Visual analisis (Sub-fase 4A): kesimpulan satu kalimat, gambar, lalu cara membaca. */
+.analysis {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 2px 12px 10px;
+  color: var(--text-primary);
+}
+.reader .analysis,
+.reader-frame .px-3 {
+  padding-inline: 0;
+}
+.reader-frame .mx-3 {
+  margin-inline: 0;
+}
+.reader-frame[data-testid='visual-slicer'] .p-2 {
+  padding-inline: 0;
+}
+.analysis-verdict {
+  flex-shrink: 0;
+  max-width: 96ch;
+  font-size: 15.5px;
+  line-height: 1.42;
+  font-weight: 600;
+  text-wrap: pretty;
+}
+.analysis-note {
+  flex-shrink: 0;
+  max-width: 110ch;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--text-muted);
+  text-wrap: pretty;
+}
+.analysis-row {
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+.analysis-row:hover {
+  background: var(--hover);
+}
+.analysis-row:focus-visible,
+.analysis-cell:focus-visible,
+.analysis-select:focus-visible {
+  outline: 2.5px solid var(--focus);
+  outline-offset: 1px;
+}
+.analysis-select {
+  width: 100%;
+  height: 32px;
+  padding: 0 4px;
+  border-bottom: 1.5px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13.5px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+}
+.analysis-select option {
+  background: var(--surface);
+}
+.analysis-cohort {
+  width: 100%;
+  border-spacing: 2px;
+  border-collapse: separate;
+  font-size: 13px;
+}
+.analysis-cohort th {
+  padding: 4px 8px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+.analysis-cohort td {
+  padding: 4px 8px;
+}
+.analysis-cohort td.p-0 {
+  padding: 0;
+}
+.analysis-cohort tbody th {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  color: var(--text-primary);
+  text-align: left;
+}
+.analysis-cell {
+  width: 100%;
+  min-width: 46px;
+  height: 30px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.analysis-range {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 /* Papan baca: laporan terbitan. Warna dan huruf dapat diganti situs yang memuatnya lewat variabel. */
 .reader {
   --reader-pad: clamp(16px, 4vw, 48px);
   background: var(--surface);
 }
 .reader-head {
-  padding: 18px var(--reader-pad) 0;
+  padding: 18px max(var(--reader-pad), calc((100% - 1360px) / 2 + var(--reader-pad))) 0;
   background: var(--reader-head, var(--surface));
   color: var(--reader-ink, var(--text-primary));
 }
@@ -241,18 +469,30 @@ body {
 }
 .reader-tabs {
   display: flex;
-  gap: 4px;
-  margin-top: 14px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  flex-wrap: wrap;
+  gap: 4px 2px;
+  min-height: 40px;
+  margin: 12px 0 0 -12px;
+  padding-bottom: 10px;
 }
 .reader-tabs button {
-  padding: 9px 14px 10px;
-  border-radius: 6px 6px 0 0;
+  padding: 7px 12px 8px;
+  border-radius: 8px;
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
   opacity: 0.82;
+}
+.reader-tabs button:hover {
+  background: color-mix(in oklab, currentColor 9%, transparent);
+}
+@media (max-width: 760px) {
+  .reader-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+  }
 }
 .reader-tabs button[aria-selected='true'] {
   background: var(--surface);

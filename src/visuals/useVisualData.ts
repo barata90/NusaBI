@@ -5,6 +5,7 @@ import { useModelStore } from '../model/store';
 import type { ColumnFilter, FieldTarget } from '../model/filters';
 import { filtersForVisual } from '../report/filterContext';
 import { localToday, topNRequests } from '../report/filterPane';
+import { useScenarioStore, withScenario } from '../report/scenario';
 import { useReportStore } from '../report/store';
 import type { VisualConfig } from '../report/types';
 import { VisualQueryBuilder, VisualQueryError, type RuntimeOptions, type VisualQueries } from './query';
@@ -101,7 +102,9 @@ export function useQueryBuilder(): VisualQueryBuilder {
   const tables = useModelStore((s) => s.tables);
   const relationships = useModelStore((s) => s.relationships);
   const measures = useModelStore((s) => s.measures);
-  return useMemo(() => new VisualQueryBuilder({ tables, relationships, measures }), [tables, relationships, measures]);
+  // Penggeser yang sedang dicoba pembaca menggantikan nilai bawaannya di semua visual.
+  const tried = useScenarioStore((s) => s.values);
+  return useMemo(() => new VisualQueryBuilder({ tables, relationships, measures: withScenario(measures, tried) }), [tables, relationships, measures, tried]);
 }
 
 /**

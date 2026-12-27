@@ -5,7 +5,7 @@ import { useReportStore } from '../report/store';
 import type { VisualConfig } from '../report/types';
 import { formatKey, formatValue } from './format';
 import type { ResolvedField } from './query';
-import { CHART_TOKENS, PALETTES, type ChartTokens } from './theme';
+import { chartTokens, PALETTES, type ChartTokens } from './theme';
 
 export interface ChartEnv {
   t: TFunction;
@@ -47,7 +47,7 @@ export function useChartEnv(): ChartEnv {
       t,
       locale,
       mode,
-      tokens: CHART_TOKENS[mode],
+      tokens: chartTokens(mode),
       palette: PALETTES[paletteId][mode],
       fieldLabel: label,
       keyText,

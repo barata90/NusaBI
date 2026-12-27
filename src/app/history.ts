@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { TransformStep } from '../engine/transform/types';
 import { useModelStore } from '../model/store';
+import type { Governance } from '../govern/types';
 import type { Measure, Relationship, TableMeta } from '../model/types';
 import { useReportStore } from '../report/store';
 import type { Bookmark, FilterCard, Page, VisualConfig } from '../report/types';
@@ -26,7 +27,7 @@ import type { Bookmark, FilterCard, Page, VisualConfig } from '../report/types';
 export const HISTORY_LIMIT = 100;
 const COALESCE_MS = 1000;
 
-export type ChangeKind = 'layout' | 'visual' | 'page' | 'bookmark' | 'filter' | 'measure' | 'relationship' | 'transform' | 'model';
+export type ChangeKind = 'layout' | 'visual' | 'page' | 'bookmark' | 'filter' | 'measure' | 'relationship' | 'transform' | 'model' | 'govern';
 
 interface TableUndo {
   name: string;
@@ -45,6 +46,7 @@ export interface UndoState {
   filters: FilterCard[];
   relationships: Relationship[];
   measures: Measure[];
+  govern: Governance;
   tables: Record<string, TableUndo>;
 }
 
@@ -94,6 +96,7 @@ export function captureUndoState(): UndoState {
     filters: r.filters,
     relationships: m.relationships,
     measures: m.measures,
+    govern: m.govern,
     tables: Object.fromEntries(m.tables.map((t) => [t.id, tableUndo(t)])),
   };
 }
@@ -130,6 +133,7 @@ export function describeChange(a: UndoState, b: UndoState): { kind: ChangeKind; 
     return { kind: 'measure', key: `measure:${ids.sort().join(',') || 'removed'}` };
   }
   if (a.relationships !== b.relationships && json(a.relationships) !== json(b.relationships)) return { kind: 'relationship', key: 'relationship' };
+  if (a.govern !== b.govern && json(a.govern) !== json(b.govern)) return { kind: 'govern', key: 'govern' };
   const stepChanged: string[] = [];
   const otherChanged: string[] = [];
   for (const [id, tb] of Object.entries(b.tables)) {
@@ -345,6 +349,7 @@ async function restore(target: UndoState, pageId: string): Promise<void> {
     useModelStore.setState({
       relationships: target.relationships,
       measures: target.measures,
+      govern: target.govern,
       tables,
       revision: model.revision + 1,
       ...(dataChanged ? { dataVersion: model.dataVersion + 1 } : {}),

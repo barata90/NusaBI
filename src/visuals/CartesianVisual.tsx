@@ -6,6 +6,7 @@ import { EChart, registerCharts } from './EChart';
 import { axisNumber } from './format';
 import { readableInk, seriesColor } from './theme';
 import { colorRank, keyComparator } from './query';
+import { medianOf } from '../stats/line';
 import { CF_SYMBOL, chartCf, type ChartPointStyle } from './chartCf';
 import { ChartCfLegend, chartCfTooltip } from './CfDecor';
 import { BarChart, LineChart } from 'echarts/charts';
@@ -162,18 +163,21 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
     const near = type === 'line' && visual.options.near === true;
     const seen = near ? series.flatMap((s) => s.values.filter((v): v is number => v !== null)) : [];
     const short = axisNumber(seen.length ? Math.min(...seen) : 0, seen.length ? Math.max(...seen) : top, env.locale);
+    // Nilai yang sudah tertulis di setiap batang tidak perlu garis bantu dan angka sumbu.
+    const written = !isLine && !stacked && visual.options.dataLabels === true && series.length === 1;
     const valueAxis = {
       type: 'value',
       scale: near,
       max: percent ? 1 : undefined,
       axisLabel: {
+        show: !written,
         ...baseTextStyle(env),
         color: tokens.muted,
         // Visual sempit (mis. bar horizontal di kolom kecil): label nilai yang bertumpuk disembunyikan.
         hideOverlap: true,
         formatter: (v: number) => (percent || percentValue ? `${(v * 100).toFixed(decimals)}%` : short(v)),
       },
-      splitLine: { lineStyle: { color: tokens.grid, width: 1, type: 'solid' } },
+      splitLine: { show: !written, lineStyle: { color: tokens.grid, width: 1, type: 'solid' } },
       axisLine: { show: false },
     };
     const categoryAxis = {
@@ -183,7 +187,8 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       boundaryGap: !isLine,
       axisLabel: {
         ...baseTextStyle(env),
-        color: tokens.muted,
+        color: horizontal ? tokens.textSecondary : tokens.muted,
+        fontSize: horizontal ? 13 : 12,
         hideOverlap: true,
         // Sedikit kategori: setiap nama ditulis, bila perlu dalam dua baris.
         ...(!horizontal && !isLine && categories.length <= 6 ? { interval: 0 } : {}),
@@ -218,6 +223,28 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       }
     }
 
+    // Garis acuan: rata-rata, median, atau angka tetap; pada batang bertumpuk dihitung dari jumlah per kategori.
+    const guideLines = () => {
+      const guides = percent ? [] : (visual.options.guides ?? []);
+      if (!guides.length || !series.length) return undefined;
+      const values = stacked ? categories.map((_, ci) => series.reduce((a, x) => a + (x.values[ci] ?? 0), 0)) : series[0]!.values.filter((v): v is number => v !== null);
+      const field = valueFields[0]!;
+      const data = guides.flatMap((g) => {
+        const at = g.kind === 'fixed' ? g.value : !values.length ? undefined : g.kind === 'median' ? medianOf(values) : values.reduce((a, b) => a + b, 0) / values.length;
+        if (at === undefined || !Number.isFinite(at)) return [];
+        const name = g.label?.trim() || (g.kind === 'fixed' ? '' : env.t(`guide.${g.kind}`));
+        return [{ [horizontal ? 'xAxis' : 'yAxis']: at, label: { formatter: `${name ? `${name} ` : ''}${env.valueText(field, at)}` } }];
+      });
+      return {
+        silent: true,
+        symbol: 'none',
+        animation: false,
+        lineStyle: { color: tokens.textSecondary, width: 1.5, type: [5, 4] },
+        label: { show: true, position: horizontal ? 'end' : 'insideEndTop', color: tokens.textPrimary, fontSize: 12, fontWeight: 600, fontFamily: baseTextStyle(env).fontFamily },
+        data,
+      };
+    };
+
     const echSeries = series.map((s, si) => {
       const color = seriesColor(env.palette, s.colorIndex, tokens);
       const radius = stacked ? 0 : horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
@@ -236,7 +263,9 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
               ...(st ? { color: st.color } : {}),
               ...(st?.mark && !isLine ? { decal: cfDecal(st) } : {}),
               ...(mark ? { color: tokens.critical, borderColor: tokens.surface, borderWidth: 1.5 } : {}),
+              ...(v !== null && v < 0 && !isLine && !stacked ? { borderRadius: horizontal ? [4, 0, 0, 4] : [0, 0, 4, 4] } : {}),
             },
+            ...(v !== null && v < 0 && !isLine && !stacked && visual.options.dataLabels ? { label: { position: horizontal ? 'left' : 'bottom' } } : {}),
             ...(st?.mark && isLine ? { symbol: CF_SYMBOL[st.mark.icon], symbolSize: 11 } : {}),
             // Titik biasa pada deret panjang tidak digambar; hanya anomali yang ditandai.
             ...(mark ?? (anomalyActive && si === 0 && manyPoints && !st ? { symbol: 'none' } : {})),
@@ -258,6 +287,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         step: isLine && visual.options.step ? 'middle' : undefined,
         endLabel: endLabels ? { show: true, formatter: s.name, color: tokens.textPrimary, fontSize: 12, fontWeight: 600, distance: 8, offset: [0, endOffset[si] ?? 0] } : undefined,
         emphasis: { focus: 'series' },
+        markLine: si === 0 ? guideLines() : undefined,
         labelLayout: { hideOverlap: true },
         label: visual.options.dataLabels
           ? {
@@ -265,7 +295,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
               position: stacked ? 'inside' : horizontal ? 'right' : 'top',
               // Tulisan di dalam batang memakai tinta yang terbaca di atas warnanya.
               color: stacked ? readableInk(color) : tokens.textSecondary,
-              fontSize: 12,
+              fontSize: horizontal && !stacked ? 13 : 12,
               formatter: (p: { data: { raw: number | null; value: number | null } }) =>
                 p.data.raw == null ? '' : percent ? `${Math.round((p.data.value ?? 0) * 100)}%` : env.valueText(valueFields[legend ? 0 : si] ?? valueFields[0]!, p.data.raw),
             }
@@ -354,7 +384,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       animationDuration: 300,
       textStyle: baseTextStyle(env),
       aria: { enabled: true },
-      grid: { left: 8, right: endLabels ? endRoom : horizontal && visual.options.dataLabels ? 72 : 16, top: stackLegend ? 16 + 22 * series.length : showLegend ? 36 : visual.options.dataLabels && !horizontal ? 24 : 12, bottom: 8, containLabel: true },
+      grid: { left: 8, right: endLabels ? endRoom : horizontal && visual.options.dataLabels ? 72 : 16, top: stackLegend ? 16 + 22 * series.length : showLegend ? 36 : (visual.options.dataLabels && !horizontal) || (horizontal && visual.options.guides?.length) ? 24 : 12, bottom: 8, containLabel: true },
       legend: showLegend
         ? { ...(stackLegend ? { type: 'plain', orient: 'vertical', itemGap: 7 } : { type: 'scroll' }), top: 0, left: 0, data: series.map((x) => x.name), textStyle: { ...baseTextStyle(env), color: tokens.textSecondary }, icon: 'circle', itemWidth: 10, itemHeight: 10 }
         : undefined,

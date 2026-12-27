@@ -55,8 +55,13 @@
  * - 15: visual data karyawan `walk` (Neraca orang), `pyramid` (Piramida), `flow` (Perpindahan), dan `board` (Papan status),
  *   aturan kelompok kecil per measure (`smallest`), arti nilai (`report.glossary`), opsi `next`, dan palet `lencana`.
  *   Semua bagian baru opsional, sehingga migrasi v14 → v15 tidak mengubah isi berkas.
+ * - 16: visual analisis `compare` (Uji beda), `drivers` (Faktor yang membedakan), `breakdown` (Uraian bertahap),
+ *   `groups` (Kelompok yang mirip), `cohort` (Kohor), `multiples` (Grafik kecil berjajar), `parameter` (Penggeser skenario),
+ *   dan `sensitivity` (Kepekaan dan target); penggeser pada measure (`parameter`); garis acuan dan garis tren; tata kelola
+ *   (`model.govern`): aturan kualitas data, kamus, dan peran akses.
+ *   Semua bagian baru opsional, sehingga migrasi v15 → v16 tidak mengubah isi berkas.
  */
-export const LATEST_REPORT_VERSION = 15;
+export const LATEST_REPORT_VERSION = 16;
 
 type Obj = Record<string, unknown>;
 

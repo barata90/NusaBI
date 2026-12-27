@@ -33,7 +33,16 @@ export type VisualType =
   | 'walk'
   | 'pyramid'
   | 'flow'
-  | 'board';
+  | 'board'
+  // Analisis lanjutan (Sub-fase 4A)
+  | 'compare'
+  | 'drivers'
+  | 'breakdown'
+  | 'groups'
+  | 'cohort'
+  | 'multiples'
+  | 'parameter'
+  | 'sensitivity';
 
 export type WellId =
   | 'values'
@@ -147,6 +156,39 @@ export interface VisualOptions {
   unit?: number;
   /** Linimasa: garis penanda "hari ini" (tanggal ISO). */
   today?: string;
+  // --- Sub-fase 4A ---
+  /** Uji beda: tingkat kepercayaan selang (persen). */
+  level?: 90 | 95 | 99;
+  /** Uji beda: nilai kelompok pembanding (kosong = kelompok pertama). */
+  compareWith?: string;
+  /** Kelompok yang mirip: banyaknya kelompok (kosong = dipilih dari data). */
+  clusters?: number;
+  /** Uraian bertahap: faktor dan nilai yang dibuka pada setiap langkah. */
+  breakdown?: BreakdownStep[];
+  /** Grafik kecil: setiap grafik memakai skalanya sendiri (bawaan: skala bersama). */
+  ownScale?: boolean;
+  /** Grafik kecil: bentuk gambar. */
+  shape?: 'line' | 'column';
+  /** Kepekaan: hasil yang ingin dicapai; NusaBI mencari nilai setiap penggeser yang menghasilkannya. */
+  goal?: number;
+  /** Batang, kolom, garis, area: garis acuan (rata-rata, median, atau angka tetap). */
+  guides?: Guide[];
+  /** Sebar: garis tren lurus beserta seberapa kuat hubungannya. */
+  trend?: boolean;
+}
+
+/** `max` dan `min`: faktor yang nilai teratas atau terbawahnya paling menonjol dipilih dari data. */
+export interface BreakdownStep {
+  by: number | 'max' | 'min';
+  /** Nilai yang dipilih untuk dibuka pada langkah berikutnya; kosong pada langkah terakhir. */
+  value?: Scalar;
+}
+
+export interface Guide {
+  kind: 'average' | 'median' | 'fixed';
+  /** Angka tetap untuk `fixed`. */
+  value?: number;
+  label?: string;
 }
 
 export interface TextOptions {

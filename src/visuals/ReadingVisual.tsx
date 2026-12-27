@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { Scalar } from '../model/filters';
 import type { MessageKey } from '../i18n';
 import type { VisualBodyProps } from './common';
+import { AutoBadge } from './AutoBadge';
 import { readItems, type ReadingSentence } from './readingData';
 
 const YEAR = /^\d{4}$/;
@@ -41,7 +42,9 @@ export function ReadingVisual({ visual, queries, results, env }: VisualBodyProps
   const [head, ...rest] = sentences;
   return (
     <div className="reading flex h-full flex-col gap-1.5 overflow-auto px-3 pb-2" aria-live="polite" data-chart-ready="true">
-      <p className="reading-head text-lg leading-snug font-semibold text-[var(--text-primary)]">{write(head!)}</p>
+      <p className="reading-head text-lg leading-snug font-semibold text-[var(--text-primary)]">
+        {write(head!)} <AutoBadge changed={write(head!)} />
+      </p>
       {rest.length > 0 && <p className="reading-why text-sm leading-relaxed text-[var(--text-secondary)]">{rest.map(write).join(' ')}</p>}
     </div>
   );

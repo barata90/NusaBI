@@ -5,6 +5,7 @@ import type { Scalar } from '../../model/filters';
 import { useReportStore } from '../../report/store';
 import type { CrossFilter, Page, VisualConfig } from '../../report/types';
 import { useChartEnv } from '../../visuals/chartEnv';
+import { ANALYSIS_EXPLAINED, explainAnalysis, pathOf } from '../../visuals/analysisExplain';
 import { colorRank } from '../../visuals/query';
 import { useVisualData } from '../../visuals/useVisualData';
 
@@ -20,14 +21,17 @@ export function ExplainPanel({ page, filter, onClear }: { page: Page; filter: Cr
 
 function Explain({ visual, filter, onClear }: { visual: VisualConfig; filter: CrossFilter; onClear(): void }) {
   const env = useChartEnv();
-  const data = useVisualData(visual);
+  // Uraian bertahap dihitung menurut langkah yang dibuka pembaca, bukan menurut langkah bawaan laporan.
+  const runtime = useMemo(() => (visual.type === 'breakdown' ? { breakdown: pathOf(visual, filter) } : {}), [visual, filter]);
+  const data = useVisualData(visual, runtime);
+  const analysis = useMemo(() => (ANALYSIS_EXPLAINED.includes(visual.type) && data.status === 'ready' ? explainAnalysis(visual, data.queries, data.results, filter, env) : null), [visual, data, filter, env]);
   const glossary = useReportStore((s) => s.glossary);
   const tuple = filter.tuples[filter.tuples.length - 1]!;
   const names = tuple.map((v) => (v === null ? env.t('visual.blank') : String(v)));
   const kind = visual.type === 'walk' ? 'change' : visual.type === 'board' ? 'single' : 'compare';
 
   const parts = useMemo(() => {
-    if (data.status !== 'ready' || !data.results.main) return null;
+    if (data.status !== 'ready' || !data.results.main || ANALYSIS_EXPLAINED.includes(visual.type)) return null;
     const { mainKeys, mainMeasures } = data.queries;
     const same = (i: number, j: number) => mainKeys[i]!.target?.tableId === filter.filters[j]!.target.tableId && mainKeys[i]!.target?.column === filter.filters[j]!.target.column && (mainKeys[i]!.target?.datePart ?? null) === (filter.filters[j]!.target.datePart ?? null);
     const at = mainKeys.map((_, i) => filter.filters.findIndex((_f, j) => same(i, j)));
@@ -57,7 +61,7 @@ function Explain({ visual, filter, onClear }: { visual: VisualConfig; filter: Cr
     };
     const zero = kind === 'single' && !Number(sorted[index]![mainKeys.length] ?? 0);
     return { said: mainMeasures.slice(0, 2).map((m, i) => ({ measure: m, sentences: zero ? [] : say(i) })), extra };
-  }, [data, filter, tuple, env, kind]);
+  }, [data, filter, tuple, env, kind, visual.type]);
 
   const percent = new Intl.NumberFormat(env.locale, { style: 'percent', maximumFractionDigits: 0 });
   const fine = new Intl.NumberFormat(env.locale, { style: 'percent', maximumFractionDigits: 1 });
@@ -74,7 +78,15 @@ function Explain({ visual, filter, onClear }: { visual: VisualConfig; filter: Cr
   return (
     <section className="reader-explain" role="status" aria-live="polite" data-testid="explain">
       <div className="reader-explain-text">
-        <h2>{extra ? `${names.join(', ')}: ${inside(extra)}` : names.join(', ')}</h2>
+        <p className="reader-explain-auto">
+          <span className="click-ring" aria-hidden="true" />
+          <b>{env.t('auto.explain')}</b>
+          <span key={JSON.stringify(filter.tuples)} className="auto-now">
+            {env.t('auto.now')}
+          </span>
+        </p>
+        <h2>{analysis?.title ?? (extra ? `${names.join(', ')}: ${inside(extra)}` : names.slice(0, 6).join(', '))}</h2>
+        {analysis && <p>{analysis.sentences.join(' ')}</p>}
         {first && first.sentences.length > 0 && <p>{first.sentences.map((s) => write(first.measure, s)).join(' ')}</p>}
         {second && second.sentences.length > 0 && <p>{second.sentences.slice(0, 2).map((s) => write(second.measure, s)).join(' ')}</p>}
         {notes.map((x) => (

@@ -79,7 +79,7 @@ describe('instruksi sistem', () => {
     for (const name of Object.keys(FUNCTION_SIGNATURES).filter((n) => n !== 'VAR')) {
       expect(PROMPT_FUNCTIONS, name).toMatch(new RegExp(`\\b${name}\\b`));
     }
-    const listed = new Set(PROMPT_FUNCTIONS.match(/\b[A-Z]{2,}(?=\()/g));
+    const listed = new Set(PROMPT_FUNCTIONS.match(/\b[A-Z]{2,}(?:\.[A-Z]+)?(?=\()/g));
     for (const name of listed) expect(Object.keys(FUNCTION_SIGNATURES), name).toContain(name);
     // Setiap alat yang disebut instruksi memang ada.
     for (const name of AGENT_SYSTEM_PROMPT.match(/\b[a-z]+_[a-z_]+\b/g) ?? []) {

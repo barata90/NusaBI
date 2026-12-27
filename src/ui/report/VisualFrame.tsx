@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useMemo, useState, type KeyboardEvent } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useT } from '../../i18n';
 import type { SortSpec } from '../../model/planner';
 import type { Scalar } from '../../model/filters';
@@ -7,11 +7,12 @@ import { canDrillDown, drillDownPath, drillUp, levelAssignments, nextLevel, togg
 import { GRID_COLS, useReportStore } from '../../report/store';
 import { runButtonAction } from '../../app/navigation';
 import { useUiStore } from '../../app/uiStore';
-import type { ButtonOptions, ButtonStyle, VisualConfig } from '../../report/types';
+import type { BreakdownStep, ButtonOptions, ButtonStyle, VisualConfig } from '../../report/types';
 import { tableSpec2c2 } from '../../visuals/dataTables2c2';
 import { CHART_VISUALS } from '../../visuals/registry';
 import { autoTitle, useChartEnv } from '../../visuals/chartEnv';
 import { selectionKey, type PointKey, type VisualBodyProps } from '../../visuals/common';
+import { INK_SLOT } from '../../visuals/theme';
 import { MatrixVisual } from '../../visuals/MatrixVisual';
 import { SlicerVisual } from '../../visuals/SlicerVisual';
 import { TableVisual } from '../../visuals/TableVisual';
@@ -27,6 +28,7 @@ import { PyramidVisual } from '../../visuals/PyramidVisual';
 import { WalkVisual } from '../../visuals/WalkVisual';
 import { TimelineVisual } from '../../visuals/TimelineVisual';
 import { usePublishStore } from '../../app/publish';
+import { clickHint } from '../reader/clickHint';
 
 // Visual berbasis ECharts dimuat malas: pustaka ECharts dan jenis grafiknya baru diunduh saat visual
 // pertama yang membutuhkannya tampil, sehingga bundel utama mengecil. Tabel, matriks, dan slicer
@@ -42,6 +44,15 @@ const GaugeVisual = lazy(() => import('../../visuals/GaugeVisual').then((m) => (
 const TreemapVisual = lazy(() => import('../../visuals/TreemapVisual').then((m) => ({ default: m.TreemapVisual })));
 const HeatmapVisual = lazy(() => import('../../visuals/HeatmapVisual').then((m) => ({ default: m.HeatmapVisual })));
 const MapVisual = lazy(() => import('../../visuals/MapVisual').then((m) => ({ default: m.MapVisual })));
+// Visual analisis lanjutan (Sub-fase 4A) digambar tanpa ECharts, tetapi memuat pustaka uji statistik.
+const CompareVisual = lazy(() => import('../../visuals/CompareVisual').then((m) => ({ default: m.CompareVisual })));
+const DriversVisual = lazy(() => import('../../visuals/DriversVisual').then((m) => ({ default: m.DriversVisual })));
+const BreakdownVisual = lazy(() => import('../../visuals/BreakdownVisual').then((m) => ({ default: m.BreakdownVisual })));
+const GroupsVisual = lazy(() => import('../../visuals/GroupsVisual').then((m) => ({ default: m.GroupsVisual })));
+const CohortVisual = lazy(() => import('../../visuals/CohortVisual').then((m) => ({ default: m.CohortVisual })));
+const MultiplesVisual = lazy(() => import('../../visuals/MultiplesVisual').then((m) => ({ default: m.MultiplesVisual })));
+const ParameterVisual = lazy(() => import('../../visuals/ParameterVisual').then((m) => ({ default: m.ParameterVisual })));
+const SensitivityVisual = lazy(() => import('../../visuals/SensitivityVisual').then((m) => ({ default: m.SensitivityVisual })));
 const InsightVisual = lazy(() => import('../../visuals/InsightVisual').then((m) => ({ default: m.InsightVisual })));
 import { useVisualData } from '../../visuals/useVisualData';
 import { ErrorBoundary } from '../common/ErrorBoundary';
@@ -249,13 +260,17 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
   const base = useChartEnv();
   const slots = visual.options.slots;
   // Warna pilihan pengguna: palet disusun ulang, sehingga semua visual memakainya tanpa kode tambahan.
-  const env = useMemo(() => (slots?.length ? { ...base, palette: [...slots.map((i) => base.palette[i] ?? base.palette[0]!), ...base.palette.filter((_, i) => !slots.includes(i))] } : base), [base, slots]);
+  const env = useMemo(() => (slots?.length ? { ...base, palette: [...slots.map((i) => (i === INK_SLOT ? base.tokens.ink : base.palette[i]) ?? base.palette[0]!), ...base.palette.filter((_, i) => !slots.includes(i))] } : base), [base, slots]);
   const reading = useUiStore((s) => s.reportMode === 'read');
   const [tableSort, setTableSort] = useState<SortSpec | null>(null);
   const [showData, setShowData] = useState(false);
   // Periode yang dijelaskan visual Insight (keadaan interaksi, tidak disimpan dan tidak masuk riwayat).
   const [insightFocus, setInsightFocus] = useState<Scalar[] | null>(null);
-  const runtime = useMemo(() => ({ tableSort, insightFocus }), [tableSort, insightFocus]);
+  // Uraian bertahap dan target: pembaca mencoba tanpa menyimpan, penyusun laporan menyimpan pilihannya.
+  const [tryPath, setTryPath] = useState<BreakdownStep[] | null>(null);
+  const [tryGoal, setTryGoal] = useState<{ value: number | undefined } | null>(null);
+  const updateOptions = useReportStore((s) => s.updateOptions);
+  const runtime = useMemo(() => ({ tableSort, insightFocus, breakdown: tryPath }), [tableSort, insightFocus, tryPath]);
   const data = useVisualData(visual, runtime);
   const select = useReportStore((s) => s.select);
   const removeVisual = useReportStore((s) => s.removeVisual);
@@ -269,6 +284,22 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
   const isSource = crossFilter?.sourceVisualId === visual.id;
   const crossFilteredByOther = crossFilter !== null && !isSource && visual.type !== 'slicer';
   const selectedKeys = useMemo(() => (isSource ? new Set(crossFilter!.tuples.map((tp) => selectionKey(tp))) : null), [isSource, crossFilter]);
+
+  const analysis = useMemo(
+    () => ({
+      path: tryPath ?? visual.options.breakdown ?? [{ by: 0 }],
+      onPath: (steps: BreakdownStep[]) => (reading ? setTryPath(steps) : updateOptions(visual.id, { breakdown: steps })),
+      goal: tryGoal ? tryGoal.value : visual.options.goal,
+      onGoal: (value: number | undefined) => (reading ? setTryGoal({ value }) : updateOptions(visual.id, { goal: value })),
+    }),
+    [tryPath, tryGoal, visual.id, visual.options.breakdown, visual.options.goal, reading, updateOptions],
+  );
+  const onSet = useCallback(
+    (field: PointKey['field'], values: Scalar[]) => {
+      if (field.target) setCrossFilter(pageId, values.length ? { sourceVisualId: visual.id, tuples: values.map((v) => [v]), filters: [{ target: field.target, values }] } : null);
+    },
+    [setCrossFilter, pageId, visual.id],
+  );
 
   const drill = effectiveDrill(visual, drillState);
   const levels = hierarchyFields(visual).length;
@@ -296,9 +327,25 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
     [visual, drillMode, drill, levels, setDrill, setCrossFilter, pageId, crossFilter],
   );
 
+  // Contoh di papan baca: visual yang ditunjuk mengeklik titiknya sendiri, sama seperti klik pembaca.
+  useEffect(() => {
+    if (!reader || data.status !== 'ready') return;
+    const { queries: q, results } = data;
+    const show = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== visual.id) return;
+      void import('../reader/example').then(({ examplePoint }) => {
+        const keys = examplePoint(visual, q, results, env);
+        if (keys) onPoint(keys, false);
+      });
+    };
+    window.addEventListener('nusabi:example', show);
+    return () => window.removeEventListener('nusabi:example', show);
+  }, [reader, data, visual, env, onPoint]);
+
   const onKeyDown = useFrameKeys(visual, pageId, selected);
 
   const showChartControls = CHART_VISUALS.includes(visual.type);
+  const hint = reader && data.status === 'ready' ? clickHint(visual) : null;
 
   return (
     <div
@@ -314,6 +361,7 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
       data-testid={`visual-${visual.type}`}
       data-visual-id={visual.id}
       data-status={data.status}
+      data-picked={isSource || undefined}
     >
       <div className={`visual-drag-handle flex shrink-0 gap-1 ${reader ? 'reader-title items-start' : `h-8 items-center pr-1 pl-3 ${reading ? '' : 'cursor-move'}`}`}>
         {reader ? (
@@ -327,7 +375,13 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
         </h3>
         )}
         {!reader && !showTitle && <div className="flex-1" />}
-        {crossFilteredByOther && (
+        {hint && (
+          <span className="click-hint" data-testid="click-hint" data-export-ignore="true">
+            <span className="click-ring" aria-hidden="true" />
+            {t(hint)}
+          </span>
+        )}
+        {crossFilteredByOther && !reader && (
           <span className="no-drag text-[var(--accent-text)]" title={t('visual.crossFiltered')}>
             <Icon name="info" size={14} aria-label={t('visual.crossFiltered')} />
           </span>
@@ -421,6 +475,9 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
             onTableSort={setTableSort}
             showData={showData}
             onInsightFocus={setInsightFocus}
+            selectedTargets={isSource ? crossFilter!.filters.map((f) => f.target) : null}
+            onSet={onSet}
+            analysis={analysis}
           />
         </ErrorBoundary>
       </div>
@@ -444,6 +501,9 @@ function VisualContent({
   onTableSort,
   showData,
   onInsightFocus,
+  selectedTargets,
+  onSet,
+  analysis,
 }: {
   visual: VisualConfig;
   data: ReturnType<typeof useVisualData>;
@@ -454,6 +514,9 @@ function VisualContent({
   onTableSort(s: SortSpec | null): void;
   showData: boolean;
   onInsightFocus(keys: Scalar[] | null): void;
+  selectedTargets: VisualBodyProps['selectedTargets'];
+  onSet: NonNullable<VisualBodyProps['onSet']>;
+  analysis: { path: BreakdownStep[]; onPath(steps: BreakdownStep[]): void; goal: number | undefined; onGoal(v: number | undefined): void };
 }) {
   const t = env.t;
   if (data.status === 'needsFields') {
@@ -473,7 +536,7 @@ function VisualContent({
     </div>
   );
   if (!data.results) return spinner;
-  const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, onPoint, derived: data.derived };
+  const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, selectedTargets, onPoint, onSet, derived: data.derived };
   const main = data.results.main;
   const empty = main && main.rows.length === 0 && !['card', 'kpi', 'slicer', 'gauge', 'insight'].includes(visual.type);
   let body;
@@ -537,6 +600,30 @@ function VisualContent({
         break;
       case 'matrix':
         body = <MatrixVisual {...props} />;
+        break;
+      case 'compare':
+        body = <CompareVisual {...props} />;
+        break;
+      case 'drivers':
+        body = <DriversVisual {...props} />;
+        break;
+      case 'breakdown':
+        body = <BreakdownVisual {...props} path={analysis.path} onPath={analysis.onPath} />;
+        break;
+      case 'groups':
+        body = <GroupsVisual {...props} />;
+        break;
+      case 'cohort':
+        body = <CohortVisual {...props} />;
+        break;
+      case 'multiples':
+        body = <MultiplesVisual {...props} />;
+        break;
+      case 'parameter':
+        body = <ParameterVisual {...props} />;
+        break;
+      case 'sensitivity':
+        body = <SensitivityVisual {...props} goal={analysis.goal} onGoal={analysis.onGoal} />;
         break;
       case 'slicer':
         body = <SlicerVisual {...props} />;
