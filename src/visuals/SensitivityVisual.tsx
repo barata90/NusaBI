@@ -32,6 +32,8 @@ export function SensitivityVisual({ visual, queries, results, env, goal, onGoal 
   const x = (v: number) => labelW + side + ((v - low) / (high - low || 1)) * plot;
   const rowH = Math.max(narrow ? 66 : 46, Math.min(70, (area.h - 26) / items.length));
   const height = rowH * items.length;
+  // Di layar sempit nama berada di atas batangnya, jadi garisnya berhenti di bawah setiap nama.
+  const spans = narrow ? items.map((_, r) => [r * rowH + 26, (r + 1) * rowH] as const) : [[0, height] as const];
   const top = items[0]!;
   const [a, b] = [Math.min(top.first.value, top.last.value), Math.max(top.first.value, top.last.value)];
   return (
@@ -78,11 +80,11 @@ export function SensitivityVisual({ visual, queries, results, env, goal, onGoal 
                 </g>
               );
             })}
-            <line x1={x(now)} x2={x(now)} y1={0} y2={height} stroke="var(--text-primary)" strokeWidth={1.5} />
+            {spans.map(([from, to]) => <line key={from} x1={x(now)} x2={x(now)} y1={from} y2={to} stroke="var(--text-primary)" strokeWidth={1.5} />)}
             <text x={x(now)} y={height + 17} textAnchor="middle" fontSize={13} fontWeight={650} fill="var(--text-primary)">
               {t('sen.now', { v: say(now) })}
             </text>
-            {goal !== undefined && <line x1={x(goal)} x2={x(goal)} y1={0} y2={height} stroke="var(--danger)" strokeWidth={2} strokeDasharray="5 4" />}
+            {goal !== undefined && spans.map(([from, to]) => <line key={from} x1={x(goal)} x2={x(goal)} y1={from} y2={to} stroke="var(--danger)" strokeWidth={2} strokeDasharray="5 4" />)}
           </svg>
         )}
         <SvgTip tip={tip} width={area.w} />

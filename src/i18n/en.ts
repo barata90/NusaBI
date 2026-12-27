@@ -1340,7 +1340,7 @@ export const en: Dictionary = {
   'flow.from': 'From',
   'flow.to': 'to',
   'flow.link': 'From {from} to {to}',
-  'flow.rest': '{n} smaller moves are not drawn: {amount} people together.',
+  'flow.rest': '{n} smaller flows are not drawn: {amount} together.',
   'palette.lencana': 'Badge',
   'explain.value': '{name}: {value} {measure}.',
   'explain.label': '{name}, {measure}: {value}.',

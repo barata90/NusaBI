@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { BreakdownStep } from '../report/types';
 import { breakdownColumns } from './analysisData';
 import { Note, NotEnough, QUIET, TRACK, Verdict } from './analysisParts';
@@ -18,13 +18,19 @@ export function BreakdownVisual({ visual, queries, results, env, onPoint, path, 
   const { all, columns } = useMemo(() => breakdownColumns(queries, results, env), [queries, results, env]);
   const { t } = env;
   const measure = queries.mainMeasures[0]!;
+  // Langkah baru yang jatuh di luar layar sempit langsung digulir ke dalam pandangan.
+  const steps = columns.length;
+  useEffect(() => {
+    const el = box.current;
+    if (el && steps > 1 && el.scrollWidth > el.clientWidth + 4) el.scrollTo({ left: el.scrollWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [steps, box]);
   if (all === null || columns.length === 0) return <NotEnough>{t('visual.noData')}</NotEnough>;
   const say = (v: number | null) => (v === null ? '' : env.valueText(measure, v));
   const factorName = (i: number) => env.fieldLabel(queries.mainKeys[i]!);
   const ratio = measure.format?.kind === 'percent' || measure.agg === 'avg';
-  const colW = Math.max(188, Math.min(270, (area.w - 130) / Math.max(2, columns.length + 0.15) - 44));
-  const gap = 44;
-  const rootW = 112;
+  const narrow = area.w < 480;
+  const [gap, rootW] = narrow ? [26, 94] : [44, 112];
+  const colW = narrow ? Math.max(188, area.w - rootW - gap - 6) : Math.max(188, Math.min(270, (area.w - 130) / Math.max(2, columns.length + 0.15) - 44));
   const left = (c: number) => rootW + gap + c * (colW + gap);
   const shown = (c: number) => {
     const { items, picked } = columns[c]!;

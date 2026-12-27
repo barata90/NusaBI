@@ -3,6 +3,7 @@ import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import type { Scalar } from '../model/filters';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
 import { EChart, registerCharts } from './EChart';
+import { legendRows } from './fit';
 import { formatCompact } from './format';
 import { seriesColor } from './theme';
 import { keyComparator } from './query';
@@ -12,6 +13,7 @@ import { ScatterChart } from 'echarts/charts';
 import { fitLine, roundStep } from '../stats/line';
 import { Verdict } from './analysisParts';
 import { percentText } from './analysisText';
+import { useArea } from './SvgTip';
 
 registerCharts(ScatterChart);
 
@@ -60,14 +62,27 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
     return { fit, a, b, step: roundStep(b - a) };
   }, [visual.options.trend, model, offset]);
 
-  const option = useMemo((): EChartsCoreOption => {
+  const [box, area] = useArea();
+  const [w, h] = [Math.round(area.w / 8) * 8, Math.round(area.h / 8) * 8];
+  // Di tempat yang sempit nama sumbu tegak ditulis di atas bidangnya, bukan memakan lebarnya, dan legendanya di bawah.
+  const narrow = w > 0 && w < 520;
+
+  const option = useMemo((): EChartsCoreOption | null => {
+    if (w === 0) return null;
     const tokens = env.tokens;
     const hasSelection = selectedKeys && selectedKeys.size > 0;
+    const names = model.groups.map((g) => (legend ? env.keyText(legend, g.legendValue) : env.fieldLabel(yField)));
+    const showLegend = !!legend && (visual.options.showLegend ?? true);
+    const lines = showLegend ? legendRows(names, w - 8) : 0;
+    const fullLegend = lines <= Math.max(2, Math.floor((h * 0.25) / 24));
+    const legendRoom = showLegend ? 12 + 24 * (fullLegend ? lines : 1) : 0;
+    const largest = sizeField ? (narrow ? 30 : 40) : 10;
     const axisCommon = {
       type: 'value',
       scale: true,
       nameTextStyle: { ...baseTextStyle(env), color: tokens.textSecondary },
-      axisLabel: { ...baseTextStyle(env), color: tokens.muted, formatter: (v: number) => formatCompact(v, env.locale) },
+      // Angka sumbu cukup jauh dari bidangnya, sehingga titik besar di tepi tidak menutupinya.
+      axisLabel: { ...baseTextStyle(env), color: tokens.muted, margin: Math.max(8, largest / 2 + 4), hideOverlap: true, formatter: (v: number) => formatCompact(v, env.locale) },
       splitLine: { lineStyle: { color: tokens.grid } },
       axisLine: { lineStyle: { color: tokens.axis } },
     };
@@ -75,13 +90,10 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
       animationDuration: 300,
       textStyle: baseTextStyle(env),
       aria: { enabled: true },
-      grid: { left: 28, right: 24, top: legend && (visual.options.showLegend ?? true) ? 36 : 16, bottom: 24, containLabel: true },
-      legend:
-        legend && (visual.options.showLegend ?? true)
-          ? { type: 'scroll', top: 0, textStyle: baseTextStyle(env), icon: 'circle', itemWidth: 10, itemHeight: 10 }
-          : undefined,
-      xAxis: { ...axisCommon, name: env.fieldLabel(xField), nameLocation: 'middle', nameGap: 28 },
-      yAxis: { ...axisCommon, name: env.fieldLabel(yField), nameLocation: 'middle', nameRotate: 90, nameGap: 52 },
+      grid: narrow ? { left: 0, right: 14, top: 4 + largest / 2, bottom: 26 + legendRoom, containLabel: true } : { left: 28, right: 24, top: Math.max(16, legendRoom), bottom: 24, containLabel: true },
+      legend: showLegend ? { type: fullLegend ? 'plain' : 'scroll', ...(narrow ? { bottom: 0 } : { top: 0 }), ...(fullLegend ? { left: 0, width: w - 4 } : {}), textStyle: baseTextStyle(env), icon: 'circle', itemWidth: 10, itemHeight: 10 } : undefined,
+      xAxis: { ...axisCommon, name: env.fieldLabel(xField), nameLocation: 'middle', nameGap: 20 + largest / 2, splitNumber: Math.max(2, Math.min(6, Math.floor(w / 90))) },
+      yAxis: { ...axisCommon, ...(narrow ? {} : { name: env.fieldLabel(yField), nameLocation: 'middle', nameRotate: 90, nameGap: 44 + largest / 2 }) },
       tooltip: {
         ...tooltipBase(env),
         trigger: 'item',
@@ -110,7 +122,7 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
             : undefined,
         data: g.rows.map((r) => {
           const sel = !hasSelection || selectedKeys!.has(selectionKey(legend ? [r[0]!, r[1]!] : [r[0]!])) || selectedKeys!.has(selectionKey([r[0]!]));
-          const size = sizeField ? 8 + Math.sqrt(Math.abs((r[offset + 2] as number) ?? 0) / model.maxSize) * 32 : 10;
+          const size = sizeField ? 8 + Math.sqrt(Math.abs((r[offset + 2] as number) ?? 0) / model.maxSize) * (largest - 8) : 10;
           const st = pointStyle(r);
           return {
             value: [r[offset], r[offset + 1]],
@@ -123,7 +135,7 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
       })),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pointStyle bergantung pada cf
-  }, [model, env, details, legend, xField, yField, sizeField, tooltipFields, offset, visual.options, selectedKeys, cf, trend]);
+  }, [model, env, details, legend, xField, yField, sizeField, tooltipFields, offset, visual.options, selectedKeys, cf, trend, w, h, narrow]);
 
   const onClick = (e: ECElementEvent, native?: MouseEvent) => {
     const row = (e.data as { row?: Scalar[] } | undefined)?.row;
@@ -144,8 +156,9 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
           </Verdict>
         </div>
       )}
-      <div className="min-h-0 flex-1">
-        <EChart option={option} onClick={onClick} ariaLabel={visual.title ?? env.t('vt.scatter')} />
+      {narrow && <p className="px-3 pb-1 text-[13px] font-semibold text-[var(--text-secondary)]">{env.fieldLabel(yField)}</p>}
+      <div ref={box} className="min-h-0 flex-1">
+        {option && <EChart option={option} onClick={onClick} ariaLabel={visual.title ?? env.t('vt.scatter')} />}
       </div>
       {cf && <ChartCfLegend cf={cf} measures={mainMeasures} env={env} />}
       {model.truncated && <p className="px-2 pb-1 text-xs text-[var(--text-muted)]">{env.t('visual.truncated', { n: limit })}</p>}

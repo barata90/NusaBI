@@ -97,4 +97,10 @@ describe('warna dan tata letak', () => {
     expect(spans(5)).toEqual([2, 2, 2, 3, 3]);
     expect(phoneHeight({ type: 'text', layout: { x: 0, y: 0, w: 1, h: 1 }, options: {} })).toBeUndefined();
   });
+
+  it('tombol berbagi baris berdua dan setinggi jari, bukan setinggi tata letaknya', () => {
+    const row = [...Array.from({ length: 5 }, () => ({ type: 'button' as const })), { type: 'card' as const }, { type: 'table' as const }];
+    expect(row.map((_, i) => phoneSpan(row, i))).toEqual([3, 3, 3, 3, 6, 6, 6]);
+    expect(phoneHeight({ type: 'button', layout: { x: 0, y: 0, w: 4, h: 14 }, options: {} })).toBeLessThan(60);
+  });
 });

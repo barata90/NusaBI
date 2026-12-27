@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { selectionKey, type VisualBodyProps } from './common';
 import { walkSteps } from './peopleData';
-import { SvgTip, useArea, type TipState } from './SvgTip';
+import { HALO, SvgTip, useArea, type TipState } from './SvgTip';
 
 /** Neraca orang: jumlah awal, setiap alasan jumlahnya berubah, dan jumlah akhir. Satu baris per langkah. */
-export function WalkVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
+export function WalkVisual({ visual, queries, results, env, selectedKeys, onPoint, phone }: VisualBodyProps) {
   const [box, area] = useArea();
   const [tip, setTip] = useState<TipState | null>(null);
   const { steps, low, high, kinds } = useMemo(() => walkSteps(queries, results, env), [queries, results, env]);
@@ -14,7 +14,7 @@ export function WalkVisual({ visual, queries, results, env, selectedKeys, onPoin
   const labelW = narrow ? 0 : Math.min(330, area.w * 0.36);
   const valueW = 96;
   const plot = Math.max(80, area.w - labelW - valueW);
-  const rowH = Math.max(narrow ? 46 : 30, Math.min(narrow ? 56 : 48, area.h / Math.max(1, steps.length)));
+  const rowH = phone ? 46 : Math.max(narrow ? 46 : 30, Math.min(narrow ? 56 : 48, area.h / Math.max(1, steps.length)));
   const bar = Math.min(20, rowH * (narrow ? 0.36 : 0.52));
   const x = (v: number) => labelW + ((Math.max(v, low) - low) / Math.max(1, high - low)) * plot;
   const active = selectedKeys && selectedKeys.size > 0 ? selectedKeys : null;
@@ -23,7 +23,7 @@ export function WalkVisual({ visual, queries, results, env, selectedKeys, onPoin
   const sign = (s: (typeof steps)[number]) => (s.kind === 0 ? '' : s.amount > 0 ? '+' : s.amount < 0 ? '−' : '');
   return (
     <div className="flex h-full flex-col" role="group" aria-label={visual.title ?? env.t('vt.walk')} data-chart-ready={area.w > 0 ? 'true' : undefined}>
-      <div ref={box} className="relative mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto" onMouseLeave={() => setTip(null)}>
+      <div ref={box} className="relative mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto" style={phone ? { flex: 'none', height: rowH * steps.length } : undefined} onMouseLeave={() => setTip(null)}>
         {area.w > 0 && (
           <svg width={area.w} height={rowH * steps.length} className="block">
             {steps.map((s, i) => {
@@ -47,7 +47,7 @@ export function WalkVisual({ visual, queries, results, env, selectedKeys, onPoin
                   }}
                 >
                   <rect x={0} y={i * rowH} width={area.w} height={rowH} fill="transparent" />
-                  <text x={0} y={narrow ? i * rowH + 15 : i * rowH + rowH / 2} dominantBaseline={narrow ? 'auto' : 'middle'} fontSize={narrow ? 14 : 14.5} fontWeight={s.kind === 0 ? 700 : 450} fill="var(--text-primary)">
+                  <text x={0} y={narrow ? i * rowH + 15 : i * rowH + rowH / 2} dominantBaseline={narrow ? 'auto' : 'middle'} fontSize={narrow ? 14 : 14.5} fontWeight={s.kind === 0 ? 700 : 450} fill="var(--text-primary)" {...(narrow ? HALO : {})}>
                     {s.label}
                   </text>
                   <rect x={a} y={top} width={Math.max(2, b - a)} height={bar} rx={3} fill={color(s.kind)} />

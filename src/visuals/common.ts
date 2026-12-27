@@ -26,6 +26,8 @@ export interface VisualBodyProps {
   derived?: VisualDerived;
   /** Laporan sedang dibaca, bukan disunting: seluruh bidang gambar menerima klik. */
   reading?: boolean;
+  /** Halaman ponsel: tinggi visual mengikuti isinya, bukan tata letak laporannya. */
+  phone?: boolean;
 }
 
 /** Escape HTML untuk teks yang berasal dari data pengguna (dipakai di tooltip ECharts). */

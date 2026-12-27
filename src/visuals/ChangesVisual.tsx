@@ -8,7 +8,7 @@ import { dayText, toDay, wellColumns } from './rowReader';
  * Perubahan: satu baris per kejadian, terbaru di atas. Nilai lama dicoret, nilai baru ditandai seperti
  * koreksi naskah. Klik satu baris menyaring halaman.
  */
-export function ChangesVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
+export function ChangesVisual({ visual, queries, results, env, selectedKeys, onPoint, phone }: VisualBodyProps) {
   const at = useMemo(() => wellColumns(queries, CHANGE_WELLS), [queries]);
   const rows = useMemo(() => {
     const cell = (row: Scalar[], well: 'details' | 'before' | 'after' | 'group') => (at[well] ? env.keyText(queries.fields[well]![0]!, row[at[well]![0]!] ?? null) : '');
@@ -29,7 +29,7 @@ export function ChangesVisual({ visual, queries, results, env, selectedKeys, onP
   const active = selectedKeys && selectedKeys.size > 0 ? selectedKeys : null;
 
   return (
-    <ol className="h-full overflow-y-auto px-3 pb-3" aria-label={visual.title ?? env.t('vt.changes')} data-chart-ready="true">
+    <ol className="h-full overflow-y-auto px-3 pb-3" style={phone ? { height: 'auto', maxHeight: 640 } : undefined} aria-label={visual.title ?? env.t('vt.changes')} data-chart-ready="true">
       {rows.map((r) => (
         <li key={r.key} style={{ opacity: active && !active.has(selectionKey([r.value])) ? 0.35 : 1 }}>
           <button

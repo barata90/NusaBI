@@ -356,7 +356,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
       {type === 'table' && check('wrap', 'opt.wrap', false)}
       {type === 'reading' && check('overlap', 'opt.overlap', false)}
       {type === 'slicer' && o.singleSelect && check('required', 'opt.required', false)}
-      {type === 'reading' &&
+      {(type === 'reading' || type === 'groups' || type === 'flow') &&
         (['one', 'many'] as const).map((k) => (
           <div key={k}>
             <label className="label" htmlFor={`opt-word-${k}`}>

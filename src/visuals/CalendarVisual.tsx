@@ -1,17 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Scalar } from '../model/filters';
 import { calendarYears, type Day } from './calendarData';
 import { selectionKey, type VisualBodyProps } from './common';
 import { scaleColor, scaleGradientCss } from './colorScale';
 import { dayText } from './rowReader';
+import { useMoreAside } from './useMoreAside';
 
 /**
  * Kalender: satu kotak per hari, satu baris per tahun, Senin di atas. Warna memuat ukuran, dan titik kecil
  * menandai hari yang jenisnya bukan jenis pertama (mis. hari libur), sehingga pola dan pengecualiannya
- * terlihat sekaligus.
+ * terlihat sekaligus. Di tempat yang sempit setiap tahun menjadi dua baris, enam bulan sebaris, supaya kotaknya tetap dapat disentuh.
  */
-export function CalendarVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
-  const box = useRef<HTMLDivElement>(null);
+export function CalendarVisual({ visual, queries, results, env, selectedKeys, onPoint, phone }: VisualBodyProps) {
+  const { ref: box, className: aside, ...scroller } = useMoreAside();
   const [width, setWidth] = useState(0);
   const [tip, setTip] = useState<{ day: Day; x: number; y: number } | null>(null);
   useEffect(() => {
@@ -21,12 +22,18 @@ export function CalendarVisual({ visual, queries, results, env, selectedKeys, on
     ro.observe(el);
     setWidth(el.clientWidth);
     return () => ro.disconnect();
-  }, []);
+  }, [box]);
   const { years, domain, calm } = useMemo(() => calendarYears(queries, results, env, visual.options.colorScale === 'diverging'), [queries, results, env, visual.options.colorScale]);
   const scale = visual.options.colorScale ?? 'diverging';
   const measure = queries.fields.values![0]!;
   const label = 40;
-  const cell = Math.max(9, Math.min(22, (width - label - 16) / 54));
+  const halves = width < 500;
+  const weeks = halves ? 28 : 54;
+  const cell = Math.max(9, Math.min(22, (width - label - 16) / weeks));
+  const parts = years.flatMap(({ year, days }) => {
+    if (!halves) return [{ year, first: true, from: 0, days }];
+    return [days.filter((d) => d.date.getUTCMonth() < 6), days.filter((d) => d.date.getUTCMonth() >= 6)].flatMap((half, i) => (half.length ? [{ year, first: i === 0, from: Math.min(...half.map((d) => d.week)), days: half }] : []));
+  });
   const gap = cell > 13 ? 3 : 2;
   const active = selectedKeys && selectedKeys.size > 0 ? selectedKeys : null;
   const month = (m: number) => new Intl.DateTimeFormat(env.locale, { month: 'short', timeZone: 'UTC' }).format(Date.UTC(2024, m, 1));
@@ -48,22 +55,22 @@ export function CalendarVisual({ visual, queries, results, env, selectedKeys, on
           </span>
         )}
       </div>
-      <div ref={box} className="relative min-h-0 flex-1 overflow-auto px-3" onMouseLeave={() => setTip(null)}>
+      <div ref={box} {...scroller} className={`${aside} relative min-h-0 flex-1 overflow-auto px-3`} style={phone ? { flex: 'none', maxHeight: 640 } : undefined} onMouseLeave={() => setTip(null)}>
         {width > 0 &&
-          years.map(({ year, days }) => (
-            <section key={year} className="relative mb-3" style={{ height: cell * 7 + 18, width: label + cell * 54 }}>
+          parts.map(({ year, first, from, days }) => (
+            <section key={`${year}${first}`} className="relative mb-3" style={{ height: cell * 7 + 18, width: label + cell * weeks }}>
               <h4 className="absolute top-[16px] left-0 text-[13px] font-semibold text-[var(--text-primary)]">{year}</h4>
               {days
                 .filter((d) => d.date.getUTCDate() === 1)
                 .map((d) => (
-                  <span key={d.key} aria-hidden="true" className="absolute top-0 text-[11px] leading-none text-[var(--text-muted)]" style={{ left: label + d.week * cell }}>
+                  <span key={d.key} aria-hidden="true" className="absolute top-0 text-[11px] leading-none text-[var(--text-muted)]" style={{ left: label + (d.week - from) * cell }}>
                     {month(d.date.getUTCMonth())}
                   </span>
                 ))}
               {days.map((d) => {
                 const dim = active && !active.has(selectionKey([d.value]));
                 const paint = d.measure === null || !domain ? null : scaleColor(Math.max(domain.min, Math.min(domain.max, d.measure)), domain, scale, env.mode);
-                const x = label + d.week * cell;
+                const x = label + (d.week - from) * cell;
                 const y = 15 + d.weekday * cell;
                 return (
                   <button
@@ -80,8 +87,8 @@ export function CalendarVisual({ visual, queries, results, env, selectedKeys, on
                   </button>
                 );
               })}
-              {tip && tip.day.date.getUTCFullYear() === year && (
-                <div className="pointer-events-none absolute z-30 w-52 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs shadow-lg" style={{ left: Math.max(0, Math.min(tip.x + 18, label + cell * 54 - 212)), top: tip.y + 18 }}>
+              {tip && days.includes(tip.day) && (
+                <div className="pointer-events-none absolute z-30 w-52 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5 text-xs shadow-lg" style={{ left: Math.max(0, Math.min(tip.x + 18, label + cell * weeks - 212)), top: tip.y + 18 }}>
                   <p className="font-semibold text-[var(--text-primary)]">{dayText(tip.day.day, env.locale)}</p>
                   {tip.day.kind && <p className="text-[var(--text-secondary)]">{tip.day.kind}</p>}
                   {[measure, ...(queries.fields.tooltips ?? [])].map((f, i) => (

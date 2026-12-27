@@ -1340,7 +1340,7 @@ export const id = {
   'flow.from': 'Dari',
   'flow.to': 'ke',
   'flow.link': 'Dari {from} ke {to}',
-  'flow.rest': '{n} perpindahan yang lebih kecil tidak digambar: {amount} orang bersama-sama.',
+  'flow.rest': '{n} aliran yang lebih kecil tidak digambar: jumlahnya {amount}.',
   'palette.lencana': 'Lencana',
   'explain.value': '{name}: {value} {measure}.',
   'explain.label': '{name}, {measure}: {value}.',

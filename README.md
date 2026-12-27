@@ -445,6 +445,13 @@ Isinya dipilih dari yang paling sering diminta lowongan kerja di bidang data: uj
 - **Tampilkan semuanya dan tandai pilihannya**: grafik batang dan kolom dapat tetap memperlihatkan semua datanya saat grafik lain diklik, dengan bagian pilihannya sebagai batang gelap di dalamnya dan kedua angkanya tertulis.
 - Setiap *measure* dapat punya tulisan sendiri bila angkanya tidak ada, misalnya "tidak diumumkan".
 
+**Dibaca di ponsel dan tablet**
+- Halamannya menjadi satu kolom, dan setiap visual setinggi isinya. Tidak perlu menyusun tata letak kedua untuk ponsel.
+- Setiap nama dan angka tetap terbaca: nama panjang dibagi menjadi beberapa baris, kolom dengan nama panjang digambar mendatar, bulan disingkat, dan angka kartu mengecil sampai muat.
+- Kolom teks sebuah tabel berbagi satu kolom, sehingga angkanya terlihat tanpa digulir. Bila masih ada kolom di sebelah kanan, tepinya memudar dan nama barisnya tetap di tempatnya.
+- Judul laporannya ikut tergulir, dan hanya tab halamannya yang tetap di atas. Batang atau baris yang diketuk tidak pernah tertutup penjelasannya.
+- `e2e/ponsel.spec.ts` membuka setiap halaman laporan contoh di ponsel dan di tablet, dan gagal bila ada nama, angka, atau gambar yang terpotong.
+
 **Tata kelola**
 - Sepuluh jenis aturan kualitas dengan contoh baris yang melanggar, dan usulan aturan dari isi data.
 - Kamus data (arti, penanggung jawab, status, kerahasiaan), asal-usul angka dari berkas sampai halaman, dan dokumentasi yang dapat diunduh.
@@ -457,7 +464,7 @@ Isinya dipilih dari yang paling sering diminta lowongan kerja di bidang data: uj
 - Proyek Power BI (`.pbip`): model, relasi, rumus, peran, dan halaman.
 - Proyek dbt untuk pembaruan harian: data mentah, langkah transformasi sebagai SQL, setiap aturan kualitas sebagai pemeriksaan, nilai setiap *measure*, halaman dokumentasi, dan jadwal GitHub Actions yang gagal bila sebuah aturan berat dilanggar.
 
-**Uji**: `src/stats/stats.test.ts` mencocokkan statistik dengan SciPy; `src/test/sampleReport4.test.ts` mencocokkan halaman Analisis dengan angka yang dihitung terpisah memakai pandas; `src/govern/govern.test.ts`, `src/output/*.test.ts`, `src/lab/sql.test.ts`, dan `src/report/compare.test.ts` menguji sisanya; `e2e/fase4.spec.ts` menjalankan semuanya di browser di bawah CSP produksi. Keputusannya ada di [docs/DECISIONS.md](docs/DECISIONS.md) butir 92 sampai 98.
+**Uji**: `src/stats/stats.test.ts` mencocokkan statistik dengan SciPy; `src/test/sampleReport4.test.ts` mencocokkan halaman Analisis dengan angka yang dihitung terpisah memakai pandas; `src/govern/govern.test.ts`, `src/output/*.test.ts`, `src/lab/sql.test.ts`, dan `src/report/compare.test.ts` menguji sisanya; `e2e/fase4.spec.ts` menjalankan semuanya di browser di bawah CSP produksi. Keputusannya ada di [docs/DECISIONS.md](docs/DECISIONS.md) butir 92 sampai 98 dan 108 sampai 111.
 
 **Format laporan versi 16**; laporan versi 1 sampai 15 tetap dapat dibuka.
 

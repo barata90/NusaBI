@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Scalar } from '../model/filters';
 import { selectionKey, type VisualBodyProps } from './common';
+import { textWidth } from './fit';
 import { isMarked, lineRows, namedStops, type Stop } from './linesData';
+import { useMoreAside } from './useMoreAside';
 
 const TOP = 64;
 const BOTTOM = 52;
 const NAME = 78;
 const MIN_STEP = 17;
-/** Ruang di kanan untuk nama titik terakhir. */
-const TAIL = 54;
+/** Nama titik ditulis miring sebesar ini (derajat). */
+const TILT = 32;
 
 /**
  * Peta jalur: setiap jalur menjadi satu garis lurus dengan titik-titik berurutan (stasiun, gerai di satu
@@ -16,8 +18,8 @@ const TAIL = 54;
  * masuk dan keluar, dan garis pendek menandai nilai yang wajar. Titik yang statusnya bukan status pertama
  * ditandai dan namanya selalu ditulis; nama titik lain muncul saat disentuh.
  */
-export function LinesVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
-  const box = useRef<HTMLDivElement>(null);
+export function LinesVisual({ visual, queries, results, env, selectedKeys, onPoint, phone }: VisualBodyProps) {
+  const { ref: box, className: aside, ...scroller } = useMoreAside();
   const [width, setWidth] = useState(0);
   const [tip, setTip] = useState<{ stop: Stop; line: string; x: number; y: number } | null>(null);
   useEffect(() => {
@@ -27,15 +29,18 @@ export function LinesVisual({ visual, queries, results, env, selectedKeys, onPoi
     ro.observe(el);
     setWidth(el.clientWidth);
     return () => ro.disconnect();
-  }, []);
+  }, [box]);
 
   // Semua jalur satu warna: namanya sudah tertulis, dan merah disisakan untuk yang perlu dilihat.
   const color = env.palette[0]!;
   const { lines, max, calm } = useMemo(() => lineRows(queries, results, env), [queries, results, env]);
   const [above, below, normal] = [queries.fields.values![0]!, queries.fields.y?.[0], queries.fields.target?.[0]];
   const longest = Math.max(1, ...lines.map((l) => l.stops.length));
-  const step = Math.max(MIN_STEP, Math.min(78, (width - 24 - TAIL) / longest));
-  const inner = Math.max(width, step * longest + 24 + TAIL);
+  // Ruang di kanan selebar nama titik terakhir yang miring, dan di bawah setinggi nama yang terpanjang.
+  const nameWidth = (s: Stop | undefined) => (s ? textWidth(s.short, 12.5, isMarked(s.status, calm) ? 600 : 400) : 0);
+  const tail = Math.max(30, Math.min(150, Math.max(0, ...lines.map((l) => nameWidth(l.stops.at(-1)))) * Math.cos((TILT * Math.PI) / 180) + 8));
+  const step = Math.max(MIN_STEP, Math.min(78, (width - 24 - tail) / longest));
+  const inner = Math.max(width, step * longest + 24 + tail);
   const bar = Math.max(6, Math.min(20, step * 0.52));
   const up = (v: number | null) => (v === null || v <= 0 ? 0 : Math.max(2, (v / max) * TOP));
   const down = (v: number | null) => (v === null || v <= 0 ? 0 : Math.max(2, (v / max) * BOTTOM));
@@ -68,9 +73,10 @@ export function LinesVisual({ visual, queries, results, env, selectedKeys, onPoi
           </span>
         )}
       </p>
-      <div ref={box} className="relative min-h-0 flex-1 overflow-auto" onMouseLeave={() => setTip(null)}>
+      <div ref={box} {...scroller} className={`${aside} relative min-h-0 flex-1 overflow-auto`} style={phone ? { flex: 'none', maxHeight: 640 } : undefined} onMouseLeave={() => setTip(null)}>
         {lines.map((line) => {
           const names = namedStops(line.stops, calm, step);
+          const under = Math.max(...[...names].map((i) => nameWidth(line.stops[i])), 0) * Math.sin((TILT * Math.PI) / 180) + 24;
           // Tinggi baris mengikuti batang tertingginya, sehingga jalur yang sepi tidak menyisakan ruang kosong.
           const UP = Math.max(14, ...line.stops.map((s) => Math.max(up(s.above), up(s.normal)))) + 6;
           const height = UP + 8 + Math.max(16, ...line.stops.map((s) => down(s.below)));
@@ -80,7 +86,7 @@ export function LinesVisual({ visual, queries, results, env, selectedKeys, onPoi
                 {line.name}
                 <span className="ml-2 font-normal text-[var(--text-muted)]">{env.t('lines.count', { n: line.stops.length })}</span>
               </h4>
-              <div className="relative" style={{ height: height + (names.size ? NAME : 10) }}>
+              <div className="relative" style={{ height: height + (names.size ? Math.min(NAME + 20, under) : 10) }}>
                 <span aria-hidden="true" className="absolute h-[5px] rounded-full" style={{ left: 12 + step / 2, width: step * (line.stops.length - 1), top: UP + 1, backgroundColor: color }} />
                 {line.stops.map((s, i) => {
                   const marked = isMarked(s.status, calm);
@@ -115,8 +121,8 @@ export function LinesVisual({ visual, queries, results, env, selectedKeys, onPoi
                     <span
                       key={`n${s.key}`}
                       aria-hidden="true"
-                      className={`pointer-events-none absolute origin-top-left rotate-[32deg] text-[12.5px] whitespace-nowrap ${isMarked(s.status, calm) ? 'font-semibold text-[var(--mark,#d7301f)]' : 'text-[var(--text-secondary)]'}`}
-                      style={{ left: 12 + step * (i + 0.5) - 2, top: height }}
+                      className={`pointer-events-none absolute origin-top-left text-[12.5px] whitespace-nowrap ${isMarked(s.status, calm) ? 'font-semibold text-[var(--mark,#d7301f)]' : 'text-[var(--text-secondary)]'}`}
+                      style={{ left: 12 + step * (i + 0.5) - 2, top: height, rotate: `${TILT}deg` }}
                     >
                       {s.short}
                     </span>

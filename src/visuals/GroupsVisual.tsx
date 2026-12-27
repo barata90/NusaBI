@@ -4,23 +4,26 @@ import { describeGroup } from './analysisExplain';
 import { Note, NotEnough, Verdict } from './analysisParts';
 import { capital, countText, roundTicks, tickText } from './analysisText';
 import { selectionKey, type VisualBodyProps } from './common';
+import { textWidth } from './fit';
 import { SvgTip, useArea, type TipState } from './SvgTip';
 import { groupsVerdict } from './verdicts';
 
 const R = 5;
 
 /** Kelompok yang mirip: data dengan ukuran serupa dikumpulkan, lalu setiap kelompok disebut cirinya. */
-export function GroupsVisual({ visual, queries, results, env, selectedKeys, onPoint, onSet }: VisualBodyProps) {
+export function GroupsVisual({ visual, queries, results, env, selectedKeys, onPoint, onSet, phone }: VisualBodyProps) {
   const [box, area] = useArea();
   const [tip, setTip] = useState<TipState | null>(null);
   const [near, setNear] = useState<GroupPoint | null>(null);
   const view = useMemo(() => groupsView(queries, results, env, visual.options), [queries, results, env, visual.options]);
   const { t } = env;
+  const words = visual.options.words;
   if (!view) return <NotEnough>{t('grp.few')}</NotEnough>;
   const field = queries.mainKeys[0]!;
   const measures = queries.mainMeasures;
   const [ax, ay] = view.axes;
-  const m = { l: 64, r: 14, t: 12, b: 42 };
+  // Nama ukuran tegak ditulis di atas bidangnya, sehingga tidak pernah menutupi titik yang paling tinggi.
+  const m = { l: 0, r: 14, t: 30, b: 42 };
   const range = (j: number): [number, number] => {
     const v = view.points.map((p) => p.raw[j]!);
     const [a, b] = [v.reduce((x, y) => Math.min(x, y), Infinity), v.reduce((x, y) => Math.max(x, y), -Infinity)];
@@ -29,7 +32,11 @@ export function GroupsVisual({ visual, queries, results, env, selectedKeys, onPo
   };
   const [x0, x1] = range(ax);
   const [y0, y1] = range(ay);
-  const [w, h] = [Math.max(40, area.w - m.l - m.r), Math.max(40, area.h - m.t - m.b)];
+  const h = Math.max(40, area.h - m.t - m.b);
+  const yt = roundTicks(y0, y1, Math.max(2, Math.min(7, Math.floor(h / 55))));
+  const writeY = tickText(env, measures[ay]!, yt);
+  m.l = 14 + Math.max(24, ...yt.map((v) => textWidth(writeY(v), 12)));
+  const w = Math.max(40, area.w - m.l - m.r);
   const x = (v: number) => m.l + ((v - x0) / (x1 - x0)) * w;
   const y = (v: number) => m.t + h - ((v - y0) / (y1 - y0)) * h;
   const dot = (p: GroupPoint) => {
@@ -49,13 +56,14 @@ export function GroupsVisual({ visual, queries, results, env, selectedKeys, onPo
     }
     return best;
   };
-  const [xt, yt] = [roundTicks(x0, x1, Math.max(2, Math.floor(w / 90))), roundTicks(y0, y1, Math.max(2, Math.floor(h / 55)))];
-  const names = area.w > 0 && view.points.length <= 40 ? placeNames(view.points.map((p) => ({ x: x(p.raw[ax]!), y: y(p.raw[ay]!), text: p.label })), m.l + w, m.t, m.t + h) : [];
+  const xt = roundTicks(x0, x1, Math.max(2, Math.floor(w / 90)));
+  const names = area.w > 0 && view.points.length <= 40 ? placeNames(view.points.map((p) => ({ x: x(p.raw[ax]!), y: y(p.raw[ay]!), text: p.label })), m.l, m.l + w, m.t, m.t + h) : [];
   return (
     <div className="analysis @container" role="group" aria-label={visual.title ?? t('vt.groups')} data-chart-ready={area.w > 0 ? 'true' : undefined}>
-      <Verdict>{groupsVerdict(view, env)}</Verdict>
-      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-x-6 gap-y-3 @[680px]:grid-cols-[minmax(0,1fr)_minmax(250px,34%)] @[680px]:grid-rows-1">
-        <div ref={box} className="relative min-h-[220px] overflow-hidden" onMouseLeave={() => (setTip(null), setNear(null))}>
+      <Verdict>{groupsVerdict(view, env, words)}</Verdict>
+      {/* Di tempat yang sempit daftarnya di bawah gambarnya, dan keduanya digulir bersama; di tempat yang lebar berdampingan. */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[270px_max-content] gap-x-6 gap-y-3 overflow-y-auto @[680px]:grid-cols-[minmax(0,1fr)_minmax(250px,34%)] @[680px]:grid-rows-1 @[680px]:overflow-visible">
+        <div ref={box} className={`relative min-h-[270px] overflow-hidden ${phone ? 'max-h-[440px]' : ''}`} onMouseLeave={() => (setTip(null), setNear(null))}>
           {area.w > 0 && (
             <svg
               width={area.w}
@@ -84,14 +92,14 @@ export function GroupsVisual({ visual, queries, results, env, selectedKeys, onPo
                 <g key={v}>
                   <line x1={m.l} x2={m.l + w} y1={y(v)} y2={y(v)} stroke="var(--border)" />
                   <text x={m.l - 8} y={y(v)} textAnchor="end" dominantBaseline="middle" fontSize={12} fill="var(--text-muted)">
-                    {tickText(env, measures[ay]!, yt)(v)}
+                    {writeY(v)}
                   </text>
                 </g>
               ))}
               <text x={m.l + w} y={m.t + h + 35} textAnchor="end" fontSize={13} fontWeight={600} fill="var(--text-secondary)">
                 {env.fieldLabel(measures[ax]!)}
               </text>
-              <text x={m.l + 6} y={m.t + 12} fontSize={13} fontWeight={600} fill="var(--text-secondary)">
+              <text x={0} y={14} fontSize={13} fontWeight={600} fill="var(--text-secondary)">
                 {env.fieldLabel(measures[ay]!)}
               </text>
               {Array.from({ length: view.k }, (_, g) => {
@@ -116,7 +124,7 @@ export function GroupsVisual({ visual, queries, results, env, selectedKeys, onPo
           )}
           <SvgTip tip={tip} width={area.w} />
         </div>
-        <ul className="min-h-0 overflow-y-auto" data-testid="groups">
+        <ul className="@[680px]:min-h-0 @[680px]:overflow-y-auto" data-testid="groups">
           {view.sizes.map((size, g) => {
             const members = view.points.filter((p) => p.of === g).map((p) => p.value);
             const active = !!chosen && members.length === chosen.size && members.every((v) => chosen.has(selectionKey([v])));
@@ -126,7 +134,7 @@ export function GroupsVisual({ visual, queries, results, env, selectedKeys, onPo
                   <span className="flex items-baseline gap-2">
                     <span className="mt-0.5 inline-block h-3 w-3 shrink-0 self-center rounded-full" style={{ background: env.palette[g % env.palette.length] }} aria-hidden="true" />
                     <span className="flex-1 text-[14.5px] font-bold">{t('grp.name', { n: g + 1 })}</span>
-                    <span className="text-[13px] text-[var(--text-secondary)] tabular-nums">{t('an.items', { n: countText(env, size) })}</span>
+                    <span className="text-[13px] text-[var(--text-secondary)] tabular-nums">{words?.one && words.many ? `${countText(env, size)} ${size === 1 ? words.one : words.many}` : t('an.items', { n: countText(env, size) })}</span>
                   </span>
                   <span className="mt-0.5 block pl-5 text-[13.5px] leading-snug font-semibold text-[var(--text-primary)]">{capital(describeGroup(env, queries, view.centers[g]!))}</span>
                   {view.points.length <= 200 && (
@@ -159,17 +167,17 @@ export function GroupsVisual({ visual, queries, results, env, selectedKeys, onPo
 }
 
 /** Nama di samping titik: kanan, kiri, atas, atau bawah; nama yang tidak mendapat tempat tidak ditulis (tetap ada di keterangan). */
-function placeNames(points: Array<{ x: number; y: number; text: string }>, right: number, top: number, bottom: number) {
+function placeNames(points: Array<{ x: number; y: number; text: string }>, left: number, right: number, top: number, bottom: number) {
   const taken: Array<[number, number, number, number]> = points.map((p) => [p.x - R - 1, p.y - R - 1, p.x + R + 1, p.y + R + 1]);
   return points.map((p, i) => {
-    const w = p.text.length * 6.7;
+    const w = textWidth(p.text, 12.5) + 3;
     const spots = [
       { x: p.x + R + 4, y: p.y, anchor: 'start' as const, box: [p.x + R + 3, p.y - 7, p.x + R + 4 + w, p.y + 7] },
       { x: p.x - R - 4, y: p.y, anchor: 'end' as const, box: [p.x - R - 4 - w, p.y - 7, p.x - R - 3, p.y + 7] },
       { x: p.x, y: p.y - R - 9, anchor: 'middle' as const, box: [p.x - w / 2, p.y - R - 16, p.x + w / 2, p.y - R - 2] },
       { x: p.x, y: p.y + R + 10, anchor: 'middle' as const, box: [p.x - w / 2, p.y + R + 3, p.x + w / 2, p.y + R + 17] },
     ];
-    const free = spots.find(({ box: [a, b, c, d] }) => a! > 60 && c! < right && b! > top && d! < bottom && taken.every(([e, f, g, h], j) => j === i || c! < e || a! > g || d! < f || b! > h));
+    const free = spots.find(({ box: [a, b, c, d] }) => a! > left + 4 && c! < right && b! > top && d! < bottom && taken.every(([e, f, g, h], j) => j === i || c! < e || a! > g || d! < f || b! > h));
     if (!free) return null;
     taken.push(free.box as [number, number, number, number]);
     return free;

@@ -38,6 +38,8 @@ export const analysisId = {
   'auto.reading': 'Teks ini ditulis otomatis dari angka di halaman ini, dan berubah setiap kali Anda mengeklik atau menyaring.',
   'click.bar': 'Klik sebuah batang',
   'click.point': 'Klik sebuah titik',
+  'click.part': 'Klik sebuah bagian',
+  'click.area': 'Klik sebuah wilayah',
   'click.row': 'Klik sebuah baris',
   'click.box': 'Klik sebuah kotak',
   'click.line': 'Klik sebuah garis',
@@ -95,6 +97,7 @@ export const analysisId = {
   'brk.start': 'Klik sebuah batang untuk menguraikannya lebih jauh.',
 
   'grp.head': '{n} data terbagi menjadi {k} kelompok.',
+  'grp.headOf': '{n} {many} terbagi menjadi {k} kelompok.',
   'grp.clear': 'Kelompoknya jelas terpisah.',
   'grp.some': 'Kelompoknya sebagian bersinggungan.',
   'grp.weak': 'Kelompoknya tidak jelas terpisah, jadi bacalah dengan hati-hati.',
@@ -194,6 +197,8 @@ export const analysisEn: Record<keyof typeof analysisId, string> = {
   'auto.reading': 'This text is written automatically from the numbers on this page. It changes with every click and every filter.',
   'click.bar': 'Click a bar',
   'click.point': 'Click a point',
+  'click.part': 'Click a slice',
+  'click.area': 'Click an area',
   'click.row': 'Click a row',
   'click.box': 'Click a box',
   'click.line': 'Click a line',
@@ -251,6 +256,7 @@ export const analysisEn: Record<keyof typeof analysisId, string> = {
   'brk.start': 'Click a bar to break it down further.',
 
   'grp.head': '{n} items fall into {k} groups.',
+  'grp.headOf': '{n} {many} fall into {k} groups.',
   'grp.clear': 'The groups are clearly apart.',
   'grp.some': 'The groups overlap in part.',
   'grp.weak': 'The groups are not clearly apart, so read them with care.',

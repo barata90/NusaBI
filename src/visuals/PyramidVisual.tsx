@@ -1,27 +1,29 @@
 import { useMemo, useState } from 'react';
 import { selectionKey, type VisualBodyProps } from './common';
+import { textWidth } from './fit';
 import { pyramidBands } from './peopleData';
 import { SvgTip, useArea, type TipState } from './SvgTip';
 
 /** Piramida: dua ukuran per kelompok umur atau masa kerja, satu ke kiri dan satu ke kanan, dengan skala yang sama. */
-export function PyramidVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
+export function PyramidVisual({ visual, queries, results, env, selectedKeys, onPoint, phone }: VisualBodyProps) {
   const [box, area] = useArea();
   const [tip, setTip] = useState<TipState | null>(null);
   const bands = useMemo(() => pyramidBands(queries, results, env), [queries, results, env]);
   const field = queries.mainKeys[0]!;
   const [left, right] = [queries.mainMeasures[0]!, queries.mainMeasures[1]!];
-  const mid = area.w < 460 ? 66 : 104;
-  const num = area.w < 460 ? 46 : 62;
+  // Tempat untuk nama di tengah dan angka di kedua ujung, menurut tulisan yang terpanjang.
+  const mid = Math.max(area.w < 460 ? 60 : 104, 14 + Math.max(0, ...bands.map((b) => textWidth(b.label, 14))));
+  const num = 10 + Math.max(0, ...bands.map((b) => Math.max(textWidth(env.valueText(left, b.left), 13), textWidth(env.valueText(right, b.right), 13))));
   const half = Math.max(20, (area.w - mid) / 2 - num);
   const max = Math.max(1, ...bands.map((b) => Math.max(b.left, b.right)));
   const head = 26;
-  const rowH = Math.max(22, Math.min(40, (area.h - head) / Math.max(1, bands.length)));
+  const rowH = phone ? 32 : Math.max(22, Math.min(40, (area.h - head) / Math.max(1, bands.length)));
   const bar = Math.min(22, rowH - 6);
   const active = selectedKeys && selectedKeys.size > 0 ? selectedKeys : null;
   const cx = area.w / 2;
   return (
     <div className="flex h-full flex-col" role="group" aria-label={visual.title ?? env.t('vt.pyramid')} data-chart-ready={area.w > 0 ? 'true' : undefined}>
-      <div ref={box} className="relative mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto" onMouseLeave={() => setTip(null)}>
+      <div ref={box} className="relative mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto" style={phone ? { flex: 'none', height: head + rowH * bands.length } : undefined} onMouseLeave={() => setTip(null)}>
         {area.w > 0 && (
           <svg width={area.w} height={head + rowH * bands.length} className="block">
             {[left, right].map((m, side) => (

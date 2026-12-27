@@ -33,7 +33,8 @@ import { PyramidVisual } from '../../visuals/PyramidVisual';
 import { WalkVisual } from '../../visuals/WalkVisual';
 import { TimelineVisual } from '../../visuals/TimelineVisual';
 import { usePublishStore } from '../../app/publish';
-import { clickHint } from '../reader/clickHint';
+import { asTouch, clickHint } from '../reader/clickHint';
+import { phoneRoom } from '../reader/phone';
 
 // Visual berbasis ECharts dimuat malas: pustaka ECharts dan jenis grafiknya baru diunduh saat visual
 // pertama yang membutuhkannya tampil, sehingga bundel utama mengecil. Tabel, matriks, dan slicer
@@ -71,6 +72,8 @@ interface Props {
   selected: boolean;
   /** Banyaknya komentar pembaca tentang visual ini. */
   comments?: number;
+  /** Halaman ponsel: satu kolom, dan tinggi visual mengikuti isinya. */
+  phone?: boolean;
 }
 
 /** Navigasi keyboard bingkai visual: Enter memilih; panah memindah, Shift+panah mengubah ukuran, Delete menghapus. */
@@ -130,7 +133,7 @@ const BUTTON_STYLE: Record<ButtonStyle, string> = {
 const DEFAULT_BUTTON: ButtonOptions = { label: '', icon: 'none', style: 'primary', action: { kind: 'none' } };
 
 /** Elemen kanvas "Tombol": aksi pindah halaman, terapkan bookmark, kembali, atau hapus filter. */
-function ButtonFrame({ visual, pageId, selected }: Props) {
+function ButtonFrame({ visual, pageId, selected, phone }: Props) {
   const t = useT();
   const reading = useUiStore((s) => s.reportMode === 'read');
   const select = useReportStore((s) => s.select);
@@ -174,7 +177,7 @@ function ButtonFrame({ visual, pageId, selected }: Props) {
       data-mode={reading ? 'read' : 'edit'}
     >
       <div
-        className={`visual-drag-handle flex h-6 shrink-0 cursor-move items-center justify-end gap-0.5 px-1 ${reading ? 'invisible' : selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
+        className={`visual-drag-handle flex h-6 shrink-0 cursor-move items-center justify-end gap-0.5 px-1 ${phone ? 'hidden' : reading ? 'invisible' : selected ? 'opacity-100' : 'opacity-0 group-focus-within:opacity-100 group-hover:opacity-100'}`}
         data-export-ignore="true"
       >
         <Icon name="grip" size={14} className="mr-auto text-[var(--text-muted)]" />
@@ -191,7 +194,7 @@ function ButtonFrame({ visual, pageId, selected }: Props) {
           />
         </div>
       </div>
-      <div className="no-drag min-h-0 flex-1 px-1 pb-1">
+      <div className={`no-drag min-h-0 flex-1 ${phone ? '' : 'px-1 pb-1'}`}>
         <button
           type="button"
           className={`inline-flex h-full w-full items-center justify-center gap-1.5 rounded-md border px-2 text-sm font-medium transition-colors ${BUTTON_STYLE[opts.style]} ${missing ? 'opacity-70' : ''}`}
@@ -263,7 +266,7 @@ function TextFrame({ visual, pageId, selected }: Props) {
   );
 }
 
-function DataVisualFrame({ visual, pageId, selected, comments }: Props) {
+function DataVisualFrame({ visual, pageId, selected, comments, phone }: Props) {
   const t = useT();
   const reader = usePublishStore((s) => s.status === 'ready');
   const base = useChartEnv();
@@ -375,10 +378,7 @@ function DataVisualFrame({ visual, pageId, selected, comments }: Props) {
     >
       <div className={`visual-drag-handle flex shrink-0 gap-1 ${reader ? 'reader-title items-start' : `h-8 items-center pr-1 pl-3 ${reading ? '' : 'cursor-move'}`}`}>
         {reader ? (
-          <div className="min-w-0 flex-1">
-            {showTitle && <h3>{title}</h3>}
-            {visual.options.subtitle && <p>{live(visual.options.subtitle)}</p>}
-          </div>
+          <div className="min-w-0 flex-1">{showTitle && <h3>{title}</h3>}</div>
         ) : (
         <h3 className={`min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)] ${showTitle ? '' : 'sr-only'}`} title={title}>
           {title}
@@ -388,7 +388,7 @@ function DataVisualFrame({ visual, pageId, selected, comments }: Props) {
         {hint && (
           <span className="click-hint" data-testid="click-hint" data-export-ignore="true">
             <span className="click-ring" aria-hidden="true" />
-            {t(hint)}
+            {asTouch(t(hint))}
           </span>
         )}
         {!!comments && (
@@ -403,7 +403,7 @@ function DataVisualFrame({ visual, pageId, selected, comments }: Props) {
         )}
         <div className="no-drag flex items-center gap-0.5 opacity-70 group-focus-within:opacity-100 group-hover:opacity-100" data-export-ignore="true">
           {isSource && (
-            <button type="button" className="icon-btn" onClick={() => setCrossFilter(pageId, null)} aria-label={t('visual.clearSelection')} title={t('visual.clearSelection')}>
+            <button type="button" className="icon-btn clear-here" onClick={() => setCrossFilter(pageId, null)} aria-label={t('visual.clearSelection')} title={t('visual.clearSelection')}>
               <Icon name="x" size={15} />
             </button>
           )}
@@ -468,6 +468,7 @@ function DataVisualFrame({ visual, pageId, selected, comments }: Props) {
           )}
         </div>
       </div>
+      {reader && visual.options.subtitle && <p className="reader-subtitle">{live(visual.options.subtitle)}</p>}
       {levels > 1 && drill.level > 0 && queries && (
         <p className="px-3 text-xs text-[var(--text-muted)]">
           {t('visual.drillPath', {
@@ -478,7 +479,7 @@ function DataVisualFrame({ visual, pageId, selected, comments }: Props) {
           })}
         </p>
       )}
-      <div className="no-drag relative min-h-0 flex-1">
+      <div className="no-drag relative min-h-0 flex-1" style={phone ? { ...(showData ? { flex: 'none', height: 440 } : {}), ...(data.status !== 'error' && data.status !== 'needsFields' && !data.results ? { minHeight: phoneRoom(visual) } : {}) } : undefined}>
         {/* Galat render isi visual tidak menghapus bingkai: judul dan menu (hapus/duplikat) tetap tersedia. */}
         <ErrorBoundary scope="visual" label={title} resetKeys={[visual, data, showData]}>
           <VisualContent
@@ -488,6 +489,7 @@ function DataVisualFrame({ visual, pageId, selected, comments }: Props) {
             selectedKeys={selectedKeys}
             onPoint={onPoint}
             reading={reading}
+            phone={phone}
             tableSort={tableSort}
             onTableSort={setTableSort}
             showData={showData}
@@ -532,6 +534,7 @@ function VisualContent({
   onSet,
   analysis,
   reading,
+  phone,
 }: {
   visual: VisualConfig;
   data: ReturnType<typeof useVisualData>;
@@ -546,6 +549,7 @@ function VisualContent({
   onSet: NonNullable<VisualBodyProps['onSet']>;
   analysis: { path: BreakdownStep[]; onPath(steps: BreakdownStep[]): void; goal: number | undefined; onGoal(v: number | undefined): void };
   reading: boolean;
+  phone?: boolean;
 }) {
   const t = env.t;
   if (data.status === 'needsFields') {
@@ -565,7 +569,7 @@ function VisualContent({
     </div>
   );
   if (!data.results) return spinner;
-  const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, selectedTargets, onPoint, onSet, derived: data.derived, reading };
+  const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, selectedTargets, onPoint, onSet, derived: data.derived, reading, phone };
   const main = data.results.main;
   const empty = main && main.rows.length === 0 && !['card', 'kpi', 'slicer', 'gauge', 'insight'].includes(visual.type);
   let body;

@@ -90,6 +90,11 @@ export function formatNumber(value: number, locale: string, spec: FormatSpec = {
   }
 }
 
+/** Angka ringkas dengan jumlah desimal tertentu ("Rp 1,06 jt"), untuk garis sumbu yang berdekatan. */
+export function formatShort(value: number, locale: string, digits: number, spec?: FormatSpec): string {
+  return nf(locale, { ...(spec?.kind === 'currency' ? { style: 'currency', currency: spec.currency ?? 'IDR' } : {}), notation: 'compact', minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+}
+
 export function formatCompact(value: number, locale: string): string {
   if (Math.abs(value) < 10_000) return nf(locale, { maximumFractionDigits: 2 }).format(value);
   return nf(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);

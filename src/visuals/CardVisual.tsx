@@ -7,6 +7,7 @@ import type { VisualBodyProps } from './common';
 import { EChart, registerCharts } from './EChart';
 import { formatNumber } from './format';
 import type { ResolvedField } from './query';
+import { useFitText } from './useFitText';
 import { LineChart } from 'echarts/charts';
 
 registerCharts(LineChart);
@@ -45,6 +46,8 @@ export function CardVisual(props: VisualBodyProps) {
   const text = typeof raw === 'number' ? formatNumber(raw, env.locale, cardFormat(field, raw)) : full;
   const { fmt, style } = useSingleCf(props);
   const background = fmt?.style.backgroundColor;
+  const isNumber = typeof raw === 'number';
+  const { word, room } = useFitText(text, isNumber ? 1 : 2);
   return (
     <div
       className="@container flex h-full flex-col items-center justify-center px-3 text-center"
@@ -60,10 +63,13 @@ export function CardVisual(props: VisualBodyProps) {
         {style?.barOnly ? (
           <span className="sr-only">{text}</span>
         ) : (
-          // Angka tetap satu baris (ringkas); nilai teks boleh dua baris agar terbaca utuh.
-          <span className={typeof raw === 'number' ? 'truncate' : 'line-clamp-2 text-center break-words'}>{text}</span>
+          // Angka tetap satu baris (ringkas); nilai teks boleh dua baris agar terbaca utuh. Keduanya mengecil bila tempatnya sempit.
+          <span ref={word} className={isNumber ? '-mb-[0.14em] truncate pb-[0.14em]' : 'line-clamp-2 break-words'}>
+            {text}
+          </span>
         )}
       </div>
+      <span ref={room} className="block h-0 w-full" aria-hidden="true" />
       {style?.bar && <SingleBar bar={style.bar} />}
       {/* Label dibungkus sampai dua baris (bukan dipotong satu baris); teks lengkap selalu ada di tooltip. */}
       <div className={`mt-1 line-clamp-2 max-w-full text-sm leading-snug break-words ${background ? '' : 'text-[var(--text-secondary)]'}`} title={env.fieldLabel(field)} data-testid="card-label">
@@ -75,7 +81,7 @@ export function CardVisual(props: VisualBodyProps) {
 }
 
 export function KpiVisual(props: VisualBodyProps) {
-  const { visual, queries, results, env } = props;
+  const { visual, queries, results, env, phone } = props;
   const { fmt, style } = useSingleCf(props);
   const background = fmt?.style.backgroundColor;
   const valueField = queries.mainMeasures[0]!;
@@ -117,6 +123,7 @@ export function KpiVisual(props: VisualBodyProps) {
   }, [trendRows, env]);
 
   const valueText = typeof value === 'number' ? formatNumber(value, env.locale, cardFormat(valueField, value)) : env.valueText(valueField, value);
+  const { word, room } = useFitText(valueText);
   return (
     <div
       className="@container flex h-full flex-col px-3 py-2"
@@ -124,43 +131,53 @@ export function KpiVisual(props: VisualBodyProps) {
       title={fmt?.labels.length ? fmt.labels.join('; ') : undefined}
       {...fmt?.data}
     >
-      <div className="flex flex-1 flex-col justify-center">
-        <div className={`line-clamp-2 text-xs leading-snug break-words ${background ? '' : 'text-[var(--text-secondary)]'}`} title={env.fieldLabel(valueField)} data-testid="card-label">
-          {env.fieldLabel(valueField)}
-        </div>
-        <div
-          className={`flex items-center gap-1.5 text-[clamp(1.25rem,12cqw,2.75rem)] font-semibold leading-tight ${background || fmt?.style.color ? '' : 'text-[var(--text-primary)]'}`}
-          style={fmt?.style.color ? { color: fmt.style.color } : undefined}
-          title={env.valueText(valueField, value)}
-        >
-          <Marks style={style} size={20} />
-          {style?.barOnly ? <span className="sr-only">{valueText}</span> : <span className="truncate">{valueText}</span>}
-        </div>
-        {style?.bar && <SingleBar bar={style.bar} />}
-        {fmt && fmt.labels.length > 0 && <div className="truncate text-xs font-medium">{fmt.labels.join(' · ')}</div>}
-        {targetField && (
-          <div className="mt-0.5 flex flex-col text-xs leading-5">
-            <span className={`truncate ${background ? '' : 'text-[var(--text-secondary)]'}`}>{env.t('kpi.target', { value: env.valueText(targetField, target) })}</span>
-            {ratio !== null && (
-              <span
-                className="inline-flex items-center gap-1 truncate font-medium"
-                // Di atas latar format kondisional, warna teks mengikuti latar agar kontras tetap terjaga (▲/▼ tetap ada).
-                style={{ color: background ? undefined : good ? env.tokens.good : env.tokens.critical }}
-                title={good ? env.t('kpi.onTarget') : env.t('kpi.belowTarget')}
-              >
-                <span aria-hidden="true">{good ? '▲' : '▼'}</span>
-                <span className="sr-only">{good ? env.t('kpi.onTarget') : env.t('kpi.belowTarget')}:</span>
-                {env.t('kpi.ofTarget', { pct: formatNumber(ratio, env.locale, { kind: 'percent' }) })}
+      {/* Kartu yang cukup lebar menaruh garis trennya di samping angkanya, sehingga keduanya terlihat utuh walaupun kartunya pendek. */}
+      <div className="flex min-h-0 flex-1 flex-col @[330px]:flex-row @[330px]:items-center @[330px]:gap-5">
+        <div className={`flex flex-1 flex-col justify-center ${trendOption ? '@[330px]:max-w-[62%] @[330px]:min-w-[46%] @[330px]:flex-none' : ''}`}>
+          <div className={`line-clamp-2 text-xs leading-snug break-words ${background ? '' : 'text-[var(--text-secondary)]'}`} title={env.fieldLabel(valueField)} data-testid="card-label">
+            {env.fieldLabel(valueField)}
+          </div>
+          <div
+            className={`flex items-center gap-1.5 text-[clamp(1.25rem,12cqw,2.75rem)] font-semibold leading-tight ${background || fmt?.style.color ? '' : 'text-[var(--text-primary)]'}`}
+            style={fmt?.style.color ? { color: fmt.style.color } : undefined}
+            title={env.valueText(valueField, value)}
+          >
+            <Marks style={style} size={20} />
+            {style?.barOnly ? (
+              <span className="sr-only">{valueText}</span>
+            ) : (
+              <span ref={word} className="truncate">
+                {valueText}
               </span>
             )}
           </div>
+          <span ref={room} className="block h-0 w-full" aria-hidden="true" />
+          {style?.bar && <SingleBar bar={style.bar} />}
+          {fmt && fmt.labels.length > 0 && <div className="truncate text-xs font-medium">{fmt.labels.join(' · ')}</div>}
+          {targetField && (
+            <div className="mt-0.5 flex flex-col text-xs leading-5">
+              <span className={`truncate ${background ? '' : 'text-[var(--text-secondary)]'}`}>{env.t('kpi.target', { value: env.valueText(targetField, target) })}</span>
+              {ratio !== null && (
+                <span
+                  className="inline-flex items-center gap-1 truncate font-medium"
+                  // Di atas latar format kondisional, warna teks mengikuti latar agar kontras tetap terjaga (▲/▼ tetap ada).
+                  style={{ color: background ? undefined : good ? env.tokens.good : env.tokens.critical }}
+                  title={good ? env.t('kpi.onTarget') : env.t('kpi.belowTarget')}
+                >
+                  <span aria-hidden="true">{good ? '▲' : '▼'}</span>
+                  <span className="sr-only">{good ? env.t('kpi.onTarget') : env.t('kpi.belowTarget')}:</span>
+                  {env.t('kpi.ofTarget', { pct: formatNumber(ratio, env.locale, { kind: 'percent' }) })}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+        {trendOption && (
+          <div className={`@[330px]:min-w-0 @[330px]:flex-1 ${phone ? 'h-14 @[330px]:h-16' : 'h-[35%] min-h-8 @[330px]:h-full @[330px]:max-h-20'}`}>
+            <EChart option={trendOption} ariaLabel={`${visual.title ?? env.fieldLabel(valueField)}: tren`} />
+          </div>
         )}
       </div>
-      {trendOption && (
-        <div className="h-[35%] min-h-8">
-          <EChart option={trendOption} ariaLabel={`${visual.title ?? env.fieldLabel(valueField)}: tren`} />
-        </div>
-      )}
     </div>
   );
 }

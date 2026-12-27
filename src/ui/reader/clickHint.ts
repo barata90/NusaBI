@@ -15,8 +15,8 @@ const HINT: Partial<Record<VisualType, MessageKey>> = {
   scatter: 'click.point',
   dots: 'click.point',
   groups: 'click.point',
-  map: 'click.point',
-  pie: 'click.bar',
+  map: 'click.area',
+  pie: 'click.part',
   table: 'click.row',
   matrix: 'click.row',
   drivers: 'click.row',
@@ -33,6 +33,20 @@ const HINT: Partial<Record<VisualType, MessageKey>> = {
   multiples: 'click.chart',
   parameter: 'click.slide',
 };
+
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+/** Di layar sentuh orang mengetuk, bukan mengeklik. */
+export const asTouch = (text: string, touch = TOUCH): string =>
+  touch
+    ? text
+        .replace(/\bclicked\b/g, 'tapped')
+        .replace(/\bClick\b/g, 'Tap')
+        .replace(/\bclick\b/g, 'tap')
+        .replace(/mengeklik/g, 'mengetuk')
+        .replace(/\bKlik\b/g, 'Ketuk')
+        .replace(/\bklik\b/g, 'ketuk')
+    : text;
 
 export function clickHint(visual: Pick<VisualConfig, 'type'>): MessageKey | null {
   return HINT[visual.type] ?? null;

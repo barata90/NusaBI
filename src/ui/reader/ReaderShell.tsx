@@ -11,8 +11,9 @@ import { ErrorBoundary } from '../common/ErrorBoundary';
 import { Menu } from '../common/Menu';
 import { Overlays } from '../common/Overlays';
 import { VisualFrame } from '../report/VisualFrame';
-import { clickHint, EXAMPLE_ORDER } from './clickHint';
+import { asTouch, clickHint, EXAMPLE_ORDER } from './clickHint';
 import { phoneHeight, phoneSpan, ROW } from './phone';
+import { noteTap } from './tapped';
 
 // Penjelasan dimuat sesudah laporan tampil, karena memuat pustaka uji statistik.
 const ExplainPanel = lazy(() => import('./ExplainPanel').then((m) => ({ default: m.ExplainPanel })));
@@ -21,7 +22,7 @@ const Tour = lazy(() => import('./Tour').then((m) => ({ default: m.Tour })));
 const Comments = lazy(() => import('./Comments').then((m) => ({ default: m.Comments })));
 const AboutData = lazy(() => import('./AboutData').then((m) => ({ default: m.AboutData })));
 
-const PHONE = 760;
+const PHONE = 900;
 
 /** Laporan terbitan: kepala ringkas, halaman sebagai tab, dan visual tanpa bingkai kartu. */
 export function ReaderShell() {
@@ -33,7 +34,7 @@ export function ReaderShell() {
   const filter = useReportStore((s) => s.crossFilters[page.id] ?? null);
   const clear = useReportStore((s) => s.setCrossFilter);
   const main = useRef<HTMLDivElement>(null);
-  const [phone, setPhone] = useState(false);
+  const [phone, setPhone] = useState(() => window.innerWidth < PHONE);
   // ?about membuka keterangan data langsung.
   const [about, setAbout] = useState(() => new URLSearchParams(location.search).has('about'));
   const touring = useUiStore((s) => s.touring);
@@ -76,79 +77,97 @@ export function ReaderShell() {
   const what = filter?.tuples.map((tp) => tp.map((v) => String(v ?? '')).join(', ')).join('; ');
   const saidHere = commentsOn(comments, page.id, pages);
 
+
+  // Di layar lebar kepala laporan tetap di atas. Di ponsel hanya tab halamannya yang tetap; judul dan tombolnya ikut tergulir, sehingga
+  // hampir seluruh layarnya dipakai grafiknya.
+  const bar = (
+    <div className="reader-bar">
+      <h1>{publication?.title}</h1>
+      {reading && status === 'ready' && (
+        <p className="reader-data" data-testid="reader-data">
+          <span>{t('team.home.data', { date: new Date(reading.at).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' }) })}</span>
+          {reading.live && <span>{reading.live === 1 ? t('team.home.live1') : t('team.home.live', { n: reading.live })}</span>}
+          {reading.role && <span>{t('team.home.role', { role: reading.role })}</span>}
+        </p>
+      )}
+      <div className="reader-tools">
+        {status === 'ready' && (
+          <button type="button" className="reader-walk" onClick={() => setTouring(!touring)} aria-pressed={touring} data-testid="tour-start">
+            {t('tour.start')}
+          </button>
+        )}
+        {status === 'ready' && smallest > 0 && <span className="reader-privacy">{t('reader.privacy', { n: smallest })}</span>}
+        {status === 'ready' && (
+          <Menu
+            label={t('out.menu')}
+            align="right"
+            triggerClassName="reader-menu"
+            trigger={t('out.menu')}
+            items={[
+              ...(['pptx', 'xlsx'] as const).flatMap((k) => (['page', 'all'] as const).map((s) => ({ label: t(`out.${k}${s === 'page' ? 'Page' : 'All'}`), onSelect: () => void import('../../app/office').then((m) => m.exportOffice(k, s)) }))),
+              { label: t('out.powerbi'), onSelect: () => void import('../../app/office').then((m) => m.exportPowerBi()) },
+              { label: t('out.summary'), onSelect: () => void import('../../app/office').then((m) => m.copySummary()) },
+            ]}
+          />
+        )}
+        {status === 'ready' && reading && (
+          <button type="button" onClick={() => (commenting ? closeComments() : openComments())} aria-expanded={commenting} data-testid="comments-open">
+            {saidHere.length ? t('comment.openSome', { n: saidHere.length }) : t('comment.open')}
+          </button>
+        )}
+        {status === 'ready' && (
+          <button type="button" onClick={() => setAbout(true)} data-testid="about-data">
+            {t('about.open')}
+          </button>
+        )}
+        {status === 'ready' && (!reading || mayEdit) && (
+          <button type="button" className="reader-edit" onClick={editPublication}>
+            {t('reader.edit')}
+          </button>
+        )}
+        {publication?.home && status !== 'loading' && <a href={publication.home.href}>{publication.home.label}</a>}
+      </div>
+    </div>
+  );
+  const tabs = status === 'ready' && (
+    <div role="tablist" aria-label={t('reader.pages')} className="reader-tabs">
+      {pages.map((p) => (
+        <button
+          key={p.id}
+          role="tab"
+          type="button"
+          aria-selected={p.id === page.id}
+          onClick={() => {
+            setPage(p.id);
+            history.replaceState(null, '', `#${encodeURIComponent(p.id)}`);
+            // Halaman berikutnya dibuka dari atas; di ponsel tepat di bawah tabnya bila kepalanya sudah tergulir.
+            const el = main.current;
+            el?.scrollTo({ top: phone ? Math.min(el.scrollTop, el.querySelector<HTMLElement>('.reader-head')?.offsetHeight ?? 0) : 0 });
+          }}
+        >
+          {p.name}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="reader flex h-full flex-col">
-      <header className="reader-head shrink-0">
-        <div className="reader-bar">
-          <h1>{publication?.title}</h1>
-          {reading && status === 'ready' && (
-            <p className="reader-data" data-testid="reader-data">
-              <span>{t('team.home.data', { date: new Date(reading.at).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' }) })}</span>
-              {reading.live && <span>{reading.live === 1 ? t('team.home.live1') : t('team.home.live', { n: reading.live })}</span>}
-              {reading.role && <span>{t('team.home.role', { role: reading.role })}</span>}
-            </p>
-          )}
-          <div className="reader-tools">
-            {status === 'ready' && (
-              <button type="button" className="reader-walk" onClick={() => setTouring(!touring)} aria-pressed={touring} data-testid="tour-start">
-                {t('tour.start')}
-              </button>
-            )}
-            {status === 'ready' && smallest > 0 && <span className="reader-privacy">{t('reader.privacy', { n: smallest })}</span>}
-            {status === 'ready' && (
-              <Menu
-                label={t('out.menu')}
-                align="right"
-                triggerClassName="reader-menu"
-                trigger={t('out.menu')}
-                items={[
-                  ...(['pptx', 'xlsx'] as const).flatMap((k) => (['page', 'all'] as const).map((s) => ({ label: t(`out.${k}${s === 'page' ? 'Page' : 'All'}`), onSelect: () => void import('../../app/office').then((m) => m.exportOffice(k, s)) }))),
-                  { label: t('out.powerbi'), onSelect: () => void import('../../app/office').then((m) => m.exportPowerBi()) },
-                  { label: t('out.summary'), onSelect: () => void import('../../app/office').then((m) => m.copySummary()) },
-                ]}
-              />
-            )}
-            {status === 'ready' && reading && (
-              <button type="button" onClick={() => (commenting ? closeComments() : openComments())} aria-expanded={commenting} data-testid="comments-open">
-                {saidHere.length ? t('comment.openSome', { n: saidHere.length }) : t('comment.open')}
-              </button>
-            )}
-            {status === 'ready' && (
-              <button type="button" onClick={() => setAbout(true)} data-testid="about-data">
-                {t('about.open')}
-              </button>
-            )}
-            {status === 'ready' && (!reading || mayEdit) && (
-              <button type="button" className="reader-edit" onClick={editPublication}>
-                {t('reader.edit')}
-              </button>
-            )}
-            {publication?.home && status !== 'loading' && <a href={publication.home.href}>{publication.home.label}</a>}
-          </div>
-        </div>
-        {status === 'ready' && (
-          <div role="tablist" aria-label={t('reader.pages')} className="reader-tabs">
-            {pages.map((p) => (
-              <button
-                key={p.id}
-                role="tab"
-                type="button"
-                aria-selected={p.id === page.id}
-                onClick={() => {
-                  setPage(p.id);
-                  history.replaceState(null, '', `#${encodeURIComponent(p.id)}`);
-                  main.current?.scrollTo({ top: 0 });
-                }}
-              >
-                {p.name}
-              </button>
-            ))}
-          </div>
-        )}
-      </header>
+      {!phone && (
+        <header className="reader-head shrink-0">
+          {bar}
+          {tabs}
+        </header>
+      )}
       {/* Kunci berbeda saat siap: isinya muncul di tempatnya, tidak bergeser ketika tab halaman tampil di atasnya. */}
       <div key={status === 'ready' ? 'ready' : 'wait'} className="flex min-h-0 flex-1">
-      <main id="main" ref={main} className="relative min-w-0 flex-1 overflow-y-auto">
+      <main id="main" ref={main} className="relative min-w-0 flex-1 overflow-y-auto" onPointerDownCapture={noteTap}>
+        {phone && (
+          <>
+            <header className="reader-head">{bar}</header>
+            {tabs && <div className="reader-head reader-head-tabs">{tabs}</div>}
+          </>
+        )}
         {(status === 'loading' || status === 'error') && (
           <div className="reader-wait" role="status">
             {status === 'error' ? (
@@ -180,7 +199,7 @@ export function ReaderShell() {
             {visuals.map((v, i) => (
               <div key={v.id} style={phone ? { height: phoneHeight(v), gridColumn: `span ${phoneSpan(visuals, i)}` } : { gridColumn: `${v.layout.x + 1} / span ${v.layout.w}`, gridRow: `${v.layout.y + 1} / span ${v.layout.h}` }}>
                 <ErrorBoundary scope="visual" label={v.title} resetKeys={[v]}>
-                  <VisualFrame visual={v} pageId={page.id} selected={false} comments={saidHere.filter((c) => c.visual === v.id).length} />
+                  <VisualFrame visual={v} pageId={page.id} selected={false} phone={phone} comments={saidHere.filter((c) => c.visual === v.id).length} />
                 </ErrorBoundary>
               </div>
             ))}
@@ -237,7 +256,7 @@ function Invite() {
   return (
     <aside className="reader-invite" data-testid="invite">
       <span className="click-ring" aria-hidden="true" />
-      <p>{t('auto.invite')}</p>
+      <p>{asTouch(t('auto.invite'))}</p>
       <button type="button" onClick={show}>
         {t('auto.show')}
       </button>

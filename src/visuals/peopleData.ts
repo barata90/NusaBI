@@ -72,11 +72,16 @@ export interface FlowLink {
 }
 
 /** Dua kolom: asal di kiri, tujuan di kanan. Hanya perpindahan terbesar yang digambar; sisanya disebut jumlahnya. */
-export function flowLayout(queries: VisualQueries, results: Results, env: ChartEnv, height: number, most = 14): { left: FlowNode[]; right: FlowNode[]; links: FlowLink[]; rest: { n: number; amount: number } } {
+/** Banyaknya nama di sisi yang lebih panjang, untuk paling banyak `most` perpindahan terbesar. */
+export function flowNames(results: Results, most = 14): number {
+  const rows = results.main!.rows.filter((r) => num(r[2]) > 0).sort((x, y) => num(y[2]) - num(x[2])).slice(0, most);
+  return Math.max(1, ...[0, 1].map((k) => new Set(rows.map((r) => JSON.stringify(r[k] ?? null))).size));
+}
+
+export function flowLayout(queries: VisualQueries, results: Results, env: ChartEnv, height: number, most = 14, smallest = 22): { left: FlowNode[]; right: FlowNode[]; links: FlowLink[]; rest: { n: number; amount: number } } {
   const [a, b] = queries.mainKeys as [NonNullable<VisualQueries['mainKeys'][0]>, NonNullable<VisualQueries['mainKeys'][0]>];
   const rows = results.main!.rows.map((r) => ({ from: r[0] ?? null, to: r[1] ?? null, amount: num(r[2]) })).filter((r) => r.amount > 0);
   rows.sort((x, y) => y.amount - x.amount);
-  const smallest = 22;
   const gap = 10;
   // Hanya sebanyak yang muat: setiap nama butuh satu baris di kiri dan di kanan.
   const fits = (n: number) => Math.max(...(['from', 'to'] as const).map((k) => new Set(rows.slice(0, n).map((r) => JSON.stringify(r[k]))).size)) * (smallest + gap) <= height;

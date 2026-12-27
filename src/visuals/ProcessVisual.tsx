@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { selectionKey, type VisualBodyProps } from './common';
+import { wordWidth } from './fit';
 import { processPaths, type Path } from './processData';
 
 const BAND = 26;
@@ -9,7 +10,7 @@ const BAND = 26;
  * jumlah baris yang melaluinya. Jalur yang melompati langkah melengkung di satu sisi, jalur yang mundur di
  * sisi lain. Jalur yang menyimpang selalu bertanda warna dan bertuliskan jumlahnya, setipis apa pun.
  */
-export function ProcessVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
+export function ProcessVisual({ visual, queries, results, env, selectedKeys, onPoint, phone }: VisualBodyProps) {
   const box = useRef<HTMLDivElement>(null);
   const [area, setArea] = useState({ w: 0, h: 0 });
   const [tip, setTip] = useState<{ path: Path; x: number; y: number } | null>(null);
@@ -24,10 +25,12 @@ export function ProcessVisual({ visual, queries, results, env, selectedKeys, onP
   }, []);
   const { steps, paths, max, kinds } = useMemo(() => processPaths(queries, results, env), [queries, results, env]);
   const measure = queries.fields.values![0]!;
-  const tall = area.w > 0 && area.w < 640;
   const n = Math.max(1, steps.length);
+  // Menurun di ponsel, dan di tablet bila nama langkahnya tidak muat berjajar.
+  const tight = !!phone && Math.max(0, ...steps.map((s) => wordWidth(s.label, 13.5))) * 1.08 + 16 > Math.min(150, (area.w / n) * 0.66);
+  const tall = area.w > 0 && (area.w < 640 || tight);
   // Sumbu utama (urutan langkah) dan sumbu silang: mendatar di layar lebar, menurun di ponsel.
-  const main = tall ? Math.max(area.h, n * 92) : area.w;
+  const main = tall ? Math.max(phone ? 0 : area.h, n * 92) : area.w;
   const cross = tall ? area.w : area.h;
   const pitch = main / n;
   const node = tall ? { main: 44, cross: Math.min(170, cross * 0.46) } : { main: Math.min(150, pitch * 0.66), cross: 58 };
@@ -66,7 +69,7 @@ export function ProcessVisual({ visual, queries, results, env, selectedKeys, onP
           {kinds.join(', ') || env.t('process.back')}
         </span>
       </p>
-      <div ref={box} className="relative mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto" onMouseLeave={() => setTip(null)}>
+      <div ref={box} className="relative mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto" style={phone ? { flex: 'none', height: tall ? n * 92 : 420 } : undefined} onMouseLeave={() => setTip(null)}>
         {area.w > 0 && (
           <svg width={tall ? cross : main} height={tall ? main : cross} className="block overflow-visible">
             <defs>

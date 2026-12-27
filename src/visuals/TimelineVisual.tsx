@@ -24,7 +24,7 @@ const ROW = 24;
  * sumur Grup dan diwarnai menurut Legenda. Nama ditulis di dalam batang bila muat, dan di sampingnya bila
  * tidak, sehingga nama tidak pernah terpotong. Batang tanpa tanggal selesai berujung memudar.
  */
-export function TimelineVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
+export function TimelineVisual({ visual, queries, results, env, selectedKeys, onPoint, phone }: VisualBodyProps) {
   const at = useMemo(() => wellColumns(queries, TIMELINE_WELLS), [queries]);
   const today = visual.options.today ? toDay(visual.options.today) : null;
   const box = useRef<HTMLDivElement>(null);
@@ -95,7 +95,7 @@ export function TimelineVisual({ visual, queries, results, env, selectedKeys, on
           ))}
         </div>
       )}
-      <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto" onMouseLeave={() => setTip(null)}>
+      <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto" style={phone ? { flex: 'none', maxHeight: 640 } : undefined} onMouseLeave={() => setTip(null)}>
         <div ref={box} className="relative mx-3">
           <div className="sticky top-0 z-20 h-8 bg-[var(--surface)] text-[11px] text-[var(--text-muted)]" aria-hidden="true">
             {ticks.map((k) => (

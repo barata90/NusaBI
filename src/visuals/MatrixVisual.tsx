@@ -4,12 +4,13 @@ import { matrixCf, type MatrixCellRef } from './cfData';
 import { renderCf } from './CfDecor';
 import { selectionKey, type VisualBodyProps } from './common';
 import { buildMatrixData, MAX_COL_COMBOS, type MatrixNode } from './matrixData';
+import { useMoreAside } from './useMoreAside';
 
 /**
  * Matriks/pivot: baris bertingkat dengan subtotal per level, kolom dari kombinasi nilai,
  * dan total baris/kolom. Seluruh subtotal dihitung engine pada konteks filter yang tepat.
  */
-export function MatrixVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
+export function MatrixVisual({ visual, queries, results, env, selectedKeys, onPoint, phone }: VisualBodyProps) {
   const rowFields = queries.fields.rows ?? [];
   const colFields = queries.fields.columns ?? [];
   const measures = queries.mainMeasures;
@@ -54,14 +55,18 @@ export function MatrixVisual({ visual, queries, results, env, selectedKeys, onPo
   const comboLabel = (combo: Scalar[]) => combo.map((v, i) => env.keyText(colFields[i]!, v)).join(' · ');
   const rowHeaderLabel = rowFields.map((f) => env.fieldLabel(f)).join(' / ');
 
+  // Nama barisnya tetap di tempatnya saat digulir ke samping.
+  const { className: aside, ...scroller } = useMoreAside();
+  const named = phone ? { display: 'inline-block', maxWidth: 128 } : undefined;
+
   return (
-    <div className="flex h-full flex-col text-sm">
-      <div className="min-h-0 flex-1 overflow-auto">
+    <div className={`flex h-full flex-col ${phone ? 'text-[13px]' : 'text-sm'}`}>
+      <div {...scroller} className={`${aside} min-h-0 flex-1 overflow-auto`} style={phone ? { flex: 'none', maxHeight: 620 } : undefined}>
         <table className="w-max min-w-full border-collapse" aria-label={visual.title ?? env.t('vt.matrix')}>
           <thead className="sticky top-0 z-10 bg-[var(--surface)] text-[var(--text-secondary)]">
             <tr>
               <th scope="col" rowSpan={m > 0 && measureHeader ? 2 : 1} className="sticky left-0 z-20 border-b border-[var(--border-strong)] bg-[var(--surface)] px-2 py-1.5 text-left font-medium">
-                {rowHeaderLabel}
+                <span style={named}>{rowHeaderLabel}</span>
               </th>
               {m > 0
                 ? data.combos.map((combo) => (
@@ -104,8 +109,8 @@ export function MatrixVisual({ visual, queries, results, env, selectedKeys, onPo
                 <tr key={node.key} className={`border-b border-[var(--border)] hover:bg-[var(--hover)] ${isSubtotal ? 'font-semibold' : ''}`}>
                   <th
                     scope="row"
-                    className="sticky left-0 bg-[var(--surface)] px-2 py-1 text-left font-[inherit] text-[var(--text-primary)]"
-                    style={{ paddingLeft: 8 + (node.level - 1) * 16 }}
+                    className="sticky left-0 z-[1] bg-[var(--surface)] px-2 py-1 text-left font-[inherit] text-[var(--text-primary)]"
+                    style={{ paddingLeft: (phone ? 0 : 8) + (node.level - 1) * (phone ? 10 : 16) }}
                   >
                     <span className="inline-flex items-center gap-1">
                       {expandable ? (
@@ -119,9 +124,9 @@ export function MatrixVisual({ visual, queries, results, env, selectedKeys, onPo
                           {isOpen ? '▾' : '▸'}
                         </button>
                       ) : (
-                        <span className="inline-block w-5" />
+                        <span className={`inline-block ${phone ? 'w-2' : 'w-5'}`} />
                       )}
-                      {label}
+                      <span style={named}>{label}</span>
                     </span>
                   </th>
                   {data.combos.map((combo) =>
@@ -163,9 +168,9 @@ export function MatrixVisual({ visual, queries, results, env, selectedKeys, onPo
             })}
           </tbody>
           {showTotals && data.grand && (
-            <tfoot className="sticky bottom-0 bg-[var(--surface)]">
+            <tfoot className="sticky bottom-0 z-[2] bg-[var(--surface)]">
               <tr className="border-t-2 border-[var(--border-strong)] font-semibold">
-                <th scope="row" className="sticky left-0 bg-[var(--surface)] px-2 py-1.5 text-left">
+                <th scope="row" className="sticky left-0 z-[1] bg-[var(--surface)] px-2 py-1.5 text-left">
                   {env.t('table.total')}
                 </th>
                 {data.combos.map((combo) =>

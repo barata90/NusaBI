@@ -28,7 +28,7 @@ function Notice({ text }: { text: string }) {
   return <p className="p-3 text-sm text-[var(--text-secondary)]">{text}</p>;
 }
 
-function ListSlicer({ visual, queries, results, env, dropdown }: VisualBodyProps & { dropdown: boolean }) {
+function ListSlicer({ visual, queries, results, env, dropdown, phone }: VisualBodyProps & { dropdown: boolean }) {
   const field = queries.mainKeys[0]!;
   const setSelection = useReportStore((s) => s.setSelection);
   const [search, setSearch] = useState('');
@@ -81,7 +81,7 @@ function ListSlicer({ visual, queries, results, env, dropdown }: VisualBodyProps
         aria-label={env.t('slicer.search')}
         className="input h-8 shrink-0 text-sm"
       />
-      <ul id={listId} role="listbox" aria-multiselectable={!single} className="min-h-0 flex-1 overflow-auto" aria-label={env.fieldLabel(field)}>
+      <ul id={listId} role="listbox" aria-multiselectable={!single} className="min-h-0 flex-1 overflow-auto" style={phone && !dropdown ? { flex: 'none', maxHeight: 238 } : undefined} aria-label={env.fieldLabel(field)}>
         {filtered.map((v) => {
           const k = selectionKey([v]);
           const isSel = selected.has(k);

@@ -1,12 +1,14 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import type { Scalar } from '../model/filters';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type PointKey, type VisualBodyProps } from './common';
 import { EChart, registerCharts } from './EChart';
+import { namesFit, textWidth, wrapText } from './fit';
 import { formatCompact } from './format';
 import { waterfallView } from './models2c2';
 import { seriesColor } from './theme';
 import { waterfallBarLabel, waterfallKindLabel } from './labels2c2';
+import { useArea } from './SvgTip';
 import { nameList, Notes, StripeSwatch, Swatch, stripeFill } from './VisualNotes';
 import type { WaterfallBar } from './waterfallData';
 import { CustomChart } from 'echarts/charts';
@@ -18,8 +20,10 @@ registerCharts(CustomChart);
  * Waterfall: batang mengambang dari total berjalan sebelumnya ke total berjalan baru. Kenaikan
  * memakai warna slot 1 palet, penurunan warna slot 2 dengan pola garis, subtotal/total abu-abu
  * netral dari nol. Label data bertanda (+/−) sehingga arah tidak hanya dibaca dari warna.
+ *
+ * Saat dibaca di tempat yang sempit, batang dengan nama yang tidak muat di bawahnya digambar mendatar: nama di kiri, angka di kanan.
  */
-export function WaterfallVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
+export function WaterfallVisual({ visual, queries, results, env, selectedKeys, onPoint, reading, phone }: VisualBodyProps) {
   const view = useMemo(() => waterfallView(visual, queries, results), [visual, queries, results]);
   const { model } = view;
   const tokens = env.tokens;
@@ -29,19 +33,55 @@ export function WaterfallVisual({ visual, queries, results, env, selectedKeys, o
   );
   const labels = useMemo(() => model.bars.map((b) => waterfallBarLabel(b, view, env)), [model.bars, view, env]);
 
+  const [box, area] = useArea();
+  const w = Math.round(area.w / 8) * 8;
+  const turned = useRef(false);
+  if (reading && w > 0 && (w < 560 || phone)) turned.current ||= !namesFit(labels, (w - 60) / Math.max(1, labels.length) - 5);
+  const across = turned.current;
+  // Di ponsel tingginya mengikuti banyaknya batang, dan tidak menyusut saat pilihan menyaring isinya.
+  const tallest = useRef(0);
+  if (phone && w > 0) tallest.current = Math.max(tallest.current, across ? labels.length * 30 + 16 : 300);
 
-  const option = useMemo((): EChartsCoreOption => {
+  const option = useMemo((): EChartsCoreOption | null => {
+    if (w === 0) return null;
     const hasSelection = selectedKeys && selectedKeys.size > 0;
     const showLabels = visual.options.dataLabels ?? true;
     const signed = (v: number) => (v > 0 ? `+${formatCompact(v, env.locale)}` : v < 0 ? `−${formatCompact(-v, env.locale)}` : formatCompact(0, env.locale));
+    const barText = (bar: WaterfallBar) => (bar.kind === 'subtotal' || bar.kind === 'total' ? formatCompact(bar.value, env.locale) : signed(bar.value));
+    const names = across ? labels.map((n) => wrapText(n, w * 0.36, 13, 2)) : null;
+    const numberRoom = across && showLabels ? 14 + Math.max(0, ...model.bars.map((b) => textWidth(barText(b), 13, 600))) : 0;
     const decreaseFill = stripeFill('rgba(255,255,255,0.55)', colors.decrease);
+    const look = (bar: WaterfallBar) => {
+      const negative = bar.kind === 'decrease' || (bar.kind === 'other' && bar.value < 0);
+      const fill = negative ? decreaseFill : bar.kind === 'increase' || bar.kind === 'other' ? colors.increase : colors.total;
+      const tuple = tupleOf(bar, !!view.group);
+      const selected = !hasSelection || (tuple !== null && selectedKeys!.has(selectionKey(tuple)));
+      return { selected, style: { fill, stroke: negative ? colors.decrease : undefined, lineWidth: negative ? 1 : 0, opacity: selected ? 1 : 0.3 } };
+    };
+    /** Batang mendatar: angkanya rata kanan di ujung barisnya, dan garis tegak menghubungkannya dengan batang berikutnya. */
+    const lyingBar = (i: number, bar: WaterfallBar, api: CustomApi) => {
+      const from = api.coord([Math.min(bar.start, bar.end), i]);
+      const to = api.coord([Math.max(bar.start, bar.end), i]);
+      const band = api.size([0, 1])[1]!;
+      const height = Math.min(20, band * 0.62);
+      const { style, selected } = look(bar);
+      const children: unknown[] = [{ type: 'rect', shape: { x: from[0], y: from[1]! - height / 2, width: Math.max(1.5, to[0]! - from[0]!), height, r: 2 }, style }];
+      if (showLabels) {
+        children.push({ type: 'text', style: { x: api.getWidth() - 2, y: from[1], text: barText(bar), align: 'right', verticalAlign: 'middle', fill: tokens.textPrimary, opacity: selected ? 1 : 0.45, fontSize: 13, fontWeight: 600, fontFamily: baseTextStyle(env).fontFamily } });
+      }
+      if (model.bars[i + 1]) {
+        const x = api.coord([bar.kind === 'subtotal' || bar.kind === 'total' ? bar.value : bar.end, i])[0];
+        children.push({ type: 'line', shape: { x1: x, y1: from[1]! + height / 2, x2: x, y2: from[1]! + band - height / 2 }, style: { stroke: tokens.axis, lineWidth: 1, lineDash: [3, 3] }, silent: true });
+      }
+      return { type: 'group', children };
+    };
     /** Kotak label yang sudah ditempatkan pada render ini (renderItem dipanggil berurutan per batang). */
     const placed: Array<{ x1: number; x2: number; y1: number; y2: number }> = [];
     return {
       animationDuration: 300,
       textStyle: baseTextStyle(env),
       aria: { enabled: true },
-      grid: { left: 8, right: 16, top: showLabels ? 28 : 12, bottom: 8, containLabel: true },
+      grid: across ? { left: 0, right: numberRoom, top: 2, bottom: 2, containLabel: true } : { left: 8, right: 16, top: showLabels ? 28 : 12, bottom: 8, containLabel: true },
       tooltip: {
         ...tooltipBase(env),
         trigger: 'item',
@@ -66,37 +106,50 @@ export function WaterfallVisual({ visual, queries, results, env, selectedKeys, o
           return html;
         },
       },
-      xAxis: {
-        type: 'category',
-        data: labels,
-        axisLabel: { ...baseTextStyle(env), color: tokens.muted, hideOverlap: true, rotate: labels.length > 6 ? 30 : 0, width: 110, overflow: 'truncate' },
-        axisLine: { lineStyle: { color: tokens.axis } },
-        axisTick: { show: false },
-      },
-      yAxis: {
-        type: 'value',
-        axisLabel: { ...baseTextStyle(env), color: tokens.muted, formatter: (v: number) => formatCompact(v, env.locale) },
-        splitLine: { lineStyle: { color: tokens.grid } },
-      },
+      ...(across
+        ? {
+            // Angkanya sudah tertulis di setiap baris, sehingga garis bantu dan angka sumbu tidak diperlukan.
+            xAxis: { type: 'value', axisLabel: { show: false }, splitLine: { show: false } },
+            yAxis: {
+              type: 'category',
+              data: labels,
+              inverse: true,
+              axisLabel: { ...baseTextStyle(env), fontSize: 13, lineHeight: 14, interval: 0, formatter: (_: string, i: number) => names![i]?.join('\n') ?? '' },
+              axisLine: { onZero: true, lineStyle: { color: tokens.axis } },
+              axisTick: { show: false },
+            },
+          }
+        : {
+            xAxis: {
+              type: 'category',
+              data: labels,
+              axisLabel: { ...baseTextStyle(env), color: tokens.muted, hideOverlap: true, rotate: labels.length > 6 ? 30 : 0, width: 110, overflow: 'truncate' },
+              axisLine: { lineStyle: { color: tokens.axis } },
+              axisTick: { show: false },
+            },
+            yAxis: {
+              type: 'value',
+              axisLabel: { ...baseTextStyle(env), color: tokens.muted, formatter: (v: number) => formatCompact(v, env.locale) },
+              splitLine: { lineStyle: { color: tokens.grid } },
+            },
+          }),
       series: [
         {
           type: 'custom',
-          encode: { x: 0, y: [1, 2] },
+          encode: across ? { x: [1, 2], y: 0 } : { x: 0, y: [1, 2] },
           data: model.bars.map((b, i) => [i, b.start, b.end]),
           renderItem: (params: { dataIndex: number }, api: CustomApi) => {
             const i = params.dataIndex;
             const bar = model.bars[i]!;
+            if (across) return lyingBar(i, bar, api);
             const lo = api.coord([i, Math.min(bar.start, bar.end)]);
             const hi = api.coord([i, Math.max(bar.start, bar.end)]);
             const band = api.size([1, 0])[0];
             const width = Math.min(48, band * 0.62);
             const x = lo[0] - width / 2;
-            const negative = bar.kind === 'decrease' || (bar.kind === 'other' && bar.value < 0);
-            const fill = negative ? decreaseFill : bar.kind === 'increase' || bar.kind === 'other' ? colors.increase : colors.total;
-            const tuple = tupleOf(bar, !!view.group);
-            const selected = !hasSelection || (tuple !== null && selectedKeys!.has(selectionKey(tuple)));
+            const { style } = look(bar);
             const goesDown = bar.end < bar.start;
-            const text = bar.kind === 'subtotal' || bar.kind === 'total' ? formatCompact(bar.value, env.locale) : signed(bar.value);
+            const text = barText(bar);
             if (i === 0) placed.length = 0;
             // Label disembunyikan bila menimpa label sebelumnya; angka tetap ada di tooltip dan tabel.
             const labelW = text.length * 7 + 4;
@@ -108,7 +161,7 @@ export function WaterfallVisual({ visual, queries, results, env, selectedKeys, o
               {
                 type: 'rect',
                 shape: { x, y: hi[1], width, height: Math.max(1, lo[1] - hi[1]), r: 2 },
-                style: { fill, stroke: negative ? colors.decrease : undefined, lineWidth: negative ? 1 : 0, opacity: selected ? 1 : 0.3 },
+                style,
                 ...(fits
                   ? {
                       textContent: { style: { text, fill: tokens.textSecondary, fontSize: 12, fontFamily: baseTextStyle(env).fontFamily } },
@@ -129,10 +182,10 @@ export function WaterfallVisual({ visual, queries, results, env, selectedKeys, o
         },
       ],
     };
-  }, [model, labels, colors, env, tokens, view, visual.options.dataLabels, selectedKeys]);
+  }, [model, labels, colors, env, tokens, view, visual.options.dataLabels, selectedKeys, across, w]);
 
-  const onClick = (e: ECElementEvent, native?: MouseEvent) => {
-    const bar = model.bars[e.dataIndex];
+  const pick = (i: number, native?: MouseEvent) => {
+    const bar = model.bars[i];
     if (!bar) return;
     const multi = Boolean(native && (native.ctrlKey || native.metaKey));
     if (bar.kind === 'increase' || bar.kind === 'decrease') {
@@ -147,8 +200,16 @@ export function WaterfallVisual({ visual, queries, results, env, selectedKeys, o
   const groupName = (g: Scalar) => (view.group ? env.keyText(view.group, g) : '');
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1">
-        <EChart option={option} onClick={onClick} ariaLabel={visual.title ?? env.t('vt.waterfall')} />
+      <div ref={box} className="min-h-0 flex-1" style={phone ? { flex: 'none', height: tallest.current || 300 } : undefined}>
+        {option && (
+          <EChart
+            option={option}
+            onClick={(e: ECElementEvent, native) => pick(e.dataIndex, native)}
+            onPlot={reading ? (x, y, native) => pick(Math.round(across ? y : x), native) : undefined}
+            along={across ? 'y' : 'x'}
+            ariaLabel={visual.title ?? env.t('vt.waterfall')}
+          />
+        )}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-0.5 px-2 pb-1 text-xs text-[var(--text-secondary)]" aria-label={env.t('wf.legend')} role="list">
         <span role="listitem" className="flex items-center gap-1">
@@ -194,4 +255,5 @@ function tupleOf(bar: WaterfallBar, hasGroup: boolean): Scalar[] | null {
 interface CustomApi {
   coord(v: number[]): number[];
   size(v: number[]): number[];
+  getWidth(): number;
 }

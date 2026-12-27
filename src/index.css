@@ -319,10 +319,10 @@ body {
     transform: scale(1.7);
   }
 }
+/* Hanya latarnya yang berganti, sehingga tulisannya terbaca sejak awal. */
 @keyframes auto-new {
   from {
-    background: var(--accent);
-    color: var(--accent-contrast);
+    background: color-mix(in srgb, var(--accent) 26%, transparent);
   }
 }
 @media (max-width: 760px) {
@@ -339,6 +339,10 @@ body {
   }
   .click-hint {
     font-size: 12.5px;
+  }
+  /* Di ponsel pilihannya dihapus lewat tombol di penjelasan; tanda silang di judul akan menggeser grafiknya tepat saat disentuh. */
+  .reader-title .clear-here {
+    display: none;
   }
 }
 
@@ -716,6 +720,29 @@ body {
   background: var(--reader-head, var(--surface));
   color: var(--reader-ink, var(--text-primary));
 }
+/* Ponsel: judul dan tombolnya tergulir bersama halamannya, tabnya tetap di atas. */
+.reader-head-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 35;
+  padding-top: 0;
+}
+.reader-head-tabs .reader-tabs {
+  margin-top: 0;
+  padding-top: 10px;
+}
+main:has(> .reader-head-tabs) {
+  scroll-padding-top: 66px;
+}
+/* Ponsel yang dipegang mendatar: tab dalam satu baris, supaya layarnya yang pendek tetap untuk grafiknya. */
+@media (max-height: 600px) {
+  .reader-head-tabs .reader-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent);
+  }
+}
 .reader-bar {
   display: flex;
   flex-wrap: wrap;
@@ -829,8 +856,24 @@ body {
   font-weight: 700;
   color: var(--text-primary);
 }
-.reader-title p {
-  margin-top: 2px;
+/* Halaman ponsel setinggi isinya: catatan di bawah grafik dan daftar insight tampil utuh, tanpa gulir di dalamnya. */
+.reader-column [data-testid='visual-notes'] {
+  max-height: none;
+}
+.reader-column [data-testid='insight-list'] {
+  overflow: visible;
+}
+/* Tabel yang masih punya kolom di sebelah kanan: tepinya memudar sampai kolom terakhir terlihat. */
+.more-aside:not([data-end]) {
+  mask-image: linear-gradient(to left, transparent, #000 34px);
+}
+/* Keterangannya selebar grafiknya, di bawah judul dan tombolnya. */
+.reader-title:has(+ .reader-subtitle) {
+  padding-bottom: 2px;
+}
+.reader-subtitle {
+  max-width: 92ch;
+  padding-bottom: 6px;
   font-size: 13.5px;
   line-height: 1.4;
   color: var(--text-secondary);
@@ -860,12 +903,15 @@ body {
   text-align: left;
 }
 .reader [data-testid='visual-card'] .\@container > :first-child {
-  font-size: 38px;
+  font-size: clamp(26px, 24cqw, 38px);
   font-weight: 780;
   letter-spacing: -0.03em;
   line-height: 1.05;
 }
 .reader [data-testid='visual-card'] .reader-title:not(:has(.reader-note)) {
+  display: none;
+}
+.reader [data-testid='visual-kpi'] .reader-title:not(:has(h3, .reader-note)) {
   display: none;
 }
 .reader-explain {

@@ -60,8 +60,8 @@ export function breakdownVerdict({ all, columns }: ReturnType<typeof breakdownCo
   return env.t('brk.head', { path, value, share: percentText(env, all ? end / all : 0), all: env.valueText(measure, all) });
 }
 
-export const groupsVerdict = (view: GroupsView, env: ChartEnv): string =>
-  `${env.t('grp.head', { n: countText(env, view.points.length), k: view.k })} ${env.t(view.score >= 0.5 ? 'grp.clear' : view.score >= 0.25 ? 'grp.some' : 'grp.weak')}`;
+export const groupsVerdict = (view: GroupsView, env: ChartEnv, words?: { many?: string }): string =>
+  `${words?.many ? env.t('grp.headOf', { n: countText(env, view.points.length), many: words.many, k: view.k }) : env.t('grp.head', { n: countText(env, view.points.length), k: view.k })} ${env.t(view.score >= 0.5 ? 'grp.clear' : view.score >= 0.25 ? 'grp.some' : 'grp.weak')}`;
 
 /** Bulan terjauh yang sudah dilalui paling sedikit tiga kohor. */
 export const cohortReach = (view: CohortView): number => [12, 9, 6, 3, 2, 1].find((k) => view.rows.filter((r) => r.kept.length > k).length >= 3) ?? 0;
@@ -122,7 +122,7 @@ export function verdictOf(visual: VisualConfig, queries: VisualQueries, results:
     }
     case 'groups': {
       const view = groupsView(queries, results, env, visual.options);
-      return view && groupsVerdict(view, env);
+      return view && groupsVerdict(view, env, visual.options.words);
     }
     case 'cohort': {
       const summed = queries.mainMeasures.length > 0;

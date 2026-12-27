@@ -4,6 +4,7 @@ import { Note, NotEnough, Verdict } from './analysisParts';
 import { countText, percentText } from './analysisText';
 import type { VisualBodyProps } from './common';
 import { mixColors, readableInk } from './theme';
+import { useMoreAside } from './useMoreAside';
 import { cohortVerdict } from './verdicts';
 
 /** Kohor: siapa yang mulai pada bulan yang sama, dan berapa bagian yang masih terlihat sesudahnya. */
@@ -12,6 +13,7 @@ export function CohortVisual({ visual, queries, results, env }: VisualBodyProps)
   const most = visual.options.maxCategories ?? 13;
   const view = useMemo(() => cohortView(results, { summed, rows: most }), [results, summed, most]);
   const [at, setAt] = useState<[number, number] | null>(null);
+  const { className: aside, ...scroller } = useMoreAside();
   const { t } = env;
   if (!view) return <NotEnough>{t('visual.noData')}</NotEnough>;
   const month = (n: number) => new Intl.DateTimeFormat(env.locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(Date.UTC(Math.floor(n / 12), n % 12, 1));
@@ -25,7 +27,7 @@ export function CohortVisual({ visual, queries, results, env }: VisualBodyProps)
   return (
     <div className="analysis" role="group" aria-label={visual.title ?? t('vt.cohort')} data-chart-ready="true">
       <Verdict>{verdict}</Verdict>
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div {...scroller} className={`${aside} min-h-0 flex-1 overflow-auto`}>
         <table className="analysis-cohort">
           <thead>
             <tr>

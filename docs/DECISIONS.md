@@ -814,3 +814,13 @@ Kalimat "itu 22% dari semuanya" hanya benar bila nilai setiap bagian berjumlah n
 Dengan `options.follow = 'mark'` sebuah grafik batang atau kolom menghitung dua kali: sekali tanpa klik di grafik lain, sekali dengan klik itu. Batang terang menampilkan yang pertama, batang gelap yang lebih sempit menampilkan yang kedua. Mengambil bagian itu dari hasil yang sudah ada hanya benar untuk jumlah; untuk rata-rata, persentase, dan jumlah unik angkanya harus dihitung lagi dari barisnya.
 
 Kedua batang memakai sumbu yang sama, sehingga batang gelap dapat lebih tinggi dari batang terang bila angkanya rata-rata atau persentase. Karena itu tulisannya berbeda menurut rumusnya (butir 109): "120 dari 480" untuk angka yang dapat dijumlahkan, "22%, semua: 37%" untuk yang lain. Slicer, filter halaman, dan peran tetap menyaring keduanya, karena pembaca memakainya untuk memilih data yang dibicarakan, bukan untuk membandingkan.
+
+## 111. Di ponsel dan tablet tegak, yang diutamakan adalah setiap nama dan angka terbaca
+
+Papan baca yang lebih sempit dari 900 piksel (lebar isinya, bukan lebar layarnya) ditata dalam satu kolom. Tinggi setiap visual di situ mengikuti isinya, bukan tata letak laporannya: grafik batang setinggi semua batangnya, tabel setinggi semua barisnya sampai batas yang masih nyaman digulir. Mengecilkan seluruh kanvas seperti foto tidak dipilih, karena tulisannya menjadi terlalu kecil untuk dibaca. Menyusun tata letak kedua khusus ponsel (cara Power BI dan Tableau) juga tidak dipilih, karena penyusunnya harus merawat dua tata letak, dan laporan yang tidak punya tata letak ponsel tetap tidak terbaca.
+
+Urutannya sama untuk semua visual (`src/visuals/fit.ts`): nama dibagi menjadi beberapa baris, lalu disingkat bila berupa bulan, lalu kolom digambar mendatar, dan baru yang terakhir dipotong. Angka diringkas ("417 rb"), lalu ditulis tanpa lambang mata uang bila lambangnya sudah ada di legendanya. Sumbu waktu menulis titik pertama dan terakhir dengan jarak yang sama, tidak pernah miring. Ukurannya dihitung dari lebar huruf yang sebenarnya, bukan dari jumlah hurufnya.
+
+Judul laporan dan tombolnya ikut tergulir di halaman sempit, dan hanya tab halamannya yang menempel di atas. Di ponsel setinggi 844 piksel hal itu menambah ruang grafik dari sekitar 580 menjadi 780 piksel.
+
+Kolom dan *waterfall* hanya diputar saat dibaca, tidak saat disunting, sehingga penyusunnya selalu melihat bentuk yang dipilihnya. Sekali diputar, bentuknya tetap selama halaman terbuka, dan tingginya tidak menyusut saat sebuah klik menyisakan sedikit batang. Tanpa kedua aturan itu halamannya bergeser di bawah jari pembaca pada setiap klik.

@@ -16,6 +16,9 @@ export function useArea(): [RefObject<HTMLDivElement | null>, { w: number; h: nu
   return [box, area];
 }
 
+/** Tepi sewarna latar di sekeliling tulisan, agar garis yang lewat di belakangnya tidak mengganggu. */
+export const HALO = { stroke: 'var(--surface)', strokeWidth: 5, strokeLinejoin: 'round', paintOrder: 'stroke' } as const;
+
 export interface TipState {
   x: number;
   y: number;

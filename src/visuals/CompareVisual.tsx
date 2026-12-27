@@ -4,7 +4,7 @@ import { Note, NotEnough, QUIET, Verdict } from './analysisParts';
 import { outcomeText, roundTicks, tickText } from './analysisText';
 import { compareVerdict } from './verdicts';
 import { selectionKey, type VisualBodyProps } from './common';
-import { SvgTip, useArea, type TipState } from './SvgTip';
+import { HALO, SvgTip, useArea, type TipState } from './SvgTip';
 
 /** Uji beda: apakah beda antarkelompok nyata, atau masih dapat dijelaskan oleh kebetulan. */
 export function CompareVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
@@ -84,10 +84,10 @@ export function CompareVisual({ visual, queries, results, env, selectedKeys, onP
                   </text>
                   <line x1={x(g.low)} x2={x(g.high)} y1={mid} y2={mid} stroke={color} strokeWidth={7} strokeLinecap="round" opacity={0.32} />
                   <circle cx={x(g.rate)} cy={mid} r={7} fill={color} stroke="var(--surface)" strokeWidth={2} />
-                  <text x={area.w} y={narrow ? i * rowH + 18 : mid - 8} textAnchor="end" dominantBaseline={narrow ? 'auto' : 'middle'} fontSize={15} fontWeight={700} fill="var(--text-primary)" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  <text x={area.w} y={narrow ? i * rowH + 18 : mid - 8} textAnchor="end" dominantBaseline={narrow ? 'auto' : 'middle'} fontSize={15} fontWeight={700} fill="var(--text-primary)" style={{ fontVariantNumeric: 'tabular-nums' }} {...HALO}>
                     {say(g.rate)}
                   </text>
-                  <text x={area.w} y={narrow ? i * rowH + 34 : mid + 10} textAnchor="end" dominantBaseline={narrow ? 'auto' : 'middle'} fontSize={12.5} fill="var(--text-secondary)">
+                  <text x={area.w} y={narrow ? i * rowH + 34 : mid + 10} textAnchor="end" dominantBaseline={narrow ? 'auto' : 'middle'} fontSize={12.5} fill="var(--text-secondary)" {...HALO}>
                     {clear ? `${size} ${status}`.replace(/^[+−]/, '') : status}
                   </text>
                 </g>

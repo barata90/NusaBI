@@ -21,7 +21,7 @@ interface Place {
  * Grup semua titik menjadi satu bidang; dengan Grup setiap kelompok menjadi satu lajur yang panjangnya
  * dapat dibandingkan.
  */
-export function DotsVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
+export function DotsVisual({ visual, queries, results, env, selectedKeys, onPoint, phone }: VisualBodyProps) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [area, setArea] = useState({ w: 0, h: 0 });
@@ -118,7 +118,7 @@ export function DotsVisual({ visual, queries, results, env, selectedKeys, onPoin
         ))}
         <span className="text-[var(--text-muted)]">{env.t('dots.unit', { n: new Intl.NumberFormat(env.locale).format(unit) })}</span>
       </div>
-      <div ref={box} className="relative mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto" onMouseLeave={() => setTip(null)}>
+      <div ref={box} className="relative mx-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto" style={phone ? { flex: 'none', height: grouped ? groups.length * 54 : 380 } : undefined} onMouseLeave={() => setTip(null)}>
         <canvas
           ref={canvas}
           className="block cursor-pointer"

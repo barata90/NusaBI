@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { selectionKey, type VisualBodyProps } from './common';
+import { textWidth } from './fit';
 import { boardCells, type BoardCell } from './peopleData';
 import { SvgTip, useArea, type TipState } from './SvgTip';
 
 /** Papan status: satu kotak per baris dan bulan. Kotak yang beres pucat; yang perlu dilihat berwarna dan bertanda. */
-export function BoardVisual({ visual, queries, results, env, selectedKeys, onPoint }: VisualBodyProps) {
+export function BoardVisual({ visual, queries, results, env, selectedKeys, onPoint, phone }: VisualBodyProps) {
   const [box, area] = useArea();
   const [tip, setTip] = useState<TipState | null>(null);
   const { rows, cols, cells, states } = useMemo(() => boardCells(queries, results, env), [queries, results, env]);
@@ -16,7 +17,7 @@ export function BoardVisual({ visual, queries, results, env, selectedKeys, onPoi
   const nameW = narrow ? 0 : Math.min(260, Math.max(108, Math.max(0, ...rows.map((r) => r.label.length)) * 7.2 + 18));
   const cw = Math.max(narrow ? 20 : 12, (area.w - nameW) / Math.max(1, cols.length));
   const head = 24;
-  const rh = Math.max(narrow ? 40 : 19, Math.min(narrow ? 48 : 30, (area.h - head - 4) / Math.max(1, rows.length)));
+  const rh = phone ? 44 : Math.max(narrow ? 40 : 19, Math.min(narrow ? 48 : 30, (area.h - head - 4) / Math.max(1, rows.length)));
   const tall = rh - above;
   const every = Math.ceil(74 / cw);
   const fill = ['var(--board-ok,#dcebe6)', env.palette[2] ?? '#ce7c11', 'var(--mark,#dd1b51)', 'var(--text-muted)'];
@@ -40,10 +41,10 @@ export function BoardVisual({ visual, queries, results, env, selectedKeys, onPoi
           </span>
         ))}
       </p>
-      <div ref={box} className="relative mx-3 min-h-0 flex-1 overflow-auto" onMouseLeave={() => setTip(null)}>
+      <div ref={box} className="relative mx-3 min-h-0 flex-1 overflow-auto" style={phone ? { flex: 'none', height: head + rh * rows.length + (cw * cols.length > area.w ? 14 : 0) } : undefined} onMouseLeave={() => setTip(null)}>
         {area.w > 0 && (
           <svg width={nameW + cw * cols.length} height={head + rh * rows.length} className="block">
-            {cols.map((c, j) => ((cols.length - 1 - j) % every === 0 ? <text key={c.label} x={nameW + (j + 1) * cw} y={14} textAnchor="end" fontSize={12.5} fill="var(--text-muted)">{c.label}</text> : null))}
+            {cols.map((c, j) => ((cols.length - 1 - j) % every === 0 ? <text key={c.label} x={Math.max(textWidth(c.label, 12.5) + 1, nameW + (j + 1) * cw)} y={14} textAnchor="end" fontSize={12.5} fill="var(--text-muted)">{c.label}</text> : null))}
             {rows.map((r, i) => (
               <g key={r.label}>
                 <text x={0} y={head + i * rh + (narrow ? 11 : rh / 2)} dominantBaseline="middle" fontSize={13.5} fill="var(--text-primary)">{r.label}</text>
