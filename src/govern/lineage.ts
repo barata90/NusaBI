@@ -78,7 +78,12 @@ export function reach(lineage: Lineage, id: string, way: 'up' | 'down'): Set<str
   }
   const seen = new Set<string>();
   const queue = [id];
-  while (queue.length) for (const n of next.get(queue.pop()!) ?? []) if (!seen.has(n)) (seen.add(n), queue.push(n));
+  while (queue.length)
+    for (const n of next.get(queue.pop()!) ?? []) {
+      if (seen.has(n)) continue;
+      seen.add(n);
+      queue.push(n);
+    }
   seen.delete(id);
   return seen;
 }

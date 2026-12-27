@@ -1,8 +1,8 @@
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useLocale, useT, type TFunction } from '../i18n';
 import type { Scalar } from '../model/filters';
 import { useReportStore } from '../report/store';
-import type { VisualConfig } from '../report/types';
+import type { PaletteId, VisualConfig } from '../report/types';
 import { formatKey, formatValue } from './format';
 import type { ResolvedField } from './query';
 import { chartTokens, PALETTES, type ChartTokens } from './theme';
@@ -24,37 +24,26 @@ export function fieldLabel(f: ResolvedField, t: TFunction): string {
   return f.name;
 }
 
+/** Lingkungan grafik di luar komponen React (ekspor). */
+export function makeChartEnv(t: TFunction, locale: string, mode: 'light' | 'dark', paletteId: PaletteId): ChartEnv {
+  return {
+    t,
+    locale,
+    mode,
+    tokens: chartTokens(mode),
+    palette: PALETTES[paletteId][mode],
+    fieldLabel: (f) => fieldLabel(f, t),
+    keyText: (f, v) => formatKey(v, f.dataType, f.datePart, locale, { blank: t('visual.blank'), quarter: (n) => t('datePart.quarterValue', { n }) }),
+    valueText: (f, v) => formatValue(v, f.dataType, locale, f.format, t('visual.blank')),
+  };
+}
+
 export function useChartEnv(): ChartEnv {
   const t = useT();
   const locale = useLocale();
   const mode = useReportStore((s) => s.theme.mode);
   const paletteId = useReportStore((s) => s.theme.paletteId);
-  const label = useCallback((f: ResolvedField) => fieldLabel(f, t), [t]);
-  const keyText = useCallback(
-    (f: ResolvedField, v: Scalar) =>
-      formatKey(v, f.dataType, f.datePart, locale, {
-        blank: t('visual.blank'),
-        quarter: (n) => t('datePart.quarterValue', { n }),
-      }),
-    [locale, t],
-  );
-  const valueText = useCallback(
-    (f: ResolvedField, v: Scalar) => formatValue(v, f.dataType, locale, f.format, t('visual.blank')),
-    [locale, t],
-  );
-  return useMemo(
-    () => ({
-      t,
-      locale,
-      mode,
-      tokens: chartTokens(mode),
-      palette: PALETTES[paletteId][mode],
-      fieldLabel: label,
-      keyText,
-      valueText,
-    }),
-    [t, locale, mode, paletteId, label, keyText, valueText],
-  );
+  return useMemo(() => makeChartEnv(t, locale, mode, paletteId), [t, locale, mode, paletteId]);
 }
 
 /** Judul otomatis gaya Power BI: "Total Penjualan menurut Bulan". */

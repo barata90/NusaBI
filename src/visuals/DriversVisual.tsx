@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
 import { driversView, type Combo, type Driver } from './analysisData';
-import { countText, Note, NotEnough, outcomeText, QUIET, timesText, TRACK, Verdict } from './analysisParts';
+import { Note, NotEnough, QUIET, TRACK, Verdict } from './analysisParts';
+import { countText, outcomeText, timesText } from './analysisText';
 import { selectionKey, type VisualBodyProps } from './common';
+import { driversVerdict } from './verdicts';
 
 /** Faktor yang membedakan: setiap kelompok dibanding semua yang lain, urut dari beda yang paling besar dan pasti. */
 export function DriversVisual({ visual, queries, results, env, selectedKeys, selectedTargets, onPoint }: VisualBodyProps) {
@@ -12,7 +14,6 @@ export function DriversVisual({ visual, queries, results, env, selectedKeys, sel
   const share = view.kind === 'share';
   const factorName = (i: number) => env.fieldLabel(queries.mainKeys[i]!);
   const most = Math.max(view.all.rate, ...[...view.up, ...view.down].map((d) => d.rate), 1e-9);
-  const top = view.up[0] ?? view.down[0];
   const chosen = (d: Driver) => !!selectedKeys?.has(selectionKey([d.value])) && selectedTargets?.[0]?.column === queries.mainKeys[d.factor]!.target?.column;
   const any = !!selectedKeys?.size;
 
@@ -53,11 +54,7 @@ export function DriversVisual({ visual, queries, results, env, selectedKeys, sel
   const combos = view.combos.length > 3 ? [...view.combos.slice(0, 3), view.combos.at(-1)!] : view.combos;
   return (
     <div className="analysis @container" role="group" aria-label={visual.title ?? t('vt.drivers')} data-chart-ready="true">
-      <Verdict>
-        {top
-          ? t(share ? 'drv.top.share' : 'drv.top.average', { factor: factorName(top.factor), value: top.label, rate: say(top.rate), rest: say(top.rest), ratio: timesText(env, top.ratio), all: say(view.all.rate) })
-          : t('drv.none', { all: say(view.all.rate) })}
-      </Verdict>
+      <Verdict>{driversVerdict(view, queries, env)}</Verdict>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="grid grid-cols-1 gap-x-10 gap-y-4 pr-1 @[620px]:grid-cols-2">
           {list(t(share ? 'drv.up.share' : 'drv.up.average'), view.up, true)}

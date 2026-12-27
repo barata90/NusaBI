@@ -3,7 +3,7 @@ import type { QueryResult } from '../engine/result';
 import type { Scalar } from '../model/filters';
 import type { BreakdownStep, CrossFilter, VisualConfig } from '../report/types';
 import { breakdownColumns, compareView, driversView, groupsView, smallCharts, traits } from './analysisData';
-import { countText, outcomeText, percentText, timesText } from './analysisParts';
+import { countText, outcomeText, percentText, timesText } from './analysisText';
 import type { ChartEnv } from './chartEnv';
 import { selectionKey } from './common';
 import type { VisualQueries } from './query';
@@ -115,7 +115,7 @@ export function explainAnalysis(visual: VisualConfig, queries: VisualQueries, re
 }
 
 /** Penulis nilai sumbu: deret bulanan (semua tanggal jatuh di tanggal 1) ditulis sebagai bulan dan tahun. */
-export function axisText(env: ChartEnv, queries: VisualQueries, values: Scalar[], key = 1): (v: Scalar) => string {
+export function axisText(env: Pick<ChartEnv, 'keyText' | 'locale'>, queries: Pick<VisualQueries, 'mainKeys'>, values: Scalar[], key = 1): (v: Scalar) => string {
   const field = queries.mainKeys[key]!;
   const monthly = field.dataType === 'date' && values.length > 1 && values.every((v) => /^\d{4}-\d{2}-01/.test(String(v)));
   if (!monthly) return (v) => env.keyText(field, v);

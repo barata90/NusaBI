@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import { loadSample } from '../../app/actions';
 import { toast, useUiStore } from '../../app/uiStore';
+import { RoleBanner } from './RoleBanner';
 import { useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
 import { useReportStore } from '../../report/store';
@@ -75,6 +76,7 @@ export function ReportView() {
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
       <div className="flex h-full min-h-0">
         <div className="flex min-w-0 flex-1 flex-col">
+          <RoleBanner />
           {/* relative: elemen sr-only di kanvas tetap terpotong oleh area gulir, sehingga dokumen tidak ikut bergulir. */}
           <div className="relative min-h-0 flex-1 overflow-auto">
             <Canvas />

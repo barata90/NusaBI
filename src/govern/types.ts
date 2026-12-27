@@ -4,14 +4,16 @@ import type { Scalar } from '../model/filters';
  * Tata kelola (Sub-fase 4B): aturan kualitas data, kamus (pemilik, status, kerahasiaan, arti), dan peran akses.
  * Disimpan di berkas laporan bersama modelnya, sehingga ikut ke mana pun laporan dibawa.
  */
-export type RuleKind = 'notEmpty' | 'unique' | 'oneOf' | 'range' | 'pattern' | 'inTable' | 'rows' | 'fresh' | 'notFuture';
+export type RuleKind = 'notEmpty' | 'unique' | 'oneOf' | 'range' | 'pattern' | 'inTable' | 'rows' | 'fresh' | 'notFuture' | 'measure';
 export type RuleLevel = 'note' | 'stop';
 
 export interface QualityRule {
   id: string;
   tableId: string;
-  /** Kosong untuk aturan seluruh tabel (`rows`). */
+  /** Kosong untuk aturan seluruh tabel (`rows`) dan aturan measure. */
   column?: string;
+  /** `measure`: angka jadi yang harus tetap di antara `min` dan `max` (peringatan). */
+  measureId?: string;
   kind: RuleKind;
   /** `oneOf`: nilai yang boleh muncul. */
   values?: Scalar[];

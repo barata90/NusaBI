@@ -1,6 +1,8 @@
+import { MeasureCompiler } from '../engine/measure/compiler';
 import type { QueryResult } from '../engine/result';
 import { quoteIdent, quoteString, sqlNumber } from '../engine/sql';
 import type { Scalar } from '../model/filters';
+import { QueryPlanner } from '../model/planner';
 import { isNumericType, type ModelSnapshot, type TableMeta } from '../model/types';
 import type { QualityRule, RuleKind } from './types';
 
@@ -18,6 +20,7 @@ const tableOf = (model: ModelSnapshot, id: string): TableMeta | undefined => mod
 export function ruleProblem(rule: QualityRule, model: ModelSnapshot): 'noTable' | 'noColumn' | null {
   const table = tableOf(model, rule.tableId);
   if (!table) return 'noTable';
+  if (rule.kind === 'measure') return model.measures.some((m) => m.id === rule.measureId) ? null : 'noColumn';
   if (rule.kind !== 'rows' && !table.columns.some((c) => c.name === rule.column)) return 'noColumn';
   if (rule.kind === 'inTable') {
     const other = rule.other && tableOf(model, rule.other.tableId);
@@ -57,6 +60,13 @@ function broken(rule: QualityRule, table: TableMeta, model: ModelSnapshot, today
 export function ruleSql(rule: QualityRule, model: ModelSnapshot, today: string): string {
   const table = tableOf(model, rule.tableId)!;
   const from = quoteIdent(table.sqlName);
+  if (rule.kind === 'measure') {
+    const compiler = new MeasureCompiler(model);
+    const value = new QueryPlanner(compiler.graph).plan({ keys: [], measures: [compiler.compileMeasure(model.measures.find((m) => m.id === rule.measureId)!)], filters: [] }).sql;
+    const v = 'CAST(x.v AS DOUBLE)';
+    const out = [rule.min !== undefined ? `${v} < ${sqlNumber(rule.min)}` : '', rule.max !== undefined ? `${v} > ${sqlNumber(rule.max)}` : ''].filter(Boolean).join(' OR ') || 'FALSE';
+    return `SELECT 1 AS n, CASE WHEN x.v IS NULL OR ${out} THEN 1 ELSE 0 END AS bad, CAST(x.v AS VARCHAR) AS found FROM (${value}) AS x(v)`;
+  }
   if (rule.kind === 'rows') return `SELECT count(*) AS n, CASE WHEN count(*) < ${sqlNumber(rule.min ?? 1)} THEN 1 ELSE 0 END AS bad, NULL AS found FROM ${from}`;
   if (rule.kind === 'fresh') {
     const col = `max(CAST(${quoteIdent(rule.column!)} AS DATE))`;
@@ -67,7 +77,7 @@ export function ruleSql(rule: QualityRule, model: ModelSnapshot, today: string):
 
 /** Beberapa baris yang melanggar, dengan kolom yang diperiksa di depan. */
 export function examplesSql(rule: QualityRule, model: ModelSnapshot, today: string, limit = 5): string | null {
-  if (rule.kind === 'rows' || rule.kind === 'fresh') return null;
+  if (rule.kind === 'rows' || rule.kind === 'fresh' || rule.kind === 'measure') return null;
   const table = tableOf(model, rule.tableId)!;
   const columns = [rule.column!, ...table.columns.map((c) => c.name).filter((c) => c !== rule.column)].slice(0, 6);
   return `SELECT ${columns.map(quoteIdent).join(', ')} FROM ${quoteIdent(table.sqlName)} WHERE ${broken(rule, table, model, today)} LIMIT ${limit}`;
@@ -86,7 +96,7 @@ export function readRule(rule: QualityRule, result: QueryResult): RuleResult {
   const [n, bad, found] = result.rows[0] ?? [0, 0, null];
   const rows = Number(n ?? 0);
   const wrong = Number(bad ?? 0);
-  const whole = rule.kind === 'rows' || rule.kind === 'fresh';
+  const whole = rule.kind === 'rows' || rule.kind === 'fresh' || rule.kind === 'measure';
   const share = whole ? wrong : rows ? wrong / rows : 0;
   return { rows, bad: wrong, share, found: found === null || found === undefined ? null : String(found), ok: whole ? wrong === 0 : share <= (rule.allow ?? 0) };
 }
@@ -136,7 +146,10 @@ export function suggestRules(table: TableMeta, model: ModelSnapshot, profile: { 
   };
   const rows = profile.rows;
   if (rows > 0) add({ tableId: table.id, kind: 'rows', min: Math.max(1, Math.floor(rows * 0.9)), level: 'stop' });
+  // Kolom bantu yang disembunyikan (mis. pengurut) tidak perlu aturan sendiri.
+  const hidden = new Set(table.hiddenColumns ?? []);
   for (const p of profile.columns) {
+    if (hidden.has(p.column)) continue;
     const col = table.columns.find((c) => c.name === p.column)!;
     const base = { tableId: table.id, column: p.column };
     const one = model.relationships.some((r) => r.toTableId === table.id && r.toColumn === p.column);
@@ -151,4 +164,4 @@ export function suggestRules(table: TableMeta, model: ModelSnapshot, profile: { 
   return out;
 }
 
-export const RULE_KINDS: RuleKind[] = ['notEmpty', 'unique', 'oneOf', 'range', 'pattern', 'inTable', 'rows', 'fresh', 'notFuture'];
+export const RULE_KINDS: RuleKind[] = ['notEmpty', 'unique', 'oneOf', 'range', 'pattern', 'inTable', 'rows', 'fresh', 'notFuture', 'measure'];

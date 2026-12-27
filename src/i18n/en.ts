@@ -1,4 +1,5 @@
 import { analysisEn } from './analysis';
+import { governEn } from './govern';
 import type { Dictionary } from './index';
 
 /** English dictionary. TypeScript enforces that every Indonesian key is translated. */
@@ -1827,4 +1828,5 @@ export const en: Dictionary = {
   'agent.problem.notOnPage': 'Visual {id} is not on page "{page}".',
   'agent.problem.duplicateVisual': 'Visual {id} is listed more than once.',
   ...analysisEn,
+  ...governEn,
 };

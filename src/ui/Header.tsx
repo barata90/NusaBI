@@ -16,6 +16,12 @@ function useEngineStatus(): EngineStatus {
   return status;
 }
 
+/** Penulis PowerPoint dan Excel dimuat saat pertama kali dipakai. */
+const office = (kind: 'pptx' | 'xlsx', scope: 'page' | 'all') => {
+  useUiStore.getState().setView('report');
+  void import('../app/office').then((m) => m.exportOffice(kind, scope));
+};
+
 export function Header() {
   const t = useT();
   const lang = useLangStore((s) => s.lang);
@@ -54,6 +60,10 @@ export function Header() {
           'separator',
           { label: t('file.exportPng'), onSelect: () => void exportPage('png'), icon: <Icon name="image" size={16} /> },
           { label: t('file.exportPdf'), onSelect: () => void exportPage('pdf'), icon: <Icon name="download" size={16} /> },
+          { label: t('out.pptxPage'), onSelect: () => office('pptx', 'page'), icon: <Icon name="download" size={16} /> },
+          { label: t('out.pptxAll'), onSelect: () => office('pptx', 'all'), icon: <Icon name="download" size={16} /> },
+          { label: t('out.xlsxPage'), onSelect: () => office('xlsx', 'page'), icon: <Icon name="download" size={16} /> },
+          { label: t('out.xlsxAll'), onSelect: () => office('xlsx', 'all'), icon: <Icon name="download" size={16} /> },
         ]}
       />
       <input

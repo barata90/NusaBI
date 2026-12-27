@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { compareView } from './analysisData';
-import { countText, Note, NotEnough, outcomeText, QUIET, roundTicks, tickText, Verdict } from './analysisParts';
+import { Note, NotEnough, QUIET, Verdict } from './analysisParts';
+import { outcomeText, roundTicks, tickText } from './analysisText';
+import { compareVerdict } from './verdicts';
 import { selectionKey, type VisualBodyProps } from './common';
 import { SvgTip, useArea, type TipState } from './SvgTip';
 
@@ -16,21 +18,6 @@ export function CompareVisual({ visual, queries, results, env, selectedKeys, onP
   const share = view.kind === 'share';
   const base = view.groups[view.base]!;
   const rest = view.groups.filter((g) => g.versus);
-  const sure = rest.filter((g) => g.versus!.sure);
-  const byRate = [...view.groups].sort((a, b) => b.rate - a.rate);
-  const need = rest.length === 1 ? rest[0]!.versus!.need : Infinity;
-  const verdict = () => {
-    if (rest.length === 1) {
-      const [g, d] = [rest[0]!, rest[0]!.versus!];
-      const parts = { name: g.label, base: base.label, a: say(g.rate), b: say(base.rate) };
-      if (!d.sure) return `${t('cmp.unsure', { ...parts, low: gap(d.low, true), high: gap(d.high, true) })}${Number.isFinite(need) && need < 1e7 ? ` ${t('cmp.need', { n: countText(env, Number(need.toPrecision(2))) })}` : ''}`;
-      const [near, far] = [d.low, d.high].map(Math.abs).sort((a, b) => a - b);
-      return `${t('cmp.sure', { ...parts, direction: t(d.diff > 0 ? 'cmp.higher' : 'cmp.lower') })} ${t('cmp.range', { low: gap(near!), high: gap(far!) })}`;
-    }
-    if (!sure.length) return t('cmp.none', { m: rest.length, base: base.label });
-    return t('cmp.some', { n: sure.length, m: rest.length, base: base.label, name: byRate[0]!.label, a: say(byRate[0]!.rate), last: byRate.at(-1)!.label, z: say(byRate.at(-1)!.rate) });
-  };
-
   const narrow = area.w > 0 && area.w < 520;
   const labelW = narrow ? 0 : Math.min(220, area.w * 0.32);
   const valueW = narrow ? 0 : 158;
@@ -47,7 +34,7 @@ export function CompareVisual({ visual, queries, results, env, selectedKeys, onP
   const writeTick = tickText(env, share ? { ...queries.mainMeasures[0]!, format: { kind: 'percent' } } : queries.mainMeasures[0]!, ticks);
   return (
     <div className="analysis" role="group" aria-label={visual.title ?? t('vt.compare')} data-chart-ready={area.w > 0 ? 'true' : undefined}>
-      <Verdict>{verdict()}</Verdict>
+      <Verdict>{compareVerdict(view, queries, env)}</Verdict>
       <div ref={box} className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto" onMouseLeave={() => setTip(null)}>
         {area.w > 0 && (
           <svg width={area.w} height={height + axisH} className="block">

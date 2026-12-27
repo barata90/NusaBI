@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
-export type View = 'report' | 'data' | 'model';
+export type View = 'report' | 'data' | 'model' | 'govern' | 'lab';
+export type GovernTab = 'quality' | 'catalog' | 'lineage' | 'access';
 
 /**
  * Mode laporan: `edit` untuk menyusun (klik tombol hanya memilihnya, Ctrl/Cmd+klik menjalankan
@@ -28,6 +29,9 @@ export interface RelinkRequest {
 
 interface UiState {
   view: View;
+  governTab: GovernTab;
+  /** Isi penyunting SQL; bertahan saat berpindah tampilan, tidak disimpan di laporan. */
+  labSql: string;
   selectedTableId: string | null;
   importQueue: File[];
   toasts: Toast[];
@@ -47,6 +51,8 @@ interface UiState {
   reportMode: ReportMode;
 
   setView(view: View): void;
+  setGovernTab(tab: GovernTab): void;
+  setLabSql(sql: string): void;
   selectTable(id: string | null): void;
   enqueueImports(files: File[]): void;
   shiftImport(): void;
@@ -68,6 +74,8 @@ let toastId = 0;
 
 export const useUiStore = create<UiState>((set, get) => ({
   view: 'report',
+  governTab: 'quality',
+  labSql: '',
   selectedTableId: null,
   importQueue: [],
   toasts: [],
@@ -83,6 +91,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   reportMode: 'edit',
 
   setView: (view) => set({ view }),
+  setGovernTab: (governTab) => set({ governTab }),
+  setLabSql: (labSql) => set({ labSql }),
   selectTable: (id) => set({ selectedTableId: id }),
   enqueueImports: (files) => set((s) => ({ importQueue: [...s.importQueue, ...files] })),
   shiftImport: () => set((s) => ({ importQueue: s.importQueue.slice(1) })),

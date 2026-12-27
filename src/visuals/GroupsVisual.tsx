@@ -1,9 +1,11 @@
 import { useMemo, useState, type MouseEvent } from 'react';
 import { groupsView, type GroupPoint } from './analysisData';
 import { describeGroup } from './analysisExplain';
-import { capital, countText, Note, NotEnough, roundTicks, tickText, Verdict } from './analysisParts';
+import { Note, NotEnough, Verdict } from './analysisParts';
+import { capital, countText, roundTicks, tickText } from './analysisText';
 import { selectionKey, type VisualBodyProps } from './common';
 import { SvgTip, useArea, type TipState } from './SvgTip';
+import { groupsVerdict } from './verdicts';
 
 const R = 5;
 
@@ -51,9 +53,7 @@ export function GroupsVisual({ visual, queries, results, env, selectedKeys, onPo
   const names = area.w > 0 && view.points.length <= 40 ? placeNames(view.points.map((p) => ({ x: x(p.raw[ax]!), y: y(p.raw[ay]!), text: p.label })), m.l + w, m.t, m.t + h) : [];
   return (
     <div className="analysis @container" role="group" aria-label={visual.title ?? t('vt.groups')} data-chart-ready={area.w > 0 ? 'true' : undefined}>
-      <Verdict>
-        {t('grp.head', { n: countText(env, view.points.length), k: view.k })} {t(view.score >= 0.5 ? 'grp.clear' : view.score >= 0.25 ? 'grp.some' : 'grp.weak')}
-      </Verdict>
+      <Verdict>{groupsVerdict(view, env)}</Verdict>
       <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)_auto] gap-x-6 gap-y-3 @[680px]:grid-cols-[minmax(0,1fr)_minmax(250px,34%)] @[680px]:grid-rows-1">
         <div ref={box} className="relative min-h-[220px] overflow-hidden" onMouseLeave={() => (setTip(null), setNear(null))}>
           {area.w > 0 && (

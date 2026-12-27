@@ -67,7 +67,9 @@ import { confirmAction, toast, useUiStore } from './uiStore';
 import { clearHistory } from './history';
 import { encodeEmbedded } from '../report/embedEncode';
 import { collectTextRuns } from './pdfText';
+import { fileForRole } from './role';
 import { queryCache } from './services';
+import type { AccessRole } from '../govern/types';
 
 const engine: ImportEngine = browserEngine;
 
@@ -653,6 +655,34 @@ export async function buildReportFile(name: string, embed: boolean, embedGeo = t
     }
   }
   return file;
+}
+
+/** Hasil query pembaca menjadi tabel model yang baru, tanpa hubungan dengan query-nya. */
+export async function addQueryTable(name: string, sql: string): Promise<void> {
+  const model = useModelStore.getState();
+  let title = name;
+  for (let i = 2; model.tables.some((x) => x.name.toLowerCase() === title.toLowerCase()); i++) title = `${name} ${i}`;
+  const sqlName = makeSqlTableName(title, physicalNames(model.tables));
+  await engine.exec(`CREATE TABLE ${quoteIdent(sqlName)} AS ${sql}`);
+  model.addTable({ id: newId('tbl'), name: title, sqlName, columns: await tableColumns(engine, sqlName), rowCount: await tableRowCount(engine, sqlName), source: { format: 'parquet', fileName: `${title}.parquet` } });
+  toast('success', t('lab.tableAdded', { name: title }));
+}
+
+/** Menyimpan berkas yang hanya berisi baris sebuah peran. */
+export async function saveRoleFile(role: AccessRole): Promise<void> {
+  const ui = useUiStore.getState();
+  ui.setBusy(t('common.loading'));
+  try {
+    const base = await buildReportFile(t('nav.report'), false);
+    const file = await fileForRole(base, role, async (sql, count) => encodeEmbedded(await browserEngine.exportIPC(sql), Number((await engine.query(count)).rows[0]?.[0] ?? 0)));
+    const fileName = safeFileName(file.name);
+    download(reportFileBlob(file), fileName);
+    toast('success', t('save.done', { name: fileName }));
+  } catch (e) {
+    toast('error', t('save.failed', { message: tr(e) }));
+  } finally {
+    ui.setBusy(null);
+  }
 }
 
 export async function saveReport(name: string, embed: boolean, embedGeo = true): Promise<void> {

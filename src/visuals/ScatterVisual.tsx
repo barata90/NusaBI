@@ -10,7 +10,8 @@ import { CF_SYMBOL, chartCf, type ChartPointStyle } from './chartCf';
 import { ChartCfLegend, chartCfTooltip } from './CfDecor';
 import { ScatterChart } from 'echarts/charts';
 import { fitLine, roundStep } from '../stats/line';
-import { percentText, Verdict } from './analysisParts';
+import { Verdict } from './analysisParts';
+import { percentText } from './analysisText';
 
 registerCharts(ScatterChart);
 

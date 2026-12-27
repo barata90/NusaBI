@@ -59,6 +59,13 @@ describe('aturan kualitas data', () => {
     expect([check(rule({ kind: 'rows', min: 6 })).ok, check(rule({ kind: 'rows', min: 7 })).ok]).toEqual([true, false]);
     expect(check(rule({ column: 'masuk', kind: 'fresh', days: 30 }))).toMatchObject({ ok: true, found: '2099-01-01' });
   });
+  it('peringatan pada measure: angka jadi di luar batas', () => {
+    // Gaji 1400 dibagi 6 orang = 233,33.
+    const m = (min?: number, max?: number) => check(rule({ kind: 'measure', tableId: 'gaji', measureId: 'g', ...(min === undefined ? {} : { min }), ...(max === undefined ? {} : { max }) }));
+    expect([m(200, 250).ok, m(undefined, 230).ok, m(240).ok]).toEqual([true, false, false]);
+    expect(Number(m(200).found)).toBeCloseTo(1400 / 6, 8);
+    expect(ruleProblem(rule({ kind: 'measure', measureId: 'hilang' }), model)).toBe('noColumn');
+  });
   it('contoh baris yang melanggar, dengan kolom yang diperiksa di depan', () => {
     const r = db.run(examplesSql(rule({ column: 'usia', kind: 'range', min: 0, max: 120 }), model, TODAY)!);
     expect(r.rows.map((x) => x[0]).sort()).toEqual([-5, 200]);

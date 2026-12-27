@@ -10,6 +10,8 @@ import { useUiStore } from '../../app/uiStore';
 import type { BreakdownStep, ButtonOptions, ButtonStyle, VisualConfig } from '../../report/types';
 import { tableSpec2c2 } from '../../visuals/dataTables2c2';
 import { CHART_VISUALS } from '../../visuals/registry';
+import type { VisualQueries } from '../../visuals/query';
+import { useModelStore } from '../../model/store';
 import { autoTitle, useChartEnv } from '../../visuals/chartEnv';
 import { selectionKey, type PointKey, type VisualBodyProps } from '../../visuals/common';
 import { INK_SLOT } from '../../visuals/theme';
@@ -446,6 +448,7 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
               trigger={<Icon name="more" size={16} />}
               items={[
                 { label: t('visual.duplicate'), onSelect: () => duplicateVisual(visual.id), icon: <Icon name="copy" size={15} /> },
+                ...(queries && Object.keys(queries.plans).length ? [{ label: t('visual.sql'), onSelect: () => showSql(queries), icon: <Icon name="code" size={15} /> }] : []),
                 { label: t('visual.delete'), onSelect: () => removeVisual(visual.id), danger: true, icon: <Icon name="trash" size={15} /> },
               ]}
             />
@@ -483,6 +486,16 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
       </div>
     </div>
   );
+}
+
+/** Membuka SQL utama sebuah visual di tampilan SQL, dengan nama tabel yang dikenal pembaca. */
+function showSql(queries: VisualQueries): void {
+  const plan = queries.plans.main ?? Object.values(queries.plans)[0]!;
+  void import('../../lab/sql').then(({ layoutSql, readableSql }) => {
+    const ui = useUiStore.getState();
+    ui.setLabSql(layoutSql(readableSql(plan.sql, useModelStore.getState().tables)));
+    ui.setView('lab');
+  });
 }
 
 /** Galat visual; galat mesin query diberi pengantar dan tanpa potongan SQL (T22). */

@@ -5,12 +5,16 @@ import { useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
 import { useActivePage, useReportStore } from '../../report/store';
 import { ErrorBoundary } from '../common/ErrorBoundary';
+import { Menu } from '../common/Menu';
+import { Overlays } from '../common/Overlays';
 import { VisualFrame } from '../report/VisualFrame';
 import { clickHint, EXAMPLE_ORDER } from './clickHint';
 import { phoneHeight, phoneSpan, ROW } from './phone';
 
 // Penjelasan dimuat sesudah laporan tampil, karena memuat pustaka uji statistik.
 const ExplainPanel = lazy(() => import('./ExplainPanel').then((m) => ({ default: m.ExplainPanel })));
+
+const AboutData = lazy(() => import('./AboutData').then((m) => ({ default: m.AboutData })));
 
 const PHONE = 760;
 
@@ -25,6 +29,7 @@ export function ReaderShell() {
   const clear = useReportStore((s) => s.setCrossFilter);
   const main = useRef<HTMLDivElement>(null);
   const [phone, setPhone] = useState(false);
+  const [about, setAbout] = useState(false);
   const [engine, setEngine] = useState(getEngineStatus());
 
   useEffect(() => subscribeEngineStatus(setEngine), []);
@@ -58,6 +63,20 @@ export function ReaderShell() {
           <h1>{publication?.title}</h1>
           <div className="reader-tools">
             {smallest > 0 && <span className="reader-privacy">{t('reader.privacy', { n: smallest })}</span>}
+            {status === 'ready' && (
+              <Menu
+                label={t('out.menu')}
+                align="right"
+                triggerClassName="reader-menu"
+                trigger={t('out.menu')}
+                items={(['pptx', 'xlsx'] as const).flatMap((k) => (['page', 'all'] as const).map((s) => ({ label: t(`out.${k}${s === 'page' ? 'Page' : 'All'}`), onSelect: () => void import('../../app/office').then((m) => m.exportOffice(k, s)) })))}
+              />
+            )}
+            {status === 'ready' && (
+              <button type="button" onClick={() => setAbout(true)} data-testid="about-data">
+                {t('about.open')}
+              </button>
+            )}
             {status === 'ready' && (
               <button type="button" onClick={editPublication}>
                 {t('reader.edit')}
@@ -121,6 +140,11 @@ export function ReaderShell() {
           </div>
         )}
         {status === 'ready' && !filter && visuals.some((v) => clickHint(v) !== null && v.type !== 'parameter') && <Invite key={page.id} />}
+        {about && (
+          <Suspense fallback={null}>
+            <AboutData onClose={() => setAbout(false)} />
+          </Suspense>
+        )}
         {filter && (
           <ErrorBoundary scope="visual" label={what} resetKeys={[filter]}>
             <Suspense fallback={null}>
@@ -129,6 +153,7 @@ export function ReaderShell() {
           </ErrorBoundary>
         )}
       </main>
+      <Overlays />
     </div>
   );
 }

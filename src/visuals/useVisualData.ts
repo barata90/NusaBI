@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRoleStore } from '../app/role';
 import { runQuery } from '../app/services';
 import type { QueryResult } from '../engine/result';
 import { useModelStore } from '../model/store';
@@ -99,7 +100,10 @@ function useTopNFilters(builder: VisualQueryBuilder, visual: VisualConfig, base:
 }
 
 export function useQueryBuilder(): VisualQueryBuilder {
-  const tables = useModelStore((s) => s.tables);
+  // Melihat sebagai peran: tabel dibaca dari pandangan yang sudah dipersempit.
+  const own = useModelStore((s) => s.tables);
+  const limited = useRoleStore((s) => s.tables);
+  const tables = limited ?? own;
   const relationships = useModelStore((s) => s.relationships);
   const measures = useModelStore((s) => s.measures);
   // Penggeser yang sedang dicoba pembaca menggantikan nilai bawaannya di semua visual.

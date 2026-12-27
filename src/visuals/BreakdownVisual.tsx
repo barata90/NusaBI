@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { BreakdownStep } from '../report/types';
 import { breakdownColumns } from './analysisData';
-import { Note, NotEnough, percentText, QUIET, TRACK, Verdict } from './analysisParts';
+import { Note, NotEnough, QUIET, TRACK, Verdict } from './analysisParts';
+import { percentText } from './analysisText';
 import { selectionKey, type VisualBodyProps } from './common';
 import { useArea } from './SvgTip';
+import { breakdownVerdict } from './verdicts';
 
 const HEAD = 46;
 const ITEM = 44;
@@ -36,13 +38,7 @@ export function BreakdownVisual({ visual, queries, results, env, onPoint, path, 
   const width = left(columns.length) - gap + 4;
   const middle = (i: number) => HEAD + i * ITEM + ITEM / 2;
 
-  // Kalimat: di mana bagian terbesar dari langkah terakhir berada.
   const deep = columns.filter((c) => c.picked !== undefined);
-  const last = columns.at(-1)!;
-  const place = [...deep.map((c) => ({ c, item: c.items.find((i) => selectionKey([i.value]) === selectionKey([c.picked!])) })), ...(last.picked === undefined ? [{ c: last, item: last.items[0] }] : [])].filter((p) => p.item);
-  const end = place.at(-1)?.item?.amount ?? null;
-  const where = place.map((p) => p.item!.label).join(', ');
-  const verdict = end === null ? t('brk.start') : ratio ? `${where}: ${say(end)}.` : t('brk.head', { share: percentText(env, all ? end / all : 0), all: say(all), path: where, value: say(end) });
 
   const choose = (c: number, value: string | number | boolean | null) => {
     const before = columns.slice(0, c).map((x, i): BreakdownStep => ({ by: x.factor, value: path[i]?.value ?? x.picked ?? null }));
@@ -58,7 +54,7 @@ export function BreakdownVisual({ visual, queries, results, env, onPoint, path, 
 
   return (
     <div className="analysis" role="group" aria-label={visual.title ?? t('vt.breakdown')} data-chart-ready={area.w > 0 ? 'true' : undefined}>
-      <Verdict>{verdict}</Verdict>
+      <Verdict>{breakdownVerdict({ all, columns }, queries, env)}</Verdict>
       <div ref={box} className="relative min-h-0 flex-1 overflow-auto">
         {area.w > 0 && (
           <div className="relative" style={{ width, height }}>

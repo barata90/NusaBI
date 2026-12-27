@@ -1,4 +1,5 @@
 import { analysisId } from './analysis';
+import { governId } from './govern';
 
 /** Kamus bahasa Indonesia (bahasa utama). Kunci kamus lain wajib identik (lihat en.ts). */
 export const id = {
@@ -1827,4 +1828,5 @@ export const id = {
   'agent.problem.notOnPage': 'Visual {id} tidak ada di halaman "{page}".',
   'agent.problem.duplicateVisual': 'Visual {id} disebut lebih dari sekali.',
   ...analysisId,
+  ...governId,
 } as const;

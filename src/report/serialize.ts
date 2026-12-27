@@ -328,7 +328,8 @@ function governance(v: Json, tables: Set<string>): void {
     expect(typeof r.tableId === 'string' && tables.has(r.tableId), `${at}.tableId`, 'unknown table');
     oneOf(r.kind, RULE_KINDS, `${at}.kind`);
     oneOf(r.level, ['note', 'stop'], `${at}.level`);
-    if (r.kind !== 'rows') str(r.column, `${at}.column`);
+    if (r.kind === 'measure') str(r.measureId, `${at}.measureId`);
+    else if (r.kind !== 'rows') str(r.column, `${at}.column`);
     for (const k of ['min', 'max', 'days', 'allow']) if (r[k] !== undefined) num(r[k], `${at}.${k}`);
     if (r.pattern !== undefined) str(r.pattern, `${at}.pattern`);
     if (r.values !== undefined) arr(r.values, `${at}.values`);

@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { cohortView } from './analysisData';
-import { countText, Note, NotEnough, percentText, Verdict } from './analysisParts';
+import { Note, NotEnough, Verdict } from './analysisParts';
+import { countText, percentText } from './analysisText';
 import type { VisualBodyProps } from './common';
 import { mixColors, readableInk } from './theme';
+import { cohortVerdict } from './verdicts';
 
 /** Kohor: siapa yang mulai pada bulan yang sama, dan berapa bagian yang masih terlihat sesudahnya. */
 export function CohortVisual({ visual, queries, results, env }: VisualBodyProps) {
@@ -17,11 +19,9 @@ export function CohortVisual({ visual, queries, results, env }: VisualBodyProps)
   const [low, high] = [Math.min(...later, 1), Math.max(...later, 0)];
   // Warna mengikuti rentang yang benar-benar terjadi, sehingga beda 90% dan 70% tetap terlihat.
   const shade = (v: number) => mixColors(env.tokens.surface, env.palette[0]!, 0.1 + 0.8 * ((v - low) / (high - low || 1)));
-  // Bulan terjauh yang sudah dilalui paling sedikit tiga kohor.
-  const far = [12, 9, 6, 3, 2, 1].find((k) => view.rows.filter((r) => r.kept.length > k).length >= 3) ?? 0;
   const cell = at ? view.rows[at[0]] : undefined;
   const say = (r: (typeof view.rows)[number], k: number) => t(summed ? 'coh.cellStay' : 'coh.cell', { month: month(r.start), share: percentText(env, r.kept[k]!), n: countText(env, r.size), k });
-  const verdict = cell && at && cell.kept[at[1]] !== undefined ? say(cell, at[1]) : far > 0 ? t(summed ? 'coh.headStay' : 'coh.head', { k: far, share: percentText(env, view.average[far]!) }) : t('an.items', { n: countText(env, view.entities) });
+  const verdict = cell && at && cell.kept[at[1]] !== undefined ? say(cell, at[1]) : cohortVerdict(view, summed, env);
   return (
     <div className="analysis" role="group" aria-label={visual.title ?? t('vt.cohort')} data-chart-ready="true">
       <Verdict>{verdict}</Verdict>

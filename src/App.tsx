@@ -18,6 +18,9 @@ import { ReaderShell } from './ui/reader/ReaderShell';
 import { ReportView } from './ui/report/ReportView';
 import { SaveDialog } from './ui/report/SaveDialog';
 
+// Tata kelola (Sub-fase 4B) dimuat saat pertama kali dibuka.
+const LabView = lazy(() => import('./ui/lab/LabView').then((m) => ({ default: m.LabView })));
+const GovernView = lazy(() => import('./ui/govern/GovernView').then((m) => ({ default: m.GovernView })));
 // Template laporan (definisi, perencana, dialog) dimuat saat dialognya pertama kali dibuka.
 const TemplateDialog = lazy(() => import('./ui/templates/TemplateDialog').then((m) => ({ default: m.TemplateDialog })));
 // Asisten agentik (Sub-fase 3E) dimuat saat panelnya pertama kali dibuka.
@@ -27,6 +30,8 @@ const NAV: Array<{ view: View; label: MessageKey; icon: IconName }> = [
   { view: 'report', label: 'nav.report', icon: 'report' },
   { view: 'data', label: 'nav.data', icon: 'table' },
   { view: 'model', label: 'nav.model', icon: 'model' },
+  { view: 'govern', label: 'nav.govern', icon: 'shield' },
+  { view: 'lab', label: 'nav.lab', icon: 'code' },
 ];
 
 export default function App() {
@@ -156,6 +161,16 @@ export default function App() {
             {view === 'report' && <ReportView />}
             {view === 'data' && <DataView />}
             {view === 'model' && <ModelView />}
+            {view === 'lab' && (
+              <Suspense fallback={null}>
+                <LabView />
+              </Suspense>
+            )}
+            {view === 'govern' && (
+              <Suspense fallback={null}>
+                <GovernView />
+              </Suspense>
+            )}
           </ErrorBoundary>
         </main>
         {assistantOpen && (
