@@ -23,6 +23,8 @@ export interface TeamInfo {
   lang: Lang;
   /** Nama penyedia akun perusahaan, mis. "Microsoft"; null bila hanya memakai kata sandi. */
   company: string | null;
+  /** Server punya `look.css` sendiri: warna dan huruf perusahaan. */
+  look?: boolean;
 }
 
 export interface Me {
@@ -165,6 +167,7 @@ export async function team<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: s
 export async function startTeam(info: TeamInfo): Promise<void> {
   if (!hasChosenLang()) useLangStore.getState().setLang(info.lang, false);
   document.title = info.title;
+  if (info.look) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: '/look/look.css' }));
   const problem = new URLSearchParams(location.search).get('problem');
   useTeamStore.setState({ info, notice: problem ? t('team.signIn.companyFailed', { message: problem }) : null });
   try {

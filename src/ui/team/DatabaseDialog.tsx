@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { importFromDatabase, suggestTableName } from '../../app/actions';
 import { previewDatabase, setTeamDialog, team, teamErrorText, type TableInfo } from '../../app/team';
 import type { QueryResult } from '../../engine/result';
@@ -10,7 +10,6 @@ import { Dialog } from '../common/Dialog';
 const KIND: Record<string, string> = { postgres: 'PostgreSQL', mysql: 'MySQL', sqlserver: 'SQL Server', oracle: 'Oracle', sqlite: 'SQLite', duckdb: 'DuckDB', folder: 'Folder', web: 'Web', snowflake: 'Snowflake', bigquery: 'BigQuery', databricks: 'Databricks' };
 const PREVIEW = 50;
 const FIRST = 100_000;
-const label = (x: { schema: string | null; name: string }) => [x.schema, x.name].filter(Boolean).join('.');
 
 /** Memilih tabel (atau menulis SELECT) di sebuah database, melihat isinya, lalu memasukkannya ke laporan. */
 export function DatabaseDialog() {
@@ -67,7 +66,10 @@ export function DatabaseDialog() {
     };
   }, [source, t]);
 
-  const shown = useMemo(() => (tables ?? []).filter((x) => label(x).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 400), [tables, find]);
+  // Awalan hanya ditulis bila tabelnya memang berasal dari beberapa skema.
+  const several = useMemo(() => new Set(tables?.map((x) => x.schema)).size > 1, [tables]);
+  const label = useCallback((x: TableInfo) => (several && x.schema ? `${x.schema}.${x.name}` : x.name), [several]);
+  const shown = useMemo(() => (tables ?? []).filter((x) => label(x).toLowerCase().includes(find.trim().toLowerCase())).slice(0, 400), [tables, find, label]);
   const pick = (x: TableInfo) => {
     setSource({ connection, table: { schema: x.schema, name: x.name } });
     setName(suggestTableName(x.name));

@@ -1057,7 +1057,10 @@ body {
   text-decoration: inherit;
   text-underline-offset: inherit;
 }
-.team-people td {
+.gov-table.team-people {
+  max-width: none;
+}
+.gov-table.team-people > tbody > tr > td {
   vertical-align: top;
 }
 .team-once {

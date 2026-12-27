@@ -52,15 +52,17 @@ export function createListener(settings: Settings, folder: string, app: (request
   };
 
   const sendFile = (request: IncomingMessage, response: ServerResponse, path: string) => {
-    const wanted = normalize(join(folder, path));
-    const found = wanted.startsWith(folder + sep) && !path.startsWith('/_') && statSync(wanted, { throwIfNoEntry: false })?.isFile();
+    const look = settings.look && path.startsWith('/look/');
+    const root = look ? settings.look! : folder;
+    const wanted = normalize(join(root, look ? path.slice(5) : path));
+    const found = wanted.startsWith(root + sep) && !path.startsWith('/_') && statSync(wanted, { throwIfNoEntry: false })?.isFile();
     // Alamat halaman dijawab dengan aplikasinya; berkas yang tidak ada dijawab apa adanya.
     if (!found && extname(path)) return void response.writeHead(404).end();
     const file = found ? wanted : join(folder, 'index.html');
     headersFor(response, found ? path : '/index.html');
     response.setHeader('Content-Type', TYPES[extname(file)] ?? 'application/octet-stream');
     response.setHeader('Vary', 'Accept-Encoding');
-    const stream = createReadStream(file);
+    const stream = createReadStream(file).once('error', () => response.destroy());
     if (squeezes(request)) {
       response.setHeader('Content-Encoding', 'gzip');
       stream.pipe(createGzip({ level: 6 })).pipe(response);
@@ -70,7 +72,8 @@ export function createListener(settings: Settings, folder: string, app: (request
   const sendAnswer = async (request: IncomingMessage, response: ServerResponse, url: URL) => {
     const publishing = url.pathname === '/api/reports' && request.method === 'POST';
     const most = publishing ? REPORT : SMALL;
-    if (Number(request.headers['content-length'] ?? 0) > most) return void response.writeHead(413).end();
+    // Sisa kirimannya tidak dibaca lagi, jadi sambungannya juga ditutup.
+    if (Number(request.headers['content-length'] ?? 0) > most) return void response.writeHead(413, { connection: 'close' }).end();
     let seen = 0;
     const counted = new Transform({
       transform(chunk: Buffer, _, done) {
@@ -105,12 +108,13 @@ export function createListener(settings: Settings, folder: string, app: (request
     // Server di komputer sendiri hanya menjawab bila dipanggil dengan nama komputer itu, bukan lewat nama situs lain.
     if (isLocal(settings.host) && !own && !isLocal(host.replace(/:\d+$/, '').replace(/^\[|\]$/g, ''))) return void response.writeHead(421).end();
     let url: URL;
+    let path: string;
     try {
       url = new URL(request.url ?? '/', `${settings.https ? 'https' : 'http'}://${host || 'localhost'}`);
+      path = decodeURIComponent(url.pathname);
     } catch {
       return void response.writeHead(400).end();
     }
-    const path = decodeURIComponent(url.pathname);
     if (path.startsWith('/api/') || path === '/publish.json') {
       sendAnswer(request, response, url).catch(() => (response.headersSent ? response.destroy() : void response.writeHead(500).end()));
     } else if (request.method === 'GET' || request.method === 'HEAD') sendFile(request, response, path === '/' ? '/index.html' : path);

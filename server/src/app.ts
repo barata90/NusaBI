@@ -155,10 +155,13 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
       'anyone',
       async (_, me, { id }) => {
         const { file } = await reports.opened(id!, readable(me, id!));
+        // Angka di kartu laporan ditawarkan lebih dulu; penggeser dan yang disembunyikan tidak ditawarkan.
+        const cards = new Set(file.report.pages.flatMap((p) => p.visuals.filter((v) => v.type === 'card' || v.type === 'kpi').flatMap((v) => Object.values(v.fields).flatMap((w) => w.flatMap((f) => (f.kind === 'measure' ? [f.measureId] : []))))));
+        const figures = file.model.measures.filter((m) => !m.hidden && !m.parameter).sort((a, b) => Number(cards.has(b.id)) - Number(cards.has(a.id)));
         return json({
           wish: (await mailer().wish(id!, me.person.name)) ?? null,
           pages: file.report.pages.map((p) => ({ id: p.id, name: p.name })),
-          figures: file.model.measures.map((m) => ({ id: m.id, name: m.name, percent: m.format?.kind === 'percent' })),
+          figures: figures.map((m) => ({ id: m.id, name: m.name, percent: m.format?.kind === 'percent' })),
         });
       },
     ],
@@ -358,7 +361,7 @@ export function createApp(ctx: Context): (request: Request, from?: string) => Pr
     const url = new URL(request.url);
     const path = url.pathname;
     if (path === '/api/health') return json({ ok: true });
-    if (path === '/publish.json') return json({ server: { title: settings.title, lang: settings.language, company: settings.company?.name ?? null } });
+    if (path === '/publish.json') return json({ server: { title: settings.title, lang: settings.language, company: settings.company?.name ?? null, look: !!settings.look } });
     if (request.method !== 'GET' && request.headers.get('origin') && new URL(request.headers.get('origin')!).host !== (request.headers.get('host') ?? url.host)) throw new Refused(403, 'otherSite');
     if (path === '/api/sign-in' && request.method === 'POST') return signIn(request, from);
     if (path === '/api/sign-out' && request.method === 'POST') return json({ ok: true }, 200, { 'set-cookie': cookie('nusabi', '', 0) });

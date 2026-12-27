@@ -62,6 +62,8 @@ export interface CompanySettings {
 
 export interface Settings {
   title: string;
+  /** Folder dengan `look.css`, huruf, dan gambar perusahaan; dimuat di semua layar pembaca. */
+  look?: string;
   language: 'id' | 'en';
   /** Tempat laporan, data, dan akun disimpan. */
   store: string;
@@ -143,6 +145,7 @@ export function readSettings(raw: unknown, base: string, env: NodeJS.ProcessEnv 
   const https = s.https as Settings['https'];
   const out: Settings = {
     title: String(s.title ?? 'NusaBI'),
+    ...(s.look ? { look: resolve(base, String(s.look)) } : {}),
     language: s.language === 'id' ? 'id' : 'en',
     store: resolve(base, String(s.store ?? 'store')),
     host: String(s.host ?? '127.0.0.1'),

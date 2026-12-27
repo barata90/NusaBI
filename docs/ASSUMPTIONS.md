@@ -331,3 +331,13 @@ Semantik fungsi mengikuti DAX. Perbedaan yang disengaja dicatat di `docs/MEASURE
 256. **Proyek Power BI**: bagian tanggal (tahun, kuartal, bulan, hari) menjadi kolom hitungan, penggeser menjadi tabel `GENERATESERIES` dengan `SELECTEDVALUE`, dan data dibaca dari folder CSV lewat parameter `DataFolder`. Perbedaan semantik yang dicatat di MEASURES.md tetap berlaku setelah laporan dipindahkan.
 257. **Perbandingan versi** memasangkan isi menurut id, lalu menurut nama. Visual di halaman yang seluruhnya baru atau dihapus tidak disebut satu per satu.
 258. **Format laporan versi 16** menambah `model.govern`, `measures[].parameter`, delapan jenis visual, serta opsi `guides`, `trend`, `breakdown`, `goal`, `clusters`, `level`, `compareWith`, `ownScale`, `shape`, dan `say`. Bagian barunya opsional; laporan versi 1 sampai 15 terbuka dengan SQL dan angka yang sama.
+
+## NusaBI untuk tim (Fase 5)
+
+259. **Tipe dari database** dipetakan ke tujuh tipe NusaBI. Bilangan bulat yang pasti muat menjadi bilangan bulat, angka lain menjadi desimal (`DOUBLE`), dan tipe yang tidak dikenal menjadi teks. `NUMBER` tanpa ketelitian dan `DATE` di Oracle dipersempit menjadi bilangan bulat dan tanggal bila semua isinya memang demikian.
+260. **Tanggal dan waktu** dibaca sebagai teks ISO dari database, sehingga zona waktu komputer server tidak menggeser nilainya. Kolom PostgreSQL yang menyimpan zona waktu dibaca menurut pengaturan `timezone` sambungannya.
+261. **Hari ini** untuk filter tanggal relatif dan aturan umur data adalah tanggal di zona waktu server NusaBI, sama untuk semua pembaca.
+262. **Kolom yang hilang atau berubah tipe** di database menghentikan pembaruan bila laporannya memakai kolom itu dan nilainya tidak lagi terbaca. Kolom baru diabaikan sampai laporannya disunting.
+263. **Penyusun laporan** melihat semua baris semua laporan. Peran hanya membatasi pembaca.
+264. **Satu email setiap hari** dihitung menurut tanggal di zona waktu server. Peringatan batas angka memakai *measure* dengan filter seluruh laporan, tanpa filter halaman.
+265. **Format laporan versi 17** menambah jenis sumber `database` (nama sambungan beserta tabel atau `SELECT`). Alamat dan kata sandi database tidak pernah ditulis di berkas laporan. Laporan versi 1 sampai 16 terbuka dengan angka yang sama.

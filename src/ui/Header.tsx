@@ -47,7 +47,7 @@ export function Header() {
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-7 w-7" />
         <span className="text-base font-semibold tracking-tight">NusaBI</span>
         {onServer && (
-          <a href="/" className="text-sm underline underline-offset-2">
+          <a href="/" className="text-sm whitespace-nowrap underline underline-offset-2">
             {t('team.home.all')}
           </a>
         )}

@@ -748,3 +748,35 @@ Lowongan di bidang data hampir selalu meminta alur data yang berjalan sendiri, p
 Rentang tabel tanggal dihitung di dalam SQL-nya (`calendarSource(..., live)`), sehingga tabelnya memanjang saat data bulan baru masuk. Bila laporan sedang dilihat sebagai sebuah peran, yang ditulis hanya tabel jadi dengan baris peran itu. Kunci dan alamat gudang data tidak pernah ditulis.
 
 Proyeknya dijalankan sungguhan dengan dbt 1.12 dan dbt-duckdb 1.12. Pada laporan contoh, semua tabel terbentuk, aturan yang melanggar sama dengan yang dilaporkan layar **Kelola** (3 baris berkode produk yang tidak ada), dan ke-33 *measure* bernilai sama dengan mesin NusaBI. `DBT_OUT=<folder> npx vitest run src/output/dbt.test.ts` menulis proyek itu untuk dijalankan ulang.
+
+## 99. Server kecil untuk tim, dan apa yang tetap di browser (Fase 5)
+
+Empat hal selalu diminta kantor dan tidak dapat dikerjakan browser sendirian: membaca *database*, akun dengan hak baca, pembaruan terjadwal, dan data yang sangat besar. Semuanya dikerjakan satu program Node.js di folder `server/`, yang dijalankan kantornya sendiri. Versi browser tidak berubah: tanpa server tidak ada permintaan yang dikirim, dan semua fitur Fase 1 sampai 4 tetap berjalan.
+
+Program ini memakai kode TypeScript yang sama dari `src/` untuk langkah transformasi, aturan, peran, kompilator *measure*, dan penyusun query visual, serta DuckDB asli dengan versi yang sama dengan DuckDB-WASM (1.5.4). Dengan begitu angka di server dan di browser tidak dapat berbeda karena ditulis dua kali. Uji kesetaraannya menjalankan 32 berkas contoh dan query visual di kedua mesin.
+
+Tidak ada *framework* web: alamat `/api` adalah fungsi dari `Request` ke `Response`, sehingga seluruh perjalanan dapat diuji tanpa membuka porta. Laporan, akun, dan riwayat disimpan sebagai berkas JSON yang ditulis lalu dinamai ulang, dan data sebagai berkas DuckDB, sehingga cadangan cukup dengan menyalin satu folder.
+
+## 100. Data disalin menurut jadwal, lalu diganti sekaligus
+
+Setiap pembaruan menulis data baru di foldernya sendiri, menjalankan langkah dan aturan, dan baru sesudah semuanya beres mengganti data lama. Pembaca tidak pernah melihat data setengah jadi. Aturan berat yang dilanggar, kolom yang hilang, atau sumber yang tidak menjawab menahan data baru, dan pembaca tetap melihat data terakhir beserta tanggalnya.
+
+Bertanya langsung ke *database* pada setiap klik tidak dipilih untuk versi pertama: setiap jenis *database* memerlukan dialek sendiri untuk *time intelligence* dan statistik, dan beban pembaca pindah ke *database* kantor.
+
+## 101. Satu berkas data untuk setiap peran
+
+Hak baca tidak diterapkan dengan menambah filter pada query pembaca, karena satu query yang lolos dari penambahan itu sudah cukup untuk membocorkan semuanya. Sesudah pembaruan, server menulis satu berkas DuckDB untuk setiap peran, berisi hanya baris yang boleh dilihatnya, dan query seorang pembaca dijalankan atas berkas perannya. Mesinnya dibuka baca saja, tanpa akses ke berkas atau jaringan lain, dan hanya menerima satu `SELECT`.
+
+## 102. Halaman dihitung lebih dulu
+
+Sesudah pembaruan, server menjalankan setiap halaman satu kali untuk semua baris dan setiap peran, dan menyimpan jawabannya di memori. Pembaca pertama pun mendapat halaman yang sudah jadi: dengan 100 juta baris, enam grafik dijawab dalam 0,009 detik. Pertanyaan baru dari sebuah klik dihitung saat itu juga, 0,3 sampai 4,6 detik pada data sebesar itu.
+
+## 103. Akun, sesi, dan akun perusahaan
+
+Kata sandi disimpan sebagai hasil scrypt, dan sesi berupa kue bertanda tangan yang berlaku 12 jam. Setiap akun punya angka yang bertambah saat kata sandinya diganti, sehingga sesi lama langsung berakhir. *OpenID Connect* ditulis sendiri (sekitar 120 baris, dengan PKCE dan pemeriksaan tanda tangan) karena yang diperlukan hanya satu alur, dan diuji terhadap Dex. Hak menurut kelompok perusahaan dibaca saat orangnya masuk.
+
+Bila alamatnya dapat dibuka komputer lain, server menolak berjalan tanpa enkripsi kecuali pengaturannya menyatakan bahwa hal itu disengaja.
+
+## 104. Email menurut hak baca penerimanya
+
+Setiap orang meminta emailnya sendiri dan hanya ke alamat di akunnya, sehingga laporan tidak dapat dikirim ke orang yang tidak punya hak. Isinya disusun dengan kode yang sama dengan panduan halaman dan ekspor PowerPoint (`src/output/pageContent.ts`), dihitung dari berkas perannya. Paling banyak satu email setiap hari untuk setiap laporan. Kata sandi server email tidak pernah dikirim tanpa enkripsi. Akun perusahaan yang 60 hari tidak masuk berhenti menerima email, karena kelompoknya mungkin sudah berubah.

@@ -132,7 +132,7 @@ const publish = (v: Visitor, file = report(), more = '') => v.send('POST', `/api
 describe('masuk', () => {
   it('menolak semua alamat tanpa sesi, kecuali yang dibutuhkan untuk masuk', async () => {
     const v = new Visitor();
-    expect((await v.json('GET', '/publish.json')).body).toEqual({ server: { title: 'Reports', lang: 'en', company: null } });
+    expect((await v.json('GET', '/publish.json')).body).toEqual({ server: { title: 'Reports', lang: 'en', company: null, look: false } });
     for (const [method, path] of [['GET', '/api/me'], ['GET', '/api/reports'], ['GET', '/api/people'], ['GET', '/api/databases'], ['POST', '/api/reports/staff/query'], ['DELETE', '/api/people/admin']] as const) expect((await v.json(method, path, method === 'GET' ? undefined : {})).status, path).toBe(401);
   });
   it('tidak memberi tahu apakah namanya ada, dan membuat orang menunggu sesudah lima kali salah', async () => {

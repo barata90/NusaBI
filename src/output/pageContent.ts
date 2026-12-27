@@ -83,7 +83,7 @@ export async function pageContent(s: ContentSource, page: Page, env: ChartEnv): 
 export async function reportFigure(s: ContentSource, measureId: string, env: ChartEnv): Promise<{ name: string; value: number | null; text: string } | null> {
   if (!s.model.measures.some((m) => m.id === measureId)) return null;
   const nowhere: Page = { id: '', name: '', visuals: [] };
-  const visual = { id: '', type: 'card', wells: {}, layout: { x: 0, y: 0, w: 1, h: 1 }, options: {} } as unknown as VisualConfig;
+  const visual: VisualConfig = { id: '', type: 'card', fields: {}, layout: { x: 0, y: 0, w: 1, h: 1 }, options: {} };
   const { plan, fields } = new VisualQueryBuilder(s.model).numbers([measureId], filtersOf({ ...s, crossFilter: null }, nowhere, visual));
   const value = (await s.run(plan.sql)).rows[0]?.[0] ?? null;
   return { name: env.fieldLabel(fields[0]!), value: typeof value === 'number' ? value : null, text: env.valueText(fields[0]!, value) };
