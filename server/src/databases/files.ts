@@ -3,6 +3,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
+import type { ReadableStream } from 'node:stream/web';
 import { pipeline } from 'node:stream/promises';
 import { quoteIdent, quoteString } from '../../../src/engine/sql';
 import { dataTypeFromSql } from '../../../src/model/types';
@@ -163,7 +164,7 @@ export function web(settings: WebSettings): Database & { load(db: NativeDb, tabl
       const kind = KINDS.has(known) ? known : BY_TYPE.find(([r]) => r.test(type))?.[1];
       if (!kind) throw new DatabaseError('unknownKind', 'The address does not lead to an Excel, CSV, JSON or Parquet file.');
       const path = join(dir, `data${kind}`);
-      await pipeline(Readable.fromWeb(response.body as import('node:stream/web').ReadableStream), createWriteStream(path));
+      await pipeline(Readable.fromWeb(response.body as ReadableStream), createWriteStream(path));
       if (kind === '.parquet') await db.exec(`CREATE OR REPLACE TABLE ${quoteIdent(table)} AS SELECT * FROM read_parquet(${quoteString(path)})`);
       else await loadFile(db, table, await fileAt(path));
       return await countOf(db, table);

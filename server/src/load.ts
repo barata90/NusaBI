@@ -23,7 +23,7 @@ export function daysOf(text: string): number | null {
   return date.getUTCMonth() === mo - 1 && date.getUTCDate() === d ? date.getTime() / DAY : null;
 }
 
-function microsOf(text: string): bigint | null {
+export function microsOf(text: string): bigint | null {
   const m = TIME_TEXT.exec(text);
   if (!m) return null;
   const [h, mi, s] = [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)];

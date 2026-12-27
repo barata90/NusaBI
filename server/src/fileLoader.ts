@@ -36,7 +36,10 @@ function arrowColumn(vector: Vector): { type: DuckDBType; read(i: number): DuckD
     // Nilai 64-bit dibaca langsung dari larik aslinya, karena `get` membulatkannya ke milidetik.
     const starts: number[] = [];
     let total = 0;
-    for (const d of vector.data) (starts.push(total), (total += d.length));
+    for (const d of vector.data) {
+      starts.push(total);
+      total += d.length;
+    }
     const raw = (i: number) => {
       const k = starts.findLastIndex((s) => s <= i);
       return (vector.data[k]!.values as unknown as BigInt64Array)[i - starts[k]!]!;

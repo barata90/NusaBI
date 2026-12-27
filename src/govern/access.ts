@@ -43,6 +43,9 @@ export function roleSelects(model: ModelSnapshot, role: AccessRole): Record<stri
   return out;
 }
 
+/** Tabel jadi untuk pembaca: tanpa langkah transformasi, data mentah, dan keterangan sumbernya. */
+export const finishedTable = ({ steps: _steps, rawSqlName: _raw, rawColumns: _columns, stepIssues: _issues, ...t }: TableMeta): TableMeta => ({ ...t, source: { format: 'parquet', fileName: `${t.name}.parquet` } });
+
 export const roleViewName = (sqlName: string) => `${sqlName}__peran`;
 
 /** Model yang sama, dengan tabel yang dipersempit dibaca dari pandangan peran. */
