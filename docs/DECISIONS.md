@@ -687,8 +687,10 @@ Laporan karyawan selalu ditanya satu hal: mengapa jumlahnya berbeda dari bulan l
 
 **Penjelasan setiap klik** (`explain/explain.ts`, `ui/reader/ExplainPanel.tsx`): di papan baca, klik pada satu titik memunculkan kalimat tentang nilai itu, bagiannya dari keseluruhan, urutannya, dan jaraknya dari nilai yang biasa. Kalimatnya disusun dengan aturan tetap. Penyusun laporan dapat menambah arti sebuah nilai (`report.glossary`) dan langkah berikutnya (`next`).
 
+Cara membandingkannya mengikuti bentuk datanya. Pada Neraca orang sebuah alasan dibandingkan dengan jumlah awal dan diurutkan menurut besarnya, karena nilainya bisa positif atau negatif. Pada Papan status setiap kotak berbeda jenisnya, jadi yang disebut hanya keadaannya, artinya, dan nilainya.
+
 **Kelompok kecil disembunyikan per measure** (`smallest`): bila jumlah orang pada satu sel di bawah batas, measure mengembalikan kosong. Aturannya dipasang di compiler, jadi berlaku sama di grafik, tabel, dan ekspor. Ini pengaman kedua: berkas data tetap harus digabung kelompok kecilnya sebelum diterbitkan.
 
 Palet `lencana` lolos uji buta warna untuk semua pasangan warnanya. Format laporan naik ke versi 15.
 
-Dua hal kecil ikut diperbaiki. Tabel dapat dibuka dengan urutan nilai terbesar (`sort: valueDesc`), dan garis dapat memakai sumbu yang mulai di dekat nilai terendah (`near`) bila perubahan kecil itulah yang dibaca. Batang selalu mulai dari nol. Angka sumbu persen mendapat desimal bila nilainya di bawah 5%.
+Dua hal kecil ikut diperbaiki. Tabel dapat dibuka dengan urutan nilai terbesar (`sort: valueDesc`), dan garis dapat memakai sumbu yang mulai di dekat nilai terendah (`near`) bila perubahan kecil itulah yang dibaca. Batang selalu mulai dari nol. Angka sumbu persen mendapat desimal bila nilainya di bawah 5%. Pada sumbu yang sempit jumlah desimal mengikuti jarak antargaris, sehingga dua garis tidak pernah bernama sama. Nama di ujung garis pindah ke atas grafik bila layar terlalu sempit, nama baris Papan status ditulis di atas kotaknya di ponsel, dan batang dibuat lebih lebar bila kategorinya sedikit.
