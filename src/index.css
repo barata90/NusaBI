@@ -811,11 +811,16 @@ body {
   border-top: 2px solid var(--text-primary);
 }
 .reader-title {
-  flex-wrap: wrap;
   padding: 8px 0 6px;
 }
-/* Di grafik yang sempit, ajakan mengeklik dan tombolnya turun ke baris berikutnya, bukan mendesak judulnya. */
-.reader-title > div:first-child {
+/*
+ * Di grafik yang sempit, ajakan mengeklik dan tombolnya turun ke baris berikutnya, bukan mendesak judulnya. Hanya untuk visual
+ * yang punya ajakan atau komentar: di penyaring, tombolnya baru muncul sesudah memilih, dan isinya tidak boleh ikut bergeser.
+ */
+.reader-title:has(.click-hint, .reader-note) {
+  flex-wrap: wrap;
+}
+.reader-title:has(.click-hint, .reader-note) > div:first-child {
   flex: 1 1 13rem;
 }
 .reader-title h3 {
