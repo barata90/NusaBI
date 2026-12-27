@@ -4,7 +4,7 @@ import type { ColorScaleId } from '../report/types';
 import { scaleColor } from './colorScale';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
 import { EChart, registerCharts } from './EChart';
-import { formatCompact } from './format';
+import { compactLabel } from './format';
 import { HEATMAP_MAX_COLS, HEATMAP_MAX_ROWS } from './heatmapData';
 import { heatmapView } from './models2c2';
 import { Notes, ScaleLegend, stripeFill } from './VisualNotes';
@@ -31,6 +31,9 @@ export function HeatmapVisual({ visual, queries, results, env, selectedKeys, onP
     const showLabels = (visual.options.dataLabels ?? true) && model.cells.length <= MAX_LABELLED_CELLS;
     const rowLabels = model.rows.map((r) => env.keyText(view.row, r));
     const colLabels = model.cols.map((c) => env.keyText(view.column, c));
+    // Lebar satu kolom menurut tata letak halaman: nama kolom baru dimiringkan bila memang tidak muat.
+    const share = window.innerWidth < 640 ? 1 : visual.layout.w / 24;
+    const colWidth = (Math.min(window.innerWidth, 1280) * share - 180) / Math.max(1, colLabels.length);
     return {
       animationDuration: 300,
       textStyle: baseTextStyle(env),
@@ -54,7 +57,7 @@ export function HeatmapVisual({ visual, queries, results, env, selectedKeys, onP
         type: 'category',
         data: colLabels,
         position: 'top',
-        axisLabel: { ...baseTextStyle(env), color: tokens.muted, interval: 0, rotate: colLabels.length > 4 ? 30 : 0, width: 100, overflow: 'truncate' },
+        axisLabel: { ...baseTextStyle(env), color: tokens.muted, interval: 0, rotate: Math.max(...colLabels.map((l) => l.length), 0) * 6.8 > colWidth ? 30 : 0, width: 100, overflow: 'truncate' },
         axisLine: { show: false },
         axisTick: { show: false },
         splitArea: { show: false },
@@ -63,7 +66,7 @@ export function HeatmapVisual({ visual, queries, results, env, selectedKeys, onP
         type: 'category',
         data: rowLabels,
         inverse: true,
-        axisLabel: { ...baseTextStyle(env), color: tokens.muted, interval: 0, hideOverlap: true, width: 120, overflow: 'truncate' },
+        axisLabel: { ...baseTextStyle(env), color: tokens.muted, interval: 0, hideOverlap: true, width: 150, overflow: model.rows.length <= 14 ? 'break' : 'truncate', lineHeight: 15 },
         axisLine: { show: false },
         axisTick: { show: false },
         splitArea: { show: false },
@@ -82,13 +85,13 @@ export function HeatmapVisual({ visual, queries, results, env, selectedKeys, onP
             return {
               value: [c.ci, c.ri, c.value],
               itemStyle: { color: fill, borderColor: tokens.surface, borderWidth: 2, opacity: selected ? 1 : 0.3 },
-              label: { show: showLabels, color: ink, fontSize: 12, formatter: () => formatCompact(c.value!, env.locale) },
+              label: { show: showLabels, color: ink, fontSize: 12, formatter: () => compactLabel(c.value!, env.locale, view.value.format) },
             };
           }),
         },
       ],
     };
-  }, [model, env, view, scale, blankFill, visual.options.dataLabels, selectedKeys]);
+  }, [model, env, view, scale, blankFill, visual.options.dataLabels, selectedKeys, visual.layout.w]);
 
   const onClick = (e: ECElementEvent, native?: MouseEvent) => {
     const c = model.cells[e.dataIndex];

@@ -3,9 +3,10 @@ import type { ECElementEvent, EChartsCoreOption } from 'echarts/core';
 import type { Scalar } from '../model/filters';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
 import { EChart, registerCharts } from './EChart';
-import { formatCompact } from './format';
+import { axisNumber } from './format';
 import { readableInk, seriesColor } from './theme';
-import { keyComparator } from './query';
+import { colorRank, keyComparator } from './query';
+import { medianOf } from '../stats/line';
 import { CF_SYMBOL, chartCf, type ChartPointStyle } from './chartCf';
 import { ChartCfLegend, chartCfTooltip } from './CfDecor';
 import { BarChart, LineChart } from 'echarts/charts';
@@ -36,6 +37,7 @@ function anomalyMark(p: SeriesPoint | null | undefined) {
 
 interface SeriesData {
   name: string;
+  colorIndex: number;
   values: Array<number | null>;
   legendValue?: Scalar;
   /** Baris hasil query utama per kategori (untuk format kondisional). */
@@ -77,7 +79,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       truncated = main.rows.length > limit;
       categories = rows.map((r) => r[0]!);
       valueFields.forEach((f, i) =>
-        series.push({ name: env.fieldLabel(f), values: rows.map((r) => r[1 + i] as number | null), rows, measureIndex: mainMeasures.indexOf(f) }),
+        series.push({ colorIndex: i, name: env.fieldLabel(f), values: rows.map((r) => r[1 + i] as number | null), rows, measureIndex: mainMeasures.indexOf(f) }),
       );
       tooltipValues = rows.map((r) => tooltipFields.map((_, i) => r[1 + valueFields.length + i]!));
     } else {
@@ -98,8 +100,9 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       if (legendValues.length > MAX_SERIES) truncated = true;
       const shown = legendValues.slice(0, MAX_SERIES);
       const sIndex = new Map(shown.map((v, i) => [selectionKey([v]), i]));
-      shown.forEach((v) =>
-        series.push({ name: env.keyText(legend, v), values: new Array(categories.length).fill(null), legendValue: v, rows: new Array(categories.length).fill(null), measureIndex: 0 }),
+      const rank = colorRank(results, 1);
+      shown.forEach((v, i) =>
+        series.push({ colorIndex: rank(v, i), name: env.keyText(legend, v), values: new Array(categories.length).fill(null), legendValue: v, rows: new Array(categories.length).fill(null), measureIndex: 0 }),
       );
       for (const r of main.rows) {
         const ci = catIndex.get(selectionKey([r[0]!]));
@@ -136,14 +139,18 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
     const stacking = visual.options.stacking ?? 'clustered';
     const stacked = (type !== 'line' && stacking !== 'clustered') || false;
     const percent = stacking === 'percent' && type !== 'line';
+    const percentValue = valueFields.length > 0 && valueFields.every((f) => f.format?.kind === 'percent');
     const tokens = env.tokens;
 
     // Persentase 100% dihitung dari nilai seri yang ditampilkan per kategori.
     const totalsPerCat = categories.map((_, ci) => series.reduce((s, x) => s + Math.abs(x.values[ci] ?? 0), 0));
     const display = (v: number | null, ci: number) => (percent ? (v == null || !totalsPerCat[ci] ? null : v / totalsPerCat[ci]!) : v);
 
-    const catLabels = [...categories, ...(fcActive ? forecast!.futureKeys : [])].map((c) => env.keyText(axis, c));
-    const manyPoints = categories.length > 60;
+    // Deret bulanan (semua tanggal jatuh di tanggal 1) ditulis sebagai bulan dan tahun.
+    const monthly = axis.dataType === 'date' && categories.length > 2 && categories.every((c) => /^\d{4}-\d{2}-01/.test(String(c)));
+    const month = new Intl.DateTimeFormat(env.locale, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const catLabels = [...categories, ...(fcActive ? forecast!.futureKeys : [])].map((c) => (monthly && /^\d{4}-\d{2}-01/.test(String(c)) ? month.format(new Date(`${String(c).slice(0, 10)}T00:00:00Z`)) : env.keyText(axis, c)));
+    const manyPoints = categories.length > 30;
     const selection = selectedKeys;
     const isSelected = (ci: number, s: SeriesData) => {
       if (!selection || selection.size === 0) return true;
@@ -151,17 +158,26 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       return selection.has(selectionKey(keyVals)) || selection.has(selectionKey([categories[ci]!]));
     };
 
+    const top = Math.max(0, ...series.flatMap((s) => s.values.map((v) => Math.abs(v ?? 0))));
+    const decimals = percent || top > 0.05 ? 0 : top > 0.005 ? 1 : 2;
+    const near = type === 'line' && visual.options.near === true;
+    const seen = near ? series.flatMap((s) => s.values.filter((v): v is number => v !== null)) : [];
+    const short = axisNumber(seen.length ? Math.min(...seen) : 0, seen.length ? Math.max(...seen) : top, env.locale);
+    // Nilai yang sudah tertulis di setiap batang tidak perlu garis bantu dan angka sumbu.
+    const written = !isLine && !stacked && visual.options.dataLabels === true && series.length === 1;
     const valueAxis = {
       type: 'value',
+      scale: near,
       max: percent ? 1 : undefined,
       axisLabel: {
+        show: !written,
         ...baseTextStyle(env),
         color: tokens.muted,
         // Visual sempit (mis. bar horizontal di kolom kecil): label nilai yang bertumpuk disembunyikan.
         hideOverlap: true,
-        formatter: (v: number) => (percent ? `${Math.round(v * 100)}%` : formatCompact(v, env.locale)),
+        formatter: (v: number) => (percent || percentValue ? `${(v * 100).toFixed(decimals)}%` : short(v)),
       },
-      splitLine: { lineStyle: { color: tokens.grid, width: 1, type: 'solid' } },
+      splitLine: { show: !written, lineStyle: { color: tokens.grid, width: 1, type: 'solid' } },
       axisLine: { show: false },
     };
     const categoryAxis = {
@@ -171,19 +187,66 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       boundaryGap: !isLine,
       axisLabel: {
         ...baseTextStyle(env),
-        color: tokens.muted,
+        color: horizontal ? tokens.textSecondary : tokens.muted,
+        fontSize: horizontal ? 13 : 12,
         hideOverlap: true,
+        // Sedikit kategori: setiap nama ditulis, bila perlu dalam dua baris.
+        ...(!horizontal && !isLine && categories.length <= 6 ? { interval: 0 } : {}),
         // Kategori panjang di sumbu horizontal dimiringkan dan dipotong agar tidak bertumpuk.
         rotate: !horizontal && !isLine && categories.length > 6 ? 30 : 0,
-        width: horizontal ? 120 : 110,
-        overflow: 'truncate',
+        // Batang mendatar: nama panjang ditulis dalam dua baris selama kategorinya sedikit.
+        width: horizontal ? 150 : !isLine && categories.length <= 6 ? 84 : 110,
+        overflow: (horizontal && categories.length <= 14) || (!horizontal && !isLine && categories.length <= 6) ? 'break' : 'truncate',
+        lineHeight: 15,
       },
       axisLine: { lineStyle: { color: tokens.axis } },
       axisTick: { show: false },
     };
 
+    // Nama di ujung garis hanya bila grafiknya tetap mendapat ruang; di layar sempit nama panjang pindah ke atas.
+    const endRoom = type === 'line' && visual.options.endLabels ? 20 + 7.2 * Math.max(0, ...series.map((x) => x.name.length)) : 0;
+    const wide = Math.min(window.innerWidth, 1280) * (window.innerWidth < 640 ? 1 : visual.layout.w / 24);
+    const endLabels = endRoom > 0 && endRoom <= wide * 0.45;
+    const stackLegend = endRoom > 0 && !endLabels && series.length > 1;
+
+    // Nama di ujung garis: nilai akhir yang berdekatan diberi jarak agar namanya tidak bertumpuk.
+    const endOffset: number[] = [];
+    if (endLabels) {
+      const flat = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
+      const unit = Math.max(1e-9, Math.max(...flat) - Math.min(0, ...flat)) / 200;
+      const ends = series.map((s, si) => ({ si, y: (s.values.findLast((v) => v !== null) ?? 0) / unit })).sort((a, b) => b.y - a.y);
+      let floor = Infinity;
+      for (const e of ends) {
+        const y = Math.min(e.y, floor - 15);
+        endOffset[e.si] = e.y - y;
+        floor = y;
+      }
+    }
+
+    // Garis acuan: rata-rata, median, atau angka tetap; pada batang bertumpuk dihitung dari jumlah per kategori.
+    const guideLines = () => {
+      const guides = percent ? [] : (visual.options.guides ?? []);
+      if (!guides.length || !series.length) return undefined;
+      const values = stacked ? categories.map((_, ci) => series.reduce((a, x) => a + (x.values[ci] ?? 0), 0)) : series[0]!.values.filter((v): v is number => v !== null);
+      const field = valueFields[0]!;
+      const data = guides.flatMap((g) => {
+        const at = g.kind === 'fixed' ? g.value : !values.length ? undefined : g.kind === 'median' ? medianOf(values) : values.reduce((a, b) => a + b, 0) / values.length;
+        if (at === undefined || !Number.isFinite(at)) return [];
+        const name = g.label?.trim() || (g.kind === 'fixed' ? '' : env.t(`guide.${g.kind}`));
+        return [{ [horizontal ? 'xAxis' : 'yAxis']: at, label: { formatter: `${name ? `${name} ` : ''}${env.valueText(field, at)}` } }];
+      });
+      return {
+        silent: true,
+        symbol: 'none',
+        animation: false,
+        lineStyle: { color: tokens.textSecondary, width: 1.5, type: [5, 4] },
+        label: { show: true, position: horizontal ? 'end' : 'insideEndTop', color: tokens.textPrimary, fontSize: 12, fontWeight: 600, fontFamily: baseTextStyle(env).fontFamily },
+        data,
+      };
+    };
+
     const echSeries = series.map((s, si) => {
-      const color = seriesColor(env.palette, si, tokens);
+      const color = seriesColor(env.palette, s.colorIndex, tokens);
       const radius = stacked ? 0 : horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
       return {
         name: s.name,
@@ -200,14 +263,16 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
               ...(st ? { color: st.color } : {}),
               ...(st?.mark && !isLine ? { decal: cfDecal(st) } : {}),
               ...(mark ? { color: tokens.critical, borderColor: tokens.surface, borderWidth: 1.5 } : {}),
+              ...(v !== null && v < 0 && !isLine && !stacked ? { borderRadius: horizontal ? [4, 0, 0, 4] : [0, 0, 4, 4] } : {}),
             },
+            ...(v !== null && v < 0 && !isLine && !stacked && visual.options.dataLabels ? { label: { position: horizontal ? 'left' : 'bottom' } } : {}),
             ...(st?.mark && isLine ? { symbol: CF_SYMBOL[st.mark.icon], symbolSize: 11 } : {}),
             // Titik biasa pada deret panjang tidak digambar; hanya anomali yang ditandai.
             ...(mark ?? (anomalyActive && si === 0 && manyPoints && !st ? { symbol: 'none' } : {})),
           };
         }),
         color,
-        barMaxWidth: 24,
+        barMaxWidth: horizontal || categories.length > 12 ? 24 : categories.length > 6 ? 36 : 56,
         barGap: '15%',
         itemStyle: isLine
           ? { color, borderColor: tokens.surface, borderWidth: 2 }
@@ -216,16 +281,21 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         areaStyle: type === 'area' ? { opacity: stacking === 'clustered' ? 0.1 : 0.25, color } : undefined,
         symbol: 'circle',
         symbolSize: 8,
-        showSymbol: isLine && (!manyPoints || !!cf || (anomalyActive && si === 0)),
+        showSymbol: isLine && !visual.options.step && (!manyPoints || !!cf || (anomalyActive && si === 0)),
         smooth: isLine && visual.options.smooth ? 0.3 : false,
         connectNulls: false,
+        step: isLine && visual.options.step ? 'middle' : undefined,
+        endLabel: endLabels ? { show: true, formatter: s.name, color: tokens.textPrimary, fontSize: 12, fontWeight: 600, distance: 8, offset: [0, endOffset[si] ?? 0] } : undefined,
         emphasis: { focus: 'series' },
+        markLine: si === 0 ? guideLines() : undefined,
+        labelLayout: { hideOverlap: true },
         label: visual.options.dataLabels
           ? {
               show: true,
               position: stacked ? 'inside' : horizontal ? 'right' : 'top',
-              color: stacked ? '#ffffff' : tokens.textSecondary,
-              fontSize: 12,
+              // Tulisan di dalam batang memakai tinta yang terbaca di atas warnanya.
+              color: stacked ? readableInk(color) : tokens.textSecondary,
+              fontSize: horizontal && !stacked ? 13 : 12,
               formatter: (p: { data: { raw: number | null; value: number | null } }) =>
                 p.data.raw == null ? '' : percent ? `${Math.round((p.data.value ?? 0) * 100)}%` : env.valueText(valueFields[legend ? 0 : si] ?? valueFields[0]!, p.data.raw),
             }
@@ -309,14 +379,14 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       });
     }
 
-    const showLegend = (visual.options.showLegend ?? true) && series.length > 1;
+    const showLegend = ((visual.options.showLegend ?? true) && series.length > 1 && !endLabels) || stackLegend;
     return {
       animationDuration: 300,
       textStyle: baseTextStyle(env),
       aria: { enabled: true },
-      grid: { left: 8, right: horizontal && visual.options.dataLabels ? 72 : 16, top: showLegend ? 36 : visual.options.dataLabels && !horizontal ? 24 : 12, bottom: 8, containLabel: true },
+      grid: { left: 8, right: endLabels ? endRoom : horizontal && visual.options.dataLabels ? 72 : 16, top: stackLegend ? 16 + 22 * series.length : showLegend ? 36 : (visual.options.dataLabels && !horizontal) || (horizontal && visual.options.guides?.length) ? 24 : 12, bottom: 8, containLabel: true },
       legend: showLegend
-        ? { type: 'scroll', top: 0, left: 0, data: series.map((x) => x.name), textStyle: { ...baseTextStyle(env), color: tokens.textSecondary }, icon: 'circle', itemWidth: 10, itemHeight: 10 }
+        ? { ...(stackLegend ? { type: 'plain', orient: 'vertical', itemGap: 7 } : { type: 'scroll' }), top: 0, left: 0, data: series.map((x) => x.name), textStyle: { ...baseTextStyle(env), color: tokens.textSecondary }, icon: 'circle', itemWidth: 10, itemHeight: 10 }
         : undefined,
       tooltip: {
         ...tooltipBase(env),
@@ -332,7 +402,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
             const field = valueFields[legend ? 0 : p.seriesIndex] ?? valueFields[0]!;
             let text = env.valueText(field, raw);
             if (percent && raw != null && totalsPerCat[ci]) text += ` (${Math.round((raw / totalsPerCat[ci]!) * 1000) / 10}%)`;
-            html += tooltipRow(seriesColor(env.palette, p.seriesIndex, tokens), s.name, text, env);
+            html += tooltipRow(seriesColor(env.palette, s.colorIndex, tokens), s.name, text, env);
             for (const line of chartCfTooltip(pointStyle(s, ci), env)) html += tooltipRow(null, line, '', env);
             const ap = anomalyActive && p.seriesIndex === 0 ? anomaly!.byCategory[ci] : null;
             if (ap) {
@@ -365,7 +435,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       series: [...echSeries, ...bandSeries, ...fcSeries],
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pointStyle bergantung pada cf dan model
-  }, [model, visual.type, visual.options, env, axis, legend, valueFields, tooltipFields, selectedKeys, cf, anomaly, anomalyActive, forecast, fcActive]);
+  }, [model, visual.type, visual.options, visual.layout.w, env, axis, legend, valueFields, tooltipFields, selectedKeys, cf, anomaly, anomalyActive, forecast, fcActive]);
 
   const onClick = (e: ECElementEvent, native?: MouseEvent) => {
     if (e.componentType !== 'series') return;

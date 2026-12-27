@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import type { FilterPredicate } from '../model/filters';
 import { newId } from '../model/store';
 import type { TableMeta } from '../model/types';
+import { renameLive } from './liveText';
 import { applyBookmarkState, captureBookmark, type BookmarkIssue } from './bookmarks';
 import { VISUALS } from '../visuals/registry';
 import { fieldRefKey } from '../visuals/conditionalFormat';
@@ -34,6 +35,8 @@ export interface ReportSnapshot {
   geo?: GeoAsset[];
   /** Kartu filter tingkat laporan (Sub-fase 2D-1). */
   filters?: FilterCard[];
+  /** Arti sebuah nilai (mis. nama alasan keluar) dalam bahasa sehari-hari; tampil saat nilainya diklik. */
+  glossary?: Record<string, string>;
 }
 
 /** Lokasi kartu filter: seluruh laporan, satu halaman, atau satu visual. */
@@ -45,6 +48,7 @@ interface ReportState extends ReportSnapshot {
   bookmarks: Bookmark[];
   geo: GeoAsset[];
   filters: FilterCard[];
+  glossary: Record<string, string>;
   activePageId: string;
   /** Riwayat halaman untuk aksi "Kembali" (tidak disimpan). */
   pageHistory: string[];
@@ -76,6 +80,7 @@ interface ReportState extends ReportSnapshot {
   pruneFields(predicate: (ref: FieldRef) => boolean): void;
   /** Mengikutkan field visual dan kartu filter saat kolom diganti nama lewat transformasi (T19). */
   renameColumnRefs(tableId: string, map: ReadonlyMap<string, string>): void;
+  renameMeasureInTexts(from: string, to: string): void;
 
   setConditionalFormats(visualId: string, formats: ConditionalFormat[]): void;
 
@@ -187,6 +192,7 @@ export const useReportStore = create<ReportState>((set, get) => {
     bookmarks: [],
     geo: [],
     filters: [],
+    glossary: {},
     activePageId: initialPage.id,
     pageHistory: [],
     selectedVisualId: null,
@@ -382,6 +388,14 @@ export const useReportStore = create<ReportState>((set, get) => {
       })),
     renameColumnRefs: (tableId, map) =>
       set((s) => (map.size ? { pages: renameInPages(s.pages, tableId, map), filters: renameCards(s.filters, tableId, map) ?? [], ...touch(s) } : s)),
+    renameMeasureInTexts: (from, to) =>
+      set((s) => {
+        const pages = s.pages.map((p) => {
+          const visuals = p.visuals.map((v) => renameLive(v, from, to));
+          return visuals.some((v, i) => v !== p.visuals[i]) ? { ...p, visuals } : p;
+        });
+        return pages.some((p, i) => p !== s.pages[i]) ? { pages, ...touch(s) } : s;
+      }),
     pruneFields: (predicate) =>
       set((s) => ({
         pages: s.pages.map((p) => ({
@@ -552,6 +566,7 @@ export const useReportStore = create<ReportState>((set, get) => {
         bookmarks: snapshot.bookmarks ?? [],
         geo: snapshot.geo ?? [],
         filters: snapshot.filters ?? [],
+        glossary: snapshot.glossary ?? {},
         pageHistory: [],
         activePageId: snapshot.pages[0]?.id ?? '',
         selectedVisualId: null,
@@ -568,6 +583,7 @@ export const useReportStore = create<ReportState>((set, get) => {
         bookmarks: [],
         geo: [],
         filters: [],
+        glossary: {},
         pageHistory: [],
         activePageId: page.id,
         selectedVisualId: null,

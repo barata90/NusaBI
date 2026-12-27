@@ -1,6 +1,6 @@
 /**
  * Instruksi sistem agen (Sub-fase 3E), dipakai semua penyedia. Teks ini stabil (tanpa tanggal, nama
- * pengguna, atau data laporan) agar dapat di-*cache* (prompt caching Claude, context caching DeepSeek);
+ * pengguna, atau data laporan) agar dapat di-*cache* (prompt caching Anthropic, context caching DeepSeek);
  * bagian yang berubah dikirim di pesan pengguna: ringkasan model di pesan pertama, lalu catatan keadaan
  * (bahasa antarmuka dan halaman aktif) di setiap pesan. Ditulis dalam bahasa Inggris; bahasa jawaban
  * mengikuti bahasa antarmuka pengguna.
@@ -9,8 +9,8 @@
  * (diperiksa oleh test), agar agen tidak menulis fungsi yang tidak didukung.
  */
 
-export const PROMPT_FUNCTIONS = `Aggregations (create filter context): SUM(T[c]), AVERAGE(T[c]), MIN(T[c]) or MIN(a, b), MAX(T[c]) or MAX(a, b), COUNT(T[c]), COUNTA(T[c]), COUNTROWS(T), DISTINCTCOUNT(T[c]) (BLANK counts as one value), DISTINCTCOUNTNOBLANK(T[c]).
-Iterators: SUMX(T, expr), AVERAGEX(T, expr), MINX(T, expr), MAXX(T, expr), COUNTX(T, expr). Inside the row expression, columns of T are read directly and dimension columns with RELATED(D[c]).
+export const PROMPT_FUNCTIONS = `Aggregations (create filter context): SUM(T[c]), AVERAGE(T[c]), MIN(T[c]) or MIN(a, b), MAX(T[c]) or MAX(a, b), COUNT(T[c]), COUNTA(T[c]), COUNTROWS(T), DISTINCTCOUNT(T[c]) (BLANK counts as one value), DISTINCTCOUNTNOBLANK(T[c]), MEDIAN(T[c]), PERCENTILE.INC(T[c], 0.9) (the share is a fixed number from 0 to 1), STDEV.S(T[c]), STDEV.P(T[c]), VAR.S(T[c]), VAR.P(T[c]).
+Iterators: SUMX(T, expr), AVERAGEX(T, expr), MINX(T, expr), MAXX(T, expr), COUNTX(T, expr), MEDIANX(T, expr), PERCENTILEX.INC(T, expr, 0.9), STDEVX.S(T, expr), STDEVX.P(T, expr), VARX.S(T, expr), VARX.P(T, expr). Inside the row expression, columns of T are read directly and dimension columns with RELATED(D[c]).
 Filter context: CALCULATE(expr, filter1, filter2, ...), CALCULATETABLE(table, filters...), ALL(T | T[c], ...), REMOVEFILTERS(T | T[c], ...), KEEPFILTERS(condition), ALLEXCEPT(T, T[c], ...), ALLSELECTED([T | T[c]]), FILTER(T, condition), USERELATIONSHIP(Fact[c], Dim[c]), VALUES(T[c]), DISTINCT(T[c]), SELECTEDVALUE(T[c], [alternate]), HASONEVALUE(T[c]).
 Time intelligence (the date column must belong to a date table): TOTALYTD(expr, D[date], [filter], ["12-31"]), TOTALQTD(expr, D[date], [filter]), TOTALMTD(expr, D[date], [filter]), DATESYTD(D[date], ["12-31"]), DATESQTD(D[date]), DATESMTD(D[date]), SAMEPERIODLASTYEAR(D[date]), DATEADD(D[date], n, DAY|MONTH|QUARTER|YEAR), PARALLELPERIOD(D[date], n, MONTH|QUARTER|YEAR), PREVIOUSDAY, PREVIOUSMONTH, PREVIOUSQUARTER, PREVIOUSYEAR(D[date], ["12-31"]), NEXTDAY, NEXTMONTH, NEXTQUARTER, NEXTYEAR(D[date], ["12-31"]), DATESBETWEEN(D[date], start, end), DATESINPERIOD(D[date], start, n, DAY|MONTH|QUARTER|YEAR), FIRSTDATE(D[date]), LASTDATE(D[date]), STARTOFMONTH, STARTOFQUARTER, STARTOFYEAR(D[date], ["12-31"]), ENDOFMONTH, ENDOFQUARTER, ENDOFYEAR(D[date], ["12-31"]).
 Dates: EOMONTH(date, months), EDATE(date, months), DATEDIFF(date1, date2, DAY|MONTH|QUARTER|YEAR), YEAR(date), QUARTER(date), MONTH(date), DAY(date), DATE(year, month, day).

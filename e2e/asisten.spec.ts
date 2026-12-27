@@ -32,7 +32,7 @@ interface Body {
 type Step = (body: Body) => { status?: number; body: unknown };
 
 /** Meniru Function: GET melaporkan penyedia yang terpasang, setiap POST dijawab langkah berikutnya dari skrip. */
-async function mockAgent(page: Page, steps: Step[], providers: string[] = ['claude'], defaultProvider = providers[0] ?? null): Promise<Body[]> {
+async function mockAgent(page: Page, steps: Step[], providers: string[] = ['anthropic'], defaultProvider = providers[0] ?? null): Promise<Body[]> {
   const requests: Body[] = [];
   await page.route('**/api/asisten', async (route: Route) => {
     const req = route.request();
@@ -56,8 +56,8 @@ interface Call {
   input: unknown;
 }
 
-/** Satu langkah Claude: catatan kemajuan, teks, dan pemanggilan alat dalam bentuk blok konten. */
-function step(calls: Call[], text = '', updates: string[] = [], provider = 'claude', model = 'claude-opus-5-5') {
+/** Satu langkah Anthropic: catatan kemajuan, teks, dan pemanggilan alat dalam bentuk blok konten. */
+function step(calls: Call[], text = '', updates: string[] = [], provider = 'anthropic', model = 'uji-contoh-1') {
   const raw = [
     ...updates.map((u, i) => ({ type: 'thinking', thinking: u, signature: `sig_${i}` })),
     ...(text ? [{ type: 'text', text }] : []),
@@ -111,7 +111,7 @@ test('agen menyusun satu halaman utuh; nilai tidak dikirim tanpa izin; satu gili
   await page.getByTestId('open-assistant').click();
   const panel = page.getByTestId('agent-panel');
   await expect(panel).toBeVisible();
-  await expect(panel.getByTestId('assistant-privacy')).toContainText('Yang dikirim ke Claude API (Anthropic) melalui server aplikasi ini');
+  await expect(panel.getByTestId('assistant-privacy')).toContainText('Yang dikirim ke Anthropic API melalui server aplikasi ini');
   await expect(panel.getByTestId('assistant-privacy')).toContainText('Baris data tidak dikirim.');
   await expect(panel.getByTestId('assistant-provider')).toHaveCount(0);
   await expect(panel.getByTestId('assistant-aggregates')).not.toBeChecked();
@@ -131,7 +131,7 @@ test('agen menyusun satu halaman utuh; nilai tidak dikirim tanpa izin; satu gili
   // Nilai measure dihitung di browser dan tampil di log aksi (jawaban acuan Q02: 3.156.241.200 rupiah).
   await expect(actions.nth(1)).toContainText('Measure baru: Penjualan 2024');
   await expect(actions.nth(1).getByTestId('agent-value')).toHaveText('Rp 3,2 M');
-  await expect(panel.getByTestId('assistant-usage')).toHaveText('Token masukan 21.520 (dari cache 20.800), token keluaran 1.680, 4 permintaan, model claude-opus-5-5.');
+  await expect(panel.getByTestId('assistant-usage')).toHaveText('Token masukan 21.520 (dari cache 20.800), token keluaran 1.680, 4 permintaan, model contoh-1.');
   await expect(panel.getByTestId('assistant-session')).toContainText('Hasil agregat tidak dikirim ke agen.');
 
   // Halaman baru aktif, tertata dalam dua baris, dan kartu menampilkan nilainya.
@@ -141,7 +141,7 @@ test('agen menyusun satu halaman utuh; nilai tidak dikirim tanpa izin; satu gili
   await expect(visuals.filter({ hasText: 'Penjualan 2024' }).first()).toContainText('Rp 3,2 M');
 
   expect(requests).toHaveLength(4);
-  expect(requests[0]).toMatchObject({ version: 3, provider: 'claude', permissions: { aggregates: false } });
+  expect(requests[0]).toMatchObject({ version: 3, provider: 'anthropic', permissions: { aggregates: false } });
   expect(requests[0]!.messages).toEqual([
     { role: 'user', content: [{ type: 'text', text: '<state>Interface language: Indonesian. Active page: "Ringkasan" (id pg_ringkasan).</state>\n\nBuat halaman ringkasan penjualan 2024' }] },
   ]);
@@ -255,7 +255,7 @@ test('status asisten: hosting statis tanpa Functions, lalu belum dikonfigurasi',
   await mockAgent(page, [], []);
   await page.getByTestId('open-assistant').click();
   await expect(page.getByTestId('agent-panel').getByTestId('assistant-status')).toContainText(
-    'Pengelola aplikasi perlu memasang secret ANTHROPIC_API_KEY (Claude), DEEPSEEK_API_KEY (DeepSeek), atau OPENROUTER_API_KEY (model gratis OpenRouter)',
+    'Pengelola aplikasi perlu memasang secret ANTHROPIC_API_KEY (Anthropic), DEEPSEEK_API_KEY (DeepSeek), atau OPENROUTER_API_KEY (model gratis OpenRouter)',
   );
 });
 
@@ -271,14 +271,14 @@ test('tiga penyedia: pilihan dikirim dan diingat, catatan privasi per penyedia, 
       () => ({ status: 502, body: { ok: false, code: 'quota', provider: 'deepseek' } }),
       () => ({ status: 429, body: { ok: false, code: 'rateLimited', message: 'Rate limit exceeded: free-models-per-day.', provider: 'openrouter' } }),
     ],
-    ['claude', 'deepseek', 'openrouter'],
-    'claude',
+    ['anthropic', 'deepseek', 'openrouter'],
+    'anthropic',
   );
   await page.getByTestId('open-assistant').click();
   const panel = page.getByTestId('agent-panel');
   const select = panel.getByTestId('assistant-provider');
-  await expect(select).toHaveValue('claude');
-  await expect(select.locator('option')).toHaveText(['Claude API (Anthropic)', 'DeepSeek API', 'OpenRouter (model gratis)']);
+  await expect(select).toHaveValue('anthropic');
+  await expect(select.locator('option')).toHaveText(['Anthropic API', 'DeepSeek API', 'OpenRouter (model gratis)']);
   await select.selectOption('deepseek');
   await expect(panel.getByTestId('assistant-privacy')).toContainText('Yang dikirim ke DeepSeek API melalui server aplikasi ini');
   await expect(panel.getByTestId('assistant-provider-note')).toContainText('data diproses dan disimpan di Republik Rakyat Tiongkok');

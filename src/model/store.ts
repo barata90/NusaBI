@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { renameInExpression } from './rename';
 import { renameInMeasures, renameInRelationships, renameInTable } from './columnRename';
+import { EMPTY_GOVERNANCE, isEmptyGovernance, type Governance } from '../govern/types';
+import { renameInGovernance, withoutTable } from '../govern/rename';
 import type { Measure, ModelSnapshot, Relationship, TableMeta } from './types';
 
 export function newId(prefix: string): string {
@@ -9,6 +11,7 @@ export function newId(prefix: string): string {
 }
 
 interface ModelState extends ModelSnapshot {
+  govern: Governance;
   /** Naik setiap kali isi data berubah (impor, ganti tipe, hapus) agar cache query kedaluwarsa. */
   dataVersion: number;
   /** Naik setiap kali model berubah (untuk penanda "belum disimpan"). */
@@ -33,6 +36,9 @@ interface ModelState extends ModelSnapshot {
   /** Urutkan kolom menurut kolom lain (null = urutan nilai kolom itu sendiri). */
   setSortBy(tableId: string, column: string, sortColumn: string | null): void;
 
+  /** Aturan kualitas, kamus, dan peran; data dan query tidak berubah. */
+  setGovern(change: (g: Governance) => Governance): void;
+
   bumpData(): void;
   /** Mengikutkan relasi, measure, dan metadata tabel saat kolom diganti nama lewat transformasi (T19). */
   renameColumnRefs(tableId: string, map: ReadonlyMap<string, string>): void;
@@ -40,7 +46,7 @@ interface ModelState extends ModelSnapshot {
   reset(): void;
 }
 
-const empty: ModelSnapshot = { tables: [], relationships: [], measures: [] };
+const empty = { tables: [], relationships: [], measures: [], govern: EMPTY_GOVERNANCE };
 
 export const useModelStore = create<ModelState>((set) => ({
   ...empty,
@@ -74,6 +80,7 @@ export const useModelStore = create<ModelState>((set) => ({
       tables: s.tables.filter((t) => t.id !== id),
       relationships: s.relationships.filter((r) => r.fromTableId !== id && r.toTableId !== id),
       measures: s.measures.map((m) => (m.tableId === id ? { ...m, tableId: s.tables.find((t) => t.id !== id)?.id ?? '' } : m)),
+      govern: withoutTable(s.govern, id),
       dataVersion: s.dataVersion + 1,
       revision: s.revision + 1,
     })),
@@ -164,6 +171,8 @@ export const useModelStore = create<ModelState>((set) => ({
       revision: s.revision + 1,
     })),
 
+  setGovern: (change) => set((s) => ({ govern: change(s.govern), revision: s.revision + 1 })),
+
   bumpData: () => set((s) => ({ dataVersion: s.dataVersion + 1 })),
 
   renameColumnRefs: (tableId, map) =>
@@ -174,18 +183,19 @@ export const useModelStore = create<ModelState>((set) => ({
         tables: s.tables.map((t) => (t.id === tableId ? { ...t, ...renameInTable(t, map) } : t)),
         relationships: renameInRelationships(s.relationships, tableId, map),
         measures: renameInMeasures(s.measures, table.name, map),
+        govern: renameInGovernance(s.govern, tableId, map),
         dataVersion: s.dataVersion + 1,
         revision: s.revision + 1,
       };
     }),
 
   replaceAll: (snapshot) =>
-    set((s) => ({ ...snapshot, dataVersion: s.dataVersion + 1, revision: 0 })),
+    set((s) => ({ ...snapshot, govern: snapshot.govern ?? EMPTY_GOVERNANCE, dataVersion: s.dataVersion + 1, revision: 0 })),
 
   reset: () => set((s) => ({ ...empty, dataVersion: s.dataVersion + 1, revision: 0 })),
 }));
 
 export function modelSnapshot(): ModelSnapshot {
-  const { tables, relationships, measures } = useModelStore.getState();
-  return { tables, relationships, measures };
+  const { tables, relationships, measures, govern } = useModelStore.getState();
+  return { tables, relationships, measures, ...(isEmptyGovernance(govern) ? {} : { govern }) };
 }

@@ -45,6 +45,7 @@ export function describeError(e: unknown, t: TFunction): string {
   }
   if (e instanceof VisualQueryError) {
     if (e.code === 'needsFields') return t('visual.needsFields');
+    if (e.code === 'needsBase' || e.code === 'needsParameter' || e.code === 'needsDate') return t(`visual.${e.code}`, { name: e.measureName });
     if (e.code === 'measureError' && e.measureError) {
       return t('visual.measureError', { name: e.measureName, message: describeMeasureError(e.measureError, t) });
     }

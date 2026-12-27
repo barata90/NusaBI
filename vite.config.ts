@@ -25,6 +25,11 @@ function splitDuckdbWasm(): Plugin {
     generateBundle(_options, bundle) {
       for (const [fileName, output] of Object.entries(bundle)) {
         if (output.type !== 'asset' || !/duckdb-eh.*\.wasm$/.test(fileName)) continue;
+        // Mesin sudah disediakan situs yang memuat aplikasi: salinannya tidak perlu ikut dirakit.
+        if (process.env.VITE_DUCKDB_URL) {
+          delete bundle[fileName];
+          continue;
+        }
         const source =
           typeof output.source === 'string' ? new TextEncoder().encode(output.source) : output.source;
         for (let i = 0; i * WASM_PART_SIZE < source.length; i++) {
@@ -78,6 +83,8 @@ function assistantDevApi(): Plugin {
 }
 
 export default defineConfig(({ command }) => ({
+  // Aplikasi dapat dirakit untuk subfolder situs lain, mis. NUSABI_BASE=/report/ (lihat docs/DECISIONS.md butir 88).
+  base: process.env.NUSABI_BASE ?? '/',
   // arrowTanpaEval dan pemeriksaEval: kode produksi tidak boleh membutuhkan 'unsafe-eval' (T01, DECISIONS.md butir 57).
   plugins: [arrowTanpaEval(), react(), tailwindcss(), splitDuckdbWasm(), pemeriksaEval(), assistantDevApi()],
   define: {

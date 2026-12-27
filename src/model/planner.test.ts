@@ -57,6 +57,25 @@ describe('agregasi dasar tanpa kunci (card)', () => {
     expect(run([], ['DISTINCTCOUNT(Penjualan[id_toko])', 'DISTINCTCOUNTNOBLANK(Penjualan[id_toko])'])).toEqual([[4, 3]]);
   });
 
+  it('MEDIAN, PERCENTILE.INC, simpangan baku, dan ragam (dihitung manual dari 5, 7, 10, 10, 15, 20)', () => {
+    const rows = run([], ['MEDIAN(Penjualan[nilai])', 'PERCENTILE.INC(Penjualan[nilai], 0.9)', 'STDEV.S(Penjualan[nilai])', 'STDEV.P(Penjualan[nilai])', 'VAR.S(Penjualan[nilai])', 'VAR.P(Penjualan[nilai])']);
+    expect(round(rows)).toEqual([[10, 17.5, 5.492419, 5.01387, 30.166667, 25.138889]]);
+  });
+
+  it('fungsi statistik per baris, dengan RELATED, dan per nilai kolom', () => {
+    // Baris: qty × harga = 20, 5, 10, 10, 15, (tanpa harga), 4. Kota: Jakarta 32, Surabaya 25, Medan 10.
+    expect(run([], ['MEDIANX(Penjualan, Penjualan[qty] * RELATED(Produk[harga]))', 'PERCENTILEX.INC(Penjualan, Penjualan[qty], 0.5)', 'MEDIANX(VALUES(Toko[kota]), [Total Penjualan])'])).toEqual([[10, 2, 25]]);
+    expect(run([K.kategori], ['MEDIAN(Penjualan[nilai])'], [], { sort: [{ kind: 'key', index: 0, dir: 'asc' }] })).toEqual([['Elektronik', 12.5], ['Pakaian', 10], [null, 7]]);
+  });
+
+  it('fungsi statistik di dalam YTD memakai baris yang tepat, bukan jumlah parsial', () => {
+    expect(round(run([K.tahun], ['MEDIAN(Penjualan[nilai])', 'CALCULATE(STDEV.S(Penjualan[nilai]), Produk[kategori] = "Elektronik")'], [], { sort: [{ kind: 'key', index: 0, dir: 'asc' }] }))).toEqual([[2023, 15, null], [2024, 10, 7.637626]]);
+  });
+
+  it('bagian persentil harus angka tetap dari 0 sampai 1', () => {
+    for (const bad of ['PERCENTILE.INC(Penjualan[nilai], 90)', 'PERCENTILE.INC(Penjualan[nilai], [Total Penjualan])', 'PERCENTILE.INC(Penjualan[nilai])']) expect(() => run([], [bad]), bad).toThrow('percentileShare');
+  });
+
   it('agregasi atas nol baris menghasilkan BLANK, bukan 0', () => {
     const filters: ColumnFilter[] = [{ target: K.kota, predicate: { kind: 'in', values: ['Tidak Ada'] } }];
     expect(run([], ['SUM(Penjualan[nilai])', 'COUNTROWS(Penjualan)'], filters)).toEqual([[null, null]]);

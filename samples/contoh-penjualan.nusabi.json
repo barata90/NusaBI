@@ -1,6 +1,6 @@
 {
   "format": "nusabi-report",
-  "version": 10,
+  "version": 16,
   "app": "NusaBI 0.1.0",
   "savedAt": "2026-11-20T00:00:00.000Z",
   "name": "Contoh Penjualan NusaMart",
@@ -1056,6 +1056,58 @@
         }
       },
       {
+        "id": "m_trx_juta",
+        "name": "Transaksi di Atas 1 Juta",
+        "tableId": "penjualan",
+        "expression": "CALCULATE([Jumlah Transaksi], Penjualan[nilai_penjualan] > 1000000)",
+        "format": {
+          "kind": "number",
+          "decimals": 0
+        }
+      },
+      {
+        "id": "m_x_harga",
+        "name": "Perubahan Harga",
+        "tableId": "penjualan",
+        "expression": "0",
+        "format": {
+          "kind": "percent",
+          "decimals": 0
+        },
+        "parameter": {
+          "min": -0.2,
+          "max": 0.2,
+          "step": 0.01
+        }
+      },
+      {
+        "id": "m_x_unit",
+        "name": "Perubahan Unit Terjual",
+        "tableId": "penjualan",
+        "expression": "0",
+        "format": {
+          "kind": "percent",
+          "decimals": 0
+        },
+        "parameter": {
+          "min": -0.3,
+          "max": 0.3,
+          "step": 0.01
+        }
+      },
+      {
+        "id": "m_skenario",
+        "name": "Penjualan dalam Skenario",
+        "tableId": "penjualan",
+        "expression": "[Total Penjualan] * (1 + [Perubahan Harga]) * (1 + [Perubahan Unit Terjual])",
+        "format": {
+          "kind": "currency",
+          "currency": "IDR",
+          "compact": true
+        },
+        "description": "Total Penjualan bila harga dan unit terjual berubah menurut penggeser."
+      },
+      {
         "id": "m_trx_besar",
         "name": "Transaksi Elektronik ≥ 2 Unit",
         "tableId": "penjualan",
@@ -1065,7 +1117,87 @@
           "decimals": 0
         }
       }
-    ]
+    ],
+    "govern": {
+      "rules": [
+        {
+          "id": "q_id",
+          "tableId": "penjualan",
+          "column": "id_transaksi",
+          "kind": "unique",
+          "level": "stop"
+        },
+        {
+          "id": "q_produk",
+          "tableId": "penjualan",
+          "column": "id_produk",
+          "kind": "inTable",
+          "other": {
+            "tableId": "produk",
+            "column": "id_produk"
+          },
+          "level": "note"
+        },
+        {
+          "id": "q_jumlah",
+          "tableId": "penjualan",
+          "column": "jumlah",
+          "kind": "range",
+          "min": 1,
+          "level": "stop"
+        },
+        {
+          "id": "q_metode",
+          "tableId": "penjualan",
+          "column": "metode_bayar",
+          "kind": "oneOf",
+          "values": [
+            "Kartu",
+            "QRIS",
+            "Transfer",
+            "Tunai"
+          ],
+          "level": "note"
+        },
+        {
+          "id": "q_tanggal",
+          "tableId": "penjualan",
+          "column": "tanggal",
+          "kind": "notFuture",
+          "level": "stop"
+        }
+      ],
+      "entries": {
+        "table:penjualan": {
+          "description": "Satu baris setiap transaksi.",
+          "status": "checked",
+          "sensitivity": "internal"
+        },
+        "table:toko": {
+          "description": "Toko beserta kota dan pulaunya, dibersihkan dari berkas mentah.",
+          "status": "checked"
+        },
+        "measure:m_total": {
+          "owner": "Bagian Penjualan",
+          "status": "certified"
+        }
+      },
+      "roles": [
+        {
+          "id": "peran_jawa",
+          "name": "Kepala wilayah Jawa",
+          "rules": [
+            {
+              "tableId": "toko",
+              "column": "pulau",
+              "values": [
+                "Jawa"
+              ]
+            }
+          ]
+        }
+      ]
+    }
   },
   "report": {
     "theme": {
@@ -3552,6 +3684,312 @@
               }
             },
             "title": "Transaksi harian: ramalan 28 hari (musim mingguan otomatis)"
+          }
+        ]
+      },
+      {
+        "id": "pg_analisis",
+        "name": "Analisis",
+        "visuals": [
+          {
+            "id": "an_teks",
+            "type": "text",
+            "layout": {
+              "x": 0,
+              "y": 0,
+              "w": 24,
+              "h": 4
+            },
+            "fields": {},
+            "options": {
+              "text": {
+                "heading": "{Total Penjualan} dari {Jumlah Transaksi} transaksi",
+                "body": "Klik sebuah batang di halaman ini: angka di kalimat ini ikut berubah."
+              }
+            }
+          },
+          {
+            "id": "an_faktor",
+            "type": "drivers",
+            "layout": {
+              "x": 0,
+              "y": 4,
+              "w": 24,
+              "h": 16
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx_juta"
+                }
+              ],
+              "size": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx"
+                }
+              ],
+              "category": [
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "pulau"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "penjualan",
+                  "column": "metode_bayar"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "nama_bulan"
+                }
+              ]
+            },
+            "options": {},
+            "title": "Transaksi di atas 1 juta: apa yang membedakannya"
+          },
+          {
+            "id": "an_beda",
+            "type": "compare",
+            "layout": {
+              "x": 0,
+              "y": 20,
+              "w": 12,
+              "h": 12
+            },
+            "fields": {
+              "group": [
+                {
+                  "kind": "column",
+                  "tableId": "penjualan",
+                  "column": "metode_bayar"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx_juta"
+                }
+              ],
+              "size": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx"
+                }
+              ]
+            },
+            "options": {
+              "level": 95
+            },
+            "title": "Apakah metode bayar berpengaruh pada transaksi di atas 1 juta?"
+          },
+          {
+            "id": "an_urai",
+            "type": "breakdown",
+            "layout": {
+              "x": 12,
+              "y": 20,
+              "w": 12,
+              "h": 12
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ],
+              "category": [
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "pulau"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "kota"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "produk",
+                  "column": "kategori"
+                },
+                {
+                  "kind": "column",
+                  "tableId": "penjualan",
+                  "column": "metode_bayar"
+                }
+              ]
+            },
+            "options": {},
+            "title": "Uraikan penjualan langkah demi langkah"
+          },
+          {
+            "id": "an_kelompok",
+            "type": "groups",
+            "layout": {
+              "x": 0,
+              "y": 32,
+              "w": 12,
+              "h": 14
+            },
+            "fields": {
+              "details": [
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "nama_toko"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_trx"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_avg"
+                }
+              ]
+            },
+            "options": {},
+            "title": "Toko yang mirip"
+          },
+          {
+            "id": "an_kecil",
+            "type": "multiples",
+            "layout": {
+              "x": 12,
+              "y": 32,
+              "w": 12,
+              "h": 14
+            },
+            "fields": {
+              "group": [
+                {
+                  "kind": "column",
+                  "tableId": "toko",
+                  "column": "nama_toko"
+                }
+              ],
+              "axis": [
+                {
+                  "kind": "column",
+                  "tableId": "kalender",
+                  "column": "tahun_bulan"
+                }
+              ],
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_total"
+                }
+              ]
+            },
+            "options": {
+              "maxCategories": 12
+            },
+            "title": "Penjualan bulanan setiap toko"
+          },
+          {
+            "id": "an_x_harga",
+            "type": "parameter",
+            "layout": {
+              "x": 0,
+              "y": 46,
+              "w": 8,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_x_harga"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "an_x_unit",
+            "type": "parameter",
+            "layout": {
+              "x": 0,
+              "y": 50,
+              "w": 8,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_x_unit"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "an_skenario",
+            "type": "card",
+            "layout": {
+              "x": 0,
+              "y": 54,
+              "w": 8,
+              "h": 4
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_skenario"
+                }
+              ]
+            },
+            "options": {}
+          },
+          {
+            "id": "an_peka",
+            "type": "sensitivity",
+            "layout": {
+              "x": 8,
+              "y": 46,
+              "w": 16,
+              "h": 12
+            },
+            "fields": {
+              "values": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_skenario"
+                }
+              ],
+              "tooltips": [
+                {
+                  "kind": "measure",
+                  "measureId": "m_x_harga"
+                },
+                {
+                  "kind": "measure",
+                  "measureId": "m_x_unit"
+                }
+              ]
+            },
+            "options": {},
+            "title": "Penggeser mana yang paling berpengaruh"
           }
         ]
       }

@@ -1,0 +1,206 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { editPublication, loadPublication, usePublishStore } from '../../app/publish';
+import { subscribeEngineStatus, getEngineStatus } from '../../engine/duckdb';
+import { useUiStore } from '../../app/uiStore';
+import { useT } from '../../i18n';
+import { useModelStore } from '../../model/store';
+import { useActivePage, useReportStore } from '../../report/store';
+import { ErrorBoundary } from '../common/ErrorBoundary';
+import { Menu } from '../common/Menu';
+import { Overlays } from '../common/Overlays';
+import { VisualFrame } from '../report/VisualFrame';
+import { clickHint, EXAMPLE_ORDER } from './clickHint';
+import { phoneHeight, phoneSpan, ROW } from './phone';
+
+// Penjelasan dimuat sesudah laporan tampil, karena memuat pustaka uji statistik.
+const ExplainPanel = lazy(() => import('./ExplainPanel').then((m) => ({ default: m.ExplainPanel })));
+
+const Tour = lazy(() => import('./Tour').then((m) => ({ default: m.Tour })));
+const AboutData = lazy(() => import('./AboutData').then((m) => ({ default: m.AboutData })));
+
+const PHONE = 760;
+
+/** Laporan terbitan: kepala ringkas, halaman sebagai tab, dan visual tanpa bingkai kartu. */
+export function ReaderShell() {
+  const t = useT();
+  const { publication, status, error } = usePublishStore();
+  const pages = useReportStore((s) => s.pages);
+  const setPage = useReportStore((s) => s.setActivePage);
+  const page = useActivePage();
+  const filter = useReportStore((s) => s.crossFilters[page.id] ?? null);
+  const clear = useReportStore((s) => s.setCrossFilter);
+  const main = useRef<HTMLDivElement>(null);
+  const [phone, setPhone] = useState(false);
+  // ?about membuka keterangan data langsung.
+  const [about, setAbout] = useState(() => new URLSearchParams(location.search).has('about'));
+  const touring = useUiStore((s) => s.touring);
+  const setTouring = useUiStore((s) => s.setTouring);
+  const [engine, setEngine] = useState(getEngineStatus());
+
+  useEffect(() => subscribeEngineStatus(setEngine), []);
+  useEffect(() => {
+    const el = main.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setPhone(el.clientWidth < PHONE));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [status]);
+  // Alamat #nama-halaman membuka halaman itu langsung, dan tab yang dipilih tercatat di alamat.
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const open = () => {
+      const id = decodeURIComponent(location.hash.slice(1));
+      if (useReportStore.getState().pages.some((p) => p.id === id)) setPage(id);
+    };
+    open();
+    window.addEventListener('hashchange', open);
+    return () => window.removeEventListener('hashchange', open);
+  }, [status, setPage]);
+
+  const smallest = useModelStore((s) => Math.max(0, ...s.measures.map((m) => m.smallest?.min ?? 0)));
+  const visuals = [...page.visuals].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
+  const what = filter?.tuples.map((tp) => tp.map((v) => String(v ?? '')).join(', ')).join('; ');
+
+  return (
+    <div className="reader flex h-full flex-col">
+      <header className="reader-head shrink-0">
+        <div className="reader-bar">
+          <h1>{publication?.title}</h1>
+          <div className="reader-tools">
+            {status === 'ready' && (
+              <button type="button" className="reader-walk" onClick={() => setTouring(!touring)} aria-pressed={touring} data-testid="tour-start">
+                {t('tour.start')}
+              </button>
+            )}
+            {status === 'ready' && smallest > 0 && <span className="reader-privacy">{t('reader.privacy', { n: smallest })}</span>}
+            {status === 'ready' && (
+              <Menu
+                label={t('out.menu')}
+                align="right"
+                triggerClassName="reader-menu"
+                trigger={t('out.menu')}
+                items={[
+                  ...(['pptx', 'xlsx'] as const).flatMap((k) => (['page', 'all'] as const).map((s) => ({ label: t(`out.${k}${s === 'page' ? 'Page' : 'All'}`), onSelect: () => void import('../../app/office').then((m) => m.exportOffice(k, s)) }))),
+                  { label: t('out.powerbi'), onSelect: () => void import('../../app/office').then((m) => m.exportPowerBi()) },
+                  { label: t('out.summary'), onSelect: () => void import('../../app/office').then((m) => m.copySummary()) },
+                ]}
+              />
+            )}
+            {status === 'ready' && (
+              <button type="button" onClick={() => setAbout(true)} data-testid="about-data">
+                {t('about.open')}
+              </button>
+            )}
+            {status === 'ready' && (
+              <button type="button" className="reader-edit" onClick={editPublication}>
+                {t('reader.edit')}
+              </button>
+            )}
+            {publication?.home && status !== 'loading' && <a href={publication.home.href}>{publication.home.label}</a>}
+          </div>
+        </div>
+        {status === 'ready' && (
+          <div role="tablist" aria-label={t('reader.pages')} className="reader-tabs">
+            {pages.map((p) => (
+              <button
+                key={p.id}
+                role="tab"
+                type="button"
+                aria-selected={p.id === page.id}
+                onClick={() => {
+                  setPage(p.id);
+                  history.replaceState(null, '', `#${encodeURIComponent(p.id)}`);
+                  main.current?.scrollTo({ top: 0 });
+                }}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </header>
+      {/* Kunci berbeda saat siap: isinya muncul di tempatnya, tidak bergeser ketika tab halaman tampil di atasnya. */}
+      <main key={status === 'ready' ? 'ready' : 'wait'} id="main" ref={main} className="relative min-h-0 flex-1 overflow-y-auto">
+        {(status === 'loading' || status === 'error') && (
+          <div className="reader-wait" role="status">
+            {status === 'error' ? (
+              <>
+                <p>
+                  <b>{t('reader.failed')}</b> {error}
+                </p>
+                <button type="button" onClick={() => void loadPublication()}>
+                  {t('reader.retry')}
+                </button>
+              </>
+            ) : (
+              <>
+                <p>
+                  <b>{t('reader.loading')}</b>
+                </p>
+                <progress max={1} value={engine.state === 'loading' ? engine.progress : engine.state === 'ready' ? 1 : undefined} />
+                <p>{t('reader.engine')}</p>
+              </>
+            )}
+          </div>
+        )}
+        {status === 'ready' && (
+          <div className={phone ? 'reader-column' : 'reader-grid'} style={phone ? undefined : { gridAutoRows: ROW }} data-page={page.id}>
+            {visuals.map((v, i) => (
+              <div key={v.id} style={phone ? { height: phoneHeight(v), gridColumn: `span ${phoneSpan(visuals, i)}` } : { gridColumn: `${v.layout.x + 1} / span ${v.layout.w}`, gridRow: `${v.layout.y + 1} / span ${v.layout.h}` }}>
+                <ErrorBoundary scope="visual" label={v.title} resetKeys={[v]}>
+                  <VisualFrame visual={v} pageId={page.id} selected={false} />
+                </ErrorBoundary>
+              </div>
+            ))}
+          </div>
+        )}
+        {status === 'ready' && !filter && !touring && visuals.some((v) => clickHint(v) !== null && v.type !== 'parameter') && <Invite key={page.id} />}
+        {about && status === 'ready' && (
+          <Suspense fallback={null}>
+            <AboutData onClose={() => setAbout(false)} />
+          </Suspense>
+        )}
+        {status === 'ready' && touring && (
+          <Suspense fallback={null}>
+            <Tour />
+          </Suspense>
+        )}
+        {filter && !touring && (
+          <ErrorBoundary scope="visual" label={what} resetKeys={[filter]}>
+            <Suspense fallback={null}>
+              <ExplainPanel page={page} filter={filter} onClear={() => clear(page.id, null)} />
+            </Suspense>
+          </ErrorBoundary>
+        )}
+      </main>
+      <Overlays />
+    </div>
+  );
+}
+
+/**
+ * Ajakan mengeklik, di tempat penjelasan akan muncul. Tombol contohnya benar-benar mengeklik sebuah titik,
+ * sehingga pembaca melihat apa yang terjadi: halaman tersaring dan penjelasannya ditulis.
+ */
+function Invite() {
+  const t = useT();
+  const show = () => {
+    const frames = [...document.querySelectorAll<HTMLElement>('.reader [data-visual-id]')];
+    for (const type of EXAMPLE_ORDER) {
+      const frame = frames.find((f) => f.dataset.testid === `visual-${type}` && f.dataset.status === 'ready');
+      if (!frame) continue;
+      frame.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      window.dispatchEvent(new CustomEvent('nusabi:example', { detail: frame.dataset.visualId }));
+      return;
+    }
+  };
+  return (
+    <aside className="reader-invite" data-testid="invite">
+      <span className="click-ring" aria-hidden="true" />
+      <p>{t('auto.invite')}</p>
+      <button type="button" onClick={show}>
+        {t('auto.show')}
+      </button>
+    </aside>
+  );
+}

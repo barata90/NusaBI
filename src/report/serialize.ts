@@ -1,3 +1,4 @@
+import { RULE_KINDS } from '../govern/quality';
 import { STEP_KINDS } from '../engine/transform/types';
 import type { ModelSnapshot } from '../model/types';
 import { VISUALS } from '../visuals/registry';
@@ -28,7 +29,7 @@ export interface ReportFile {
   savedAt: string;
   name: string;
   model: ModelSnapshot;
-  report: { pages: Page[]; theme: ThemeSettings; bookmarks?: Bookmark[]; geo?: GeoAsset[]; filters?: FilterCard[] };
+  report: { pages: Page[]; theme: ThemeSettings; bookmarks?: Bookmark[]; geo?: GeoAsset[]; filters?: FilterCard[]; glossary?: Record<string, string> };
   data?: Record<string, EmbeddedTable>;
 }
 
@@ -192,7 +193,7 @@ function bookmarks(v: Json, path: string): void {
     }
   });
 }
-const SCALES = ['diverging', ...CF_COLORS];
+const SCALES = ['pink', 'diverging', ...CF_COLORS];
 
 const FILTER_KINDS = ['basic', 'advanced', 'range', 'topN', 'relativeDate'];
 const FILTER_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'notContains', 'startsWith', 'notStartsWith', 'blank', 'notBlank'];
@@ -292,6 +293,102 @@ function visualOptions3a(o: Record<string, Json>, path: string): void {
     const x = o.insight as Record<string, Json>;
     if (x.grain !== undefined) oneOf(x.grain, ['day', 'month', 'quarter', 'year'], `${path}.insight.grain`);
     robustSettings(x, `${path}.insight`);
+  }
+}
+
+/** Opsi papan baca (v12): teks, subjudul, garis bertangga, nama di ujung garis, dan penanda hari ini. */
+function visualOptions12(o: Record<string, Json>, path: string): void {
+  if (o.text !== undefined) {
+    obj(o.text, `${path}.text`);
+    for (const k of ['heading', 'body']) if ((o.text as Record<string, Json>)[k] !== undefined) str((o.text as Record<string, Json>)[k], `${path}.text.${k}`);
+  }
+  for (const k of ['subtitle', 'today', 'next', 'say']) if (o[k] !== undefined) str(o[k], `${path}.${k}`);
+  if (o.words !== undefined) {
+    obj(o.words, `${path}.words`);
+    for (const k of ['one', 'many', 'what']) if ((o.words as Record<string, Json>)[k] !== undefined) str((o.words as Record<string, Json>)[k], `${path}.words.${k}`);
+  }
+  if (o.slots !== undefined) {
+    arr(o.slots, `${path}.slots`);
+    for (const n of o.slots as Json[]) expect(typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 8, `${path}.slots`, 'expected palette numbers from 0 to 8');
+  }
+  for (const k of ['step', 'endLabels', 'wrap', 'overlap', 'required', 'near']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
+}
+
+/** Aturan kualitas, kamus, dan peran (v16). */
+function governance(v: Json, tables: Set<string>): void {
+  const p = '$.model.govern';
+  obj(v, p);
+  const g = v as Record<string, Json>;
+  arr(g.rules, `${p}.rules`);
+  (g.rules as Json[]).forEach((x, i) => {
+    const at = `${p}.rules[${i}]`;
+    obj(x, at);
+    const r = x as Record<string, Json>;
+    str(r.id, `${at}.id`);
+    expect(typeof r.tableId === 'string' && tables.has(r.tableId), `${at}.tableId`, 'unknown table');
+    oneOf(r.kind, RULE_KINDS, `${at}.kind`);
+    oneOf(r.level, ['note', 'stop'], `${at}.level`);
+    if (r.kind === 'measure') str(r.measureId, `${at}.measureId`);
+    else if (r.kind !== 'rows') str(r.column, `${at}.column`);
+    for (const k of ['min', 'max', 'days', 'allow']) if (r[k] !== undefined) num(r[k], `${at}.${k}`);
+    if (r.pattern !== undefined) str(r.pattern, `${at}.pattern`);
+    if (r.values !== undefined) arr(r.values, `${at}.values`);
+    if (r.other !== undefined) {
+      obj(r.other, `${at}.other`);
+      for (const k of ['tableId', 'column']) str((r.other as Record<string, Json>)[k], `${at}.other.${k}`);
+    }
+  });
+  obj(g.entries, `${p}.entries`);
+  for (const [k, x] of Object.entries(g.entries as Record<string, Json>)) {
+    const at = `${p}.entries.${k}`;
+    obj(x, at);
+    const e = x as Record<string, Json>;
+    for (const f of ['description', 'owner']) if (e[f] !== undefined) str(e[f], `${at}.${f}`);
+    if (e.status !== undefined) oneOf(e.status, ['certified', 'checked', 'draft'], `${at}.status`);
+    if (e.sensitivity !== undefined) oneOf(e.sensitivity, ['public', 'internal', 'personal'], `${at}.sensitivity`);
+  }
+  arr(g.roles, `${p}.roles`);
+  (g.roles as Json[]).forEach((x, i) => {
+    const at = `${p}.roles[${i}]`;
+    obj(x, at);
+    const r = x as Record<string, Json>;
+    for (const k of ['id', 'name']) str(r[k], `${at}.${k}`);
+    arr(r.rules, `${at}.rules`);
+    (r.rules as Json[]).forEach((y, j) => {
+      obj(y, `${at}.rules[${j}]`);
+      const q = y as Record<string, Json>;
+      for (const k of ['tableId', 'column']) str(q[k], `${at}.rules[${j}].${k}`);
+      arr(q.values, `${at}.rules[${j}].values`);
+    });
+  });
+}
+
+/** Opsi visual analisis (v16). */
+function visualOptions16(o: Record<string, Json>, path: string): void {
+  if (o.level !== undefined) expect(typeof o.level === 'number' && [90, 95, 99].includes(o.level), `${path}.level`, 'expected 90, 95, or 99');
+  if (o.compareWith !== undefined) str(o.compareWith, `${path}.compareWith`);
+  if (o.clusters !== undefined) expect(typeof o.clusters === 'number' && Number.isInteger(o.clusters) && o.clusters >= 2 && o.clusters <= 12, `${path}.clusters`, 'expected a whole number from 2 to 12');
+  if (o.goal !== undefined) num(o.goal, `${path}.goal`);
+  if (o.shape !== undefined) oneOf(o.shape, ['line', 'column'], `${path}.shape`);
+  for (const k of ['ownScale', 'trend']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
+  if (o.guides !== undefined) {
+    arr(o.guides, `${path}.guides`);
+    (o.guides as Json[]).forEach((g, i) => {
+      obj(g, `${path}.guides[${i}]`);
+      const x = g as Record<string, Json>;
+      oneOf(x.kind, ['average', 'median', 'fixed'], `${path}.guides[${i}].kind`);
+      if (x.value !== undefined) num(x.value, `${path}.guides[${i}].value`);
+      if (x.label !== undefined) str(x.label, `${path}.guides[${i}].label`);
+    });
+  }
+  if (o.breakdown !== undefined) {
+    arr(o.breakdown, `${path}.breakdown`);
+    (o.breakdown as Json[]).forEach((s, i) => {
+      obj(s, `${path}.breakdown[${i}]`);
+      const x = s as Record<string, Json>;
+      expect(x.by === 'max' || x.by === 'min' || (typeof x.by === 'number' && Number.isInteger(x.by) && x.by >= 0), `${path}.breakdown[${i}].by`, 'expected a factor number, "max", or "min"');
+      if (x.value !== undefined) expect(x.value === null || ['string', 'number', 'boolean'].includes(typeof x.value), `${path}.breakdown[${i}].value`, 'expected a single value');
+    });
   }
 }
 
@@ -439,7 +536,21 @@ export function validateReport(raw: Json): ReportFile {
     for (const k of ['id', 'name', 'tableId', 'expression']) str(mm[k], `${p}.${k}`);
     obj(mm.format, `${p}.format`);
     if (mm.hidden !== undefined) expect(typeof mm.hidden === 'boolean', `${p}.hidden`, 'expected boolean');
+    if (mm.smallest !== undefined) {
+      obj(mm.smallest, `${p}.smallest`);
+      const rule = mm.smallest as Record<string, Json>;
+      str(rule.of, `${p}.smallest.of`);
+      expect(typeof rule.min === 'number' && rule.min >= 2, `${p}.smallest.min`, 'expected a number of 2 or more');
+    }
+    if (mm.parameter !== undefined) {
+      obj(mm.parameter, `${p}.parameter`);
+      const q = mm.parameter as Record<string, Json>;
+      for (const k of ['min', 'max', 'step']) num(q[k], `${p}.parameter.${k}`);
+      expect((q.min as number) < (q.max as number) && (q.step as number) > 0, `${p}.parameter`, 'expected min below max and a positive step');
+      expect(Number.isFinite(Number(mm.expression)), `${p}.expression`, 'a slider holds one number');
+    }
   });
+  if (model.govern !== undefined) governance(model.govern, tableIds);
   obj(r.report, '$.report');
   const report = r.report as Record<string, Json>;
   arr(report.pages, '$.report.pages');
@@ -468,6 +579,8 @@ export function validateReport(raw: Json): ReportFile {
       visualOptions2d1(options, `${vp}.options`);
       visualOptions3a(options, `${vp}.options`);
       visualOptions3d(options, `${vp}.options`);
+      visualOptions12(options, `${vp}.options`);
+      visualOptions16(options, `${vp}.options`);
       if (vv.filters !== undefined) filterCards(vv.filters, `${vp}.filters`, 'visual');
       if (vv.conditionalFormats !== undefined) conditionalFormats(vv.conditionalFormats, `${vp}.conditionalFormats`);
       (vv as { type: VisualType }).type = vv.type as VisualType;
@@ -476,6 +589,10 @@ export function validateReport(raw: Json): ReportFile {
   obj(report.theme, '$.report.theme');
   if (report.bookmarks !== undefined) bookmarks(report.bookmarks, '$.report.bookmarks');
   if (report.geo !== undefined) geoAssets(report.geo, '$.report.geo');
+  if (report.glossary !== undefined) {
+    obj(report.glossary, '$.report.glossary');
+    for (const [k, v] of Object.entries(report.glossary as Record<string, Json>)) str(v, `$.report.glossary.${k}`);
+  }
   if (report.filters !== undefined) filterCards(report.filters, '$.report.filters', 'report');
   if (r.data !== undefined) {
     obj(r.data, '$.data');

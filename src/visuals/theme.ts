@@ -23,9 +23,30 @@ export const PALETTES: Record<PaletteId, { light: string[]; dark: string[] }> = 
     light: ['#16a34a', '#b45309', '#3b82f6', '#65a30d', '#c026d3', '#dc2626', '#6366f1', '#a16207'],
     dark: ['#15803d', '#b45309', '#2563eb', '#4d7c0f', '#c026d3', '#dc2626', '#6366f1', '#a16207'],
   },
+  // Warna pensil koreksi naskah. Merah sengaja tidak ada: di visual "Perubahan" merah berarti berubah.
+  cetak: {
+    light: ['#1d5fbf', '#0e8f7e', '#9a3f97', '#b8820a', '#3f8fb5', '#5f6f1c', '#7a5bd0', '#9a5a2c'],
+    dark: ['#4f8fe6', '#23a893', '#c06abd', '#c48f1f', '#4fa3c9', '#8a9c37', '#9a80e6', '#c07a48'],
+  },
+  // Satu biru tenang di depan. Merah tidak ada, karena di Peta jalur merah berarti perlu dilihat.
+  // Empat keadaan pemeriksaan: dihentikan, dijelaskan, tidak dapat diperiksa, terbuka. Semua pasangan lolos uji buta warna (ΔE ≥ 8).
+  // Warna kelima sengaja pucat: baris yang wajar menjadi latar, bukan berita.
+  periksa: {
+    light: ['#086b47', '#4a8fd0', '#bf8210', '#de2a78', '#a9d3b9', '#6d5bb0', '#7b8a1f', '#5c6b64'],
+    dark: ['#2fa576', '#6aa9e4', '#d59a2e', '#f0609c', '#35574a', '#9d8be0', '#a3b340', '#93a39b'],
+  },
+  // Empat hal yang terjadi pada orang: masuk, keluar, pindah, dan belum jelas. Semua pasangan lolos uji buta warna (ΔE ≥ 9,9).
+  lencana: {
+    light: ['#09a198', '#553cac', '#ce7c11', '#dd1b51', '#8d86a3', '#2f7fc1', '#7d8f1d', '#a2542f'],
+    dark: ['#2cc0b5', '#9a86e6', '#e0983a', '#ff5f8a', '#a49dbb', '#69aee6', '#a5b843', '#cf8159'],
+  },
+  jalur: {
+    light: ['#23709c', '#cf7a00', '#7a5bd0', '#12a37a', '#a0562a', '#c2478f', '#6f7f1c', '#4a9cc9'],
+    dark: ['#4a9ccb', '#c98a1a', '#9a80e6', '#23a883', '#c07a48', '#d06ab0', '#93a03a', '#4ab0c0'],
+  },
 };
 
-export const PALETTE_IDS: PaletteId[] = ['standar', 'laut', 'senja', 'hutan'];
+export const PALETTE_IDS: PaletteId[] = ['standar', 'laut', 'senja', 'hutan', 'cetak', 'jalur', 'periksa', 'lencana'];
 
 /** Token "tinta" grafik: teks tidak pernah memakai warna seri. */
 export interface ChartTokens {
@@ -36,6 +57,8 @@ export interface ChartTokens {
   grid: string;
   axis: string;
   other: string;
+  /** Tinta untuk satu deret netral (mis. banyaknya orang), bila warna akan menyiratkan arti yang tidak ada. */
+  ink: string;
   good: string;
   critical: string;
   tooltipBg: string;
@@ -51,6 +74,7 @@ export const CHART_TOKENS: Record<'light' | 'dark', ChartTokens> = {
     grid: '#e1e0d9',
     axis: '#c3c2b7',
     other: '#9a9890',
+    ink: '#5c5a55',
     good: '#006300',
     critical: '#c02f2f',
     tooltipBg: '#ffffff',
@@ -64,12 +88,25 @@ export const CHART_TOKENS: Record<'light' | 'dark', ChartTokens> = {
     grid: '#2c2c2a',
     axis: '#45453f',
     other: '#6f6e68',
+    ink: '#b7b5ac',
     good: '#3fbf3f',
     critical: '#f07272',
     tooltipBg: '#26272b',
     tooltipBorder: 'rgba(255,255,255,0.14)',
   },
 };
+
+/** Nomor warna untuk tinta netral, sesudah delapan warna palet. */
+export const INK_SLOT = 8;
+
+/** Situs yang memuat laporan dapat menyesuaikan tinta grafik dengan warnanya sendiri (lihat papan baca). */
+export function chartTokens(mode: 'light' | 'dark'): ChartTokens {
+  const base = CHART_TOKENS[mode];
+  if (mode === 'dark' || typeof document === 'undefined') return base;
+  const css = getComputedStyle(document.documentElement);
+  const own = (name: string, fallback: string) => css.getPropertyValue(`--chart-${name}`).trim() || fallback;
+  return { ...base, textPrimary: own('text', base.textPrimary), textSecondary: own('text-2', base.textSecondary), muted: own('muted', base.muted), grid: own('grid', base.grid), axis: own('axis', base.axis), ink: own('ink', base.ink) };
+}
 
 export function seriesColor(palette: string[], index: number, tokens: ChartTokens): string {
   return index < palette.length ? palette[index]! : tokens.other;

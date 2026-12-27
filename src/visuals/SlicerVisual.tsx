@@ -42,6 +42,7 @@ function ListSlicer({ visual, queries, results, env, dropdown }: VisualBodyProps
     [visual.selection],
   );
   const single = visual.options.singleSelect ?? false;
+  const required = single && (visual.options.required ?? false);
   const filtered = search
     ? values.filter((v) => env.keyText(field, v).toLowerCase().includes(search.toLowerCase()))
     : values;
@@ -59,7 +60,7 @@ function ListSlicer({ visual, queries, results, env, dropdown }: VisualBodyProps
   const toggleValue = (v: Scalar) => {
     const k = selectionKey([v]);
     const current = visual.selection?.kind === 'in' ? visual.selection.values : [];
-    if (single) commit(selected.has(k) ? [] : [v]);
+    if (single) commit(selected.has(k) && !required ? [] : [v]);
     else commit(selected.has(k) ? current.filter((x) => selectionKey([x]) !== k) : [...current, v]);
   };
 
@@ -98,7 +99,7 @@ function ListSlicer({ visual, queries, results, env, dropdown }: VisualBodyProps
     </div>
   );
 
-  const clear = selected.size > 0 && (
+  const clear = selected.size > 0 && !required && (
     <button type="button" className="self-end text-xs text-[var(--accent-text)] hover:underline" onClick={() => commit([])}>
       {env.t('slicer.clear')}
     </button>

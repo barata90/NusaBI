@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useMemo, useState, type KeyboardEvent } from 'react';
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useT } from '../../i18n';
 import type { SortSpec } from '../../model/planner';
 import type { Scalar } from '../../model/filters';
@@ -7,14 +7,31 @@ import { canDrillDown, drillDownPath, drillUp, levelAssignments, nextLevel, togg
 import { GRID_COLS, useReportStore } from '../../report/store';
 import { runButtonAction } from '../../app/navigation';
 import { useUiStore } from '../../app/uiStore';
-import type { ButtonOptions, ButtonStyle, VisualConfig } from '../../report/types';
+import type { BreakdownStep, ButtonOptions, ButtonStyle, VisualConfig } from '../../report/types';
 import { tableSpec2c2 } from '../../visuals/dataTables2c2';
 import { CHART_VISUALS } from '../../visuals/registry';
+import type { VisualQueries } from '../../visuals/query';
+import { useModelStore } from '../../model/store';
 import { autoTitle, useChartEnv } from '../../visuals/chartEnv';
+import { useLiveText } from './useLiveText';
 import { selectionKey, type PointKey, type VisualBodyProps } from '../../visuals/common';
+import { INK_SLOT } from '../../visuals/theme';
 import { MatrixVisual } from '../../visuals/MatrixVisual';
 import { SlicerVisual } from '../../visuals/SlicerVisual';
 import { TableVisual } from '../../visuals/TableVisual';
+import { ChangesVisual } from '../../visuals/ChangesVisual';
+import { CalendarVisual } from '../../visuals/CalendarVisual';
+import { DotsVisual } from '../../visuals/DotsVisual';
+import { LinesVisual } from '../../visuals/LinesVisual';
+import { ProcessVisual } from '../../visuals/ProcessVisual';
+import { ReadingVisual } from '../../visuals/ReadingVisual';
+import { BoardVisual } from '../../visuals/BoardVisual';
+import { FlowVisual } from '../../visuals/FlowVisual';
+import { PyramidVisual } from '../../visuals/PyramidVisual';
+import { WalkVisual } from '../../visuals/WalkVisual';
+import { TimelineVisual } from '../../visuals/TimelineVisual';
+import { usePublishStore } from '../../app/publish';
+import { clickHint } from '../reader/clickHint';
 
 // Visual berbasis ECharts dimuat malas: pustaka ECharts dan jenis grafiknya baru diunduh saat visual
 // pertama yang membutuhkannya tampil, sehingga bundel utama mengecil. Tabel, matriks, dan slicer
@@ -30,6 +47,15 @@ const GaugeVisual = lazy(() => import('../../visuals/GaugeVisual').then((m) => (
 const TreemapVisual = lazy(() => import('../../visuals/TreemapVisual').then((m) => ({ default: m.TreemapVisual })));
 const HeatmapVisual = lazy(() => import('../../visuals/HeatmapVisual').then((m) => ({ default: m.HeatmapVisual })));
 const MapVisual = lazy(() => import('../../visuals/MapVisual').then((m) => ({ default: m.MapVisual })));
+// Visual analisis lanjutan (Sub-fase 4A) digambar tanpa ECharts, tetapi memuat pustaka uji statistik.
+const CompareVisual = lazy(() => import('../../visuals/CompareVisual').then((m) => ({ default: m.CompareVisual })));
+const DriversVisual = lazy(() => import('../../visuals/DriversVisual').then((m) => ({ default: m.DriversVisual })));
+const BreakdownVisual = lazy(() => import('../../visuals/BreakdownVisual').then((m) => ({ default: m.BreakdownVisual })));
+const GroupsVisual = lazy(() => import('../../visuals/GroupsVisual').then((m) => ({ default: m.GroupsVisual })));
+const CohortVisual = lazy(() => import('../../visuals/CohortVisual').then((m) => ({ default: m.CohortVisual })));
+const MultiplesVisual = lazy(() => import('../../visuals/MultiplesVisual').then((m) => ({ default: m.MultiplesVisual })));
+const ParameterVisual = lazy(() => import('../../visuals/ParameterVisual').then((m) => ({ default: m.ParameterVisual })));
+const SensitivityVisual = lazy(() => import('../../visuals/SensitivityVisual').then((m) => ({ default: m.SensitivityVisual })));
 const InsightVisual = lazy(() => import('../../visuals/InsightVisual').then((m) => ({ default: m.InsightVisual })));
 import { useVisualData } from '../../visuals/useVisualData';
 import { ErrorBoundary } from '../common/ErrorBoundary';
@@ -85,7 +111,9 @@ function useFrameKeys(visual: VisualConfig, pageId: string, selected: boolean) {
 
 /** Bingkai visual: judul, kontrol drill, menu, status data, dan pengalihan ke renderer per jenis. */
 export const VisualFrame = memo(function VisualFrame(props: Props) {
-  return props.visual.type === 'button' ? <ButtonFrame {...props} /> : <DataVisualFrame {...props} />;
+  if (props.visual.type === 'button') return <ButtonFrame {...props} />;
+  if (props.visual.type === 'text') return <TextFrame {...props} />;
+  return <DataVisualFrame {...props} />;
 });
 
 const BUTTON_STYLE: Record<ButtonStyle, string> = {
@@ -192,15 +220,62 @@ function ButtonFrame({ visual, pageId, selected }: Props) {
   );
 }
 
+/** Elemen kanvas "Teks": kepala dan paragraf. Isi disunting di panel Visualisasi. */
+function TextFrame({ visual, pageId, selected }: Props) {
+  const t = useT();
+  const reading = useUiStore((s) => s.reportMode === 'read');
+  const select = useReportStore((s) => s.select);
+  const removeVisual = useReportStore((s) => s.removeVisual);
+  const onKeyDown = useFrameKeys(visual, pageId, selected);
+  const written = visual.options.text ?? {};
+  const live = useLiveText(visual, [written.heading, written.body]);
+  const [heading, body] = [live(written.heading ?? ''), live(written.body ?? '')];
+  return (
+    <div
+      className={`group relative h-full overflow-hidden outline-none ${reading ? '' : `visual-drag-handle cursor-move rounded-[10px] border bg-[var(--surface)] p-3 ${selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-dashed border-[var(--border-strong)]'}`}`}
+      tabIndex={reading ? undefined : 0}
+      role="group"
+      aria-label={heading || t('vt.text')}
+      onMouseDown={() => !reading && !selected && select(visual.id)}
+      onKeyDown={onKeyDown}
+      data-testid="visual-text"
+      data-visual-id={visual.id}
+    >
+      <div className="reader-text">
+        <h2>{heading || (reading ? '' : t('vt.text'))}</h2>
+        {body
+          .split(/\n{2,}/)
+          .filter(Boolean)
+          .map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+      </div>
+      {!reading && selected && (
+        <button type="button" className="icon-btn no-drag absolute top-1 right-1" onClick={() => removeVisual(visual.id)} aria-label={t('visual.delete')} title={t('visual.delete')}>
+          <Icon name="trash" size={15} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 function DataVisualFrame({ visual, pageId, selected }: Props) {
   const t = useT();
-  const env = useChartEnv();
+  const reader = usePublishStore((s) => s.status === 'ready');
+  const base = useChartEnv();
+  const slots = visual.options.slots;
+  // Warna pilihan pengguna: palet disusun ulang, sehingga semua visual memakainya tanpa kode tambahan.
+  const env = useMemo(() => (slots?.length ? { ...base, palette: [...slots.map((i) => (i === INK_SLOT ? base.tokens.ink : base.palette[i]) ?? base.palette[0]!), ...base.palette.filter((_, i) => !slots.includes(i))] } : base), [base, slots]);
   const reading = useUiStore((s) => s.reportMode === 'read');
   const [tableSort, setTableSort] = useState<SortSpec | null>(null);
   const [showData, setShowData] = useState(false);
   // Periode yang dijelaskan visual Insight (keadaan interaksi, tidak disimpan dan tidak masuk riwayat).
   const [insightFocus, setInsightFocus] = useState<Scalar[] | null>(null);
-  const runtime = useMemo(() => ({ tableSort, insightFocus }), [tableSort, insightFocus]);
+  // Uraian bertahap dan target: pembaca mencoba tanpa menyimpan, penyusun laporan menyimpan pilihannya.
+  const [tryPath, setTryPath] = useState<BreakdownStep[] | null>(null);
+  const [tryGoal, setTryGoal] = useState<{ value: number | undefined } | null>(null);
+  const updateOptions = useReportStore((s) => s.updateOptions);
+  const runtime = useMemo(() => ({ tableSort, insightFocus, breakdown: tryPath }), [tableSort, insightFocus, tryPath]);
   const data = useVisualData(visual, runtime);
   const select = useReportStore((s) => s.select);
   const removeVisual = useReportStore((s) => s.removeVisual);
@@ -215,11 +290,28 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
   const crossFilteredByOther = crossFilter !== null && !isSource && visual.type !== 'slicer';
   const selectedKeys = useMemo(() => (isSource ? new Set(crossFilter!.tuples.map((tp) => selectionKey(tp))) : null), [isSource, crossFilter]);
 
+  const analysis = useMemo(
+    () => ({
+      path: tryPath ?? visual.options.breakdown ?? [{ by: 0 }],
+      onPath: (steps: BreakdownStep[]) => (reading ? setTryPath(steps) : updateOptions(visual.id, { breakdown: steps })),
+      goal: tryGoal ? tryGoal.value : visual.options.goal,
+      onGoal: (value: number | undefined) => (reading ? setTryGoal({ value }) : updateOptions(visual.id, { goal: value })),
+    }),
+    [tryPath, tryGoal, visual.id, visual.options.breakdown, visual.options.goal, reading, updateOptions],
+  );
+  const onSet = useCallback(
+    (field: PointKey['field'], values: Scalar[]) => {
+      if (field.target) setCrossFilter(pageId, values.length ? { sourceVisualId: visual.id, tuples: values.map((v) => [v]), filters: [{ target: field.target, values }] } : null);
+    },
+    [setCrossFilter, pageId, visual.id],
+  );
+
   const drill = effectiveDrill(visual, drillState);
   const levels = hierarchyFields(visual).length;
   const queries = data.status === 'ready' || data.status === 'loading' ? data.queries : null;
   const activeKey = queries?.hierarchy.length ? queries.hierarchy[drill.level] : undefined;
-  const title = visual.title?.trim() || (queries ? autoTitle(visual, queries.fields, t, activeKey) : t(`vt.${visual.type}`));
+  const live = useLiveText(visual, [visual.title, visual.options.subtitle]);
+  const title = live(visual.title?.trim() ?? '') || (queries ? autoTitle(visual, queries.fields, t, activeKey) : t(`vt.${visual.type}`));
   // Kartu & KPI sudah menampilkan nama measure di dalam isi; judul header hanya untuk judul kustom.
   const showTitle = !(visual.type === 'card' || visual.type === 'kpi') || !!visual.title?.trim();
 
@@ -241,14 +333,30 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
     [visual, drillMode, drill, levels, setDrill, setCrossFilter, pageId, crossFilter],
   );
 
+  // Contoh di papan baca: visual yang ditunjuk mengeklik titiknya sendiri, sama seperti klik pembaca.
+  useEffect(() => {
+    if (!reader || data.status !== 'ready') return;
+    const { queries: q, results } = data;
+    const show = (e: Event) => {
+      if ((e as CustomEvent<string>).detail !== visual.id) return;
+      void import('../reader/example').then(({ examplePoint }) => {
+        const keys = examplePoint(visual, q, results, env);
+        if (keys) onPoint(keys, false);
+      });
+    };
+    window.addEventListener('nusabi:example', show);
+    return () => window.removeEventListener('nusabi:example', show);
+  }, [reader, data, visual, env, onPoint]);
+
   const onKeyDown = useFrameKeys(visual, pageId, selected);
 
   const showChartControls = CHART_VISUALS.includes(visual.type);
+  const hint = reader && data.status === 'ready' ? clickHint(visual) : null;
 
   return (
     <div
-      className={`group flex h-full flex-col overflow-hidden rounded-[10px] border bg-[var(--surface)] shadow-sm outline-none ${
-        selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-[var(--border)]'
+      className={`group flex h-full flex-col overflow-hidden bg-[var(--surface)] outline-none ${
+        reader ? 'reader-frame' : `rounded-[10px] border shadow-sm ${selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-[var(--border)]'}`
       }`}
       tabIndex={0}
       role="group"
@@ -259,13 +367,27 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
       data-testid={`visual-${visual.type}`}
       data-visual-id={visual.id}
       data-status={data.status}
+      data-picked={isSource || undefined}
     >
-      <div className={`visual-drag-handle flex h-8 shrink-0 items-center gap-1 pr-1 pl-3 ${reading ? '' : 'cursor-move'}`}>
+      <div className={`visual-drag-handle flex shrink-0 gap-1 ${reader ? 'reader-title items-start' : `h-8 items-center pr-1 pl-3 ${reading ? '' : 'cursor-move'}`}`}>
+        {reader ? (
+          <div className="min-w-0 flex-1">
+            {showTitle && <h3>{title}</h3>}
+            {visual.options.subtitle && <p>{live(visual.options.subtitle)}</p>}
+          </div>
+        ) : (
         <h3 className={`min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)] ${showTitle ? '' : 'sr-only'}`} title={title}>
           {title}
         </h3>
-        {!showTitle && <div className="flex-1" />}
-        {crossFilteredByOther && (
+        )}
+        {!reader && !showTitle && <div className="flex-1" />}
+        {hint && (
+          <span className="click-hint" data-testid="click-hint" data-export-ignore="true">
+            <span className="click-ring" aria-hidden="true" />
+            {t(hint)}
+          </span>
+        )}
+        {crossFilteredByOther && !reader && (
           <span className="no-drag text-[var(--accent-text)]" title={t('visual.crossFiltered')}>
             <Icon name="info" size={14} aria-label={t('visual.crossFiltered')} />
           </span>
@@ -330,6 +452,7 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
               trigger={<Icon name="more" size={16} />}
               items={[
                 { label: t('visual.duplicate'), onSelect: () => duplicateVisual(visual.id), icon: <Icon name="copy" size={15} /> },
+                ...(queries && Object.keys(queries.plans).length ? [{ label: t('visual.sql'), onSelect: () => showSql(queries), icon: <Icon name="code" size={15} /> }] : []),
                 { label: t('visual.delete'), onSelect: () => removeVisual(visual.id), danger: true, icon: <Icon name="trash" size={15} /> },
               ]}
             />
@@ -359,11 +482,24 @@ function DataVisualFrame({ visual, pageId, selected }: Props) {
             onTableSort={setTableSort}
             showData={showData}
             onInsightFocus={setInsightFocus}
+            selectedTargets={isSource ? crossFilter!.filters.map((f) => f.target) : null}
+            onSet={onSet}
+            analysis={analysis}
           />
         </ErrorBoundary>
       </div>
     </div>
   );
+}
+
+/** Membuka SQL utama sebuah visual di tampilan SQL, dengan nama tabel yang dikenal pembaca. */
+function showSql(queries: VisualQueries): void {
+  const plan = queries.plans.main ?? Object.values(queries.plans)[0]!;
+  void import('../../lab/sql').then(({ layoutSql, readableSql }) => {
+    const ui = useUiStore.getState();
+    ui.setLabSql(layoutSql(readableSql(plan.sql, useModelStore.getState().tables)));
+    ui.setView('lab');
+  });
 }
 
 /** Galat visual; galat mesin query diberi pengantar dan tanpa potongan SQL (T22). */
@@ -382,6 +518,9 @@ function VisualContent({
   onTableSort,
   showData,
   onInsightFocus,
+  selectedTargets,
+  onSet,
+  analysis,
 }: {
   visual: VisualConfig;
   data: ReturnType<typeof useVisualData>;
@@ -392,6 +531,9 @@ function VisualContent({
   onTableSort(s: SortSpec | null): void;
   showData: boolean;
   onInsightFocus(keys: Scalar[] | null): void;
+  selectedTargets: VisualBodyProps['selectedTargets'];
+  onSet: NonNullable<VisualBodyProps['onSet']>;
+  analysis: { path: BreakdownStep[]; onPath(steps: BreakdownStep[]): void; goal: number | undefined; onGoal(v: number | undefined): void };
 }) {
   const t = env.t;
   if (data.status === 'needsFields') {
@@ -411,7 +553,7 @@ function VisualContent({
     </div>
   );
   if (!data.results) return spinner;
-  const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, onPoint, derived: data.derived };
+  const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, selectedTargets, onPoint, onSet, derived: data.derived };
   const main = data.results.main;
   const empty = main && main.rows.length === 0 && !['card', 'kpi', 'slicer', 'gauge', 'insight'].includes(visual.type);
   let body;
@@ -440,8 +582,65 @@ function VisualContent({
       case 'table':
         body = <TableVisual {...props} sort={tableSort} onSort={onTableSort} />;
         break;
+      case 'timeline':
+        body = <TimelineVisual {...props} />;
+        break;
+      case 'changes':
+        body = <ChangesVisual {...props} />;
+        break;
+      case 'lines':
+        body = <LinesVisual {...props} />;
+        break;
+      case 'calendar':
+        body = <CalendarVisual {...props} />;
+        break;
+      case 'dots':
+        body = <DotsVisual {...props} />;
+        break;
+      case 'process':
+        body = <ProcessVisual {...props} />;
+        break;
+      case 'reading':
+        body = <ReadingVisual {...props} />;
+        break;
+      case 'walk':
+        body = <WalkVisual {...props} />;
+        break;
+      case 'pyramid':
+        body = <PyramidVisual {...props} />;
+        break;
+      case 'flow':
+        body = <FlowVisual {...props} />;
+        break;
+      case 'board':
+        body = <BoardVisual {...props} />;
+        break;
       case 'matrix':
         body = <MatrixVisual {...props} />;
+        break;
+      case 'compare':
+        body = <CompareVisual {...props} />;
+        break;
+      case 'drivers':
+        body = <DriversVisual {...props} />;
+        break;
+      case 'breakdown':
+        body = <BreakdownVisual {...props} path={analysis.path} onPath={analysis.onPath} />;
+        break;
+      case 'groups':
+        body = <GroupsVisual {...props} />;
+        break;
+      case 'cohort':
+        body = <CohortVisual {...props} />;
+        break;
+      case 'multiples':
+        body = <MultiplesVisual {...props} />;
+        break;
+      case 'parameter':
+        body = <ParameterVisual {...props} />;
+        break;
+      case 'sensitivity':
+        body = <SensitivityVisual {...props} goal={analysis.goal} onGoal={analysis.onGoal} />;
         break;
       case 'slicer':
         body = <SlicerVisual {...props} />;

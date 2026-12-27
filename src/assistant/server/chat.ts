@@ -43,7 +43,7 @@ export function chatMessages(req: AgentRequest): unknown[] {
   return out;
 }
 
-/** Alat berformat `function` Chat Completions; skema sama dengan Claude. Urutan tetap agar awalan dapat di-*cache*. */
+/** Alat berformat `function` Chat Completions; skema sama dengan Anthropic. Urutan tetap agar awalan dapat di-*cache*. */
 export function chatTools(req: Pick<AgentRequest, 'permissions'>) {
   return agentTools(req.permissions).map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.input_schema } }));
 }

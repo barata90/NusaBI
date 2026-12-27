@@ -1,3 +1,4 @@
+import { saveMeasure } from '../app/measures';
 import type { Node } from '../engine/measure/ast';
 import { columnRefText, MeasureCompiler, measureRefText } from '../engine/measure/compiler';
 import { MeasureError } from '../engine/measure/errors';
@@ -447,7 +448,7 @@ async function updateMeasure(input: Input, ctx: ToolContext): Promise<ToolOutcom
     const literals = await literalProblems(draft, [expression], ctx);
     if (literals.length) throw new ToolProblem(literals);
   }
-  useModelStore.getState().upsertMeasure(next);
+  saveMeasure(next);
   const { preview, note } = await totalFor(draft, next, ctx);
   return ok(`${ctx.t('agent.result.measureUpdated', { name: next.name })}\n${note}`, ctx.t('agent.tool.update_measure', { name: next.name }), { preview });
 }

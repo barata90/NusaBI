@@ -353,7 +353,7 @@ const topProduk = (id, n) => ({ id, field: { tableId: 'produk', column: 'nama_pr
 
 const report = {
   format: 'nusabi-report',
-  version: 10,
+  version: 16,
   app: 'NusaBI 0.1.0',
   savedAt: '2026-11-20T00:00:00.000Z',
   name: 'Contoh Penjualan NusaMart',
@@ -580,8 +580,29 @@ const report = {
         'VAR Bulan = [Total Penjualan]\nVAR Tahun = CALCULATE([Total Penjualan], ALL(Kalender), VALUES(Kalender[tahun]))\nRETURN DIVIDE(Bulan, Tahun)',
         { kind: 'percent', decimals: 1 },
       ),
+      // Sub-fase 4A: kejadian untuk uji beda dan faktor yang membedakan, serta penggeser skenario.
+      measure('m_trx_juta', 'Transaksi di Atas 1 Juta', 'penjualan', 'CALCULATE([Jumlah Transaksi], Penjualan[nilai_penjualan] > 1000000)', { kind: 'number', decimals: 0 }),
+      { ...measure('m_x_harga', 'Perubahan Harga', 'penjualan', '0', { kind: 'percent', decimals: 0 }), parameter: { min: -0.2, max: 0.2, step: 0.01 } },
+      { ...measure('m_x_unit', 'Perubahan Unit Terjual', 'penjualan', '0', { kind: 'percent', decimals: 0 }), parameter: { min: -0.3, max: 0.3, step: 0.01 } },
+      measure('m_skenario', 'Penjualan dalam Skenario', 'penjualan', '[Total Penjualan] * (1 + [Perubahan Harga]) * (1 + [Perubahan Unit Terjual])', rupiah, 'Total Penjualan bila harga dan unit terjual berubah menurut penggeser.'),
       measure('m_trx_besar', 'Transaksi Elektronik ≥ 2 Unit', 'penjualan', 'COUNTROWS(CALCULATETABLE(FILTER(Penjualan, Penjualan[jumlah] >= 2), Produk[kategori] = "Elektronik"))', { kind: 'number', decimals: 0 }),
     ],
+    // Sub-fase 4B: aturan kualitas, kamus, dan peran.
+    govern: {
+      rules: [
+        { id: 'q_id', tableId: 'penjualan', column: 'id_transaksi', kind: 'unique', level: 'stop' },
+        { id: 'q_produk', tableId: 'penjualan', column: 'id_produk', kind: 'inTable', other: { tableId: 'produk', column: 'id_produk' }, level: 'note' },
+        { id: 'q_jumlah', tableId: 'penjualan', column: 'jumlah', kind: 'range', min: 1, level: 'stop' },
+        { id: 'q_metode', tableId: 'penjualan', column: 'metode_bayar', kind: 'oneOf', values: ['Kartu', 'QRIS', 'Transfer', 'Tunai'], level: 'note' },
+        { id: 'q_tanggal', tableId: 'penjualan', column: 'tanggal', kind: 'notFuture', level: 'stop' },
+      ],
+      entries: {
+        'table:penjualan': { description: 'Satu baris setiap transaksi.', status: 'checked', sensitivity: 'internal' },
+        'table:toko': { description: 'Toko beserta kota dan pulaunya, dibersihkan dari berkas mentah.', status: 'checked' },
+        'measure:m_total': { owner: 'Bagian Penjualan', status: 'certified' },
+      },
+      roles: [{ id: 'peran_jawa', name: 'Kepala wilayah Jawa', rules: [{ tableId: 'toko', column: 'pulau', values: ['Jawa'] }] }],
+    },
   },
   report: {
     theme: { mode: 'light', paletteId: 'standar' },
@@ -929,6 +950,23 @@ const report = {
             { showLegend: true, sort: 'axisAsc', maxCategories: 800, forecast: { enabled: true, horizon: 28 } },
             { title: 'Transaksi harian: ramalan 28 hari (musim mingguan otomatis)' },
           ),
+        ],
+      },
+      {
+        // Fase 4: analisis yang menjawab "mengapa", penggeser skenario, dan angka hidup di dalam teks.
+        id: 'pg_analisis',
+        name: 'Analisis',
+        visuals: [
+          v('an_teks', 'text', 0, 0, 24, 4, {}, { text: { heading: '{Total Penjualan} dari {Jumlah Transaksi} transaksi', body: 'Klik sebuah batang di halaman ini: angka di kalimat ini ikut berubah.' } }),
+          v('an_faktor', 'drivers', 0, 4, 24, 16, { values: [mea('m_trx_juta')], size: [mea('m_trx')], category: [col('produk', 'kategori'), col('toko', 'pulau'), col('penjualan', 'metode_bayar'), col('kalender', 'nama_bulan')] }, {}, { title: 'Transaksi di atas 1 juta: apa yang membedakannya' }),
+          v('an_beda', 'compare', 0, 20, 12, 12, { group: [col('penjualan', 'metode_bayar')], values: [mea('m_trx_juta')], size: [mea('m_trx')] }, { level: 95 }, { title: 'Apakah metode bayar berpengaruh pada transaksi di atas 1 juta?' }),
+          v('an_urai', 'breakdown', 12, 20, 12, 12, { values: [mea('m_total')], category: [col('toko', 'pulau'), col('toko', 'kota'), col('produk', 'kategori'), col('penjualan', 'metode_bayar')] }, {}, { title: 'Uraikan penjualan langkah demi langkah' }),
+          v('an_kelompok', 'groups', 0, 32, 12, 14, { details: [col('toko', 'nama_toko')], values: [mea('m_total'), mea('m_trx'), mea('m_avg')] }, {}, { title: 'Toko yang mirip' }),
+          v('an_kecil', 'multiples', 12, 32, 12, 14, { group: [col('toko', 'nama_toko')], axis: [col('kalender', 'tahun_bulan')], values: [mea('m_total')] }, { maxCategories: 12 }, { title: 'Penjualan bulanan setiap toko' }),
+          v('an_x_harga', 'parameter', 0, 46, 8, 4, { values: [mea('m_x_harga')] }, {}),
+          v('an_x_unit', 'parameter', 0, 50, 8, 4, { values: [mea('m_x_unit')] }, {}),
+          v('an_skenario', 'card', 0, 54, 8, 4, { values: [mea('m_skenario')] }, {}),
+          v('an_peka', 'sensitivity', 8, 46, 16, 12, { values: [mea('m_skenario')], tooltips: [mea('m_x_harga'), mea('m_x_unit')] }, {}, { title: 'Penggeser mana yang paling berpengaruh' }),
         ],
       },
     ],

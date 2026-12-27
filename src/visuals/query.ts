@@ -4,7 +4,7 @@ import type { ColumnFilter, FieldTarget } from '../model/filters';
 import { QueryPlanner, type PlannedQuery, type SortSpec } from '../model/planner';
 import type { DataType, DatePart, FormatSpec, ModelSnapshot } from '../model/types';
 import { columnTarget, effectiveDrill, hierarchyFields } from '../report/filterContext';
-import type { DrillState, FieldRef, ImplicitAgg, VisualConfig, WellId } from '../report/types';
+import type { BreakdownStep, DrillState, FieldRef, ImplicitAgg, VisualConfig, WellId } from '../report/types';
 import type { QueryResult } from '../engine/result';
 import type { Scalar } from '../model/filters';
 import { orderComparator, sortColumnFor } from '../model/sortBy';
@@ -62,6 +62,29 @@ export interface VisualQueries {
   anomaly?: AnomalyInfo;
   /** Peramalan garis/area (Sub-fase 3D): dihitung dari query utama sesudah query selesai. */
   forecast?: ForecastInfo;
+  /** Uji beda dan Faktor yang membedakan: hasil berupa bagian (x dari n) atau rata-rata. */
+  outcome?: OutcomeKind;
+  /** Uraian bertahap: langkah yang dibuka, dan nama query setiap langkah. */
+  steps?: BreakdownPlan[];
+  /** Kepekaan: penggeser yang diuji beserta nilai yang dicoba. */
+  tried?: TriedParameter[];
+}
+
+export type OutcomeKind = 'share' | 'average';
+
+export interface BreakdownPlan {
+  /** Faktor yang mungkin pada langkah ini dan query-nya; lebih dari satu bila faktor dipilih dari data. */
+  options: Array<{ factor: number; plan: string }>;
+  pick: 'given' | 'max' | 'min';
+  value?: Scalar;
+}
+
+export interface TriedParameter {
+  measureId: string;
+  name: string;
+  now: number;
+  /** Nilai yang dicoba, urut naik; query ke-j bernama `p{i}:{j}`. */
+  at: number[];
 }
 
 export interface AnomalyInfo {
@@ -86,9 +109,19 @@ export function keyComparator(results: Record<string, QueryResult | undefined>, 
   return orderComparator(res ? res.rows.map((r) => r[0] ?? null) : undefined);
 }
 
+/**
+ * Nomor warna sebuah nilai legenda: posisinya pada urutan lengkap di model bila ada kolom pengurut,
+ * selain itu posisinya di visual ini (`fallback`).
+ */
+export function colorRank(results: Record<string, QueryResult | undefined>, index: number): (value: Scalar, fallback: number) => number {
+  const res = results[`${ORDER_PLAN_PREFIX}${index}`];
+  const rank = new Map((res?.rows ?? []).map((r, i) => [r[0] ?? null, i]));
+  return (value, fallback) => rank.get(value) ?? fallback;
+}
+
 export class VisualQueryError extends Error {
   constructor(
-    readonly code: 'needsFields' | 'measureError' | 'missingField' | 'nonNumeric',
+    readonly code: 'needsFields' | 'measureError' | 'missingField' | 'nonNumeric' | 'needsBase' | 'needsParameter' | 'needsDate',
     readonly measureName = '',
     readonly measureError?: MeasureError,
   ) {
@@ -96,6 +129,10 @@ export class VisualQueryError extends Error {
     this.name = 'VisualQueryError';
   }
 }
+
+/** Sumur visual Linimasa dan Perubahan sesuai urutan kolom hasil query. */
+export const TIMELINE_WELLS = [{ id: 'details', required: true }, { id: 'start', required: true }, { id: 'end', required: true }, { id: 'group' }, { id: 'legend' }, { id: 'tooltips' }] as Array<{ id: WellId; required?: boolean }>;
+export const CHANGE_WELLS = [{ id: 'when', required: true }, { id: 'details', required: true }, { id: 'before', required: true }, { id: 'after', required: true }, { id: 'group' }, { id: 'size' }] as Array<{ id: WellId; required?: boolean }>;
 
 const AGG_FN: Record<ImplicitAgg, string> = {
   sum: 'SUM',
@@ -111,6 +148,8 @@ export interface RuntimeOptions {
   tableSort?: SortSpec | null;
   /** Visual Insight: kunci periode yang dijelaskan (tombol "Jelaskan"); kosong = periode terakhir. */
   insightFocus?: Scalar[] | null;
+  /** Uraian bertahap: langkah yang dibuka pembaca; kosong = seperti tersimpan di laporan. */
+  breakdown?: BreakdownStep[] | null;
 }
 
 export class VisualQueryBuilder {
@@ -180,6 +219,12 @@ export class VisualQueryBuilder {
     return this.planner.plan({ keys: keys.map((k) => k.target!), measures, filters, ...extra });
   }
 
+  /** Beberapa measure tanpa pengelompokan: satu baris, satu kolom setiap measure (angka hidup di dalam teks). */
+  numbers(measureIds: string[], filters: ColumnFilter[]): { plan: PlannedQuery; fields: ResolvedField[] } {
+    const fields = measureIds.map((measureId) => this.resolve({ kind: 'measure', measureId }));
+    return { plan: this.plan([], fields.map((f) => this.compile(f)), filters), fields };
+  }
+
   /**
    * Field dasar format kondisional yang perlu dihitung terpisah. Measure yang hilang atau galat
    * dilewati; format yang memakainya dilaporkan di panel dan tidak diterapkan.
@@ -237,6 +282,9 @@ export class VisualQueryBuilder {
     let insight: InsightQueryInfo | undefined;
     let anomaly: AnomalyInfo | undefined;
     let forecast: ForecastInfo | undefined;
+    let outcome: OutcomeKind | undefined;
+    let steps: BreakdownPlan[] | undefined;
+    let tried: TriedParameter[] | undefined;
     /** Query nilai "Lainnya": measure atas kategori level teratas yang tidak tampil (dihitung engine). */
     const othersFollowUp = (info: OthersInfo, key: ResolvedField, measure: CompiledMeasure): VisualQueries['followUp'] => (results) => {
       const sel = othersSelectionFor(info, results);
@@ -370,13 +418,204 @@ export class VisualQueryBuilder {
         mainMeasures = list('values');
         const compiled = mainMeasures.map((m) => this.compile(m));
         limit = 5000;
-        const sort = runtime.tableSort ? [runtime.tableSort] : mainKeys.length ? [] : [];
+        const sort = runtime.tableSort ? [runtime.tableSort] : opts.sort === 'valueDesc' && compiled.length ? [{ kind: 'measure' as const, index: 0, dir: 'desc' as const }] : [];
         plans.main = this.plan(mainKeys, compiled, filters, { sort, limit: limit + 1 });
         cfKeys.main = mainKeys;
         if (opts.totals !== false && compiled.length && mainKeys.length) {
           plans.total = this.plan([], compiled, filters);
           cfKeys.total = [];
         }
+        break;
+      }
+      case 'timeline':
+      case 'changes': {
+        // Satu baris per kombinasi kolom; urutan sumur menentukan urutan kolom hasil (lihat rowReader).
+        const order = visual.type === 'timeline' ? TIMELINE_WELLS : CHANGE_WELLS;
+        need(order.filter((w) => w.required).every((w) => list(w.id).length > 0));
+        mainKeys = order.flatMap((w) => list(w.id));
+        limit = 2000;
+        plans.main = this.plan(mainKeys, [], filters, { limit: limit + 1 });
+        break;
+      }
+      case 'lines': {
+        need(list('details').length > 0 && list('values').length > 0);
+        mainKeys = [list('details')[0]!, ...list('group').slice(0, 1), ...list('legend').slice(0, 1)];
+        mainMeasures = [list('values')[0]!, ...list('y').slice(0, 1), ...list('target').slice(0, 1)];
+        limit = 2000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
+      case 'calendar': {
+        need(list('when').length > 0 && list('values').length > 0);
+        mainKeys = [list('when')[0]!, ...list('legend').slice(0, 1)];
+        mainMeasures = [list('values')[0]!, ...list('tooltips')];
+        limit = 6000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: limit + 1 });
+        break;
+      }
+      case 'dots': {
+        need(list('legend').length > 0 && list('values').length > 0);
+        mainKeys = [list('legend')[0]!, ...list('group').slice(0, 1)];
+        mainMeasures = [list('values')[0]!];
+        limit = 2000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
+      case 'process': {
+        need(list('start').length > 0 && list('end').length > 0 && list('values').length > 0);
+        mainKeys = [list('start')[0]!, list('end')[0]!, ...list('legend').slice(0, 1)];
+        mainMeasures = [list('values')[0]!, ...list('tooltips')];
+        limit = 400;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
+      case 'reading': {
+        need(list('axis').length > 0 && list('values').length > 0);
+        mainKeys = [list('axis')[0]!];
+        mainMeasures = [list('values')[0]!];
+        limit = 5000;
+        const compiled = [this.compile(mainMeasures[0]!)];
+        plans.main = this.plan(mainKeys, compiled, filters, { sort: [{ kind: 'measure', index: 0, dir: 'desc' }], limit: limit + 1 });
+        plans.total = this.plan([], compiled, filters);
+        break;
+      }
+      case 'walk': {
+        need(list('axis').length > 0 && list('values').length > 0);
+        mainKeys = [list('axis')[0]!, ...list('legend').slice(0, 1)];
+        mainMeasures = [list('values')[0]!];
+        limit = 40;
+        plans.main = this.plan(mainKeys, [this.compile(mainMeasures[0]!)], filters, { limit: limit + 1 });
+        break;
+      }
+      case 'pyramid': {
+        need(list('axis').length > 0 && list('values').length > 0 && list('y').length > 0);
+        mainKeys = [list('axis')[0]!];
+        mainMeasures = [list('values')[0]!, list('y')[0]!];
+        limit = 60;
+        const compiled = mainMeasures.map((m) => this.compile(m));
+        plans.main = this.plan(mainKeys, compiled, filters, { limit: limit + 1 });
+        plans.total = this.plan([], compiled, filters);
+        break;
+      }
+      case 'flow': {
+        need(list('start').length > 0 && list('end').length > 0 && list('values').length > 0);
+        mainKeys = [list('start')[0]!, list('end')[0]!];
+        mainMeasures = [list('values')[0]!];
+        limit = 2000;
+        plans.main = this.plan(mainKeys, [this.compile(mainMeasures[0]!)], filters, { sort: [{ kind: 'measure', index: 0, dir: 'desc' }], limit: limit + 1 });
+        break;
+      }
+      case 'board': {
+        need(list('rows').length > 0 && list('columns').length > 0 && list('values').length > 0);
+        mainKeys = [list('rows')[0]!, list('columns')[0]!, ...list('legend').slice(0, 1)];
+        mainMeasures = [list('values')[0]!, ...list('tooltips')];
+        limit = 6000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
+      case 'compare': {
+        need(list('group').length > 0 && list('values').length > 0);
+        const measured = this.outcome(list('values')[0]!, list('size')[0]);
+        outcome = measured.kind;
+        mainKeys = [list('group')[0]!];
+        mainMeasures = measured.fields;
+        limit = 24;
+        plans.main = this.plan(mainKeys, measured.compiled, filters, { limit: limit + 1 });
+        break;
+      }
+      case 'drivers': {
+        need(list('category').length > 0 && list('values').length > 0);
+        const measured = this.outcome(list('values')[0]!, list('size')[0]);
+        outcome = measured.kind;
+        mainKeys = list('category');
+        mainMeasures = measured.fields;
+        limit = 400;
+        plans.total = this.plan([], measured.compiled, filters);
+        mainKeys.forEach((k, i) => (plans[`f${i}`] = this.plan([k], measured.compiled, filters, { sort: [{ kind: 'measure', index: measured.compiled.length - 1, dir: 'desc' }], limit })));
+        // Gabungan beberapa faktor: jumlah per kombinasi, dasar pohon keputusan.
+        if (outcome === 'share' && mainKeys.length > 1) plans.combo = this.plan(mainKeys, measured.compiled, filters, { limit: 40_000 });
+        break;
+      }
+      case 'breakdown': {
+        need(list('category').length > 0 && list('values').length > 0);
+        mainKeys = list('category');
+        mainMeasures = [list('values')[0]!];
+        limit = 200;
+        const compiled = [this.compile(mainMeasures[0]!)];
+        plans.total = this.plan([], compiled, filters);
+        const path = runtime.breakdown ?? opts.breakdown ?? [{ by: 0 }];
+        const used = new Set<number>();
+        const inside = [...filters];
+        steps = [];
+        for (const [i, step] of path.entries()) {
+          const free = mainKeys.map((_, k) => k).filter((k) => !used.has(k));
+          const choices = typeof step.by === 'number' ? (free.includes(step.by) ? [step.by] : []) : free;
+          if (!choices.length) break;
+          const options = choices.map((factor) => {
+            const plan = `s${i}:${factor}`;
+            plans[plan] = this.plan([mainKeys[factor]!], compiled, inside, { sort: [{ kind: 'measure', index: 0, dir: step.by === 'min' ? 'asc' : 'desc' }], limit: limit! + 1 });
+            return { factor, plan };
+          });
+          steps.push({ options, pick: typeof step.by === 'number' ? 'given' : step.by, ...(step.value !== undefined ? { value: step.value } : {}) });
+          // Langkah berikutnya hanya mungkin bila faktor dan nilainya sudah pasti.
+          if (typeof step.by !== 'number' || step.value === undefined) break;
+          used.add(step.by);
+          inside.push({ target: mainKeys[step.by]!.target!, predicate: { kind: 'in', values: [step.value] } });
+        }
+        break;
+      }
+      case 'groups': {
+        need(list('details').length > 0 && list('values').length > 1);
+        mainKeys = [list('details')[0]!];
+        mainMeasures = list('values').slice(0, 6);
+        limit = 5000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
+      case 'cohort': {
+        const [who, when, start, people] = [list('details')[0], list('when')[0], list('start')[0], list('values')[0]];
+        // Dua bentuk data: satu baris per orang dan tanggal, atau sudah dijumlah menurut bulan mulai dan bulan pengamatan.
+        need(!!when && (!!who || (!!start && !!people)));
+        const months = (f: ResolvedField): ResolvedField[] => {
+          const ref = f.ref;
+          if (ref.kind !== 'column' || (f.dataType !== 'date' && f.dataType !== 'datetime' && !f.datePart)) throw new VisualQueryError('needsDate', f.name);
+          return (['year', 'month'] as DatePart[]).map((datePart) => this.resolve({ kind: 'column', tableId: ref.tableId, column: ref.column, datePart }));
+        };
+        const summed = !!start && !!people;
+        mainKeys = summed ? [...months(start), ...months(when!)] : [who!, ...months(when!)];
+        mainMeasures = summed ? [people] : [];
+        limit = 300_000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
+      case 'multiples': {
+        need(list('group').length > 0 && list('axis').length > 0 && list('values').length > 0);
+        mainKeys = [list('group')[0]!, list('axis')[0]!];
+        mainMeasures = list('values').slice(0, 2);
+        limit = 30_000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
+      case 'parameter': {
+        need(list('values').length > 0);
+        mainMeasures = [list('values')[0]!];
+        if (!this.parameterOf(mainMeasures[0]!)) throw new VisualQueryError('needsParameter', mainMeasures[0]!.name);
+        break;
+      }
+      case 'sensitivity': {
+        need(list('values').length > 0);
+        const result = list('values')[0]!;
+        mainMeasures = [result];
+        plans.total = this.plan([], [this.compile(result)], filters);
+        const chosen = list('tooltips').length ? list('tooltips').map((f) => this.parameterOf(f)) : this.model.measures.filter((m) => m.parameter);
+        const known = chosen.filter((m) => m !== undefined).slice(0, 8);
+        if (!known.length) throw new VisualQueryError('needsParameter', result.name);
+        tried = known.map((m, i) => {
+          const { min, max } = m.parameter!;
+          const at = Array.from({ length: SCENARIO_POINTS }, (_, j) => min + ((max - min) * j) / (SCENARIO_POINTS - 1));
+          at.forEach((v, j) => (plans[`p${i}:${j}`] = this.withParameter(m.id, v).scenario(result.ref, filters)));
+          return { measureId: m.id, name: m.name, now: Number(m.expression), at };
+        });
         break;
       }
       case 'matrix': {
@@ -500,15 +739,20 @@ export class VisualQueryBuilder {
     }
 
     // Kunci yang diurutkan di klien: urutan nilainya diambil dari engine bila kolomnya punya kolom pengurut.
+    // Tanpa filter, supaya posisi (dan warna) sebuah nilai tetap sama di setiap visual dan pada filter apa pun.
     const clientSorted: number[] = [];
     if (['bar', 'column', 'line', 'area', 'scatter', 'heatmap'].includes(visual.type) && mainKeys.length > 1) clientSorted.push(1);
     if (visual.type === 'pie' && others && (opts.sort === 'axisAsc' || opts.sort === 'axisDesc')) clientSorted.push(0);
+    // Linimasa: urutan grup dan warna legenda mengikuti kolom pengurut.
+    if (visual.type === 'lines' || visual.type === 'calendar') for (let i = 1; i < mainKeys.length; i++) clientSorted.push(i);
+    if (['dots', 'process', 'walk', 'pyramid', 'flow', 'board', 'compare', 'multiples'].includes(visual.type)) for (let i = 0; i < mainKeys.length; i++) clientSorted.push(i);
+    if (visual.type === 'timeline') for (const [i, k] of mainKeys.entries()) if (k === list('group')[0] || k === list('legend')[0]) clientSorted.push(i);
     for (const i of clientSorted) {
       const key = mainKeys[i];
       if (!key?.target || key.target.datePart) continue;
       const table = this.model.tables.find((t) => t.id === key.target!.tableId);
       if (!sortColumnFor(table, key.target.column)) continue;
-      plans[`${ORDER_PLAN_PREFIX}${i}`] = this.plan([key], [], filters, { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: 10_001 });
+      plans[`${ORDER_PLAN_PREFIX}${i}`] = this.plan([key], [], [], { sort: [{ kind: 'key', index: 0, dir: 'asc' }], limit: 10_001 });
     }
 
     const basis = Object.keys(cfKeys).length ? this.cfBasisFields(visual, mainMeasures) : [];
@@ -532,6 +776,39 @@ export class VisualQueryBuilder {
       ...(insight ? { insight } : {}),
       ...(anomaly ? { anomaly } : {}),
       ...(forecast ? { forecast } : {}),
+      ...(outcome ? { outcome } : {}),
+      ...(steps ? { steps } : {}),
+      ...(tried ? { tried } : {}),
     };
   }
+
+  /**
+   * Hasil yang dapat diuji: bagian (jumlah kejadian dari jumlah semua, dua measure hitungan), atau rata-rata
+   * sebuah kolom angka beserta simpangan baku dan banyaknya nilai.
+   */
+  private outcome(value: ResolvedField, base: ResolvedField | undefined): { kind: OutcomeKind; fields: ResolvedField[]; compiled: CompiledMeasure[] } {
+    if (base) return { kind: 'share', fields: [value, base], compiled: [this.compile(value), this.compile(base)] };
+    const ref = value.ref;
+    if (ref.kind !== 'aggregate' || ref.agg !== 'avg') throw new VisualQueryError('needsBase', value.name);
+    const col = columnRefText(this.model.tables.find((t) => t.id === ref.tableId)!.name, ref.column);
+    return { kind: 'average', fields: [value], compiled: ['AVERAGE', 'STDEV.S', 'COUNT'].map((fn) => this.compiler.compile(`${fn}(${col})`)) };
+  }
+
+  /** Measure penggeser di balik sebuah field, bila memang penggeser. */
+  parameterOf(field: ResolvedField) {
+    const ref = field.ref;
+    return ref.kind === 'measure' ? this.model.measures.find((m) => m.id === ref.measureId && m.parameter) : undefined;
+  }
+
+  /** Model yang sama dengan satu penggeser pada nilai lain. */
+  private withParameter(measureId: string, value: number): VisualQueryBuilder {
+    return new VisualQueryBuilder({ ...this.model, measures: this.model.measures.map((m) => (m.id === measureId ? { ...m, expression: String(value) } : m)) });
+  }
+
+  private scenario(ref: FieldRef, filters: ColumnFilter[]): PlannedQuery {
+    return this.plan([], [this.compile(this.resolve(ref))], filters);
+  }
 }
+
+/** Banyaknya nilai yang dicoba untuk setiap penggeser, dari terkecil sampai terbesar. */
+export const SCENARIO_POINTS = 9;

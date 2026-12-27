@@ -41,8 +41,27 @@
  *   interval prediksi, dan uji balik). Bagian baru opsional dan ketiadaannya berarti tanpa peramalan,
  *   sehingga migrasi v9 → v10 tidak mengubah isi berkas; aplikasi versi 9 menolak berkas v10 karena
  *   tidak akan menampilkan ramalan.
+ * - 11: dipakai salinan NusaBI di dua portofolio (visual teks dan kalender). Nomornya dilewati agar
+ *   berkas dari salinan itu tidak dibaca dengan arti yang berbeda.
+ * - 12 (papan baca): visual `text`, `timeline` (Linimasa), dan `changes` (Perubahan); sumur `start`,
+ *   `end`, `before`, `after`, `when`; opsi `subtitle`, `step`, `endLabels`, `today`; palet `cetak`.
+ *   Semua bagian baru opsional, sehingga migrasi v10 → v12 tidak mengubah isi berkas; aplikasi versi
+ *   10 menolak berkas v12 karena tidak mengenal visual baru.
+ * - 13: visual `lines` (Peta jalur) dan `calendar` (Kalender), serta palet `jalur`. Sumurnya memakai
+ *   nama yang sudah ada, sehingga migrasi v12 → v13 tidak mengubah isi berkas.
+ * - 14: visual `dots` (Titik satuan), `process` (Alur proses), dan `reading` (Bacaan otomatis), opsi `unit`, `slots`,
+ *   `wrap`, dan `words`, skala warna `pink`, serta palet `periksa`.
+ *   Semua bagian baru opsional, sehingga migrasi v13 → v14 tidak mengubah isi berkas.
+ * - 15: visual data karyawan `walk` (Neraca orang), `pyramid` (Piramida), `flow` (Perpindahan), dan `board` (Papan status),
+ *   aturan kelompok kecil per measure (`smallest`), arti nilai (`report.glossary`), opsi `next`, dan palet `lencana`.
+ *   Semua bagian baru opsional, sehingga migrasi v14 → v15 tidak mengubah isi berkas.
+ * - 16: visual analisis `compare` (Uji beda), `drivers` (Faktor yang membedakan), `breakdown` (Uraian bertahap),
+ *   `groups` (Kelompok yang mirip), `cohort` (Kohor), `multiples` (Grafik kecil berjajar), `parameter` (Penggeser skenario),
+ *   dan `sensitivity` (Kepekaan dan target); penggeser pada measure (`parameter`); garis acuan dan garis tren; tata kelola
+ *   (`model.govern`): aturan kualitas data, kamus, dan peran akses.
+ *   Semua bagian baru opsional, sehingga migrasi v15 → v16 tidak mengubah isi berkas.
  */
-export const LATEST_REPORT_VERSION = 10;
+export const LATEST_REPORT_VERSION = 16;
 
 type Obj = Record<string, unknown>;
 

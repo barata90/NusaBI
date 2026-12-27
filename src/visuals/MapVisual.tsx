@@ -6,7 +6,7 @@ import type { ColorScaleId, GeoFeatureCollection } from '../report/types';
 import { scaleColor, scaleDomain } from './colorScale';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
 import { EChart, registerCharts, registerGeoMap } from './EChart';
-import { formatCompact } from './format';
+import { compactLabel } from './format';
 import { featureName, geoAspectScale } from './geo';
 import { mapNotes } from './labels2c2';
 import { mapView } from './models2c2';
@@ -57,6 +57,7 @@ export function MapVisual({ visual, queries, results, env, selectedKeys, onPoint
     const hasSelection = selectedKeys && selectedKeys.size > 0;
     const showLabels = visual.options.dataLabels ?? true;
     const names = data.features.map((f, i) => featureName(f, view.property, i));
+    const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
     const items = data.features.map((_, i) => {
       const row = match.featureRow[i];
       const raw = row === null || row === undefined ? null : view.rows[row]?.[1];
@@ -130,7 +131,8 @@ export function MapVisual({ visual, queries, results, env, selectedKeys, onPoint
             formatter: (p: { dataIndex: number }) => {
               const row = match.featureRow[p.dataIndex];
               const raw = row === null || row === undefined ? null : view.rows[row]?.[1];
-              return typeof raw === 'number' ? `${names[p.dataIndex]}\n${formatCompact(raw, env.locale)}` : (names[p.dataIndex] ?? '');
+              // Layar sempit: hanya nama wilayah, karena angkanya akan bertumpuk (angka tetap ada di tooltip dan tabel).
+              return typeof raw === 'number' && !narrow ? `${names[p.dataIndex]}\n${compactLabel(raw, env.locale, view.value.format)}` : (names[p.dataIndex] ?? '');
             },
           },
           data: items,

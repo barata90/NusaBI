@@ -4,14 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { FUNCTION_SIGNATURES } from '../../engine/measure/compiler';
 import { CONTRACT_VERSION, LIMITS, type AgentMessage, type AgentRequest, type AgentResponse } from '../contract';
 import { agentTools } from '../toolSchemas';
-import { buildClaudeParams, CLAUDE_BETAS, CLAUDE_MODEL, claudeTools, readClaudeMessage, type MessagesClient } from './claude';
+import { buildAnthropicParams, ANTHROPIC_BETAS, ANTHROPIC_MODEL, anthropicTools, readAnthropicMessage, type MessagesClient } from './anthropic';
 import { chatMessages, chatTools, chatTurn, TOOL_ERROR_PREFIX, type FetchLike } from './chat';
 import { buildDeepSeekBody, DEEPSEEK_DEFAULT_MODEL, DEEPSEEK_ENDPOINT } from './deepseek';
 import { handleAssistantRequest, handleAssistantStatus, type AssistantEnv } from './handler';
 import { buildOpenRouterBody, OPENROUTER_DEFAULT_MODEL, OPENROUTER_ENDPOINT, openRouterModel } from './openrouter';
 import { AGENT_SYSTEM_PROMPT, contextText, MEASURE_LANGUAGE, PROMPT_FUNCTIONS } from './prompt';
 
-/** Sub-fase 3E: server agen tanpa jaringan (klien Claude dan fetch tiruan). Satu POST = satu langkah model. */
+/** Sub-fase 3E: server agen tanpa jaringan (klien Anthropic dan fetch tiruan). Satu POST = satu langkah model. */
 
 const CONTEXT = '# Tables\nPenjualan: 12 rows\n  nilai_penjualan: integer';
 const STATE = '<state>Interface language: Indonesian. Active page: "Ringkasan" (id pg_1).</state>';
@@ -21,18 +21,18 @@ const userText = (text: string): AgentMessage => ({ role: 'user', content: [{ ty
 
 const request: AgentRequest = { version: CONTRACT_VERSION, permissions: { aggregates: false }, context: CONTEXT, messages: [userText(QUESTION)] };
 
-/** Isi pesan Claude untuk langkah dengan pemanggilan alat (thinking bertanda tangan, catatan kemajuan, tool_use). */
-const CLAUDE_TOOL_CONTENT = [
+/** Isi pesan Anthropic untuk langkah dengan pemanggilan alat (thinking bertanda tangan, catatan kemajuan, tool_use). */
+const ANTHROPIC_TOOL_CONTENT = [
   { type: 'thinking', thinking: 'Membaca struktur laporan.', signature: 'sig_1' },
   { type: 'tool_use', id: 'toolu_1', name: 'get_report', input: {} },
 ];
 
-/** Percakapan tiga pesan: pertanyaan, langkah alat Claude, hasil alat. */
-const claudeFollowUp: AgentRequest = {
+/** Percakapan tiga pesan: pertanyaan, langkah alat Anthropic, hasil alat. */
+const anthropicFollowUp: AgentRequest = {
   ...request,
   messages: [
     userText(QUESTION),
-    { role: 'assistant', raw: CLAUDE_TOOL_CONTENT },
+    { role: 'assistant', raw: ANTHROPIC_TOOL_CONTENT },
     { role: 'user', content: [{ type: 'tool_result', tool_call_id: 'toolu_1', content: 'Grid: 24 columns.', is_error: false }] },
   ],
 };
@@ -42,7 +42,7 @@ function message(patch: Partial<BetaMessage> = {}, content: unknown[] = [{ type:
     id: 'msg_1',
     type: 'message',
     role: 'assistant',
-    model: CLAUDE_MODEL,
+    model: ANTHROPIC_MODEL,
     content,
     stop_reason: 'end_turn',
     stop_sequence: null,
@@ -65,10 +65,10 @@ function post(body: unknown, headers: Record<string, string> = { 'content-type':
   return new Request('http://localhost/api/asisten', { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) });
 }
 
-const CLAUDE_ENV: AssistantEnv = { ANTHROPIC_API_KEY: 'test' };
+const ANTHROPIC_ENV: AssistantEnv = { ANTHROPIC_API_KEY: 'test' };
 
-async function call(req: Request, c?: MessagesClient, env: AssistantEnv = CLAUDE_ENV): Promise<{ status: number; body: AgentResponse }> {
-  const res = await handleAssistantRequest(req, env, { claude: c });
+async function call(req: Request, c?: MessagesClient, env: AssistantEnv = ANTHROPIC_ENV): Promise<{ status: number; body: AgentResponse }> {
+  const res = await handleAssistantRequest(req, env, { anthropic: c });
   return { status: res.status, body: (await res.json()) as AgentResponse };
 }
 
@@ -79,7 +79,7 @@ describe('instruksi sistem', () => {
     for (const name of Object.keys(FUNCTION_SIGNATURES).filter((n) => n !== 'VAR')) {
       expect(PROMPT_FUNCTIONS, name).toMatch(new RegExp(`\\b${name}\\b`));
     }
-    const listed = new Set(PROMPT_FUNCTIONS.match(/\b[A-Z]{2,}(?=\()/g));
+    const listed = new Set(PROMPT_FUNCTIONS.match(/\b[A-Z]{2,}(?:\.[A-Z]+)?(?=\()/g));
     for (const name of listed) expect(Object.keys(FUNCTION_SIGNATURES), name).toContain(name);
     // Setiap alat yang disebut instruksi memang ada.
     for (const name of AGENT_SYSTEM_PROMPT.match(/\b[a-z]+_[a-z_]+\b/g) ?? []) {
@@ -89,11 +89,11 @@ describe('instruksi sistem', () => {
   });
 });
 
-describe('parameter permintaan Claude', () => {
+describe('parameter permintaan Anthropic', () => {
   it('model, beta, fallback, thinking dengan catatan kemajuan, effort, alat strict, dan tiga titik cache', () => {
-    const p = buildClaudeParams(request);
-    expect(p.model).toBe('claude-opus-5-5');
-    expect(p.betas).toEqual(CLAUDE_BETAS);
+    const p = buildAnthropicParams(request);
+    expect(p.model).toBe(ANTHROPIC_MODEL);
+    expect(p.betas).toEqual(ANTHROPIC_BETAS);
     expect(p.fallbacks).toBe('default');
     expect(p.thinking).toEqual({ type: 'adaptive', display: 'updates', block_binding: { prefix_mismatch_behavior: 'drop_block' } });
     expect(p.output_config).toEqual({ effort: 'medium' });
@@ -101,7 +101,7 @@ describe('parameter permintaan Claude', () => {
     expect(p).not.toHaveProperty('tool_choice');
     expect(p.tools!.map((t) => (t as { name: string }).name)).toEqual(agentTools({ aggregates: false }).map((t) => t.name));
     expect(p.tools!.every((t) => (t as { strict?: boolean }).strict === true)).toBe(true);
-    expect(claudeTools({ permissions: { aggregates: true } }).map((t) => t.name)).toContain('query');
+    expect(anthropicTools({ permissions: { aggregates: true } }).map((t) => t.name)).toContain('query');
     expect(p.system).toEqual([{ type: 'text', text: AGENT_SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } }]);
     expect(p.cache_control).toEqual({ type: 'ephemeral' });
     expect(p.messages).toEqual([
@@ -116,10 +116,10 @@ describe('parameter permintaan Claude', () => {
   });
 
   it('isi pesan asisten dikirim kembali apa adanya; hasil alat menjadi blok tool_result', () => {
-    const p = buildClaudeParams({
-      ...claudeFollowUp,
+    const p = buildAnthropicParams({
+      ...anthropicFollowUp,
       messages: [
-        ...claudeFollowUp.messages.slice(0, 2),
+        ...anthropicFollowUp.messages.slice(0, 2),
         {
           role: 'user',
           content: [
@@ -129,7 +129,7 @@ describe('parameter permintaan Claude', () => {
         },
       ],
     });
-    expect(p.messages[1]).toEqual({ role: 'assistant', content: CLAUDE_TOOL_CONTENT });
+    expect(p.messages[1]).toEqual({ role: 'assistant', content: ANTHROPIC_TOOL_CONTENT });
     expect(p.messages[2]).toEqual({
       role: 'user',
       content: [
@@ -138,16 +138,16 @@ describe('parameter permintaan Claude', () => {
       ],
     });
     // Awalan sama dengan langkah pertama (prompt caching dan pemeriksaan awalan blok thinking).
-    expect(p.messages[0]).toEqual(buildClaudeParams(request).messages[0]);
-    expect(p.system).toEqual(buildClaudeParams(request).system);
-    expect(p.tools).toEqual(buildClaudeParams(request).tools);
+    expect(p.messages[0]).toEqual(buildAnthropicParams(request).messages[0]);
+    expect(p.system).toEqual(buildAnthropicParams(request).system);
+    expect(p.tools).toEqual(buildAnthropicParams(request).tools);
   });
 
   it('pesan pengguna berurutan sesudah giliran yang terhenti digabung menjadi satu pesan', () => {
-    const p = buildClaudeParams({
-      ...claudeFollowUp,
+    const p = buildAnthropicParams({
+      ...anthropicFollowUp,
       messages: [
-        ...claudeFollowUp.messages.slice(0, 2),
+        ...anthropicFollowUp.messages.slice(0, 2),
         { role: 'user', content: [{ type: 'tool_result', tool_call_id: 'toolu_1', content: 'Dihentikan.', is_error: true }] },
         { role: 'user', content: [{ type: 'text', text: 'Lanjutkan' }] },
       ],
@@ -161,26 +161,26 @@ describe('parameter permintaan Claude', () => {
       ],
     });
     // Giliran pertama yang gagal sebelum model menjawab: dua pesan teks pengguna menjadi satu pesan.
-    const first = buildClaudeParams({ ...request, messages: [request.messages[0]!, { role: 'user', content: [{ type: 'text', text: 'Coba lagi' }] }] });
+    const first = buildAnthropicParams({ ...request, messages: [request.messages[0]!, { role: 'user', content: [{ type: 'text', text: 'Coba lagi' }] }] });
     expect(first.messages).toHaveLength(1);
     expect((first.messages[0]!.content as { text: string }[]).map((b) => b.text)).toEqual([contextText(CONTEXT), QUESTION, 'Coba lagi']);
   });
 
   it('membaca langkah model: teks, catatan kemajuan, pemanggilan alat, dan isi mentah', () => {
-    const content = [{ type: 'thinking', thinking: '', signature: 'sig_0' }, { type: 'text', text: 'Saya periksa dulu.', citations: null }, ...CLAUDE_TOOL_CONTENT];
-    const reply = readClaudeMessage(message({ stop_reason: 'tool_use' }, content));
+    const content = [{ type: 'thinking', thinking: '', signature: 'sig_0' }, { type: 'text', text: 'Saya periksa dulu.', citations: null }, ...ANTHROPIC_TOOL_CONTENT];
+    const reply = readAnthropicMessage(message({ stop_reason: 'tool_use' }, content));
     expect(reply).toEqual({
       status: 200,
       body: {
         ok: true,
-        provider: 'claude',
-        model: CLAUDE_MODEL,
+        provider: 'anthropic',
+        model: ANTHROPIC_MODEL,
         usage: { inputTokens: 120, outputTokens: 300, cacheReadTokens: 4000, cacheWriteTokens: 0 },
         turn: { text: 'Saya periksa dulu.', updates: ['Membaca struktur laporan.'], toolCalls: [{ id: 'toolu_1', name: 'get_report', input: {} }], raw: content, stop: 'tool_use' },
       },
     });
-    expect(readClaudeMessage(message({ stop_reason: 'tool_use' }))).toEqual({ status: 502, body: { ok: false, code: 'invalidOutput', provider: 'claude' } });
-    expect(readClaudeMessage(message({ stop_reason: 'model_context_window_exceeded' }))).toEqual({ status: 502, body: { ok: false, code: 'truncated', provider: 'claude' } });
+    expect(readAnthropicMessage(message({ stop_reason: 'tool_use' }))).toEqual({ status: 502, body: { ok: false, code: 'invalidOutput', provider: 'anthropic' } });
+    expect(readAnthropicMessage(message({ stop_reason: 'model_context_window_exceeded' }))).toEqual({ status: 502, body: { ok: false, code: 'truncated', provider: 'anthropic' } });
   });
 });
 
@@ -188,26 +188,26 @@ describe('handler /api/asisten', () => {
   it('status: penyedia mengikuti kunci API yang terpasang, penyedia utama dari ASSISTANT_PROVIDER', async () => {
     expect(await handleAssistantStatus({}).json()).toEqual({ configured: false, providers: [], default: null });
     expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: ' ' }).json()).toEqual({ configured: false, providers: [], default: null });
-    expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: 'x' }).json()).toEqual({ configured: true, providers: ['claude'], default: 'claude' });
+    expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: 'x' }).json()).toEqual({ configured: true, providers: ['anthropic'], default: 'anthropic' });
     const both = { ANTHROPIC_API_KEY: 'x', DEEPSEEK_API_KEY: 'y' };
-    expect(await handleAssistantStatus(both).json()).toEqual({ configured: true, providers: ['claude', 'deepseek'], default: 'claude' });
+    expect(await handleAssistantStatus(both).json()).toEqual({ configured: true, providers: ['anthropic', 'deepseek'], default: 'anthropic' });
     expect(await handleAssistantStatus({ ...both, ASSISTANT_PROVIDER: ' DeepSeek ' }).json()).toMatchObject({ default: 'deepseek' });
-    expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: 'x', ASSISTANT_PROVIDER: 'deepseek' }).json()).toMatchObject({ default: 'claude' });
+    expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: 'x', ASSISTANT_PROVIDER: 'deepseek' }).json()).toMatchObject({ default: 'anthropic' });
     expect(await handleAssistantStatus({ ...both, OPENROUTER_API_KEY: 'z', ASSISTANT_PROVIDER: 'openrouter' }).json()).toEqual({
       configured: true,
-      providers: ['claude', 'deepseek', 'openrouter'],
+      providers: ['anthropic', 'deepseek', 'openrouter'],
       default: 'openrouter',
     });
   });
 
   it('jawaban sukses: satu langkah, model, dan pemakaian token', async () => {
     const calls: MessageCreateParamsNonStreaming[] = [];
-    const { status, body } = await call(post(claudeFollowUp), client(message(), calls));
+    const { status, body } = await call(post(anthropicFollowUp), client(message(), calls));
     expect(status).toBe(200);
     expect(body).toEqual({
       ok: true,
-      provider: 'claude',
-      model: CLAUDE_MODEL,
+      provider: 'anthropic',
+      model: ANTHROPIC_MODEL,
       usage: { inputTokens: 120, outputTokens: 300, cacheReadTokens: 4000, cacheWriteTokens: 0 },
       turn: { text: 'Kartu sudah dibuat.', updates: [], toolCalls: [], raw: [{ type: 'text', text: 'Kartu sudah dibuat.', citations: null }], stop: 'end' },
     });
@@ -229,30 +229,30 @@ describe('handler /api/asisten', () => {
     expect((await call(post('{bukan json'), c)).body).toMatchObject({ code: 'badRequest', message: 'invalid JSON' });
     expect((await call(post({ ...request, messages: [userText(' ')] }), c)).body).toMatchObject({ code: 'badRequest', message: 'messages[0] has an empty text part' });
     expect((await call(post({ ...request, messages: [userText('x'.repeat(LIMITS.message * 2 + 1))] }), c)).body).toMatchObject({ code: 'badRequest' });
-    expect((await call(post({ ...request, messages: claudeFollowUp.messages.slice(0, 2) }), c)).body).toMatchObject({ message: 'the last message must come from the user' });
+    expect((await call(post({ ...request, messages: anthropicFollowUp.messages.slice(0, 2) }), c)).body).toMatchObject({ message: 'the last message must come from the user' });
     expect((await call(post({ ...request, version: 2 }), c)).body).toMatchObject({ code: 'badRequest', message: `version must be ${CONTRACT_VERSION}` });
     expect((await call(post({ ...request, permissions: undefined }), c)).body).toMatchObject({ code: 'badRequest' });
-    expect((await call(post({ ...request, provider: 'gpt' }), c)).body).toMatchObject({ code: 'badRequest', message: 'provider must be one of claude, deepseek, openrouter' });
-    // Pesan asisten berformat Chat Completions tidak dapat dikirim ke Claude.
-    const chatRaw = { ...claudeFollowUp, messages: [userText(QUESTION), { role: 'assistant', raw: { role: 'assistant', content: 'x' } }, userText('lagi')] };
-    expect(await call(post(chatRaw), c)).toEqual({ status: 400, body: { ok: false, code: 'badRequest', message: 'messages[1].raw must be a list of Claude content blocks', provider: 'claude' } });
+    expect((await call(post({ ...request, provider: 'gpt' }), c)).body).toMatchObject({ code: 'badRequest', message: 'provider must be one of anthropic, deepseek, openrouter' });
+    // Pesan asisten berformat Chat Completions tidak dapat dikirim ke Anthropic.
+    const chatRaw = { ...anthropicFollowUp, messages: [userText(QUESTION), { role: 'assistant', raw: { role: 'assistant', content: 'x' } }, userText('lagi')] };
+    expect(await call(post(chatRaw), c)).toEqual({ status: 400, body: { ok: false, code: 'badRequest', message: 'messages[1].raw must be a list of Anthropic content blocks', provider: 'anthropic' } });
     expect(await call(post({ ...request, context: 'x'.repeat(LIMITS.body) }), c)).toEqual({ status: 413, body: { ok: false, code: 'tooLarge' } });
     expect(calls).toHaveLength(0);
   });
 
   it('refusal dan keluaran terpotong', async () => {
     const refusal = message({ stop_reason: 'refusal', content: [], stop_details: { type: 'refusal', category: null, explanation: 'Ditolak.' } } as unknown as Partial<BetaMessage>);
-    expect(await call(post(request), client(refusal))).toEqual({ status: 422, body: { ok: false, code: 'refusal', message: 'Ditolak.', provider: 'claude' } });
-    expect((await call(post(request), client(message({ stop_reason: 'max_tokens' })))).body).toEqual({ ok: false, code: 'truncated', provider: 'claude' });
+    expect(await call(post(request), client(refusal))).toEqual({ status: 422, body: { ok: false, code: 'refusal', message: 'Ditolak.', provider: 'anthropic' } });
+    expect((await call(post(request), client(message({ stop_reason: 'max_tokens' })))).body).toEqual({ ok: false, code: 'truncated', provider: 'anthropic' });
   });
 
   it('galat API bertipe dipetakan ke kode yang dapat dijelaskan di antarmuka', async () => {
     const err = (status: number, type: string) => Anthropic.APIError.generate(status, { type: 'error', error: { type, message: type } }, type, new Headers());
     expect((await call(post(request), client(err(429, 'rate_limit_error')))).status).toBe(429);
-    expect((await call(post(request), client(err(401, 'authentication_error')))).body).toEqual({ ok: false, code: 'serverAuth', provider: 'claude' });
+    expect((await call(post(request), client(err(401, 'authentication_error')))).body).toEqual({ ok: false, code: 'serverAuth', provider: 'anthropic' });
     expect((await call(post(request), client(err(529, 'overloaded_error')))).body).toMatchObject({ ok: false, code: 'unavailable' });
     expect((await call(post(request), client(err(400, 'invalid_request_error')))).body).toMatchObject({ ok: false, code: 'upstream' });
-    expect((await call(post(request), client(new Anthropic.APIConnectionError({ message: 'putus' })))).body).toEqual({ ok: false, code: 'unavailable', provider: 'claude' });
+    expect((await call(post(request), client(new Anthropic.APIConnectionError({ message: 'putus' })))).body).toEqual({ ok: false, code: 'unavailable', provider: 'anthropic' });
   });
 });
 
@@ -388,7 +388,7 @@ describe('DeepSeek', () => {
     expect(body).toMatchObject({ ok: true, model: 'deepseek-v4-pro', usage: { inputTokens: 300, cacheReadTokens: 0, outputTokens: 50 } });
   });
 
-  it('finish_reason, isi kosong, dan pesan asisten berformat Claude', async () => {
+  it('finish_reason, isi kosong, dan pesan asisten berformat Anthropic', async () => {
     const answer = async (patch: Parameters<typeof completion>[0]) => (await callChat(post(chatFollowUp), fakeFetch([completion(patch)]), DEEPSEEK_ENV)).body;
     expect(await answer({ finish_reason: 'length' })).toEqual({ ok: false, code: 'truncated', provider: 'deepseek' });
     expect(await answer({ finish_reason: 'content_filter' })).toEqual({ ok: false, code: 'refusal', provider: 'deepseek' });
@@ -398,7 +398,7 @@ describe('DeepSeek', () => {
     expect((await callChat(post(chatFollowUp), fakeFetch([{ choices: [] }]), DEEPSEEK_ENV)).body).toEqual({ ok: false, code: 'invalidOutput', provider: 'deepseek' });
     expect((await callChat(post(chatFollowUp), fakeFetch([new Response('<html>', { status: 200 })]), DEEPSEEK_ENV)).body).toEqual({ ok: false, code: 'invalidOutput', provider: 'deepseek' });
     const calls: FetchCall[] = [];
-    expect(await callChat(post({ ...claudeFollowUp, provider: 'deepseek' }), fakeFetch([], calls), DEEPSEEK_ENV)).toEqual({
+    expect(await callChat(post({ ...anthropicFollowUp, provider: 'deepseek' }), fakeFetch([], calls), DEEPSEEK_ENV)).toEqual({
       status: 400,
       body: { ok: false, code: 'badRequest', message: 'messages[1].raw must be an assistant message object', provider: 'deepseek' },
     });
@@ -506,21 +506,21 @@ describe('pemilihan penyedia', () => {
   const both: AssistantEnv = { ANTHROPIC_API_KEY: 'a', DEEPSEEK_API_KEY: 'd' };
 
   async function route(body: AgentRequest, env: AssistantEnv) {
-    const claudeCalls: MessageCreateParamsNonStreaming[] = [];
+    const anthropicCalls: MessageCreateParamsNonStreaming[] = [];
     const fetchCalls: FetchCall[] = [];
-    const res = await handleAssistantRequest(post(body), env, { claude: client(message(), claudeCalls), fetch: fakeFetch([completion()], fetchCalls) });
-    return { status: res.status, body: (await res.json()) as AgentResponse, claude: claudeCalls.length, chat: fetchCalls.length };
+    const res = await handleAssistantRequest(post(body), env, { anthropic: client(message(), anthropicCalls), fetch: fakeFetch([completion()], fetchCalls) });
+    return { status: res.status, body: (await res.json()) as AgentResponse, anthropic: anthropicCalls.length, chat: fetchCalls.length };
   }
 
   it('permintaan memilih penyedia; tanpa pilihan dipakai penyedia utama', async () => {
-    expect(await route({ ...request, provider: 'deepseek' }, both)).toMatchObject({ status: 200, body: { provider: 'deepseek' }, claude: 0, chat: 1 });
-    expect(await route({ ...request, provider: 'claude' }, both)).toMatchObject({ status: 200, body: { provider: 'claude' }, claude: 1, chat: 0 });
-    expect(await route(request, both)).toMatchObject({ body: { provider: 'claude' }, claude: 1, chat: 0 });
-    expect(await route(request, { ...both, ASSISTANT_PROVIDER: 'deepseek' })).toMatchObject({ body: { provider: 'deepseek' }, claude: 0, chat: 1 });
+    expect(await route({ ...request, provider: 'deepseek' }, both)).toMatchObject({ status: 200, body: { provider: 'deepseek' }, anthropic: 0, chat: 1 });
+    expect(await route({ ...request, provider: 'anthropic' }, both)).toMatchObject({ status: 200, body: { provider: 'anthropic' }, anthropic: 1, chat: 0 });
+    expect(await route(request, both)).toMatchObject({ body: { provider: 'anthropic' }, anthropic: 1, chat: 0 });
+    expect(await route(request, { ...both, ASSISTANT_PROVIDER: 'deepseek' })).toMatchObject({ body: { provider: 'deepseek' }, anthropic: 0, chat: 1 });
   });
 
   it('penyedia yang kuncinya tidak terpasang: 503 notConfigured tanpa memanggil penyedia lain', async () => {
-    expect(await route({ ...request, provider: 'deepseek' }, { ANTHROPIC_API_KEY: 'a' })).toEqual({ status: 503, body: { ok: false, code: 'notConfigured', provider: 'deepseek' }, claude: 0, chat: 0 });
-    expect(await route({ ...request, provider: 'openrouter' }, both)).toEqual({ status: 503, body: { ok: false, code: 'notConfigured', provider: 'openrouter' }, claude: 0, chat: 0 });
+    expect(await route({ ...request, provider: 'deepseek' }, { ANTHROPIC_API_KEY: 'a' })).toEqual({ status: 503, body: { ok: false, code: 'notConfigured', provider: 'deepseek' }, anthropic: 0, chat: 0 });
+    expect(await route({ ...request, provider: 'openrouter' }, both)).toEqual({ status: 503, body: { ok: false, code: 'notConfigured', provider: 'openrouter' }, anthropic: 0, chat: 0 });
   });
 });

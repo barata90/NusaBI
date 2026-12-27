@@ -1,6 +1,8 @@
+import type { VersionChange } from '../report/compare';
 import { create } from 'zustand';
 
-export type View = 'report' | 'data' | 'model';
+export type View = 'report' | 'data' | 'model' | 'govern' | 'lab';
+export type GovernTab = 'quality' | 'catalog' | 'lineage' | 'access';
 
 /**
  * Mode laporan: `edit` untuk menyusun (klik tombol hanya memilihnya, Ctrl/Cmd+klik menjalankan
@@ -26,8 +28,17 @@ export interface RelinkRequest {
   tables: Array<{ tableId: string; name: string; fileName: string; format: string }>;
 }
 
+export interface Comparison {
+  name: string;
+  savedAt: string;
+  changes: VersionChange[];
+}
+
 interface UiState {
   view: View;
+  governTab: GovernTab;
+  /** Isi penyunting SQL; bertahan saat berpindah tampilan, tidak disimpan di laporan. */
+  labSql: string;
   selectedTableId: string | null;
   importQueue: File[];
   toasts: Toast[];
@@ -45,8 +56,14 @@ interface UiState {
   /** Tabel yang sedang dibuka di editor transformasi. */
   transformTableId: string | null;
   reportMode: ReportMode;
+  /** Panduan halaman sedang berjalan. */
+  touring: boolean;
+  /** Hasil membandingkan laporan yang terbuka dengan berkas versi lain. */
+  comparison: Comparison | null;
 
   setView(view: View): void;
+  setGovernTab(tab: GovernTab): void;
+  setLabSql(sql: string): void;
   selectTable(id: string | null): void;
   enqueueImports(files: File[]): void;
   shiftImport(): void;
@@ -62,12 +79,16 @@ interface UiState {
   editMeasure(id: string | null): void;
   openTransform(id: string | null): void;
   setReportMode(mode: ReportMode): void;
+  setTouring(on: boolean): void;
+  setComparison(c: Comparison | null): void;
 }
 
 let toastId = 0;
 
 export const useUiStore = create<UiState>((set, get) => ({
   view: 'report',
+  governTab: 'quality',
+  labSql: '',
   selectedTableId: null,
   importQueue: [],
   toasts: [],
@@ -81,8 +102,12 @@ export const useUiStore = create<UiState>((set, get) => ({
   measureEditorId: null,
   transformTableId: null,
   reportMode: 'edit',
+  touring: false,
+  comparison: null,
 
   setView: (view) => set({ view }),
+  setGovernTab: (governTab) => set({ governTab }),
+  setLabSql: (labSql) => set({ labSql }),
   selectTable: (id) => set({ selectedTableId: id }),
   enqueueImports: (files) => set((s) => ({ importQueue: [...s.importQueue, ...files] })),
   shiftImport: () => set((s) => ({ importQueue: s.importQueue.slice(1) })),
@@ -109,6 +134,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   editMeasure: (measureEditorId) => set({ measureEditorId }),
   openTransform: (transformTableId) => set({ transformTableId }),
   setReportMode: (reportMode) => set({ reportMode }),
+  setTouring: (touring) => set({ touring }),
+  setComparison: (comparison) => set({ comparison }),
 }));
 
 export const toast = (kind: Toast['kind'], message: string) => useUiStore.getState().toast(kind, message);

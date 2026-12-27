@@ -28,6 +28,7 @@ export type MeasureErrorCode =
   | 'expectedColumn'
   | 'expectedTable'
   | 'expectedNumeric'
+  | 'percentileShare'
   | 'expectedBoolean'
   | 'circularReference'
   | 'aggregateInRowContext'

@@ -60,6 +60,11 @@ RETURN CALCULATE([Total Penjualan], DATESBETWEEN(Kalender[tanggal], BLANK(), Akh
 | `COUNTROWS(T)` | Jumlah baris tabel dalam konteks filter. |
 | `DISTINCTCOUNT(T[c])` | Jumlah nilai unik; BLANK dihitung sebagai satu nilai (sama dengan DAX). |
 | `DISTINCTCOUNTNOBLANK(T[c])` | Jumlah nilai unik tanpa BLANK. |
+| `MEDIAN(T[c])` | Nilai tengah; BLANK diabaikan. |
+| `PERCENTILE.INC(T[c], k)` | Persentil dengan interpolasi linear, sama dengan Excel dan DAX. `k` berupa angka tetap dari 0 sampai 1, mis. `0.9`. |
+| `STDEV.S(T[c])`, `STDEV.P(T[c])` | Simpangan baku sampel dan populasi. Sampel dengan satu nilai menghasilkan BLANK. |
+| `VAR.S(T[c])`, `VAR.P(T[c])` | Ragam sampel dan populasi. |
+| `MEDIANX(T, ekspr)`, `PERCENTILEX.INC(T, ekspr, k)`, `STDEVX.S`, `STDEVX.P`, `VARX.S`, `VARX.P` | Fungsi statistik yang sama atas ekspresi per baris atau per nilai kolom. |
 | `SUMX(T, ekspr)`, `AVERAGEX`, `MINX`, `MAXX`, `COUNTX` | Iterator: `ekspr` dievaluasi per baris `T`. Kolom `T` dapat ditulis `T[c]` atau `[c]`; kolom dimensi dibaca dengan `RELATED(D[c])`. |
 
 Agregasi atas nol baris menghasilkan BLANK, termasuk COUNT dan COUNTROWS.

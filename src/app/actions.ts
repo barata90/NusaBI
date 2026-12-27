@@ -29,6 +29,7 @@ import {
 import type { TransformStep, TypeChange } from '../engine/transform/types';
 import type { NumberParse } from '../engine/import/numbers';
 import { localeOf, t, useLangStore } from '../i18n';
+import { compareVersions } from '../report/compare';
 import { findAmbiguity } from '../model/graph';
 import { renamedColumns } from '../model/columnRename';
 import { checkRelationship, judgeRelationship, suggestRelationshipsChecked, type RelationshipCheck, type RelationshipVerdict } from '../model/relationships';
@@ -67,7 +68,9 @@ import { confirmAction, toast, useUiStore } from './uiStore';
 import { clearHistory } from './history';
 import { encodeEmbedded } from '../report/embedEncode';
 import { collectTextRuns } from './pdfText';
+import { fileForRole } from './role';
 import { queryCache } from './services';
+import type { AccessRole } from '../govern/types';
 
 const engine: ImportEngine = browserEngine;
 
@@ -630,7 +633,7 @@ export function download(blob: Blob, fileName: string): void {
 
 export async function buildReportFile(name: string, embed: boolean, embedGeo = true): Promise<ReportFile> {
   const model = modelSnapshot();
-  const { pages, theme, bookmarks, geo, filters } = useReportStore.getState();
+  const { pages, theme, bookmarks, geo, filters, glossary } = useReportStore.getState();
   const file: ReportFile = {
     format: REPORT_FORMAT,
     version: REPORT_VERSION,
@@ -639,7 +642,7 @@ export async function buildReportFile(name: string, embed: boolean, embedGeo = t
     name,
     // Status galat langkah dihitung ulang saat laporan dibuka, jadi tidak disimpan.
     model: structuredClone({ ...model, tables: model.tables.map(({ stepIssues: _issues, ...rest }) => rest) }),
-    report: { ...structuredClone({ pages, theme, bookmarks }), geo: geoForFile(geo, embedGeo), ...(filters.length ? { filters: structuredClone(filters) } : {}) },
+    report: { ...structuredClone({ pages, theme, bookmarks }), geo: geoForFile(geo, embedGeo), ...(filters.length ? { filters: structuredClone(filters) } : {}), ...(Object.keys(glossary).length ? { glossary: { ...glossary } } : {}) },
   };
   if (embed) {
     file.data = {};
@@ -653,6 +656,34 @@ export async function buildReportFile(name: string, embed: boolean, embedGeo = t
     }
   }
   return file;
+}
+
+/** Hasil query pembaca menjadi tabel model yang baru, tanpa hubungan dengan query-nya. */
+export async function addQueryTable(name: string, sql: string): Promise<void> {
+  const model = useModelStore.getState();
+  let title = name;
+  for (let i = 2; model.tables.some((x) => x.name.toLowerCase() === title.toLowerCase()); i++) title = `${name} ${i}`;
+  const sqlName = makeSqlTableName(title, physicalNames(model.tables));
+  await engine.exec(`CREATE TABLE ${quoteIdent(sqlName)} AS ${sql}`);
+  model.addTable({ id: newId('tbl'), name: title, sqlName, columns: await tableColumns(engine, sqlName), rowCount: await tableRowCount(engine, sqlName), source: { format: 'parquet', fileName: `${title}.parquet` } });
+  toast('success', t('lab.tableAdded', { name: title }));
+}
+
+/** Menyimpan berkas yang hanya berisi baris sebuah peran. */
+export async function saveRoleFile(role: AccessRole): Promise<void> {
+  const ui = useUiStore.getState();
+  ui.setBusy(t('common.loading'));
+  try {
+    const base = await buildReportFile(t('nav.report'), false);
+    const file = await fileForRole(base, role, async (sql, count) => encodeEmbedded(await browserEngine.exportIPC(sql), Number((await engine.query(count)).rows[0]?.[0] ?? 0)));
+    const fileName = safeFileName(file.name);
+    download(reportFileBlob(file), fileName);
+    toast('success', t('save.done', { name: fileName }));
+  } catch (e) {
+    toast('error', t('save.failed', { message: tr(e) }));
+  } finally {
+    ui.setBusy(null);
+  }
 }
 
 export async function saveReport(name: string, embed: boolean, embedGeo = true): Promise<void> {
@@ -731,6 +762,21 @@ export async function openReportFile(fileOrText: File | { name: string; text: st
     if (e instanceof ReportFormatError) {
       toast('error', e.newerVersion ? t('open.newerVersion', { version: e.newerVersion }) : t('open.invalid', { reason: describeReportReason(e.reason, t) }));
     } else toast('error', t('open.invalid', { reason: describeReportReason(e instanceof Error ? e.message : String(e), t) }));
+  } finally {
+    ui.setBusy(null);
+  }
+}
+
+/** Membandingkan laporan yang terbuka dengan versi lain di berkas; laporan yang terbuka tidak berubah. */
+export async function compareWithFile(file: File): Promise<void> {
+  const ui = useUiStore.getState();
+  ui.setBusy(t('common.loading'));
+  try {
+    const old = parseReportText(await file.text());
+    const now = await buildReportFile(old.name, false);
+    ui.setComparison({ name: file.name, savedAt: old.savedAt, changes: compareVersions(old, now, t, localeOf(useLangStore.getState().lang)) });
+  } catch (e) {
+    toast('error', t('open.invalid', { reason: describeReportReason(e instanceof ReportFormatError ? e.reason : e instanceof Error ? e.message : String(e), t) }));
   } finally {
     ui.setBusy(null);
   }

@@ -13,9 +13,16 @@ import { ImportDialog } from './ui/data/ImportDialog';
 import { Header } from './ui/Header';
 import { ModelView } from './ui/model/ModelView';
 import { RelinkDialog } from './ui/report/RelinkDialog';
+import { loadPublication, usePublishStore } from './app/publish';
+import { ReaderShell } from './ui/reader/ReaderShell';
 import { ReportView } from './ui/report/ReportView';
 import { SaveDialog } from './ui/report/SaveDialog';
 
+// Tata kelola (Sub-fase 4B) dimuat saat pertama kali dibuka.
+const LabView = lazy(() => import('./ui/lab/LabView').then((m) => ({ default: m.LabView })));
+const Tour = lazy(() => import('./ui/reader/Tour').then((m) => ({ default: m.Tour })));
+const CompareDialog = lazy(() => import('./ui/report/CompareDialog').then((m) => ({ default: m.CompareDialog })));
+const GovernView = lazy(() => import('./ui/govern/GovernView').then((m) => ({ default: m.GovernView })));
 // Template laporan (definisi, perencana, dialog) dimuat saat dialognya pertama kali dibuka.
 const TemplateDialog = lazy(() => import('./ui/templates/TemplateDialog').then((m) => ({ default: m.TemplateDialog })));
 // Asisten agentik (Sub-fase 3E) dimuat saat panelnya pertama kali dibuka.
@@ -25,6 +32,8 @@ const NAV: Array<{ view: View; label: MessageKey; icon: IconName }> = [
   { view: 'report', label: 'nav.report', icon: 'report' },
   { view: 'data', label: 'nav.data', icon: 'table' },
   { view: 'model', label: 'nav.model', icon: 'model' },
+  { view: 'govern', label: 'nav.govern', icon: 'shield' },
+  { view: 'lab', label: 'nav.lab', icon: 'code' },
 ];
 
 export default function App() {
@@ -32,10 +41,18 @@ export default function App() {
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
   const templateOpen = useUiStore((s) => s.templateOpen);
+  const touring = useUiStore((s) => s.touring);
+  const comparison = useUiStore((s) => s.comparison);
   const assistantOpen = useUiStore((s) => s.assistantOpen);
   const mode = useReportStore((s) => s.theme.mode);
   const lang = useLangStore((s) => s.lang);
   const [dragging, setDragging] = useState(false);
+  const published = usePublishStore((s) => s.status);
+
+  // Laporan terbitan (publish.json) dicari lebih dulu; tanpa berkas itu aplikasi berjalan seperti biasa.
+  useEffect(() => {
+    if (usePublishStore.getState().status === 'checking') void loadPublication();
+  }, []);
 
   // Mulai memuat engine segera agar impor pertama terasa cepat.
   useEffect(() => {
@@ -117,6 +134,9 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  if (published === 'checking') return null;
+  if (published === 'loading' || published === 'ready' || published === 'error') return <ReaderShell />;
+
   return (
     <div className="flex h-full flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded focus:bg-[var(--surface)] focus:px-3 focus:py-2">
@@ -143,8 +163,23 @@ export default function App() {
         <main id="main" className="min-w-0 flex-1">
           <ErrorBoundary scope="panel" resetKeys={[view]}>
             {view === 'report' && <ReportView />}
+            {view === 'report' && touring && (
+              <Suspense fallback={null}>
+                <Tour />
+              </Suspense>
+            )}
             {view === 'data' && <DataView />}
             {view === 'model' && <ModelView />}
+            {view === 'lab' && (
+              <Suspense fallback={null}>
+                <LabView />
+              </Suspense>
+            )}
+            {view === 'govern' && (
+              <Suspense fallback={null}>
+                <GovernView />
+              </Suspense>
+            )}
           </ErrorBoundary>
         </main>
         {assistantOpen && (
@@ -172,6 +207,13 @@ export default function App() {
       <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setRelink(null)}>
         <RelinkDialog />
       </ErrorBoundary>
+      {comparison && (
+        <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setComparison(null)}>
+          <Suspense fallback={null}>
+            <CompareDialog comparison={comparison} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
       {templateOpen && (
         <ErrorBoundary scope="panel" onReset={() => useUiStore.getState().setTemplateOpen(false)}>
           <Suspense fallback={null}>

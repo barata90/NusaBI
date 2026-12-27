@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { AriaComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components';
+import { AriaComponent, GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from 'echarts/components';
 import * as echarts from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { EChartsCoreOption, ECElementEvent, EChartsType } from 'echarts/core';
 
 // Komponen bersama. Jenis grafik didaftarkan oleh modul visual masing-masing (`registerCharts`),
 // sehingga kode grafik yang jarang dipakai (peta, treemap, gauge, …) ikut dimuat malas bersama visualnya.
-echarts.use([GridComponent, TooltipComponent, LegendComponent, AriaComponent, CanvasRenderer]);
+echarts.use([GridComponent, TooltipComponent, LegendComponent, MarkLineComponent, AriaComponent, CanvasRenderer]);
 
 /** Mendaftarkan jenis grafik ECharts yang dipakai sebuah modul visual (dipanggil saat modul dimuat). */
 export function registerCharts(...extensions: Parameters<typeof echarts.use>[0][]): void {

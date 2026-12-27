@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { deleteMeasure } from '../../app/actions';
+import { saveMeasure } from '../../app/measures';
 import { runQuery } from '../../app/services';
 import { toast, useUiStore } from '../../app/uiStore';
 import { columnRefText, FUNCTION_SIGNATURES, measureRefText, MeasureCompiler } from '../../engine/measure/compiler';
@@ -74,7 +75,6 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
   const t = useT();
   const locale = useLocale();
   const model = useModelStore();
-  const upsert = useModelStore((s) => s.upsertMeasure);
   const editMeasure = useUiStore((s) => s.editMeasure);
   const [id] = useState(() => measure?.id ?? newId('msr'));
   const [name, setName] = useState(measure?.name ?? '');
@@ -82,6 +82,7 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
   const [expression, setExpression] = useState(measure?.expression ?? '');
   const [format, setFormat] = useState<FormatSpec>(measure?.format ?? { kind: 'auto' });
   const [description, setDescription] = useState(measure?.description ?? '');
+  const [parameter, setParameter] = useState(measure?.parameter);
   const [debounced, setDebounced] = useState(expression);
   const [preview, setPreview] = useState<{ value: Scalar; type: string } | null>(null);
   // T22: ekspresi yang lolos kompilasi tetapi gagal saat dijalankan (mis. SQRT(-1)) ditampilkan sebagai galat.
@@ -129,11 +130,17 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
       : null;
 
   const save = () => {
-    if (nameError || !validation?.ok || runError) return;
-    upsert({ id, name: name.trim(), tableId, expression, format, ...(description.trim() ? { description: description.trim() } : {}) });
+    if (nameError || !validation?.ok || runError || badParameter) return;
+    // Aturan kelompok kecil dan tanda tersembunyi tetap melekat pada measure yang disunting.
+    const { description: _before, parameter: _was, ...kept } = measure ?? ({} as Partial<Measure>);
+    saveMeasure({ ...kept, id, name: name.trim(), tableId, expression, format, ...(description.trim() ? { description: description.trim() } : {}), ...(parameter ? { parameter } : {}) });
     editMeasure(id);
     toast('success', t('measure.saved', { name: name.trim() }));
   };
+
+  // Penggeser skenario hanya memuat satu angka, di dalam rentangnya.
+  const single = expression.trim() !== '' && Number.isFinite(Number(expression));
+  const badParameter = !!parameter && (!single || !(parameter.min < parameter.max) || !(parameter.step > 0));
 
   const insert = (text: string) => {
     const el = textRef.current;
@@ -308,8 +315,36 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
         </label>
         <input id="m-desc" className="input h-9" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
+      <fieldset className="rounded-md border border-[var(--border)] p-2">
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={!!parameter}
+            onChange={(e) => {
+              const v = single ? Number(expression) : 1;
+              setParameter(e.target.checked ? { min: Math.min(0, v * 2), max: Math.max(0, v * 2) || 1, step: Number((Math.abs(v || 1) / 20).toPrecision(1)) } : undefined);
+              if (e.target.checked && !expression.trim()) setExpression('1');
+            }}
+            data-testid="measure-parameter"
+          />
+          {t('par.mark')}
+        </label>
+        {parameter && (
+          <>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {(['min', 'max', 'step'] as const).map((k) => (
+                <label key={k} className="label">
+                  {t(`par.${k}`)}
+                  <input type="number" step="any" className="input mt-1 h-8" value={parameter[k]} onChange={(e) => setParameter({ ...parameter, [k]: Number(e.target.value) })} />
+                </label>
+              ))}
+            </div>
+            {!single && <p className="mt-1 text-xs text-[var(--danger)]">{t('par.needNumber')}</p>}
+          </>
+        )}
+      </fieldset>
       <div className="flex gap-2">
-        <button type="submit" className="btn btn-primary" disabled={!!nameError || !validation?.ok || !!runError} data-testid="save-measure">
+        <button type="submit" className="btn btn-primary" disabled={!!nameError || !validation?.ok || !!runError || badParameter} data-testid="save-measure">
           <Icon name="save" size={15} /> {t('measure.save')}
         </button>
         {measure && (

@@ -79,8 +79,8 @@ export interface CalendarRange {
   days: number;
 }
 
-/** Rentang tabel tanggal dari kolom sumber (ISO yyyy-mm-dd; null bila kolom kosong). */
-export async function calendarRange(engine: QueryEngine, spec: CalendarSpec, tables: TableMeta[]): Promise<CalendarRange> {
+/** Tanggal pertama dan terakhir tabel tanggal sebagai SQL atas tabel sumbernya. */
+function calendarBounds(spec: CalendarSpec, tables: TableMeta[]): { lo: string; hi: string; from: string } {
   const source = tables.find((t) => t.id === spec.tableId);
   if (!source) throw new TransformError('tableNotFound', { table: spec.tableId });
   const column = source.columns.find((c) => c.name === spec.column);
@@ -89,23 +89,34 @@ export async function calendarRange(engine: QueryEngine, spec: CalendarSpec, tab
   const c = `CAST(${quoteIdent(column.name)} AS DATE)`;
   const lo = spec.fullYears ? `make_date(year(MIN(${c})), 1, 1)` : `MIN(${c})`;
   const hi = spec.fullYears ? `make_date(year(MAX(${c})), 12, 31)` : `MAX(${c})`;
-  const res = await engine.query(`SELECT CAST(${lo} AS VARCHAR), CAST(${hi} AS VARCHAR) FROM ${quoteIdent(source.sqlName)}`);
+  return { lo, hi, from: quoteIdent(source.sqlName) };
+}
+
+/** Rentang tabel tanggal dari kolom sumber (ISO yyyy-mm-dd; null bila kolom kosong). */
+export async function calendarRange(engine: QueryEngine, spec: CalendarSpec, tables: TableMeta[]): Promise<CalendarRange> {
+  const { lo, hi, from } = calendarBounds(spec, tables);
+  const res = await engine.query(`SELECT CAST(${lo} AS VARCHAR), CAST(${hi} AS VARCHAR) FROM ${from}`);
   const [start, end] = res.rows[0] ?? [null, null];
   if (start === null || end === null || start === undefined || end === undefined) return { start: null, end: null, days: 0 };
   const days = Math.round((Date.parse(`${String(end)}T00:00:00Z`) - Date.parse(`${String(start)}T00:00:00Z`)) / 86_400_000) + 1;
   return { start: String(start), end: String(end), days };
 }
 
-/** Sumber pipeline tabel tanggal: satu baris per hari dalam rentang, berurutan. */
-export async function calendarSource(engine: QueryEngine, spec: CalendarSpec, tables: TableMeta[]): Promise<PipelineSource> {
+/**
+ * Sumber pipeline tabel tanggal: satu baris per hari dalam rentang, berurutan. Dengan `live`, rentangnya dihitung di
+ * dalam SQL, sehingga tabelnya ikut memanjang saat datanya bertambah (dipakai proyek dbt).
+ */
+export async function calendarSource(engine: QueryEngine, spec: CalendarSpec, tables: TableMeta[], live = false): Promise<PipelineSource> {
   const range = await calendarRange(engine, spec, tables);
   if (range.days > MAX_CALENDAR_DAYS) throw new TransformError('calendarTooLarge', { start: range.start ?? '', end: range.end ?? '', max: MAX_CALENDAR_DAYS });
   const text = CALENDAR_TEXT[spec.locale];
   const c = text.columns;
   const list = (items: string[]) => `[${items.map(quoteString).join(', ')}]`;
+  const { lo, hi, from } = calendarBounds(spec, tables);
+  const ends = live ? `(SELECT ${lo} FROM ${from}), (SELECT ${hi} FROM ${from})` : `DATE ${quoteString(range.start ?? '')}, DATE ${quoteString(range.end ?? '')}`;
   const series =
     range.start && range.end
-      ? `SELECT CAST(unnest(generate_series(DATE ${quoteString(range.start)}, DATE ${quoteString(range.end)}, INTERVAL 1 DAY)) AS DATE) AS d`
+      ? `SELECT CAST(unnest(generate_series(${ends}, INTERVAL 1 DAY)) AS DATE) AS d`
       : 'SELECT CAST(NULL AS DATE) AS d WHERE FALSE';
   const select = [
     `row_number() OVER (ORDER BY d) AS ${RN}`,

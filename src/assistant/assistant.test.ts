@@ -310,7 +310,7 @@ describe('halaman, visual, dan tata letak', () => {
     expect(out.content).toContain('page filter pf_tahun: ');
     expect(out.content).toContain('report filter rf_pulau: Toko[pulau] ');
     expect(out.content).not.toContain('NusaMart Kemang');
-    expect(out.summary).toMatch(/^Membaca struktur laporan \(11 halaman, \d+ visual\)$/);
+    expect(out.summary).toMatch(/^Membaca struktur laporan \(12 halaman, \d+ visual\)$/);
     expect(reportText()).toBe(out.content);
   });
 });
@@ -447,7 +447,7 @@ function turn(toolCalls: AgentToolCall[], text = ''): AgentTurn {
   return { text, updates: [], toolCalls, raw, stop: toolCalls.length ? 'tool_use' : 'end' };
 }
 
-const okTurn = (tt: AgentTurn): AgentResponse => ({ ok: true, provider: 'claude', model: 'claude-opus-5-5', usage, turn: tt });
+const okTurn = (tt: AgentTurn): AgentResponse => ({ ok: true, provider: 'anthropic', model: 'contoh-1', usage, turn: tt });
 
 /** Hasil alat terakhir di permintaan (untuk skrip yang membaca id dari langkah sebelumnya). */
 function lastResults(req: AgentRequest): string[] {
@@ -463,7 +463,7 @@ interface Harness {
 }
 
 function harness(script: Array<(req: AgentRequest) => AgentResponse>, opts: { approve?: boolean | (() => Promise<boolean>); ctx?: ToolContext } = {}): Harness {
-  const conversation: Conversation = { provider: 'claude', permissions: { aggregates: true }, context: buildModelContext(model), messages: [] };
+  const conversation: Conversation = { provider: 'anthropic', permissions: { aggregates: true }, context: buildModelContext(model), messages: [] };
   const sent: AgentRequest[] = [];
   const events: AgentEvent[] = [];
   const ctx = opts.ctx ?? context(true);
@@ -592,9 +592,9 @@ describe('loop agen', () => {
     expect(loop.conversation.messages.at(-1)!.role).toBe('user');
 
     const failed = harness([() => ({ ok: false, code: 'rateLimited' })]);
-    expect(await runAgentTurn(failed.conversation, 'x', failed.deps, new AbortController().signal)).toEqual({ kind: 'error', code: 'rateLimited', message: undefined, provider: 'claude' });
+    expect(await runAgentTurn(failed.conversation, 'x', failed.deps, new AbortController().signal)).toEqual({ kind: 'error', code: 'rateLimited', message: undefined, provider: 'anthropic' });
     const offline = harness([]);
-    expect(await runAgentTurn(offline.conversation, 'x', offline.deps, new AbortController().signal)).toMatchObject({ kind: 'error', code: 'network', provider: 'claude' });
+    expect(await runAgentTurn(offline.conversation, 'x', offline.deps, new AbortController().signal)).toMatchObject({ kind: 'error', code: 'network', provider: 'anthropic' });
 
     const big = harness([]);
     big.conversation.context = 'x'.repeat(LIMITS.body);

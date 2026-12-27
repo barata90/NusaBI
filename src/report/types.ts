@@ -21,7 +21,28 @@ export type VisualType =
   | 'treemap'
   | 'heatmap'
   | 'map'
-  | 'insight';
+  | 'insight'
+  | 'text'
+  | 'timeline'
+  | 'changes'
+  | 'lines'
+  | 'calendar'
+  | 'dots'
+  | 'process'
+  | 'reading'
+  | 'walk'
+  | 'pyramid'
+  | 'flow'
+  | 'board'
+  // Analisis lanjutan (Sub-fase 4A)
+  | 'compare'
+  | 'drivers'
+  | 'breakdown'
+  | 'groups'
+  | 'cohort'
+  | 'multiples'
+  | 'parameter'
+  | 'sensitivity';
 
 export type WellId =
   | 'values'
@@ -41,7 +62,12 @@ export type WellId =
   | 'group'
   | 'min'
   | 'max'
-  | 'location';
+  | 'location'
+  | 'start'
+  | 'end'
+  | 'before'
+  | 'after'
+  | 'when';
 
 export type ImplicitAgg = 'sum' | 'avg' | 'min' | 'max' | 'count' | 'distinctcount';
 
@@ -103,6 +129,73 @@ export interface VisualOptions {
   // --- Sub-fase 3D ---
   /** Garis dan area: peramalan measure pertama (garis ramalan, interval prediksi, perbandingan model). */
   forecast?: ForecastOptions;
+  // --- Papan baca (v12) ---
+  /** Elemen "Teks": kepala dan isi (paragraf dipisah baris kosong). */
+  text?: TextOptions;
+  /** Kalimat pendek di bawah judul visual: cara membaca grafik. */
+  subtitle?: string;
+  /** Panduan halaman: kalimat penyusun laporan untuk visual ini (kosong = ditulis otomatis dari angkanya). */
+  say?: string;
+  /** Garis: nilai bertahan sampai perubahan berikutnya (tarif, harga, status). */
+  step?: boolean;
+  /** Garis: nama seri di ujung kanan garis, sehingga legenda tidak diperlukan. */
+  endLabels?: boolean;
+  /** Warna per seri: nomor warna palet (0–7) untuk seri pertama, kedua, dan seterusnya. Kosong = urutan palet. */
+  slots?: number[];
+  /** Penjelasan klik: kalimat penyusun laporan tentang langkah berikutnya, tampil di panel penjelasan. */
+  next?: string;
+  /** Bacaan otomatis: kata untuk satu dan banyak item (mis. `state` dan `states`), dan `what` sebagai pengganti nama measure. */
+  words?: { one?: string; many?: string; what?: string };
+  /** Bacaan otomatis: item saling tumpang tindih, sehingga total dan bagiannya tidak disebut. */
+  overlap?: boolean;
+  /** Slicer satu pilihan: selalu ada satu nilai terpilih (tidak dapat dikosongkan). */
+  required?: boolean;
+  /** Garis: sumbu mulai di dekat nilai terendah, bukan dari nol. Dipakai bila perubahan kecil itulah yang dibaca. */
+  near?: boolean;
+  /** Tabel: teks panjang dibungkus ke baris berikutnya, bukan dipotong. */
+  wrap?: boolean;
+  /** Titik satuan: banyaknya baris yang diwakili satu titik (kosong = dipilih otomatis). */
+  unit?: number;
+  /** Linimasa: garis penanda "hari ini" (tanggal ISO). */
+  today?: string;
+  // --- Sub-fase 4A ---
+  /** Uji beda: tingkat kepercayaan selang (persen). */
+  level?: 90 | 95 | 99;
+  /** Uji beda: nilai kelompok pembanding (kosong = kelompok pertama). */
+  compareWith?: string;
+  /** Kelompok yang mirip: banyaknya kelompok (kosong = dipilih dari data). */
+  clusters?: number;
+  /** Uraian bertahap: faktor dan nilai yang dibuka pada setiap langkah. */
+  breakdown?: BreakdownStep[];
+  /** Grafik kecil: setiap grafik memakai skalanya sendiri (bawaan: skala bersama). */
+  ownScale?: boolean;
+  /** Grafik kecil: bentuk gambar. */
+  shape?: 'line' | 'column';
+  /** Kepekaan: hasil yang ingin dicapai; NusaBI mencari nilai setiap penggeser yang menghasilkannya. */
+  goal?: number;
+  /** Batang, kolom, garis, area: garis acuan (rata-rata, median, atau angka tetap). */
+  guides?: Guide[];
+  /** Sebar: garis tren lurus beserta seberapa kuat hubungannya. */
+  trend?: boolean;
+}
+
+/** `max` dan `min`: faktor yang nilai teratas atau terbawahnya paling menonjol dipilih dari data. */
+export interface BreakdownStep {
+  by: number | 'max' | 'min';
+  /** Nilai yang dipilih untuk dibuka pada langkah berikutnya; kosong pada langkah terakhir. */
+  value?: Scalar;
+}
+
+export interface Guide {
+  kind: 'average' | 'median' | 'fixed';
+  /** Angka tetap untuk `fixed`. */
+  value?: number;
+  label?: string;
+}
+
+export interface TextOptions {
+  heading?: string;
+  body?: string;
 }
 
 /**
@@ -152,7 +245,8 @@ export interface OthersOptions {
   percent?: number;
 }
 
-export type ColorScaleId = CfColor | 'diverging';
+/** Skala berurutan satu warna (termasuk `pink`, dipakai untuk hal yang masih harus ditanyakan) atau divergen. */
+export type ColorScaleId = CfColor | 'pink' | 'diverging';
 
 export interface MapOptions {
   /** Id aset GeoJSON di `report.geo`. */
@@ -367,7 +461,7 @@ export interface Page {
   filters?: FilterCard[];
 }
 
-export type PaletteId = 'standar' | 'laut' | 'senja' | 'hutan';
+export type PaletteId = 'standar' | 'laut' | 'senja' | 'hutan' | 'cetak' | 'jalur' | 'periksa' | 'lencana';
 
 export interface ThemeSettings {
   mode: 'light' | 'dark';

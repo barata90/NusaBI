@@ -141,3 +141,20 @@ describe('perbandingan tanggal dengan teks (T22)', () => {
     expect(() => compile('IF(MAX(Penjualan[tanggal]) > "2024-01-31 08:00", 1, 0)')).not.toThrow();
   });
 });
+
+describe('kompilator measure: aturan kelompok kecil', () => {
+  const guarded = { ...MODEL.measures[0]!, id: 'terjaga', name: 'Terjaga', expression: 'AVERAGE(Penjualan[nilai])', smallest: { of: MODEL.measures[0]!.id, min: 10 } };
+  const model = { ...MODEL, measures: [...MODEL.measures, guarded] };
+
+  it('membungkus measure dengan syarat jumlah orang', () => {
+    const plain = new MeasureCompiler(model).compile(`IF([${MODEL.measures[0]!.name}] >= 10, AVERAGE(Penjualan[nilai]))`);
+    const c = new MeasureCompiler(model).compileMeasure(guarded);
+    expect(c.frag.render(CANONICAL)).toBe(plain.frag.render(CANONICAL));
+    expect(c.atoms.length).toBeGreaterThan(1);
+  });
+
+  it('measure tanpa aturan tidak berubah', () => {
+    const { smallest: _rule, ...free } = guarded;
+    expect(new MeasureCompiler(model).compileMeasure(free).atoms).toHaveLength(1);
+  });
+});

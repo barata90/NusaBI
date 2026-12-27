@@ -1,7 +1,9 @@
+import { AnalysisOptions } from './AnalysisOptions';
 import { useDroppable } from '@dnd-kit/core';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { importGeoFile } from '../../app/actions';
 import { useLocale, useT, type MessageKey } from '../../i18n';
+import { useModelStore } from '../../model/store';
 import { findVisual, useReportStore } from '../../report/store';
 import { syncConflicts, syncMembers } from '../../report/sync';
 import type {
@@ -24,6 +26,7 @@ import type {
   VisualType,
 } from '../../report/types';
 import { fieldLabel } from '../../visuals/chartEnv';
+import { PALETTES } from '../../visuals/theme';
 import { formatBytes } from '../../visuals/format';
 import { GEO_EMBED_LIMIT, propertyMatchCounts, suggestProperty } from '../../visuals/geo';
 import { useQueryBuilder, useVisualData } from '../../visuals/useVisualData';
@@ -58,6 +61,26 @@ export const VISUAL_ICON: Record<VisualType, IconName> = {
   heatmap: 'vHeatmap',
   map: 'vMap',
   insight: 'vInsight',
+  text: 'vText',
+  timeline: 'vTimeline',
+  changes: 'vChanges',
+  lines: 'vLines',
+  calendar: 'vCalendar',
+  dots: 'vDots',
+  process: 'vProcess',
+  reading: 'vReading',
+  walk: 'vWalk',
+  pyramid: 'vPyramid',
+  flow: 'vFlow',
+  board: 'vBoard',
+  compare: 'vCompare',
+  drivers: 'vDrivers',
+  breakdown: 'vBreakdown',
+  groups: 'vGroups',
+  cohort: 'vCohort',
+  multiples: 'vMultiples',
+  parameter: 'vParameter',
+  sensitivity: 'vSensitivity',
 };
 
 export function VisualizationsPane() {
@@ -98,11 +121,30 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
   const t = useT();
   const def = VISUALS[visual.type];
   const updateVisual = useReportStore((s) => s.updateVisual);
+  const updateOptions = useReportStore((s) => s.updateOptions);
   if (visual.type === 'button') {
     return (
       <section>
         <h3 className="panel-title mb-2">{t('pane.format')}</h3>
         <ButtonSettings visual={visual} />
+      </section>
+    );
+  }
+  if (visual.type === 'text') {
+    const text = visual.options.text ?? {};
+    const change = (part: { heading?: string; body?: string }) => updateVisual(visual.id, { options: { ...visual.options, text: { ...text, ...part } } });
+    return (
+      <section className="space-y-2">
+        <h3 className="panel-title mb-2">{t('pane.format')}</h3>
+        <label className="label" htmlFor="text-heading">
+          {t('text.heading')}
+        </label>
+        <LiveField id="text-heading" value={text.heading ?? ''} onChange={(heading) => change({ heading })} />
+        <label className="label" htmlFor="text-body">
+          {t('text.body')}
+        </label>
+        <LiveField id="text-body" long value={text.body ?? ''} onChange={(body) => change({ body })} />
+        <LiveHint />
       </section>
     );
   }
@@ -124,7 +166,7 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
               {t('pane.visuals')}
             </label>
             <select id="vis-type" className="input h-8" value={visual.type} onChange={(e) => updateVisual(visual.id, { type: e.target.value as VisualType })}>
-              {VISUAL_ORDER.filter((type) => type !== 'button').map((type) => (
+              {VISUAL_ORDER.filter((type) => type !== 'button' && type !== 'text').map((type) => (
                 <option key={type} value={type}>
                   {t(VISUALS[type].label)}
                 </option>
@@ -135,14 +177,23 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
             <label className="label" htmlFor="vis-title">
               {t('opt.title')}
             </label>
-            <input
-              id="vis-title"
-              className="input h-8"
-              placeholder={t('opt.titlePlaceholder')}
-              value={visual.title ?? ''}
-              onChange={(e) => updateVisual(visual.id, { title: e.target.value || undefined })}
-            />
+            <LiveField id="vis-title" placeholder={t('opt.titlePlaceholder')} value={visual.title ?? ''} onChange={(title) => updateVisual(visual.id, { title: title || undefined })} />
           </div>
+          {(['subtitle', 'say'] as const).map((k) => (
+            <div key={k}>
+              <label className="label" htmlFor={`vis-${k}`}>
+                {t(`opt.${k}`)}
+              </label>
+              <LiveField
+                id={`vis-${k}`}
+                long
+                placeholder={k === 'say' ? t('opt.sayPlaceholder') : undefined}
+                value={visual.options[k] ?? ''}
+                onChange={(value) => updateOptions(visual.id, { [k]: value || undefined })}
+              />
+            </div>
+          ))}
+          <LiveHint />
           <FormatOptions visual={visual} />
           {CF_VISUALS.includes(visual.type) && <ConditionalFormatSection visual={visual} />}
         </div>
@@ -151,13 +202,49 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
   );
 }
 
+/** Kolom teks yang dapat memuat angka hidup: memilih sebuah measure menyisipkan `{Nama measure}` di tempat kursor. */
+function LiveField({ id, value, onChange, long, placeholder }: { id: string; value: string; onChange(v: string): void; long?: boolean; placeholder?: string }) {
+  const t = useT();
+  const measures = useModelStore((s) => s.measures);
+  const field = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+  const insert = (name: string) => {
+    const at = field.current?.selectionStart ?? value.length;
+    onChange(`${value.slice(0, at)}{${name}}${value.slice(field.current?.selectionEnd ?? at)}`);
+    field.current?.focus();
+  };
+  const common = { id, ref: field, value, placeholder, onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange(e.target.value) };
+  return (
+    <div className="space-y-1">
+      {long ? <textarea {...common} className="input min-h-16 py-1.5" /> : <input {...common} className="input h-8" />}
+      {measures.length > 0 && (
+        <select className="input h-7 text-xs" value="" aria-label={t('live.insert')} onChange={(e) => insert(e.target.value)}>
+          <option value="" disabled>
+            {t('live.insert')}
+          </option>
+          {measures.filter((m) => !m.hidden).map((m) => (
+            <option key={m.id} value={m.name}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+
+function LiveHint() {
+  const t = useT();
+  const first = useModelStore((s) => s.measures.find((m) => !m.hidden)?.name);
+  return first ? <p className="text-xs text-[var(--text-muted)]">{t('live.hint', { example: `{${first}}` })}</p> : null;
+}
+
 function FormatOptions({ visual }: { visual: VisualConfig }) {
   const t = useT();
   const update = useReportStore((s) => s.updateOptions);
   const o = visual.options;
   const type = visual.type;
   const check = (
-    key: 'showLegend' | 'dataLabels' | 'donut' | 'smooth' | 'totals' | 'singleSelect' | 'showTotal' | 'subtotals',
+    key: 'step' | 'endLabels' | 'wrap' | 'overlap' | 'required' | 'showLegend' | 'dataLabels' | 'donut' | 'smooth' | 'totals' | 'singleSelect' | 'showTotal' | 'subtotals',
     label: MessageKey,
     def: boolean,
     disabled = false,
@@ -169,7 +256,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
   );
   const isCartesian = ['bar', 'column', 'line', 'area'].includes(type);
   const sorted = isCartesian || type === 'pie' || type === 'waterfall' || type === 'funnel';
-  const limited = isCartesian || type === 'pie' || type === 'scatter' || type === 'waterfall' || type === 'funnel' || type === 'treemap';
+  const limited = isCartesian || type === 'pie' || type === 'scatter' || type === 'waterfall' || type === 'funnel' || type === 'treemap' || type === 'multiples';
   const labelled = ['waterfall', 'funnel', 'treemap', 'heatmap', 'map'].includes(type);
   return (
     <>
@@ -252,6 +339,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
                 {t('opt.scaleSequential', { color: t(`cf.color.${c}`).toLowerCase() })}
               </option>
             ))}
+            <option value="pink">{t('opt.scaleSequential', { color: t('cf.color.pink').toLowerCase() })}</option>
             <option value="diverging">{t('opt.scaleDiverging')}</option>
           </select>
         </div>
@@ -259,7 +347,22 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
       {type === 'map' && <MapSettings visual={visual} />}
       {type === 'pie' && check('donut', 'opt.donut', true)}
       {type === 'line' && check('smooth', 'opt.smooth', false)}
+      {(type === 'line' || type === 'area') && check('step', 'opt.step', false)}
+      {type === 'line' && check('endLabels', 'opt.endLabels', false)}
       {(type === 'table' || type === 'matrix') && check('totals', 'opt.totals', true)}
+      {type === 'table' && check('wrap', 'opt.wrap', false)}
+      {type === 'reading' && check('overlap', 'opt.overlap', false)}
+      {type === 'slicer' && o.singleSelect && check('required', 'opt.required', false)}
+      {type === 'reading' &&
+        (['one', 'many'] as const).map((k) => (
+          <div key={k}>
+            <label className="label" htmlFor={`opt-word-${k}`}>
+              {t(`opt.word.${k}`)}
+            </label>
+            <input id={`opt-word-${k}`} className="input h-8" value={o.words?.[k] ?? ''} placeholder={t(`reading.${k}`)} onChange={(e) => update(visual.id, { words: { ...o.words, [k]: e.target.value } })} />
+          </div>
+        ))}
+      {isCartesian && !visual.fields.legend?.length && <SeriesColors visual={visual} />}
       {type === 'slicer' && (
         <>
           <div>
@@ -280,6 +383,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
       {(type === 'pie' || type === 'treemap') && <OthersSettings visual={visual} />}
       {(type === 'line' || type === 'area') && <AnomalySettings visual={visual} />}
       {type === 'insight' && <InsightSettings visual={visual} />}
+      <AnalysisOptions visual={visual} />
     </>
   );
 }
@@ -978,5 +1082,35 @@ function Well({ visual, well }: { visual: VisualConfig; well: WellDef }) {
         })}
       </ul>
     </div>
+  );
+}
+
+/** Warna satu seri: contoh warna dari palet laporan; pilihan disimpan sebagai nomor warna, jadi ikut berganti bila paletnya diganti. */
+function SeriesColors({ visual }: { visual: VisualConfig }) {
+  const t = useT();
+  const update = useReportStore((s) => s.updateOptions);
+  const { mode, paletteId } = useReportStore((s) => s.theme);
+  const slots = visual.options.slots ?? [];
+  const count = Math.max(1, Math.min(4, visual.fields.values?.length ?? 1));
+  const choose = (series: number, slot: number) => update(visual.id, { slots: Array.from({ length: count }, (_, i) => (i === series ? slot : (slots[i] ?? i))) });
+  return (
+    <fieldset>
+      <legend className="label">{t('opt.seriesColor')}</legend>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className="mb-1 flex gap-1.5">
+          {PALETTES[paletteId][mode].map((color, slot) => (
+            <button
+              key={color}
+              type="button"
+              aria-label={t('opt.seriesColorOf', { series: i + 1, slot: slot + 1 })}
+              aria-pressed={(slots[i] ?? i) === slot}
+              className={`h-5 w-5 rounded-sm border ${(slots[i] ?? i) === slot ? 'border-[var(--text-primary)] ring-2 ring-[var(--accent)]/40' : 'border-[var(--border)]'}`}
+              style={{ backgroundColor: color }}
+              onClick={() => choose(i, slot)}
+            />
+          ))}
+        </div>
+      ))}
+    </fieldset>
   );
 }

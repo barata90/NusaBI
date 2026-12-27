@@ -126,3 +126,43 @@ describe('simpan data besar tanpa memblokir antarmuka (T29)', () => {
     expect(await reportFileBlob(noData as typeof file).text()).toBe(JSON.stringify(noData));
   });
 });
+
+describe('format v16: visual analisis dan penggeser', () => {
+  const withAnalysis = (): ReportFile => {
+    const f = sample();
+    f.model.measures.push({ id: 'm_naik', name: 'Kenaikan', tableId: 'toko', expression: '0.05', format: { kind: 'percent' }, parameter: { min: 0, max: 0.5, step: 0.05 } });
+    f.report.pages[0]!.visuals.push(
+      { id: 'a1', type: 'compare', layout: { x: 0, y: 8, w: 12, h: 8 }, fields: {}, options: { level: 99, compareWith: 'Bandung' } },
+      { id: 'a2', type: 'breakdown', layout: { x: 0, y: 16, w: 12, h: 8 }, fields: {}, options: { breakdown: [{ by: 0, value: 'Bandung' }, { by: 'max' }] } },
+      { id: 'a3', type: 'sensitivity', layout: { x: 0, y: 24, w: 12, h: 8 }, fields: {}, options: { goal: 1000 } },
+      { id: 'a4', type: 'multiples', layout: { x: 0, y: 32, w: 12, h: 8 }, fields: {}, options: { shape: 'column', ownScale: true } },
+      { id: 'a5', type: 'bar', layout: { x: 0, y: 40, w: 12, h: 8 }, fields: {}, options: { guides: [{ kind: 'average' }, { kind: 'fixed', value: 10, label: 'Target' }] } },
+    );
+    return f;
+  };
+  it('disimpan dan dibuka kembali tanpa perubahan', () => {
+    const f = withAnalysis();
+    const back = parseReportText(JSON.stringify(f));
+    expect(back.report.pages).toEqual(f.report.pages);
+    expect(back.model.measures.at(-1)).toEqual(f.model.measures.at(-1));
+  });
+  it('berkas v15 terbuka sebagai v16 dengan isi yang sama', () => {
+    const old = { ...sample(), version: 15 };
+    const back = parseReportText(JSON.stringify(old));
+    expect(back.version).toBe(REPORT_VERSION);
+    expect({ ...back, version: 15 }).toEqual(old);
+  });
+  it('isi yang salah ditolak dengan alamatnya', () => {
+    const wrong = (change: (f: ReportFile) => void) => {
+      const f = withAnalysis();
+      change(f);
+      return () => parseReportText(JSON.stringify(f));
+    };
+    const v = (f: ReportFile, i: number) => f.report.pages[0]!.visuals[i]!.options as Record<string, unknown>;
+    expect(wrong((f) => (v(f, 1).level = 80))).toThrow(/level/);
+    expect(wrong((f) => (v(f, 2).breakdown = [{ by: 'semua' }]))).toThrow(/breakdown\[0\]\.by/);
+    expect(wrong((f) => (v(f, 5).guides = [{ kind: 'modus' }]))).toThrow(/guides\[0\]\.kind/);
+    expect(wrong((f) => (f.model.measures.at(-1)!.parameter = { min: 1, max: 0, step: 0.1 }))).toThrow(/parameter/);
+    expect(wrong((f) => (f.model.measures.at(-1)!.expression = 'SUM(toko[id])'))).toThrow(/slider/);
+  });
+});

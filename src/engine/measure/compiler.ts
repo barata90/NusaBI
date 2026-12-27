@@ -48,7 +48,17 @@ export type AggKind =
   | 'count'
   | 'countrows'
   | 'distinctcount'
-  | 'distinctcountnoblank';
+  | 'distinctcountnoblank'
+  // Fungsi statistik (Sub-fase 4A). `percentile:` diikuti bagian 0..1.
+  | 'median'
+  | 'stdevs'
+  | 'stdevp'
+  | 'vars'
+  | 'varp'
+  | `percentile:${number}`;
+
+/** Agregasi yang hanya berlaku untuk angka. */
+const isNumericAgg = (agg: AggKind) => agg === 'sum' || agg === 'avg' || agg === 'median' || agg.startsWith('stdev') || agg.startsWith('var') || agg.startsWith('percentile:');
 
 export interface FilterSpec {
   tableId: string;
@@ -330,11 +340,23 @@ export const FUNCTION_SIGNATURES: Record<string, string> = {
   COUNTROWS: 'COUNTROWS(Tabel)',
   DISTINCTCOUNT: 'DISTINCTCOUNT(Tabel[Kolom])',
   DISTINCTCOUNTNOBLANK: 'DISTINCTCOUNTNOBLANK(Tabel[Kolom])',
+  MEDIAN: 'MEDIAN(Tabel[Kolom])',
+  'PERCENTILE.INC': 'PERCENTILE.INC(Tabel[Kolom], 0.9)',
+  'STDEV.S': 'STDEV.S(Tabel[Kolom])',
+  'STDEV.P': 'STDEV.P(Tabel[Kolom])',
+  'VAR.S': 'VAR.S(Tabel[Kolom])',
+  'VAR.P': 'VAR.P(Tabel[Kolom])',
   SUMX: 'SUMX(Tabel, ekspresi)',
   AVERAGEX: 'AVERAGEX(Tabel, ekspresi)',
   MINX: 'MINX(Tabel, ekspresi)',
   MAXX: 'MAXX(Tabel, ekspresi)',
   COUNTX: 'COUNTX(Tabel, ekspresi)',
+  MEDIANX: 'MEDIANX(Tabel, ekspresi)',
+  'PERCENTILEX.INC': 'PERCENTILEX.INC(Tabel, ekspresi, 0.9)',
+  'STDEVX.S': 'STDEVX.S(Tabel, ekspresi)',
+  'STDEVX.P': 'STDEVX.P(Tabel, ekspresi)',
+  'VARX.S': 'VARX.S(Tabel, ekspresi)',
+  'VARX.P': 'VARX.P(Tabel, ekspresi)',
   RELATED: 'RELATED(Dimensi[Kolom])',
   CALCULATE: 'CALCULATE(ekspresi, filter1, filter2, …)',
   CALCULATETABLE: 'CALCULATETABLE(Tabel, filter1, filter2, …)',
@@ -424,6 +446,11 @@ const SIMPLE_AGGS: Record<string, AggKind> = {
   COUNTA: 'count',
   DISTINCTCOUNT: 'distinctcount',
   DISTINCTCOUNTNOBLANK: 'distinctcountnoblank',
+  MEDIAN: 'median',
+  'STDEV.S': 'stdevs',
+  'STDEV.P': 'stdevp',
+  'VAR.S': 'vars',
+  'VAR.P': 'varp',
 };
 
 const ITERATORS: Record<string, AggKind> = {
@@ -432,6 +459,11 @@ const ITERATORS: Record<string, AggKind> = {
   MINX: 'min',
   MAXX: 'max',
   COUNTX: 'count',
+  MEDIANX: 'median',
+  'STDEVX.S': 'stdevs',
+  'STDEVX.P': 'stdevp',
+  'VARX.S': 'vars',
+  'VARX.P': 'varp',
 };
 
 /** Fungsi tabel *time intelligence* (menghasilkan himpunan tanggal). */
@@ -517,8 +549,15 @@ export class MeasureCompiler {
     return this.compileAst(ast, selfMeasureId ? [selfMeasureId] : []);
   }
 
+  /**
+   * Measure dengan aturan kelompok kecil dibungkus di sini, sehingga berlaku di semua visual, tabel, ekspor, dan format
+   * kondisional tanpa pengecualian. Total halaman tetap tampil karena kelompoknya besar.
+   */
   compileMeasure(measure: Measure): CompiledMeasure {
-    return this.compile(measure.expression, measure.id);
+    const rule = measure.smallest;
+    const people = rule && this.model.measures.find((m) => m.id === rule.of);
+    if (!rule || !people) return this.compile(measure.expression, measure.id);
+    return this.compile(`IF([${people.name}] >= ${rule.min}, ${measure.expression})`, measure.id);
   }
 
   /**
@@ -983,6 +1022,13 @@ export class MeasureCompiler {
     return this.resolveColumn(arg);
   }
 
+  /** Argumen terakhir PERCENTILE.INC dan PERCENTILEX.INC: angka tetap dari 0 sampai 1. */
+  private percentileShare(node: NodeOf<'call'>): number {
+    const arg = node.args.at(-1);
+    if (node.args.length < 2 || arg?.type !== 'number' || arg.value < 0 || arg.value > 1) throw new MeasureError('percentileShare', arg?.span ?? node.span, { name: node.name });
+    return arg.value;
+  }
+
   private makeAtom(
     homeTableId: string,
     agg: AggKind,
@@ -1047,15 +1093,17 @@ export class MeasureCompiler {
   private call(node: NodeOf<'call'>, env: Env): Frag {
     const name = node.name;
 
-    if (name in SIMPLE_AGGS) {
+    // Persentil: argumen terakhir adalah bagian 0..1 yang tetap; sisanya sama dengan agregasi biasa.
+    const share = name === 'PERCENTILE.INC' || name === 'PERCENTILEX.INC' ? this.percentileShare(node) : null;
+    if (name in SIMPLE_AGGS || name === 'PERCENTILE.INC') {
       if ((name === 'MIN' || name === 'MAX') && node.args.length === 2) {
         return this.scalarFunction(node, env);
       }
       this.requireScalar(node, env);
-      this.arity(node, 1, 1);
+      this.arity(node, share === null ? 1 : 2, share === null ? 1 : 2);
       const { table, column, type } = this.columnArg(node, 0);
-      const agg = SIMPLE_AGGS[name]!;
-      if ((agg === 'sum' || agg === 'avg') && type !== 'number' && type !== 'any') {
+      const agg: AggKind = share === null ? SIMPLE_AGGS[name]! : `percentile:${share}`;
+      if (isNumericAgg(agg) && type !== 'number' && type !== 'any') {
         throw new MeasureError('expectedNumeric', node.args[0]!.span, { name });
       }
       const value = this.colFrag(table.id, column, type);
@@ -1069,15 +1117,15 @@ export class MeasureCompiler {
       return this.countRows(node.args[0]!, node, env);
     }
 
-    if (name in ITERATORS) {
+    if (name in ITERATORS || name === 'PERCENTILEX.INC') {
       this.requireScalar(node, env);
-      this.arity(node, 2, 2);
+      this.arity(node, share === null ? 2 : 3, share === null ? 2 : 3);
+      const agg: AggKind = share === null ? ITERATORS[name]! : `percentile:${share}`;
       const transition = this.transitionSource(node.args[0]!, env);
-      if (transition) return this.iterateColumn(transition, ITERATORS[name]!, node.args[1]!, env, node);
+      if (transition) return this.iterateColumn(transition, agg, node.args[1]!, env, node);
       const source = this.iterTable(node.args[0]!, node.name, env);
-      const agg = ITERATORS[name]!;
       let value = this.node(node.args[1]!, this.rowEnv(source.tableId, true, env));
-      if (agg === 'sum' || agg === 'avg') value = this.toNumber(value, node.args[1]!.span);
+      if (isNumericAgg(agg)) value = this.toNumber(value, node.args[1]!.span);
       const resultType: ValueType = agg === 'min' || agg === 'max' ? value.type : 'number';
       return this.makeAtom(source.tableId, agg, value, env, resultType, { rowFilter: source.rowFilter, layers: source.layers, span: node.span });
     }
@@ -1250,7 +1298,7 @@ export class MeasureCompiler {
     try {
       const conds = src.conds.map((c) => this.toBoolean(this.node(c.node, { ...tEnv, vars: c.env.vars }), c.node.span));
       let value = valueNode ? this.node(valueNode, tEnv) : constFrag('1', 'number');
-      if (valueNode && (agg === 'sum' || agg === 'avg')) value = this.toNumber(value, valueNode.span);
+      if (valueNode && isNumericAgg(agg)) value = this.toNumber(value, valueNode.span);
       const v = value;
       frag = conds.length
         ? { type: v.type, cols: mergeCols(v, ...conds), render: (r) => `(CASE WHEN ${conds.map((c) => `COALESCE(${c.render(r)}, FALSE)`).join(' AND ')} THEN ${v.render(r)} END)` }
@@ -2096,5 +2144,17 @@ export function aggregateSql(agg: AggKind, value: string | null, filter?: string
       return `NULLIF(COUNT(DISTINCT ${value})${f} + COALESCE(MAX(CASE WHEN ${value} IS NULL THEN 1 ELSE 0 END)${f}, 0), 0)`;
     case 'distinctcountnoblank':
       return `NULLIF(COUNT(DISTINCT ${value})${f}, 0)`;
+    case 'median':
+      return `MEDIAN(${value})${f}`;
+    case 'stdevs':
+      return `STDDEV_SAMP(${value})${f}`;
+    case 'stdevp':
+      return `STDDEV_POP(${value})${f}`;
+    case 'vars':
+      return `VAR_SAMP(${value})${f}`;
+    case 'varp':
+      return `VAR_POP(${value})${f}`;
+    default:
+      return `QUANTILE_CONT(${value}, ${Number(agg.slice('percentile:'.length))})${f}`;
   }
 }

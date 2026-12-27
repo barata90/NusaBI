@@ -81,7 +81,7 @@ export function Menu({ label, trigger, items, align = 'left', triggerClassName =
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKey}
-          className={`absolute z-40 mt-1 min-w-56 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] py-1 shadow-xl ${
+          className={`absolute z-50 mt-1 w-max max-w-[min(340px,calc(100vw-24px))] min-w-56 rounded-lg border border-[var(--border-strong)] bg-[var(--surface)] py-1 shadow-xl ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
         >

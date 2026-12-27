@@ -9,6 +9,9 @@ import { keyComparator } from './query';
 import { CF_SYMBOL, chartCf, type ChartPointStyle } from './chartCf';
 import { ChartCfLegend, chartCfTooltip } from './CfDecor';
 import { ScatterChart } from 'echarts/charts';
+import { fitLine, roundStep } from '../stats/line';
+import { Verdict } from './analysisParts';
+import { percentText } from './analysisText';
 
 registerCharts(ScatterChart);
 
@@ -45,6 +48,17 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
     if (cf) mainMeasures.forEach((_, m) => (out = cf.style(r, m) ?? out));
     return out;
   };
+
+  // Garis tren lurus melalui semua titik yang tampil.
+  const trend = useMemo(() => {
+    if (!visual.options.trend) return null;
+    const points = model.groups.flatMap((g) => g.rows.map((r): [number, number] => [r[offset] as number, r[offset + 1] as number]));
+    const fit = fitLine(points);
+    if (!fit) return null;
+    const xs = points.map((p) => p[0]);
+    const [a, b] = [Math.min(...xs), Math.max(...xs)];
+    return { fit, a, b, step: roundStep(b - a) };
+  }, [visual.options.trend, model, offset]);
 
   const option = useMemo((): EChartsCoreOption => {
     const tokens = env.tokens;
@@ -90,6 +104,10 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
         name: legend ? env.keyText(legend, g.legendValue) : env.fieldLabel(yField),
         color: seriesColor(env.palette, gi, tokens),
         itemStyle: { borderColor: tokens.surface, borderWidth: 2 },
+        markLine:
+          gi === 0 && trend
+            ? { silent: true, symbol: 'none', animation: false, label: { show: false }, lineStyle: { color: tokens.textSecondary, width: 2, type: 'solid' }, data: [[trend.a, trend.b].map((v) => ({ coord: [v, trend.fit.intercept + trend.fit.slope * v] }))] }
+            : undefined,
         data: g.rows.map((r) => {
           const sel = !hasSelection || selectedKeys!.has(selectionKey(legend ? [r[0]!, r[1]!] : [r[0]!])) || selectedKeys!.has(selectionKey([r[0]!]));
           const size = sizeField ? 8 + Math.sqrt(Math.abs((r[offset + 2] as number) ?? 0) / model.maxSize) * 32 : 10;
@@ -105,7 +123,7 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
       })),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pointStyle bergantung pada cf
-  }, [model, env, details, legend, xField, yField, sizeField, tooltipFields, offset, visual.options, selectedKeys, cf]);
+  }, [model, env, details, legend, xField, yField, sizeField, tooltipFields, offset, visual.options, selectedKeys, cf, trend]);
 
   const onClick = (e: ECElementEvent, native?: MouseEvent) => {
     const row = (e.data as { row?: Scalar[] } | undefined)?.row;
@@ -117,6 +135,15 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
 
   return (
     <div className="flex h-full flex-col">
+      {trend && (
+        <div className="px-3 pb-1">
+          <Verdict>
+            {trend.fit.r2 < 0.1
+              ? env.t('trend.weak', { r2: percentText(env, trend.fit.r2, 0), n: trend.fit.n })
+              : env.t('trend.note', { x: env.fieldLabel(xField), y: env.fieldLabel(yField), step: env.valueText(xField, trend.step), slope: `${trend.fit.slope > 0 ? '+' : ''}${env.valueText(yField, trend.fit.slope * trend.step)}`, r2: percentText(env, trend.fit.r2, 0), n: trend.fit.n })}
+          </Verdict>
+        </div>
+      )}
       <div className="min-h-0 flex-1">
         <EChart option={option} onClick={onClick} ariaLabel={visual.title ?? env.t('vt.scatter')} />
       </div>

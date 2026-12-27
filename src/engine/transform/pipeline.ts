@@ -175,10 +175,12 @@ export function previewSql(result: PipelineResult, cte: string, limit: number): 
   return withChain(ctes, `SELECT * EXCLUDE (${RN}) FROM ${quoteIdent(cte)} ORDER BY ${RN} LIMIT ${limit}`);
 }
 
+/** Isi tabel model sebagai satu SELECT; urutan baris mengikuti datanya. */
+export function resultSql(result: PipelineResult): string {
+  return withChain(result.ctes, `SELECT * EXCLUDE (${RN}) FROM ${quoteIdent(result.finalCte)} ORDER BY ${RN}`);
+}
+
 /** SQL pembentuk tabel model dari hasil pipeline; urutan baris disimpan sebagai urutan rowid. */
 export function materializeSql(result: PipelineResult, targetSqlName: string): string {
-  return `CREATE OR REPLACE TABLE ${quoteIdent(targetSqlName)} AS ${withChain(
-    result.ctes,
-    `SELECT * EXCLUDE (${RN}) FROM ${quoteIdent(result.finalCte)} ORDER BY ${RN}`,
-  )}`;
+  return `CREATE OR REPLACE TABLE ${quoteIdent(targetSqlName)} AS ${resultSql(result)}`;
 }

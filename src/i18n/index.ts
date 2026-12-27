@@ -24,6 +24,9 @@ const STORAGE_KEY = 'nusabi.lang';
 
 function initialLang(): Lang {
   try {
+    // ?lang=en di alamat, mis. dari tautan di situs berbahasa Inggris, mendahului pilihan yang tersimpan.
+    const asked = new URLSearchParams(location.search).get('lang');
+    if (asked === 'id' || asked === 'en') return asked;
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved === 'id' || saved === 'en') return saved;
   } catch {
@@ -50,9 +53,10 @@ export const useLangStore = create<LangState>((set) => ({
   },
 }));
 
+/** `{n}` menjadi nilainya; `{n|row|rows}` memilih bentuk tunggal bila nilainya 1 (bahasa Inggris). */
 export function interpolate(template: string, params?: Params): string {
   if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m));
+  return template.replace(/\{(\w+)(?:\|([^|{}]*)\|([^{}]*))?\}/g, (m, k: string, one?: string, many?: string) => (k in params ? (one === undefined ? String(params[k]) : String(params[k]) === '1' ? one : many!) : m));
 }
 
 export function translate(lang: Lang, key: MessageKey, params?: Params): string {
