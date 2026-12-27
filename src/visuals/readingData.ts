@@ -79,8 +79,10 @@ export function readItems(items: ReadingItem[], { total, ratio, time, overlap }:
     return out;
   }
 
-  const sum = total ?? kept.reduce((a, i) => a + i.value, 0);
-  const additive = sum > 0 && kept.every((i) => i.value >= 0);
+  const added = kept.reduce((a, i) => a + i.value, 0);
+  const sum = total ?? added;
+  // Bila jumlah itemnya melebihi angka keseluruhan (rata-rata, orang yang dihitung di dua kelompok), item bukan bagian dari angka itu.
+  const additive = sum > 0 && added <= sum * 1.001 && kept.every((i) => i.value >= 0);
   if (time) {
     const usual = median(kept.filter((i) => i !== first).map((i) => i.value));
     out.push(usual > 0 && first!.value >= 3 * usual ? { key: 'peak', names: { name: first!.name }, values: { value: first!.value, usual } } : { key: 'high', names: { name: first!.name }, values: { value: first!.value } });

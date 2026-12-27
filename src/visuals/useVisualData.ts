@@ -4,12 +4,13 @@ import { runQuery } from '../app/services';
 import type { QueryResult } from '../engine/result';
 import { useModelStore } from '../model/store';
 import type { ColumnFilter, FieldTarget } from '../model/filters';
-import { filtersForVisual } from '../report/filterContext';
+import { crossReaches, filtersForVisual, marksSelection } from '../report/filterContext';
 import { localToday, topNRequests } from '../report/filterPane';
 import { useScenarioStore, withScenario } from '../report/scenario';
 import { useReportStore } from '../report/store';
-import type { VisualConfig } from '../report/types';
+import type { CrossFilter, VisualConfig } from '../report/types';
 import { VisualQueryBuilder, VisualQueryError, type RuntimeOptions, type VisualQueries } from './query';
+import { MARKED, markedPlan } from './marked';
 import { topNFilter, topNSql } from './topN';
 import { forecastInput, forecastKey, type VisualDerived } from './forecastData';
 import { computeForecast } from '../forecast/client';
@@ -40,8 +41,9 @@ const DEBOUNCE_MS = 60;
 /**
  * Filter yang berlaku untuk visual (tanpa Top N), diserialisasi agar pembanding store tetap stabil.
  * Kartu panel Filter yang kolomnya tidak ada lagi di model tidak diterapkan (ditandai di panel Filter).
+ * `clicked` false: tanpa pilihan di grafik lain (grafik yang menandai pilihannya tetap menampilkan semuanya).
  */
-export function useVisualFilters(visual: VisualConfig): ColumnFilter[] {
+export function useVisualFilters(visual: VisualConfig, clicked = true): ColumnFilter[] {
   const columnsKey = useModelStore((s) => s.tables.map((t) => `${t.id}:${t.columns.map((c) => c.name).join(',')}`).join('|'));
   const json = useReportStore((s) => {
     const page = s.pages.find((p) => p.visuals.some((v) => v.id === visual.id));
@@ -49,9 +51,19 @@ export function useVisualFilters(visual: VisualConfig): ColumnFilter[] {
     void columnsKey;
     const tables = useModelStore.getState().tables;
     const exists = (t: FieldTarget) => !!tables.find((x) => x.id === t.tableId)?.columns.some((c) => c.name === t.column);
-    return JSON.stringify(filtersForVisual(page, visual, s.crossFilters[page.id], s.drill[visual.id], { reportFilters: s.filters, today: localToday(), columnExists: exists }));
+    return JSON.stringify(filtersForVisual(page, visual, clicked ? s.crossFilters[page.id] : null, s.drill[visual.id], { reportFilters: s.filters, today: localToday(), columnExists: exists }));
   });
   return useMemo(() => JSON.parse(json) as ColumnFilter[], [json]);
+}
+
+/** Pilihan di grafik lain yang harus ditandai di visual ini, atau teks kosong. */
+function useMarking(visual: VisualConfig): string {
+  return useReportStore((s) => {
+    if (!marksSelection(visual)) return '';
+    const page = s.pages.find((p) => p.visuals.some((v) => v.id === visual.id));
+    const cross = page && s.crossFilters[page.id];
+    return crossReaches(visual, cross) ? JSON.stringify(cross.filters) : '';
+  });
 }
 
 type TopNState = { status: 'ready'; filters: ColumnFilter[] } | { status: 'loading'; filters: ColumnFilter[] | null } | { status: 'error'; error: unknown };
@@ -118,7 +130,8 @@ export function useQueryBuilder(): VisualQueryBuilder {
 export function useVisualData(visual: VisualConfig, runtime: RuntimeOptions = {}): VisualDataState {
   const builder = useQueryBuilder();
   const dataVersion = useModelStore((s) => s.dataVersion);
-  const base = useVisualFilters(visual);
+  const marking = useMarking(visual);
+  const base = useVisualFilters(visual, !marking);
   const topN = useTopNFilters(builder, visual, base, dataVersion);
   const filters = topN.status === 'error' ? base : topN.filters;
   const drill = useReportStore((s) => s.drill[visual.id]);
@@ -126,11 +139,13 @@ export function useVisualData(visual: VisualConfig, runtime: RuntimeOptions = {}
 
   const built = useMemo((): { queries: VisualQueries } | { error: unknown } => {
     try {
-      return { queries: builder.build(visual, filters ?? base, drill, JSON.parse(runtimeKey) as RuntimeOptions) };
+      const queries = builder.build(visual, filters ?? base, drill, JSON.parse(runtimeKey) as RuntimeOptions);
+      if (marking) queries.plans[MARKED] = markedPlan(builder, visual, filters ?? base, JSON.parse(marking) as CrossFilter['filters'], drill);
+      return { queries };
     } catch (e) {
       return { error: e };
     }
-  }, [builder, visual, filters, base, drill, runtimeKey]);
+  }, [builder, visual, filters, base, drill, runtimeKey, marking]);
 
   // Query utama menunggu Top N pertama selesai dihitung (tanpa itu visual sesaat tampil tanpa filter Top N).
   const waiting = filters === null;

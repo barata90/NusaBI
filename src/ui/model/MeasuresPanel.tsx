@@ -309,11 +309,19 @@ function MeasureEditor({ measure }: { measure: Measure | null }) {
           {t('measure.compact')}
         </label>
       </div>
-      <div>
-        <label className="label" htmlFor="m-desc">
-          {t('measure.description')}
-        </label>
-        <input id="m-desc" className="input h-9" value={description} onChange={(e) => setDescription(e.target.value)} />
+      <div className="grid grid-cols-3 gap-2">
+        <div className="col-span-2">
+          <label className="label" htmlFor="m-desc">
+            {t('measure.description')}
+          </label>
+          <input id="m-desc" className="input h-9" value={description} onChange={(e) => setDescription(e.target.value)} />
+        </div>
+        <div>
+          <label className="label" htmlFor="m-blank">
+            {t('measure.blank')}
+          </label>
+          <input id="m-blank" className="input h-9" value={format.blank ?? ''} placeholder={t('visual.blank')} onChange={(e) => setFormat((f) => ({ ...f, blank: e.target.value || undefined }))} />
+        </div>
       </div>
       <fieldset className="rounded-md border border-[var(--border)] p-2">
         <label className="flex items-center gap-2 text-sm font-medium">

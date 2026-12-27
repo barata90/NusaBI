@@ -4,7 +4,8 @@ import type { Scalar } from '../model/filters';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
 import { EChart, registerCharts } from './EChart';
 import { axisNumber } from './format';
-import { readableInk, seriesColor } from './theme';
+import { mixColors, readableInk, seriesColor } from './theme';
+import { markedValues } from './marked';
 import { colorRank, keyComparator } from './query';
 import { medianOf } from '../stats/line';
 import { CF_SYMBOL, chartCf, type ChartPointStyle } from './chartCf';
@@ -58,7 +59,7 @@ function cfDecal(style: ChartPointStyle) {
 }
 
 /** Batang, kolom, garis, dan area — dengan atau tanpa legenda. */
-export function CartesianVisual({ visual, queries, results, env, selectedKeys, onPoint, derived }: VisualBodyProps) {
+export function CartesianVisual({ visual, queries, results, env, selectedKeys, onPoint, derived, reading }: VisualBodyProps) {
   const { mainKeys, mainMeasures, limit = 100 } = queries;
   const axis = mainKeys[0]!;
   const legend = mainKeys[1];
@@ -131,6 +132,9 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
   const forecast = useMemo((): ForecastView | null => (legend ? null : forecastView(queries, results, derived)), [legend, queries, results, derived]);
   const fcActive = forecast?.status === 'ok';
 
+  // Pilihan di grafik lain, ditandai di dalam batang yang tetap menampilkan semuanya.
+  const marked = useMemo(() => (legend ? null : markedValues(results)), [legend, results]);
+
   const option = useMemo((): EChartsCoreOption => {
     const { categories, series } = model;
     const type = visual.type;
@@ -185,6 +189,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       data: catLabels,
       inverse: horizontal,
       boundaryGap: !isLine,
+      triggerEvent: !!reading && !legend,
       axisLabel: {
         ...baseTextStyle(env),
         color: horizontal ? tokens.textSecondary : tokens.muted,
@@ -245,8 +250,57 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       };
     };
 
+    // Garis: titik yang diklik diberi lingkaran, garis tegak, dan namanya, karena titik pada deret panjang tidak digambar.
+    const chosen = isLine && selection && selection.size > 0 ? categories.map((_, ci) => ci) : [];
+    const chosenIn = (s: SeriesData) => chosen.filter((ci) => isSelected(ci, s) && s.values[ci] != null);
+    const named = series.findIndex((s) => chosenIn(s).length > 0);
+    const chosenPoints = (s: SeriesData, si: number, color: string) => {
+      const at = chosenIn(s);
+      if (!at.length) return undefined;
+      const all = series.flatMap((x) => x.values.flatMap((v, ci) => (v === null ? [] : [display(v, ci)!])));
+      const [low, high] = [near ? Math.min(...all) : Math.min(0, ...all), Math.max(...all)];
+      // Namanya ditulis di ujung garis tegak yang jauh dari titiknya, supaya tidak menutupi garis datanya.
+      const upper = (ci: number) => display(s.values[ci]!, ci)! > (low + high) / 2;
+      const names = si !== named || at.length > 6 ? [] : at.map((ci) => ({
+        coord: [ci, upper(ci) ? low : high],
+        symbolSize: 1,
+        itemStyle: { color: 'transparent', borderWidth: 0 },
+        label: { show: true, formatter: catLabels[ci], position: ci > categories.length * 0.6 ? 'left' : 'right', distance: 7, offset: [0, upper(ci) ? -14 : 14], color: tokens.textPrimary, fontSize: 13, fontWeight: 700, fontFamily: baseTextStyle(env).fontFamily, backgroundColor: tokens.surface, borderRadius: 4, padding: [3, 5] },
+      }));
+      return {
+        silent: true,
+        animation: false,
+        symbol: 'circle',
+        symbolSize: 15,
+        itemStyle: { color, borderColor: tokens.surface, borderWidth: 3 },
+        label: { show: false },
+        data: [...at.map((ci) => ({ coord: [ci, display(s.values[ci]!, ci)] })), ...names],
+      };
+    };
+    const markLines = () => {
+      const guides = guideLines();
+      const s = series[named];
+      const at = s ? chosenIn(s) : [];
+      if (!at.length || at.length > 6) return guides;
+      const upright = at.map((ci) => ({ xAxis: ci, label: { show: false }, lineStyle: { color: tokens.textSecondary, width: 1, type: 'solid', opacity: 0.55 } }));
+      return { silent: true, symbol: 'none', animation: false, ...guides, data: [...(guides?.data ?? []), ...upright] };
+    };
+
+    const part = marked && !isLine ? categories.map((c) => marked.get(selectionKey([c])) ?? null) : null;
+    const whole = (ci: number) => series[0]!.values[ci] ?? null;
+    // Batang yang lebih panjang memuat tulisannya: "120 dari 480" untuk jumlah, "22%, semua: 37%" untuk yang bukan jumlah, dan
+    // satu angka saja bila tidak ada yang ditandai atau bila bagiannya sama dengan semuanya.
+    const partLonger = (ci: number) => Math.abs(part?.[ci] ?? 0) > Math.abs(whole(ci) ?? 0);
+    const markedText = (ci: number) => {
+      const [field, mine] = [valueFields[0]!, part?.[ci] ?? null];
+      const [own, all] = [env.valueText(field, mine), env.valueText(field, whole(ci))];
+      if (mine === null || (mine === 0 && field.adds) || own === all) return all;
+      return `${own}${horizontal ? (field.adds ? ' ' : ', ') : '\n'}${env.t(field.adds ? 'mark.ofAll' : 'mark.all', { all })}`;
+    };
+
     const echSeries = series.map((s, si) => {
-      const color = seriesColor(env.palette, s.colorIndex, tokens);
+      const own = seriesColor(env.palette, s.colorIndex, tokens);
+      const color = part ? mixColors(tokens.surface, own, 0.28) : own;
       const radius = stacked ? 0 : horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
       return {
         name: s.name,
@@ -266,6 +320,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
               ...(v !== null && v < 0 && !isLine && !stacked ? { borderRadius: horizontal ? [4, 0, 0, 4] : [0, 0, 4, 4] } : {}),
             },
             ...(v !== null && v < 0 && !isLine && !stacked && visual.options.dataLabels ? { label: { position: horizontal ? 'left' : 'bottom' } } : {}),
+            ...(part && visual.options.dataLabels && partLonger(ci) ? { label: { show: false } } : {}),
             ...(st?.mark && isLine ? { symbol: CF_SYMBOL[st.mark.icon], symbolSize: 11 } : {}),
             // Titik biasa pada deret panjang tidak digambar; hanya anomali yang ditandai.
             ...(mark ?? (anomalyActive && si === 0 && manyPoints && !st ? { symbol: 'none' } : {})),
@@ -277,7 +332,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         itemStyle: isLine
           ? { color, borderColor: tokens.surface, borderWidth: 2 }
           : { color, borderRadius: radius, borderColor: stacked ? tokens.surface : undefined, borderWidth: stacked ? 1 : 0 },
-        lineStyle: isLine ? { width: 2, color, cap: 'round', join: 'round' } : undefined,
+        lineStyle: isLine ? { width: 2, color, cap: 'round', join: 'round', opacity: chosen.length > 0 && !chosenIn(s).length ? 0.3 : 1 } : undefined,
         areaStyle: type === 'area' ? { opacity: stacking === 'clustered' ? 0.1 : 0.25, color } : undefined,
         symbol: 'circle',
         symbolSize: 8,
@@ -287,7 +342,8 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         step: isLine && visual.options.step ? 'middle' : undefined,
         endLabel: endLabels ? { show: true, formatter: s.name, color: tokens.textPrimary, fontSize: 12, fontWeight: 600, distance: 8, offset: [0, endOffset[si] ?? 0] } : undefined,
         emphasis: { focus: 'series' },
-        markLine: si === 0 ? guideLines() : undefined,
+        markLine: si === 0 ? markLines() : undefined,
+        markPoint: chosenPoints(s, si, color),
         labelLayout: { hideOverlap: true },
         label: visual.options.dataLabels
           ? {
@@ -296,12 +352,27 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
               // Tulisan di dalam batang memakai tinta yang terbaca di atas warnanya.
               color: stacked ? readableInk(color) : tokens.textSecondary,
               fontSize: horizontal && !stacked ? 13 : 12,
-              formatter: (p: { data: { raw: number | null; value: number | null } }) =>
-                p.data.raw == null ? '' : percent ? `${Math.round((p.data.value ?? 0) * 100)}%` : env.valueText(valueFields[legend ? 0 : si] ?? valueFields[0]!, p.data.raw),
+              formatter: (p: { dataIndex: number; data: { raw: number | null; value: number | null } }) =>
+                p.data.raw == null ? '' : part ? markedText(p.dataIndex) : percent ? `${Math.round((p.data.value ?? 0) * 100)}%` : env.valueText(valueFields[legend ? 0 : si] ?? valueFields[0]!, p.data.raw),
             }
           : undefined,
       };
     });
+
+    // Bagian yang ditandai: batang yang lebih tipis di tengah batangnya, pada sumbu kategori kedua yang tidak digambar.
+    const markSeries = !part ? [] : [{
+      name: env.t('mark.part'),
+      type: 'bar',
+      [horizontal ? 'yAxisIndex' : 'xAxisIndex']: 1,
+      data: part.map((v, ci) => ({ value: v, raw: v, ...(visual.options.dataLabels && partLonger(ci) ? { label: { show: true } } : {}) })),
+      color: seriesColor(env.palette, series[0]?.colorIndex ?? 0, tokens),
+      barWidth: '34%',
+      barMaxWidth: horizontal || categories.length > 12 ? 11 : categories.length > 6 ? 17 : 26,
+      itemStyle: { borderRadius: horizontal ? [0, 3, 3, 0] : [3, 3, 0, 0] },
+      label: { show: false, position: horizontal ? 'right' : 'top', color: tokens.textSecondary, fontSize: horizontal ? 13 : 12, formatter: (p: { dataIndex: number }) => markedText(p.dataIndex) },
+      emphasis: { disabled: true },
+      z: 3,
+    }];
 
     // Pita rentang harapan (deteksi anomali): seri bantu sesudah seri data, sehingga indeks seri data tetap.
     const bandSeries: object[] = [];
@@ -379,12 +450,13 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
       });
     }
 
+    const both = part ? [categoryAxis, { ...categoryAxis, show: false, triggerEvent: false }] : categoryAxis;
     const showLegend = ((visual.options.showLegend ?? true) && series.length > 1 && !endLabels) || stackLegend;
     return {
       animationDuration: 300,
       textStyle: baseTextStyle(env),
       aria: { enabled: true },
-      grid: { left: 8, right: endLabels ? endRoom : horizontal && visual.options.dataLabels ? 72 : 16, top: stackLegend ? 16 + 22 * series.length : showLegend ? 36 : (visual.options.dataLabels && !horizontal) || (horizontal && visual.options.guides?.length) ? 24 : 12, bottom: 8, containLabel: true },
+      grid: { left: 8, right: endLabels ? endRoom : horizontal && visual.options.dataLabels ? (part ? 150 : 72) : 16, top: stackLegend ? 16 + 22 * series.length : showLegend ? 36 : (visual.options.dataLabels && !horizontal) || (horizontal && visual.options.guides?.length) ? (part ? 40 : 24) : 12, bottom: 8, containLabel: true },
       legend: showLegend
         ? { ...(stackLegend ? { type: 'plain', orient: 'vertical', itemGap: 7 } : { type: 'scroll' }), top: 0, left: 0, data: series.map((x) => x.name), textStyle: { ...baseTextStyle(env), color: tokens.textSecondary }, icon: 'circle', itemWidth: 10, itemHeight: 10 }
         : undefined,
@@ -402,7 +474,8 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
             const field = valueFields[legend ? 0 : p.seriesIndex] ?? valueFields[0]!;
             let text = env.valueText(field, raw);
             if (percent && raw != null && totalsPerCat[ci]) text += ` (${Math.round((raw / totalsPerCat[ci]!) * 1000) / 10}%)`;
-            html += tooltipRow(seriesColor(env.palette, s.colorIndex, tokens), s.name, text, env);
+            if (part) html += tooltipRow(seriesColor(env.palette, s.colorIndex, tokens), env.t('mark.part'), env.valueText(field, part[ci] ?? (field.adds ? 0 : null)), env);
+            html += tooltipRow(part ? mixColors(tokens.surface, seriesColor(env.palette, s.colorIndex, tokens), 0.28) : seriesColor(env.palette, s.colorIndex, tokens), part ? env.t('mark.whole') : s.name, text, env);
             for (const line of chartCfTooltip(pointStyle(s, ci), env)) html += tooltipRow(null, line, '', env);
             const ap = anomalyActive && p.seriesIndex === 0 ? anomaly!.byCategory[ci] : null;
             if (ap) {
@@ -430,29 +503,53 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
           return html;
         },
       },
-      xAxis: horizontal ? valueAxis : categoryAxis,
-      yAxis: horizontal ? categoryAxis : valueAxis,
-      series: [...echSeries, ...bandSeries, ...fcSeries],
+      xAxis: horizontal ? valueAxis : both,
+      yAxis: horizontal ? both : valueAxis,
+      series: [...echSeries, ...markSeries, ...bandSeries, ...fcSeries],
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- pointStyle bergantung pada cf dan model
-  }, [model, visual.type, visual.options, visual.layout.w, env, axis, legend, valueFields, tooltipFields, selectedKeys, cf, anomaly, anomalyActive, forecast, fcActive]);
+  }, [model, visual.type, visual.options, visual.layout.w, env, axis, legend, valueFields, tooltipFields, selectedKeys, cf, anomaly, anomalyActive, forecast, fcActive, reading, marked]);
 
-  const onClick = (e: ECElementEvent, native?: MouseEvent) => {
-    if (e.componentType !== 'series') return;
-    // Seri bantu (pita anomali, ramalan) dan kategori masa depan bukan sumber cross-filter.
-    if ((e.seriesIndex ?? 0) >= model.series.length) return;
-    const cat = model.categories[e.dataIndex];
+  const isLine = visual.type === 'line' || visual.type === 'area';
+  const pick = (ci: number, s: SeriesData | undefined, native?: MouseEvent) => {
+    const cat = model.categories[ci];
     if (cat === undefined) return;
     const keys = [{ field: axis, value: cat }];
-    const s = model.series[e.seriesIndex ?? 0];
     if (legend && s) keys.push({ field: legend, value: s.legendValue ?? null });
     onPoint(keys, Boolean(native && (native.ctrlKey || native.metaKey)));
+  };
+  // Pembaca cukup mengeklik di dekat titiknya: kategorinya menurut letak klik, dan pada garis berlegenda garis yang terdekat.
+  const onPlot = (x: number, y: number, native?: MouseEvent) => {
+    const [ci, value] = visual.type === 'bar' ? [Math.round(y), x] : [Math.round(x), y];
+    const here = model.series.filter((s) => s.values[ci] != null);
+    if (!here.length) return;
+    if (!legend) return pick(ci, undefined, native);
+    if (!isLine) return;
+    const sum = here.reduce((a, s) => a + s.values[ci]!, 0);
+    let below = 0;
+    const tops = here.map((s) => {
+      const v = visual.type === 'area' && visual.options.stacking === 'percent' ? s.values[ci]! / (sum || 1) : s.values[ci]!;
+      below += v;
+      return visual.type === 'area' && (visual.options.stacking ?? 'clustered') !== 'clustered' ? below : v;
+    });
+    const nearest = tops.reduce((a, v, i) => (Math.abs(v - value) < Math.abs(tops[a]! - value) ? i : a), 0);
+    pick(ci, here[nearest], native);
+  };
+  const onClick = (e: ECElementEvent, native?: MouseEvent) => {
+    // Nama kategori di sumbu dapat diklik seperti batangnya.
+    if (reading && !legend && (e as { targetType?: string }).targetType === 'axisLabel') return pick(e.dataIndex, undefined, native);
+    if (e.componentType !== 'series') return;
+    // Bagian yang ditandai diklik seperti batangnya; seri bantu lain (pita anomali, ramalan) dan kategori masa depan bukan sumber cross-filter.
+    if (marked && e.seriesIndex === model.series.length) return pick(e.dataIndex, model.series[0], native);
+    if ((e.seriesIndex ?? 0) >= model.series.length) return;
+    pick(e.dataIndex, model.series[e.seriesIndex ?? 0], native);
   };
 
   return (
     <div className="flex h-full flex-col">
+      {marked && <MarkLegend color={seriesColor(env.palette, model.series[0]?.colorIndex ?? 0, env.tokens)} env={env} />}
       <div className="min-h-0 flex-1">
-        <EChart option={option} onClick={onClick} ariaLabel={visual.title ?? env.t(`vt.${visual.type}`)} />
+        <EChart option={option} onClick={onClick} onPlot={reading ? onPlot : undefined} along={visual.type === 'bar' ? 'y' : 'x'} ariaLabel={visual.title ?? env.t(`vt.${visual.type}`)} />
       </div>
       {cf && <ChartCfLegend cf={cf} measures={mainMeasures} env={env} />}
       {anomalyActive && <AnomalyLegend env={env} />}
@@ -492,6 +589,21 @@ function ForecastLegend({ env, level }: { env: VisualBodyProps['env']; level: nu
 }
 
 /** Keterangan deteksi anomali: pita rentang harapan dan bentuk penanda (tidak hanya warna). */
+/** Keterangan warna saat pilihan di grafik lain ditandai di dalam batangnya. */
+function MarkLegend({ color, env }: { color: string; env: VisualBodyProps['env'] }) {
+  const swatch = (c: string) => <span aria-hidden="true" className="inline-block h-2.5 w-4 rounded-sm" style={{ backgroundColor: c }} />;
+  return (
+    <p className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 px-2 pb-1 text-[13px] text-[var(--text-secondary)]" data-testid="mark-legend">
+      <span className="flex items-center gap-1.5">
+        {swatch(color)} {env.t('mark.part')}
+      </span>
+      <span className="flex items-center gap-1.5">
+        {swatch(mixColors(env.tokens.surface, color, 0.28))} {env.t('mark.whole')}
+      </span>
+    </p>
+  );
+}
+
 function AnomalyLegend({ env }: { env: VisualBodyProps['env'] }) {
   const tri = (rotate: number) => (
     <svg width={12} height={12} viewBox="0 0 12 12" aria-hidden="true" className="shrink-0" style={{ transform: `rotate(${rotate}deg)` }}>

@@ -4,12 +4,14 @@ import { driversView } from '../../visuals/analysisData';
 import type { ChartEnv } from '../../visuals/chartEnv';
 import type { PointKey } from '../../visuals/common';
 import { colorRank, type VisualQueries } from '../../visuals/query';
+import { EXAMPLE_ORDER } from './clickHint';
 
 /** Banyaknya kunci yang membentuk satu titik yang dapat diklik (selain itu: semua kunci visual). */
 const ONE_KEY = ['walk', 'pyramid', 'multiples', 'compare', 'breakdown', 'dots'];
 
 /** Titik untuk contoh: yang nilainya paling besar, supaya penjelasannya paling jelas. */
 export function examplePoint(visual: VisualConfig, queries: VisualQueries, results: Record<string, QueryResult>, env: ChartEnv): PointKey[] | null {
+  if (!EXAMPLE_ORDER.includes(visual.type)) return null;
   if (visual.type === 'drivers') {
     const view = driversView(queries, results, env);
     const top = view?.up[0] ?? view?.down[0];

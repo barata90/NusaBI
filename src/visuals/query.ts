@@ -1,4 +1,5 @@
 import { columnRefText, MeasureCompiler, type CompiledMeasure } from '../engine/measure/compiler';
+import { addsUp } from '../engine/measure/additive';
 import { MeasureError } from '../engine/measure/errors';
 import type { ColumnFilter, FieldTarget } from '../model/filters';
 import { QueryPlanner, type PlannedQuery, type SortSpec } from '../model/planner';
@@ -32,6 +33,8 @@ export interface ResolvedField {
   target?: FieldTarget;
   dataType: DataType;
   format?: FormatSpec;
+  /** Nilai setiap bagian berjumlah nilai keseluruhannya, sehingga sebuah bagian dapat disebut "dari semuanya". */
+  adds?: boolean;
 }
 
 export interface VisualQueries {
@@ -155,6 +158,7 @@ export interface RuntimeOptions {
 export class VisualQueryBuilder {
   private readonly compiler: MeasureCompiler;
   private readonly planner: QueryPlanner;
+  private readonly sums = new Map<string, boolean>();
 
   constructor(private readonly model: ModelSnapshot) {
     this.compiler = new MeasureCompiler(model);
@@ -165,7 +169,9 @@ export class VisualQueryBuilder {
     if (ref.kind === 'measure') {
       const m = this.model.measures.find((x) => x.id === ref.measureId);
       if (!m) throw new VisualQueryError('missingField');
-      return { ref, name: m.name, role: 'measure', dataType: 'decimal', format: m.format };
+      const adds = this.sums.get(m.id) ?? addsUp(m.expression, this.model.measures);
+      this.sums.set(m.id, adds);
+      return { ref, name: m.name, role: 'measure', dataType: 'decimal', format: m.format, adds };
     }
     const table = this.model.tables.find((t) => t.id === ref.tableId);
     const col = table?.columns.find((c) => c.name === ref.column);
@@ -179,6 +185,7 @@ export class VisualQueryBuilder {
         role: 'measure',
         dataType: counting ? 'integer' : col.dataType,
         format: counting ? { kind: 'number', decimals: 0 } : { kind: 'auto' },
+        adds: ref.agg === 'sum' || ref.agg === 'count',
       };
     }
     return {

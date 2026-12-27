@@ -34,6 +34,14 @@ describe('label sumbu', () => {
   });
 });
 
+describe('angka yang tidak ada', () => {
+  it('ditulis menurut angkanya sendiri, atau dengan tulisan bawaan', () => {
+    expect(formatValue(null, 'decimal', 'id-ID', { kind: 'currency' }, '(Kosong)')).toBe('(Kosong)');
+    expect(formatValue(null, 'decimal', 'id-ID', { kind: 'currency', blank: 'tidak diumumkan' }, '(Kosong)')).toBe('tidak diumumkan');
+    expect(formatValue(0, 'decimal', 'id-ID', { kind: 'number', blank: 'tidak diumumkan' })).toBe('0');
+  });
+});
+
 describe('label kunci', () => {
   it('bulan dan kuartal', () => {
     expect(formatKey(3, 'integer', 'month', 'id-ID', labels)).toBe('Maret');

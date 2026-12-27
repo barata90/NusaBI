@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
+import { Fragment, lazy, memo, Suspense, useCallback, useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { useT } from '../../i18n';
 import type { SortSpec } from '../../model/planner';
 import type { Scalar } from '../../model/filters';
@@ -10,6 +10,7 @@ import { openComments } from '../../app/comments';
 import { useUiStore } from '../../app/uiStore';
 import type { BreakdownStep, ButtonOptions, ButtonStyle, VisualConfig } from '../../report/types';
 import { tableSpec2c2 } from '../../visuals/dataTables2c2';
+import { markedValues } from '../../visuals/marked';
 import { CHART_VISUALS } from '../../visuals/registry';
 import type { VisualQueries } from '../../visuals/query';
 import { useModelStore } from '../../model/store';
@@ -290,7 +291,7 @@ function DataVisualFrame({ visual, pageId, selected, comments }: Props) {
   const drillMode = useReportStore((s) => s.drillMode[visual.id] ?? false);
   const crossFilter = useReportStore((s) => s.crossFilters[pageId] ?? null);
   const isSource = crossFilter?.sourceVisualId === visual.id;
-  const crossFilteredByOther = crossFilter !== null && !isSource && visual.type !== 'slicer';
+  const crossFilteredByOther = crossFilter !== null && !isSource && visual.type !== 'slicer' && !visual.options.ignores?.includes(crossFilter.sourceVisualId);
   const selectedKeys = useMemo(() => (isSource ? new Set(crossFilter!.tuples.map((tp) => selectionKey(tp))) : null), [isSource, crossFilter]);
 
   const analysis = useMemo(
@@ -486,6 +487,7 @@ function DataVisualFrame({ visual, pageId, selected, comments }: Props) {
             env={env}
             selectedKeys={selectedKeys}
             onPoint={onPoint}
+            reading={reading}
             tableSort={tableSort}
             onTableSort={setTableSort}
             showData={showData}
@@ -529,6 +531,7 @@ function VisualContent({
   selectedTargets,
   onSet,
   analysis,
+  reading,
 }: {
   visual: VisualConfig;
   data: ReturnType<typeof useVisualData>;
@@ -542,6 +545,7 @@ function VisualContent({
   selectedTargets: VisualBodyProps['selectedTargets'];
   onSet: NonNullable<VisualBodyProps['onSet']>;
   analysis: { path: BreakdownStep[]; onPath(steps: BreakdownStep[]): void; goal: number | undefined; onGoal(v: number | undefined): void };
+  reading: boolean;
 }) {
   const t = env.t;
   if (data.status === 'needsFields') {
@@ -561,7 +565,7 @@ function VisualContent({
     </div>
   );
   if (!data.results) return spinner;
-  const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, selectedTargets, onPoint, onSet, derived: data.derived };
+  const props: VisualBodyProps = { visual, queries: data.queries, results: data.results, env, selectedKeys, selectedTargets, onPoint, onSet, derived: data.derived, reading };
   const main = data.results.main;
   const empty = main && main.rows.length === 0 && !['card', 'kpi', 'slicer', 'gauge', 'insight'].includes(visual.type);
   let body;
@@ -753,6 +757,9 @@ function GenericDataTable({ visual, queries, results, env }: VisualBodyProps) {
   const main = results.main ?? results.axisTotals;
   if (!main) return null;
   const fields = [...queries.mainKeys, ...queries.mainMeasures];
+  // Grafik yang menandai pilihan di grafik lain: angka pilihannya di samping angka semuanya.
+  const marked = queries.mainKeys.length === 1 ? markedValues(results) : null;
+  const measure = queries.mainMeasures[0]!;
   return (
     <div className="h-full overflow-auto text-sm">
       <table className="min-w-full">
@@ -760,9 +767,16 @@ function GenericDataTable({ visual, queries, results, env }: VisualBodyProps) {
         <thead className="sticky top-0 bg-[var(--surface)] text-left text-[var(--text-secondary)]">
           <tr>
             {fields.map((f, i) => (
-              <th key={i} scope="col" className={`border-b border-[var(--border-strong)] px-2 py-1 font-medium ${f.role === 'measure' ? 'text-right' : ''}`}>
-                {env.fieldLabel(f)}
-              </th>
+              <Fragment key={i}>
+                <th scope="col" className={`border-b border-[var(--border-strong)] px-2 py-1 font-medium ${f.role === 'measure' ? 'text-right' : ''}`}>
+                  {env.fieldLabel(f)}
+                </th>
+                {marked && f === measure && (
+                  <th scope="col" className="border-b border-[var(--border-strong)] px-2 py-1 text-right font-medium">
+                    {env.t('mark.part')}
+                  </th>
+                )}
+              </Fragment>
             ))}
           </tr>
         </thead>
@@ -770,9 +784,10 @@ function GenericDataTable({ visual, queries, results, env }: VisualBodyProps) {
           {main.rows.slice(0, queries.limit ?? 1000).map((r, ri) => (
             <tr key={ri} className="border-b border-[var(--border)]">
               {fields.map((f, i) => (
-                <td key={i} className={`px-2 py-1 ${f.role === 'measure' ? 'text-right tabular-nums' : ''}`}>
-                  {f.role === 'key' ? env.keyText(f, r[i] ?? null) : env.valueText(f, r[i] ?? null)}
-                </td>
+                <Fragment key={i}>
+                  <td className={`px-2 py-1 ${f.role === 'measure' ? 'text-right tabular-nums' : ''}`}>{f.role === 'key' ? env.keyText(f, r[i] ?? null) : env.valueText(f, r[i] ?? null)}</td>
+                  {marked && f === measure && <td className="px-2 py-1 text-right tabular-nums">{env.valueText(measure, marked.get(selectionKey([r[0] ?? null])) ?? (measure.adds ? 0 : null))}</td>}
+                </Fragment>
               ))}
             </tr>
           ))}

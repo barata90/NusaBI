@@ -33,6 +33,7 @@ import { useQueryBuilder, useVisualData } from '../../visuals/useVisualData';
 import { CF_VISUALS, VISUAL_ORDER, VISUALS, type WellDef } from '../../visuals/registry';
 import { Icon, type IconName } from '../common/Icon';
 import { ConditionalFormatSection } from './ConditionalFormatPane';
+import { Reactions } from './Reactions';
 import { insightGrain } from '../../insights/queries';
 import { isTemporalType, type DatePart } from '../../model/types';
 
@@ -145,6 +146,7 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
         </label>
         <LiveField id="text-body" long value={text.body ?? ''} onChange={(body) => change({ body })} />
         <LiveHint />
+        <Reactions visual={visual} />
       </section>
     );
   }
@@ -196,6 +198,7 @@ function VisualSettings({ visual }: { visual: VisualConfig }) {
           <LiveHint />
           <FormatOptions visual={visual} />
           {CF_VISUALS.includes(visual.type) && <ConditionalFormatSection visual={visual} />}
+          <Reactions visual={visual} />
         </div>
       </section>
     </div>

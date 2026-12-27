@@ -439,6 +439,11 @@ Isinya dipilih dari yang paling sering diminta lowongan kerja di bidang data: uj
 - **Panduan halaman**: visual ditunjuk satu per satu beserta artinya, dapat dipakai untuk presentasi layar penuh.
 - **Angka hidup**: `{Nama measure}` di judul dan teks mengikuti filter, klik, peran, dan penggeser.
 - Penanda klik di papan baca menunjukkan apa yang dapat diklik dan bahwa penjelasannya ditulis saat itu juga.
+- Penjelasannya mengikuti jenis angkanya: jumlah disebut sebagai bagian dari semuanya, rata-rata dan rasio dibandingkan dengan angka keseluruhan, dan waktu dibandingkan dengan titik sebelumnya. Kalimat terakhirnya menyebut berapa grafik lain yang ikut berubah.
+- Saat dibaca, seluruh bidang gambar menerima klik: batang yang pendek, nama di sumbunya, dan bulan mana pun pada sebuah garis. Bulan yang dipilih ditandai di garisnya.
+- **Pilihan di grafik lain yang mengubah grafik ini** diatur untuk setiap visual (di Power BI: *Edit interactions*) dan ikut tertulis di proyek Power BI. Grafik yang selalu menampilkan bulan yang sama tidak lagi menjadi kosong karena klik di grafik lain.
+- **Tampilkan semuanya dan tandai pilihannya**: grafik batang dan kolom dapat tetap memperlihatkan semua datanya saat grafik lain diklik, dengan bagian pilihannya sebagai batang gelap di dalamnya dan kedua angkanya tertulis.
+- Setiap *measure* dapat punya tulisan sendiri bila angkanya tidak ada, misalnya "tidak diumumkan".
 
 **Tata kelola**
 - Sepuluh jenis aturan kualitas dengan contoh baris yang melanggar, dan usulan aturan dari isi data.

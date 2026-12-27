@@ -117,7 +117,7 @@ export function compactLabel(value: number, locale: string, spec?: FormatSpec): 
 
 /** Nilai measure atau sel tabel. */
 export function formatValue(value: Scalar, dataType: DataType, locale: string, spec?: FormatSpec, blank = ''): string {
-  if (value === null) return blank;
+  if (value === null) return spec?.blank ?? blank;
   if (typeof value === 'number') return formatNumber(value, locale, spec);
   if (typeof value === 'boolean') return value ? '✓' : '✗';
   if (dataType === 'date') return formatDate(value, locale);

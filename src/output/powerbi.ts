@@ -8,8 +8,10 @@
 import type { TFunction } from '../i18n';
 import type { Scalar } from '../model/filters';
 import type { DataType, DatePart, FormatSpec, ModelSnapshot, TableMeta } from '../model/types';
+import { marksSelection } from '../report/filterContext';
 import { liveMeasures } from '../report/liveText';
 import type { FieldRef, FilterCard, Page, VisualConfig } from '../report/types';
+import { filtersOthers } from '../ui/reader/clickHint';
 
 export interface PowerBiInput {
   name: string;
@@ -74,7 +76,9 @@ export function liveDax(text: string, model: ModelSnapshot): string {
     const m = liveMeasures([hit[0]], model.measures)[0];
     if (!m) continue;
     if (hit.index > from) parts.push(daxText(text.slice(from, hit.index)));
-    parts.push(`FORMAT([${m.name}], ${daxText(formatString(m.format))})`);
+    // Angka yang tidak ada ditulis dengan tulisannya sendiri, dan measure berisi teks tidak perlu diformat.
+    const written = m.format.kind === 'text' ? `[${m.name}]` : `FORMAT([${m.name}], ${daxText(formatString(m.format))})`;
+    parts.push(m.format.blank ? `IF(ISBLANK([${m.name}]), ${daxText(m.format.blank)}, ${written})` : written);
     from = hit.index + hit[0].length;
   }
   if (from < text.length) parts.push(daxText(text.slice(from)));
@@ -177,7 +181,7 @@ function tableTmdl(book: Book, table: TableMeta): string {
   for (const m of model.measures.filter((x) => x.tableId === table.id)) {
     const people = m.smallest && model.measures.find((x) => x.id === m.smallest!.of);
     const own = m.parameter ? `SELECTEDVALUE(${quoted(parameterTable(m.name))}[Value], ${m.expression})` : m.expression;
-    measure(m.name, people ? `IF([${people.name}] >= ${m.smallest!.min}, ${own})` : own, m.id, { description: m.description ?? entries[`measure:${m.id}`]?.description, format: formatString(m.format), hidden: m.hidden });
+    measure(m.name, people ? `IF([${people.name}] >= ${m.smallest!.min}, ${own})` : own, m.id, { description: m.description ?? entries[`measure:${m.id}`]?.description, format: m.format.kind === 'text' ? undefined : formatString(m.format), hidden: m.hidden });
   }
   for (const m of book.extras.filter((x) => x.tableId === table.id)) measure(m.name, m.expression, `extra/${m.name}`, { hidden: true, ...(m.format ? { format: formatString(m.format) } : {}) });
   const hidden = new Set(table.hiddenColumns ?? []);
@@ -463,7 +467,7 @@ function reportFiles(book: Book, folder: string): Record<string, string> {
     themeCollection: { baseTheme: { name: 'CY24SU10', reportVersionAtImport: at, type: 'SharedResources' }, customTheme: { name: 'nusabi.json', reportVersionAtImport: at, type: 'RegisteredResources' } },
     ...(onReport.length ? { filterConfig: { filters: onReport } } : {}),
     resourcePackages: [{ name: 'RegisteredResources', type: 'RegisteredResources', items: [{ name: 'nusabi.json', path: 'nusabi.json', type: 'CustomTheme' }] }],
-    settings: { useStylableVisualContainerHeader: true, exportDataMode: 'AllowSummarized', defaultDrillFilterOtherVisuals: true, useEnhancedTooltips: true },
+    settings: { useStylableVisualContainerHeader: true, exportDataMode: 'AllowSummarized', defaultDrillFilterOtherVisuals: true, defaultFilterActionIsDataFilter: true, useEnhancedTooltips: true },
   });
   const order = pages.map((p) => short(p.id));
   files[`${d}/pages/pages.json`] = json({ $schema: `${SCHEMA}item/report/definition/pagesMetadata/1.0.0/schema.json`, pageOrder: order, activePageName: order[0]! });
@@ -471,11 +475,22 @@ function reportFiles(book: Book, folder: string): Record<string, string> {
     const here = `${d}/pages/${short(p.id)}`;
     const height = Math.max(720, ...p.visuals.map((v) => (v.layout.y + v.layout.h) * 34 + 16));
     const cards = (p.filters ?? []).map((c) => filterOf(book, c)).filter((x): x is Json => x !== null);
-    files[`${here}/page.json`] = json({ $schema: `${SCHEMA}item/report/definition/page/2.0.0/schema.json`, name: short(p.id), displayName: p.name, displayOption: 'FitToWidth', height, width: 1440, ...(cards.length ? { filterConfig: { filters: cards } } : {}) });
+    const written = new Set<string>();
+    const nameOf = (id: string) => short(`${p.id}/${id}`);
     p.visuals.forEach((v, i) => {
       const file = visualFile(book, p, v, i);
-      if (file) files[`${here}/visuals/${short(`${p.id}/${v.id}`)}/visual.json`] = json(file);
+      if (!file) return;
+      written.add(v.id);
+      files[`${here}/visuals/${nameOf(v.id)}/visual.json`] = json(file);
     });
+    // Yang berbeda dari bawaannya: grafik yang mengabaikan pilihan di grafik lain (di Power BI "Edit interactions", None), dan yang menandainya (Highlight).
+    const special = p.visuals.flatMap((v) =>
+      !written.has(v.id) ? [] : p.visuals.filter((o) => o.id !== v.id && written.has(o.id)).flatMap((o) => {
+        const type = v.options.ignores?.includes(o.id) ? 'NoFilter' : marksSelection(v) && o.type !== 'slicer' && filtersOthers(o.type) ? 'HighlightFilter' : null;
+        return type ? [{ source: nameOf(o.id), target: nameOf(v.id), type }] : [];
+      }),
+    );
+    files[`${here}/page.json`] = json({ $schema: `${SCHEMA}item/report/definition/page/2.0.0/schema.json`, name: short(p.id), displayName: p.name, displayOption: 'FitToWidth', height, width: 1440, ...(cards.length ? { filterConfig: { filters: cards } } : {}), ...(special.length ? { visualInteractions: special } : {}) });
   }
   return files;
 }

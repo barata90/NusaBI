@@ -24,6 +24,18 @@ export function effectiveDrill(visual: VisualConfig, drill: DrillState | undefin
   return { level, path: drill.path.slice(0, level) };
 }
 
+/** Apakah pilihan di grafik lain mengenai visual ini. */
+export function crossReaches(visual: VisualConfig, crossFilter: CrossFilter | null | undefined): crossFilter is CrossFilter {
+  return !!crossFilter && crossFilter.sourceVisualId !== visual.id && !(visual.options.ignores?.includes(crossFilter.sourceVisualId) ?? false);
+}
+
+/** Visual yang dapat menampilkan semuanya sambil menandai pilihannya: batang dan kolom dengan satu ukuran dan tanpa legenda. */
+export function canMark(visual: VisualConfig): boolean {
+  return (visual.type === 'bar' || visual.type === 'column') && !visual.fields.legend?.length && visual.fields.values?.length === 1;
+}
+
+export const marksSelection = (visual: VisualConfig): boolean => visual.options.follow === 'mark' && canMark(visual);
+
 export interface FilterContextOptions {
   /** Kartu filter tingkat laporan. */
   reportFilters?: FilterCard[];
@@ -38,6 +50,7 @@ export interface FilterContextOptions {
  * - kartu panel Filter tingkat laporan, halaman, dan visual itu (Top N dihitung terpisah),
  * - pilihan slicer lain di halaman yang sama (slicer yang disinkronkan sudah berbagi pilihan),
  * - cross-filter dari visual lain (bukan dari visual itu sendiri),
+ *   keduanya kecuali dari visual yang diabaikan (`options.ignores`),
  * - jalur drill visual itu sendiri.
  */
 export function filtersForVisual(
@@ -49,12 +62,13 @@ export function filtersForVisual(
 ): ColumnFilter[] {
   const pane = paneFilters(opts.reportFilters, page, visual, opts.today ?? localToday());
   const filters: ColumnFilter[] = opts.columnExists ? pane.filter((f) => opts.columnExists!(f.target)) : pane;
+  const ignored = (id: string) => visual.options.ignores?.includes(id) ?? false;
   for (const other of page.visuals) {
-    if (other.id === visual.id || other.type !== 'slicer' || !other.selection) continue;
+    if (other.id === visual.id || other.type !== 'slicer' || !other.selection || ignored(other.id)) continue;
     const target = columnTarget(other.fields.field?.[0]);
     if (target) filters.push({ target, predicate: other.selection });
   }
-  if (crossFilter && crossFilter.sourceVisualId !== visual.id) {
+  if (crossReaches(visual, crossFilter)) {
     for (const f of crossFilter.filters) {
       filters.push({ target: f.target, predicate: { kind: 'in', values: f.values } });
     }

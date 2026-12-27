@@ -46,6 +46,56 @@ test('halaman Analisis: kesimpulan tiap visual, dan angka di dalam teks mengikut
   await expect(visual(page, 'an_skenario')).toContainText('Rp 7,3 M');
 });
 
+test('memilih grafik mana yang mengubah sebuah visual, dan saat membaca seluruh bidang gambar menerima klik', async ({ page }) => {
+  const [total, trx, bar] = [visual(page, 'c_total'), visual(page, 'c_trx'), visual(page, 'bar_kat')];
+  await expect(trx).toContainText('6.211');
+  // Kartu Total Penjualan tidak lagi mengikuti pilihan di grafik batang.
+  await total.click();
+  const reactions = page.getByTestId('reactions');
+  await reactions.getByRole('checkbox', { name: 'Batang' }).uncheck();
+  await expect(reactions.getByRole('checkbox', { name: 'Tahun' })).toBeChecked();
+
+  // Klik di kanan batang terpendek, di luar batangnya. Saat menyunting klik itu tidak memilih apa pun.
+  await bar.scrollIntoViewIfNeeded();
+  const canvas = bar.locator('canvas').first();
+  await expect(bar.locator('[data-chart-ready]').first()).toHaveAttribute('data-chart-ready', 'true');
+  const box = (await canvas.boundingBox())!;
+  const beside = { position: { x: box.width * 0.9, y: box.height * 0.8 } };
+  await canvas.click(beside);
+  await expect(trx).toContainText('6.211');
+  await page.getByTestId('mode-read').click();
+  await expect(bar.locator('[data-chart-ready]').first()).toHaveAttribute('data-chart-ready', 'true');
+  await canvas.click(beside);
+  await expect(trx).not.toContainText('6.211');
+  await expect(total).toContainText('Rp 6,1 M');
+  // Klik yang sama sekali lagi menghapus pilihannya.
+  await canvas.click(beside);
+  await expect(trx).toContainText('6.211');
+});
+
+test('grafik batang dapat tetap menampilkan semuanya dan menandai pilihan di grafik lain', async ({ page }) => {
+  const [bar, column] = [visual(page, 'bar_kat'), visual(page, 'col_tren')];
+  await bar.scrollIntoViewIfNeeded();
+  await bar.getByRole('heading').click();
+  await page.getByTestId('react-follow').selectOption('mark');
+  await expect(bar.getByTestId('mark-legend')).toHaveCount(0);
+  await page.getByTestId('mode-read').click();
+  await column.scrollIntoViewIfNeeded();
+  const canvas = column.locator('canvas').first();
+  await expect(column.locator('[data-chart-ready]').first()).toHaveAttribute('data-chart-ready', 'true');
+  const box = (await canvas.boundingBox())!;
+  await canvas.click({ position: { x: box.width * 0.3, y: box.height * 0.2 } });
+  await expect(bar.getByTestId('mark-legend')).toContainText('Pilihan ini');
+  // Angkanya di tampilan tabel: semuanya, dan bagian tahun 2023 di sampingnya.
+  await bar.getByRole('button', { name: 'Lihat sebagai tabel' }).click();
+  await expect(bar.getByRole('columnheader')).toHaveText(['kategori', 'Total Penjualan', 'Pilihan ini', 'Porsi Penjualan', 'Unit Terjual']);
+  await expect(bar.getByRole('row').nth(1)).toContainText('Elektronik');
+  const [all, part] = await bar.getByRole('row').nth(1).getByRole('cell').allInnerTexts().then((c) => c.slice(1));
+  expect(all).toContain('Rp');
+  expect(part).toContain('Rp');
+  expect(part).not.toBe(all);
+});
+
 test('panduan halaman menunjuk visual satu per satu dan dapat dijalankan dengan papan ketik', async ({ page }) => {
   await page.getByTestId('tour-start').click();
   const words = page.getByTestId('tour-text');

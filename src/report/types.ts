@@ -144,6 +144,10 @@ export interface VisualOptions {
   slots?: number[];
   /** Penjelasan klik: kalimat penyusun laporan tentang langkah berikutnya, tampil di panel penjelasan. */
   next?: string;
+  /** Visual dan slicer lain di halaman yang sama (id) yang pilihannya tidak mengubah visual ini. Kosong = semuanya mengubahnya. */
+  ignores?: string[];
+  /** Batang dan kolom satu ukuran: pilihan di grafik lain ditandai di dalam batangnya, sementara batang untuk semuanya tetap tampil. Kosong = hanya pilihannya yang tampil. */
+  follow?: 'mark';
   /** Bacaan otomatis: kata untuk satu dan banyak item (mis. `state` dan `states`), dan `what` sebagai pengganti nama measure. */
   words?: { one?: string; many?: string; what?: string };
   /** Bacaan otomatis: item saling tumpang tindih, sehingga total dan bagiannya tidak disebut. */

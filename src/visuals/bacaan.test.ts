@@ -34,6 +34,11 @@ describe('bacaan otomatis', () => {
   it('tidak menjumlahkan item yang tumpang tindih', () => {
     expect(readItems(items(['A', 60], ['B', 50], ['C', 40]), { ...plain, overlap: true }).map((s) => s.key)).toEqual(['high', 'next']);
   });
+  it('item yang jumlahnya melebihi angka keseluruhan tidak disebut sebagai bagiannya', () => {
+    const say = (total: number) => readItems([{ name: 'A', value: 50 }, { name: 'B', value: 40 }, { name: 'C', value: 30 }], { total, ratio: false, time: false }).map((s) => s.key);
+    expect(say(120)).toEqual(['top', 'total', 'next']);
+    expect(say(110)).toEqual(['high', 'next']);
+  });
   it('jujur bila kosong, tersisa satu, atau bernilai negatif', () => {
     expect(readItems([], plain)).toEqual([{ key: 'none' }]);
     expect(readItems(items(['A', 5], ['B', 0]), plain)[0]).toMatchObject({ key: 'single', names: { name: 'A' } });

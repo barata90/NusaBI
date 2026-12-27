@@ -24,6 +24,8 @@ export interface VisualBodyProps {
   onSet?(field: ResolvedField, values: Scalar[]): void;
   /** Hasil turunan sesudah query (peramalan, Sub-fase 3D). */
   derived?: VisualDerived;
+  /** Laporan sedang dibaca, bukan disunting: seluruh bidang gambar menerima klik. */
+  reading?: boolean;
 }
 
 /** Escape HTML untuk teks yang berasal dari data pengguna (dipakai di tooltip ECharts). */

@@ -38,5 +38,8 @@ export function clickHint(visual: Pick<VisualConfig, 'type'>): MessageKey | null
   return HINT[visual.type] ?? null;
 }
 
+/** Visual yang pilihannya dapat menyaring visual lain di halamannya. Kohor dan penggeser menanggapi klik, tetapi tidak menyaring. */
+export const filtersOthers = (type: VisualType): boolean => type === 'slicer' || (!!HINT[type] && type !== 'cohort' && type !== 'parameter');
+
 /** Urutan visual untuk contoh: yang jawabannya paling mudah dibaca lebih dulu. */
 export const EXAMPLE_ORDER: VisualType[] = ['drivers', 'bar', 'column', 'walk', 'compare', 'multiples', 'pyramid', 'heatmap', 'board', 'flow', 'treemap', 'funnel', 'dots', 'table', 'line'];

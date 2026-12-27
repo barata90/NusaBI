@@ -227,7 +227,9 @@ function Invite() {
     for (const type of EXAMPLE_ORDER) {
       const frame = frames.find((f) => f.dataset.testid === `visual-${type}` && f.dataset.status === 'ready');
       if (!frame) continue;
-      frame.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      // Grafik yang tinggi ditampilkan dari atas: di situlah nilai terbesarnya, dan penjelasannya menutupi bagian bawah layar.
+      const tall = frame.offsetHeight + 250 > (document.getElementById('main')?.clientHeight ?? window.innerHeight);
+      frame.scrollIntoView({ block: tall ? 'start' : 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       window.dispatchEvent(new CustomEvent('nusabi:example', { detail: frame.dataset.visualId }));
       return;
     }

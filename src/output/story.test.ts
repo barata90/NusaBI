@@ -79,6 +79,8 @@ describe('proyek Power BI', () => {
       { id: 'a', type: 'text', layout: { x: 0, y: 0, w: 24, h: 4 }, fields: {}, options: { text: { heading: 'Ada {Orang} orang, "{Bagian A}" di A', body: '' } } },
       { id: 'b', type: 'column', title: 'Per bulan', layout: { x: 0, y: 4, w: 12, h: 10 }, fields: { axis: [{ kind: 'column', tableId: 't', column: 'tanggal', datePart: 'month' }], legend: [col('kota', 'k')], values: [m('n')] }, options: { stacking: 'stacked' } },
       { id: 'c', type: 'sensitivity', title: 'Hanya di sini', layout: { x: 12, y: 4, w: 12, h: 10 }, fields: { values: [m('n')] }, options: {} },
+      { id: 'd', type: 'bar', title: 'Tetap', layout: { x: 0, y: 14, w: 12, h: 10 }, fields: { axis: [col('kota', 'k')], values: [m('n')] }, options: { ignores: ['b', 'c'] } },
+      { id: 'e', type: 'bar', title: 'Menandai', layout: { x: 12, y: 14, w: 12, h: 10 }, fields: { axis: [col('kota', 'k')], values: [m('n')] }, options: { follow: 'mark', stacking: 'stacked' } },
     ],
   };
   const files = powerBiProject({ name: 'Laporan: uji', model, pages: [page], filters: [], data: { t: 'tanggal\r\n', k: 'kota\r\nA\r\n' }, palette: ['#112233', '#445566'], ink: '#000000', t: env('id').t });
@@ -104,10 +106,25 @@ describe('proyek Power BI', () => {
   });
   it('halaman: visual yang sepadan ikut, yang tidak ada padanannya dicatat', () => {
     const visuals = Object.keys(files).filter((k) => k.endsWith('visual.json')).map((k) => (JSON.parse(files[k]!) as { visual: { visualType: string } }).visual.visualType);
-    expect(visuals.sort()).toEqual(['cardVisual', 'columnChart']);
+    expect(visuals.sort()).toEqual(['barChart', 'cardVisual', 'clusteredBarChart', 'columnChart']);
     expect(files['README.txt']).toContain('- Satu: Hanya di sini (Kepekaan dan target)');
     const filter = (JSON.parse(at('page.json')) as { filterConfig: { filters: Array<{ filter: { Where: unknown[] } }> } }).filterConfig.filters[0]!.filter.Where[0];
     expect(JSON.stringify(filter)).toContain("datetime'2026-02-01T00:00:00'");
+  });
+  it('grafik yang mengabaikan atau menandai pilihan di grafik lain melakukannya juga di Power BI', () => {
+    const named = Object.fromEntries(Object.entries(files).filter(([k]) => k.endsWith('visual.json')).map(([, v]) => JSON.parse(v) as { name: string; visual: { visualType: string } }).map((v) => [v.visual.visualType, v.name]));
+    // Yang tidak ikut ditulis (kepekaan) tidak disebut.
+    expect((JSON.parse(at('page.json')) as { visualInteractions: unknown }).visualInteractions).toEqual([
+      { source: named.columnChart, target: named.clusteredBarChart, type: 'NoFilter' },
+      { source: named.columnChart, target: named.barChart, type: 'HighlightFilter' },
+      { source: named.clusteredBarChart, target: named.barChart, type: 'HighlightFilter' },
+    ]);
+    // Selain itu sebuah klik menyaring, sama seperti di NusaBI; bawaan Power BI adalah menandai.
+    expect(JSON.parse(at('/definition/report.json')) as object).toMatchObject({ settings: { defaultFilterActionIsDataFilter: true } });
+  });
+  it('angka yang tidak ada ditulis dengan tulisannya sendiri, dan teks tidak diformat', () => {
+    const more = { ...model, measures: [{ ...model.measures[0]!, id: 'x', name: 'Gaji', format: { kind: 'number' as const, blank: 'tidak diumumkan' } }, { ...model.measures[0]!, id: 'y', name: 'Bulan', format: { kind: 'text' as const } }] };
+    expect(liveDax('{Bulan}: {Gaji}', more)).toBe('[Bulan] & ": " & IF(ISBLANK([Gaji]), "tidak diumumkan", FORMAT([Gaji], "#,0"))');
   });
   it('nama berkas sah di Windows, dan ekspor ulang menghasilkan berkas yang sama', () => {
     expect(Object.keys(files)).toContain('Laporan_ uji.pbip');

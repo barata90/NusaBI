@@ -371,6 +371,11 @@ function visualOptions16(o: Record<string, Json>, path: string): void {
   if (o.goal !== undefined) num(o.goal, `${path}.goal`);
   if (o.shape !== undefined) oneOf(o.shape, ['line', 'column'], `${path}.shape`);
   for (const k of ['ownScale', 'trend']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
+  if (o.follow !== undefined) oneOf(o.follow, ['mark'], `${path}.follow`);
+  if (o.ignores !== undefined) {
+    arr(o.ignores, `${path}.ignores`);
+    for (const id of o.ignores as Json[]) str(id, `${path}.ignores`);
+  }
   if (o.guides !== undefined) {
     arr(o.guides, `${path}.guides`);
     (o.guides as Json[]).forEach((g, i) => {
@@ -552,6 +557,7 @@ export function validateReport(raw: Json): ReportFile {
     const mm = m as Record<string, Json>;
     for (const k of ['id', 'name', 'tableId', 'expression']) str(mm[k], `${p}.${k}`);
     obj(mm.format, `${p}.format`);
+    if ((mm.format as Record<string, Json>).blank !== undefined) str((mm.format as Record<string, Json>).blank, `${p}.format.blank`);
     if (mm.hidden !== undefined) expect(typeof mm.hidden === 'boolean', `${p}.hidden`, 'expected boolean');
     if (mm.smallest !== undefined) {
       obj(mm.smallest, `${p}.smallest`);

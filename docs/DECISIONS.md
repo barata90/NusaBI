@@ -798,3 +798,19 @@ Batas tanggalnya dihitung dari tanggal terbaru yang tersimpan, tetapi tidak mele
 Komentar disimpan di folder laporannya (`comments.json`) dan ikut terhapus bersamanya. Sebuah komentar dapat menyebut angka dari baris yang tidak boleh dilihat pembaca lain. Karena itu bawaannya hanya terlihat oleh orang dengan peran yang sama dan oleh yang melihat semua baris; memperlihatkannya kepada semua pembaca adalah pilihan yang harus dicentang penulisnya. Nama masuk dan peran penulis tidak dikirim ke browser.
 
 Setiap komentar mencatat judul grafik, pilihan yang sedang aktif, dan umur datanya, karena angka di grafiknya akan berganti. Komentar baru diketahui lewat pertanyaan 15 detik yang sama dengan data baru (butir 105), sehingga tidak ada sambungan tambahan.
+
+## 108. Akibat sebuah klik diatur di grafik yang terkena, dan disebut di penjelasannya
+
+Sebuah klik menyaring semua visual lain di halamannya. Itu keliru untuk grafik yang memang selalu menampilkan bulan atau kelompok yang sama: irisannya kosong, dan pembaca kehilangan angkanya. Daftar pengecualiannya (`options.ignores`, id visual dan slicer) disimpan di visual yang terkena, bukan di sumbernya, karena alasannya selalu ada di sana, dan visual itu tetap benar saat disalin ke halaman lain. Menebaknya otomatis (misalnya menampilkan semuanya bila hasilnya kosong) tidak dipilih: kosong kadang adalah jawaban yang benar, dan angka semua orang yang tampil sebagai jawaban untuk satu unit menyesatkan.
+
+Panel penjelasan membandingkan SQL setiap grafik lain dengan dan tanpa pilihan itu, lalu mengatakan apakah semuanya, sebagian, atau tidak ada yang berubah. Cara ini tidak memerlukan query tambahan dan berlaku juga untuk grafik dari tabel yang tidak berhubungan.
+
+## 109. Bagian hanya disebut untuk angka yang dapat dijumlahkan
+
+Kalimat "itu 22% dari semuanya" hanya benar bila nilai setiap bagian berjumlah nilai keseluruhannya. Untuk penjelasan klik hal itu dibaca dari rumusnya (`src/engine/measure/additive.ts`): SUM, COUNTROWS, dan sejenisnya, jumlah dan selisihnya, serta kali atau bagi dengan angka tetap. Rumus lain, termasuk yang tidak pasti, dianggap tidak dapat dijumlahkan dan dibandingkan dengan angka keseluruhannya. Bacaan otomatis memeriksanya dari hasilnya: bila jumlah item melebihi angka keseluruhan, tidak ada bagian yang disebut.
+
+## 110. Batang pilihan dihitung dengan query kedua, bukan dari hasil yang sudah ada
+
+Dengan `options.follow = 'mark'` sebuah grafik batang atau kolom menghitung dua kali: sekali tanpa klik di grafik lain, sekali dengan klik itu. Batang terang menampilkan yang pertama, batang gelap yang lebih sempit menampilkan yang kedua. Mengambil bagian itu dari hasil yang sudah ada hanya benar untuk jumlah; untuk rata-rata, persentase, dan jumlah unik angkanya harus dihitung lagi dari barisnya.
+
+Kedua batang memakai sumbu yang sama, sehingga batang gelap dapat lebih tinggi dari batang terang bila angkanya rata-rata atau persentase. Karena itu tulisannya berbeda menurut rumusnya (butir 109): "120 dari 480" untuk angka yang dapat dijumlahkan, "22%, semua: 37%" untuk yang lain. Slicer, filter halaman, dan peran tetap menyaring keduanya, karena pembaca memakainya untuk memilih data yang dibicarakan, bukan untuk membandingkan.

@@ -38,6 +38,16 @@ describe('konteks filter visual', () => {
     ]);
   });
 
+  it('visual yang mengabaikan slicer atau grafik lain tidak ikut tersaring', () => {
+    const cf = { sourceVisualId: 'chart', tuples: [[2024]], filters: [{ target: { tableId: 'p', column: 'tanggal', datePart: 'year' as const }, values: [2024] }] };
+    const other = (ignores?: string[]): VisualConfig => ({ ...chart, id: 'lain', options: { ignores } });
+    const count = (v: VisualConfig) => filtersForVisual({ ...page, visuals: [...page.visuals, v] }, v, cf, undefined).length;
+    expect(count(other())).toBe(2);
+    expect(count(other(['slicer']))).toBe(1);
+    expect(count(other(['chart']))).toBe(1);
+    expect(count(other(['chart', 'slicer']))).toBe(0);
+  });
+
   it('jalur drill menjadi filter pada level induk', () => {
     const drill = { level: 1, path: [{ value: 2024 }] };
     const filters = filtersForVisual({ ...page, visuals: [chart] }, chart, null, drill);

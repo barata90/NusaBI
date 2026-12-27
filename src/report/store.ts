@@ -120,6 +120,14 @@ function makePage(name: string): Page {
   return { id: newId('page'), name, visuals: [] };
 }
 
+/** Mengubah daftar visual yang diabaikan; daftar yang kosong dihapus, sehingga berkasnya sama dengan yang tidak pernah diatur. */
+function withIgnores(v: VisualConfig, change: (list: string[]) => string[]): VisualConfig {
+  if (!v.options.ignores) return v;
+  const { ignores, ...options } = v.options;
+  const next = change(ignores);
+  return { ...v, options: next.length ? { ...options, ignores: next } : options };
+}
+
 function mapVisual(pages: Page[], id: string, fn: (v: VisualConfig) => VisualConfig): Page[] {
   return pages.map((p) => (p.visuals.some((v) => v.id === id) ? { ...p, visuals: p.visuals.map((v) => (v.id === id ? fn(v) : v)) } : p));
 }
@@ -211,10 +219,11 @@ export const useReportStore = create<ReportState>((set, get) => {
       set((s) => {
         const src = s.pages.find((p) => p.id === id);
         if (!src) return s;
+        const ids = new Map(src.visuals.map((v) => [v.id, newId('vis')]));
         const copy: Page = {
           id: newId('page'),
           name,
-          visuals: src.visuals.map((v) => ({ ...structuredClone(v), id: newId('vis') })),
+          visuals: src.visuals.map((v) => ({ ...withIgnores(structuredClone(v), (list) => list.map((x) => ids.get(x) ?? x)), id: ids.get(v.id)! })),
           ...(src.filters ? { filters: structuredClone(src.filters) } : {}),
         };
         const idx = s.pages.findIndex((p) => p.id === id);
@@ -292,7 +301,7 @@ export const useReportStore = create<ReportState>((set, get) => {
       set((s) => ({ pages: mapVisual(s.pages, id, (v) => ({ ...v, options: { ...v.options, ...patch } })), ...touch(s) })),
     removeVisual: (id) =>
       set((s) => ({
-        pages: s.pages.map((p) => ({ ...p, visuals: p.visuals.filter((v) => v.id !== id) })),
+        pages: s.pages.map((p) => (p.visuals.some((v) => v.id === id) ? { ...p, visuals: p.visuals.filter((v) => v.id !== id).map((v) => withIgnores(v, (list) => list.filter((x) => x !== id))) } : p)),
         selectedVisualId: s.selectedVisualId === id ? null : s.selectedVisualId,
         ...resetInteraction(s, id),
         ...touch(s),
@@ -305,7 +314,8 @@ export const useReportStore = create<ReportState>((set, get) => {
         const copy: VisualConfig = { ...structuredClone(found.visual), id: copyId };
         copy.layout = placeNew(found.page, copy.layout.w, copy.layout.h);
         return {
-          pages: s.pages.map((p) => (p.id === found.page.id ? { ...p, visuals: [...p.visuals, copy] } : p)),
+          // Visual yang mengabaikan aslinya juga mengabaikan salinannya.
+          pages: s.pages.map((p) => (p.id === found.page.id ? { ...p, visuals: [...p.visuals.map((v) => withIgnores(v, (list) => (list.includes(id) ? [...list, copyId] : list))), copy] } : p)),
           selectedVisualId: copyId,
           ...touch(s),
         };

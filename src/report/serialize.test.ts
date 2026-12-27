@@ -136,7 +136,7 @@ describe('format v16: visual analisis dan penggeser', () => {
       { id: 'a2', type: 'breakdown', layout: { x: 0, y: 16, w: 12, h: 8 }, fields: {}, options: { breakdown: [{ by: 0, value: 'Bandung' }, { by: 'max' }] } },
       { id: 'a3', type: 'sensitivity', layout: { x: 0, y: 24, w: 12, h: 8 }, fields: {}, options: { goal: 1000 } },
       { id: 'a4', type: 'multiples', layout: { x: 0, y: 32, w: 12, h: 8 }, fields: {}, options: { shape: 'column', ownScale: true } },
-      { id: 'a5', type: 'bar', layout: { x: 0, y: 40, w: 12, h: 8 }, fields: {}, options: { guides: [{ kind: 'average' }, { kind: 'fixed', value: 10, label: 'Target' }] } },
+      { id: 'a5', type: 'bar', layout: { x: 0, y: 40, w: 12, h: 8 }, fields: {}, options: { guides: [{ kind: 'average' }, { kind: 'fixed', value: 10, label: 'Target' }], ignores: ['a1', 'a2'] } },
     );
     return f;
   };
@@ -162,6 +162,9 @@ describe('format v16: visual analisis dan penggeser', () => {
     expect(wrong((f) => (v(f, 1).level = 80))).toThrow(/level/);
     expect(wrong((f) => (v(f, 2).breakdown = [{ by: 'semua' }]))).toThrow(/breakdown\[0\]\.by/);
     expect(wrong((f) => (v(f, 5).guides = [{ kind: 'modus' }]))).toThrow(/guides\[0\]\.kind/);
+    expect(wrong((f) => (v(f, 5).ignores = 'a1'))).toThrow(/ignores/);
+    expect(wrong((f) => (v(f, 5).ignores = [3]))).toThrow(/ignores/);
+    expect(wrong((f) => ((f.model.measures.at(-1)!.format as unknown as Record<string, unknown>).blank = 0))).toThrow(/format\.blank/);
     expect(wrong((f) => (f.model.measures.at(-1)!.parameter = { min: 1, max: 0, step: 0.1 }))).toThrow(/parameter/);
     expect(wrong((f) => (f.model.measures.at(-1)!.expression = 'SUM(toko[id])'))).toThrow(/slider/);
   });

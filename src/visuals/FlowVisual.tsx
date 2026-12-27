@@ -15,6 +15,7 @@ export function FlowVisual({ visual, queries, results, env, selectedKeys, onPoin
   const side = area.w < 560 ? area.w * 0.33 : Math.min(270, area.w * 0.32);
   const [x0, x1] = [side, area.w - side];
   const active = selectedKeys && selectedKeys.size > 0 ? selectedKeys : null;
+  const pathOf = (l: (typeof links)[number]) => `M${x0} ${l.y0}C${(x0 + x1) / 2} ${l.y0} ${(x0 + x1) / 2} ${l.y1} ${x1} ${l.y1}`;
   const color = env.palette[2] ?? env.palette[0]!;
   const label = (n: (typeof left)[number], end: boolean) => (
     <div key={`${end}${n.label}`} className="absolute flex flex-col justify-center overflow-hidden text-[13.5px] leading-tight" style={{ top: n.y, height: n.h, width: side - 12, [end ? 'right' : 'left']: 0, textAlign: end ? 'left' : 'right' }}>
@@ -30,36 +31,44 @@ export function FlowVisual({ visual, queries, results, env, selectedKeys, onPoin
         {area.w > 0 && (
           <svg width={area.w} height={height} className="absolute inset-0 block">
             {links.map((l) => {
-              const [a, b] = [left[l.from]!, right[l.to]!];
-              const c = (x0 + x1) / 2;
-              const dim = active ? !active.has(selectionKey([a.value, b.value])) : over !== null && over !== l.key;
-              const text = env.valueText(measure, l.amount);
-              return (
-                <path
-                  key={l.key}
-                  d={`M${x0} ${l.y0}C${c} ${l.y0} ${c} ${l.y1} ${x1} ${l.y1}`}
-                  fill="none"
-                  stroke={color}
-                  strokeWidth={l.h}
-                  opacity={dim ? 0.16 : 0.62}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${a.label}, ${b.label}: ${text}`}
-                  className="cursor-pointer outline-none focus-visible:opacity-100"
-                  onClick={(e) => onPoint([{ field: from, value: a.value }, { field: to, value: b.value }], e.ctrlKey || e.metaKey)}
-                  onKeyDown={(e) => e.key === 'Enter' && onPoint([{ field: from, value: a.value }, { field: to, value: b.value }], false)}
-                  onMouseMove={(e) => {
-                    const r = box.current!.getBoundingClientRect();
-                    setOver(l.key);
-                    setTip({ x: e.clientX - r.left, y: Math.min(e.clientY - r.top, area.h - 110), title: `${env.t('flow.from')} ${a.label}`, rows: [[`${env.t('flow.to')} ${b.label}`, text]] });
-                  }}
-                  onMouseLeave={() => {
-                    setOver(null);
-                    setTip(null);
-                  }}
-                />
-              );
+              const dim = active ? !active.has(selectionKey([left[l.from]!.value, right[l.to]!.value])) : over !== null && over !== l.key;
+              return <path key={l.key} d={pathOf(l)} fill="none" stroke={color} strokeWidth={l.h} opacity={dim ? 0.16 : 0.62} pointerEvents="none" />;
             })}
+            {/* Pita yang tipis tetap mudah diklik: bidang kliknya selebar 14 piksel, dan yang tipis berada di atas yang tebal. */}
+            {[...links]
+              .sort((l, m) => m.h - l.h)
+              .map((l) => {
+                const [a, b] = [left[l.from]!, right[l.to]!];
+                const text = env.valueText(measure, l.amount);
+                const keys = [{ field: from, value: a.value }, { field: to, value: b.value }];
+                return (
+                  <path
+                    key={l.key}
+                    d={pathOf(l)}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={Math.max(l.h, 14)}
+                    pointerEvents="stroke"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`${a.label}, ${b.label}: ${text}`}
+                    className="cursor-pointer outline-none"
+                    onClick={(e) => onPoint(keys, e.ctrlKey || e.metaKey)}
+                    onKeyDown={(e) => e.key === 'Enter' && onPoint(keys, false)}
+                    onFocus={() => setOver(l.key)}
+                    onBlur={() => setOver(null)}
+                    onMouseMove={(e) => {
+                      const r = box.current!.getBoundingClientRect();
+                      setOver(l.key);
+                      setTip({ x: e.clientX - r.left, y: Math.min(e.clientY - r.top, area.h - 110), title: `${env.t('flow.from')} ${a.label}`, rows: [[`${env.t('flow.to')} ${b.label}`, text]] });
+                    }}
+                    onMouseLeave={() => {
+                      setOver(null);
+                      setTip(null);
+                    }}
+                  />
+                );
+              })}
             {left.map((n) => <rect key={n.label} x={x0 - 5} y={n.y} width={5} height={n.h} rx={2} fill="var(--text-primary)" />)}
             {right.map((n) => <rect key={n.label} x={x1} y={n.y} width={5} height={n.h} rx={2} fill="var(--text-primary)" />)}
           </svg>

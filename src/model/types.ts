@@ -16,6 +16,8 @@ export interface FormatSpec {
   currency?: string;
   /** Ringkas (rb, jt, M, T) untuk angka besar. */
   compact?: boolean;
+  /** Tulisan bila angkanya tidak ada, mis. "tidak diumumkan". Kosong = "(Kosong)". */
+  blank?: string;
 }
 
 export interface ColumnMeta {
