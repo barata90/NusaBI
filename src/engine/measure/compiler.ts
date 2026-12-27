@@ -517,8 +517,15 @@ export class MeasureCompiler {
     return this.compileAst(ast, selfMeasureId ? [selfMeasureId] : []);
   }
 
+  /**
+   * Measure dengan aturan kelompok kecil dibungkus di sini, sehingga berlaku di semua visual, tabel, ekspor, dan format
+   * kondisional tanpa pengecualian. Total halaman tetap tampil karena kelompoknya besar.
+   */
   compileMeasure(measure: Measure): CompiledMeasure {
-    return this.compile(measure.expression, measure.id);
+    const rule = measure.smallest;
+    const people = rule && this.model.measures.find((m) => m.id === rule.of);
+    if (!rule || !people) return this.compile(measure.expression, measure.id);
+    return this.compile(`IF([${people.name}] >= ${rule.min}, ${measure.expression})`, measure.id);
   }
 
   /**

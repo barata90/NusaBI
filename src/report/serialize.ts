@@ -28,7 +28,7 @@ export interface ReportFile {
   savedAt: string;
   name: string;
   model: ModelSnapshot;
-  report: { pages: Page[]; theme: ThemeSettings; bookmarks?: Bookmark[]; geo?: GeoAsset[]; filters?: FilterCard[] };
+  report: { pages: Page[]; theme: ThemeSettings; bookmarks?: Bookmark[]; geo?: GeoAsset[]; filters?: FilterCard[]; glossary?: Record<string, string> };
   data?: Record<string, EmbeddedTable>;
 }
 
@@ -301,7 +301,7 @@ function visualOptions12(o: Record<string, Json>, path: string): void {
     obj(o.text, `${path}.text`);
     for (const k of ['heading', 'body']) if ((o.text as Record<string, Json>)[k] !== undefined) str((o.text as Record<string, Json>)[k], `${path}.text.${k}`);
   }
-  for (const k of ['subtitle', 'today']) if (o[k] !== undefined) str(o[k], `${path}.${k}`);
+  for (const k of ['subtitle', 'today', 'next']) if (o[k] !== undefined) str(o[k], `${path}.${k}`);
   if (o.words !== undefined) {
     obj(o.words, `${path}.words`);
     for (const k of ['one', 'many']) if ((o.words as Record<string, Json>)[k] !== undefined) str((o.words as Record<string, Json>)[k], `${path}.words.${k}`);
@@ -457,6 +457,12 @@ export function validateReport(raw: Json): ReportFile {
     for (const k of ['id', 'name', 'tableId', 'expression']) str(mm[k], `${p}.${k}`);
     obj(mm.format, `${p}.format`);
     if (mm.hidden !== undefined) expect(typeof mm.hidden === 'boolean', `${p}.hidden`, 'expected boolean');
+    if (mm.smallest !== undefined) {
+      obj(mm.smallest, `${p}.smallest`);
+      const rule = mm.smallest as Record<string, Json>;
+      str(rule.of, `${p}.smallest.of`);
+      expect(typeof rule.min === 'number' && rule.min >= 2, `${p}.smallest.min`, 'expected a number of 2 or more');
+    }
   });
   obj(r.report, '$.report');
   const report = r.report as Record<string, Json>;
@@ -495,6 +501,10 @@ export function validateReport(raw: Json): ReportFile {
   obj(report.theme, '$.report.theme');
   if (report.bookmarks !== undefined) bookmarks(report.bookmarks, '$.report.bookmarks');
   if (report.geo !== undefined) geoAssets(report.geo, '$.report.geo');
+  if (report.glossary !== undefined) {
+    obj(report.glossary, '$.report.glossary');
+    for (const [k, v] of Object.entries(report.glossary as Record<string, Json>)) str(v, `$.report.glossary.${k}`);
+  }
   if (report.filters !== undefined) filterCards(report.filters, '$.report.filters', 'report');
   if (r.data !== undefined) {
     obj(r.data, '$.data');

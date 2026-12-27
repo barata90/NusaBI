@@ -52,8 +52,11 @@
  * - 14: visual `dots` (Titik satuan), `process` (Alur proses), dan `reading` (Bacaan otomatis), opsi `unit`, `slots`,
  *   `wrap`, dan `words`, skala warna `pink`, serta palet `periksa`.
  *   Semua bagian baru opsional, sehingga migrasi v13 → v14 tidak mengubah isi berkas.
+ * - 15: visual data karyawan `walk` (Neraca orang), `pyramid` (Piramida), `flow` (Perpindahan), dan `board` (Papan status),
+ *   aturan kelompok kecil per measure (`smallest`), arti nilai (`report.glossary`), opsi `next`, dan palet `lencana`.
+ *   Semua bagian baru opsional, sehingga migrasi v14 → v15 tidak mengubah isi berkas.
  */
-export const LATEST_REPORT_VERSION = 14;
+export const LATEST_REPORT_VERSION = 15;
 
 type Obj = Record<string, unknown>;
 

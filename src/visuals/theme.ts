@@ -35,13 +35,18 @@ export const PALETTES: Record<PaletteId, { light: string[]; dark: string[] }> = 
     light: ['#086b47', '#4a8fd0', '#bf8210', '#de2a78', '#a9d3b9', '#6d5bb0', '#7b8a1f', '#5c6b64'],
     dark: ['#2fa576', '#6aa9e4', '#d59a2e', '#f0609c', '#35574a', '#9d8be0', '#a3b340', '#93a39b'],
   },
+  // Empat hal yang terjadi pada orang: masuk, keluar, pindah, dan belum jelas. Semua pasangan lolos uji buta warna (ΔE ≥ 9,9).
+  lencana: {
+    light: ['#09a198', '#553cac', '#ce7c11', '#dd1b51', '#8d86a3', '#2f7fc1', '#7d8f1d', '#a2542f'],
+    dark: ['#2cc0b5', '#9a86e6', '#e0983a', '#ff5f8a', '#a49dbb', '#69aee6', '#a5b843', '#cf8159'],
+  },
   jalur: {
     light: ['#23709c', '#cf7a00', '#7a5bd0', '#12a37a', '#a0562a', '#c2478f', '#6f7f1c', '#4a9cc9'],
     dark: ['#4a9ccb', '#c98a1a', '#9a80e6', '#23a883', '#c07a48', '#d06ab0', '#93a03a', '#4ab0c0'],
   },
 };
 
-export const PALETTE_IDS: PaletteId[] = ['standar', 'laut', 'senja', 'hutan', 'cetak', 'jalur', 'periksa'];
+export const PALETTE_IDS: PaletteId[] = ['standar', 'laut', 'senja', 'hutan', 'cetak', 'jalur', 'periksa', 'lencana'];
 
 /** Token "tinta" grafik: teks tidak pernah memakai warna seri. */
 export interface ChartTokens {

@@ -150,6 +150,8 @@ export interface Measure {
   description?: string;
   /** Disembunyikan dari panel field laporan (tetap dapat dirujuk measure lain). */
   hidden?: boolean;
+  /** Aturan kelompok kecil: hasil dikosongkan bila measure `of` (jumlah orang) lebih kecil dari `min`. */
+  smallest?: { of: string; min: number };
 }
 
 export interface ModelSnapshot {

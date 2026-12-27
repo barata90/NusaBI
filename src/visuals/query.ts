@@ -445,6 +445,40 @@ export class VisualQueryBuilder {
         plans.total = this.plan([], compiled, filters);
         break;
       }
+      case 'walk': {
+        need(list('axis').length > 0 && list('values').length > 0);
+        mainKeys = [list('axis')[0]!, ...list('legend').slice(0, 1)];
+        mainMeasures = [list('values')[0]!];
+        limit = 40;
+        plans.main = this.plan(mainKeys, [this.compile(mainMeasures[0]!)], filters, { limit: limit + 1 });
+        break;
+      }
+      case 'pyramid': {
+        need(list('axis').length > 0 && list('values').length > 0 && list('y').length > 0);
+        mainKeys = [list('axis')[0]!];
+        mainMeasures = [list('values')[0]!, list('y')[0]!];
+        limit = 60;
+        const compiled = mainMeasures.map((m) => this.compile(m));
+        plans.main = this.plan(mainKeys, compiled, filters, { limit: limit + 1 });
+        plans.total = this.plan([], compiled, filters);
+        break;
+      }
+      case 'flow': {
+        need(list('start').length > 0 && list('end').length > 0 && list('values').length > 0);
+        mainKeys = [list('start')[0]!, list('end')[0]!];
+        mainMeasures = [list('values')[0]!];
+        limit = 2000;
+        plans.main = this.plan(mainKeys, [this.compile(mainMeasures[0]!)], filters, { sort: [{ kind: 'measure', index: 0, dir: 'desc' }], limit: limit + 1 });
+        break;
+      }
+      case 'board': {
+        need(list('rows').length > 0 && list('columns').length > 0 && list('values').length > 0);
+        mainKeys = [list('rows')[0]!, list('columns')[0]!, ...list('legend').slice(0, 1)];
+        mainMeasures = [list('values')[0]!, ...list('tooltips')];
+        limit = 6000;
+        plans.main = this.plan(mainKeys, mainMeasures.map((m) => this.compile(m)), filters, { limit: limit + 1 });
+        break;
+      }
       case 'matrix': {
         const rows = list('rows');
         const cols = list('columns');
@@ -572,7 +606,7 @@ export class VisualQueryBuilder {
     if (visual.type === 'pie' && others && (opts.sort === 'axisAsc' || opts.sort === 'axisDesc')) clientSorted.push(0);
     // Linimasa: urutan grup dan warna legenda mengikuti kolom pengurut.
     if (visual.type === 'lines' || visual.type === 'calendar') for (let i = 1; i < mainKeys.length; i++) clientSorted.push(i);
-    if (visual.type === 'dots' || visual.type === 'process') for (let i = 0; i < mainKeys.length; i++) clientSorted.push(i);
+    if (['dots', 'process', 'walk', 'pyramid', 'flow', 'board'].includes(visual.type)) for (let i = 0; i < mainKeys.length; i++) clientSorted.push(i);
     if (visual.type === 'timeline') for (const [i, k] of mainKeys.entries()) if (k === list('group')[0] || k === list('legend')[0]) clientSorted.push(i);
     for (const i of clientSorted) {
       const key = mainKeys[i];

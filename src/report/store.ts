@@ -34,6 +34,8 @@ export interface ReportSnapshot {
   geo?: GeoAsset[];
   /** Kartu filter tingkat laporan (Sub-fase 2D-1). */
   filters?: FilterCard[];
+  /** Arti sebuah nilai (mis. nama alasan keluar) dalam bahasa sehari-hari; tampil saat nilainya diklik. */
+  glossary?: Record<string, string>;
 }
 
 /** Lokasi kartu filter: seluruh laporan, satu halaman, atau satu visual. */
@@ -45,6 +47,7 @@ interface ReportState extends ReportSnapshot {
   bookmarks: Bookmark[];
   geo: GeoAsset[];
   filters: FilterCard[];
+  glossary: Record<string, string>;
   activePageId: string;
   /** Riwayat halaman untuk aksi "Kembali" (tidak disimpan). */
   pageHistory: string[];
@@ -187,6 +190,7 @@ export const useReportStore = create<ReportState>((set, get) => {
     bookmarks: [],
     geo: [],
     filters: [],
+    glossary: {},
     activePageId: initialPage.id,
     pageHistory: [],
     selectedVisualId: null,
@@ -552,6 +556,7 @@ export const useReportStore = create<ReportState>((set, get) => {
         bookmarks: snapshot.bookmarks ?? [],
         geo: snapshot.geo ?? [],
         filters: snapshot.filters ?? [],
+        glossary: snapshot.glossary ?? {},
         pageHistory: [],
         activePageId: snapshot.pages[0]?.id ?? '',
         selectedVisualId: null,
@@ -568,6 +573,7 @@ export const useReportStore = create<ReportState>((set, get) => {
         bookmarks: [],
         geo: [],
         filters: [],
+        glossary: {},
         pageHistory: [],
         activePageId: page.id,
         selectedVisualId: null,

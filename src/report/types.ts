@@ -29,7 +29,11 @@ export type VisualType =
   | 'calendar'
   | 'dots'
   | 'process'
-  | 'reading';
+  | 'reading'
+  | 'walk'
+  | 'pyramid'
+  | 'flow'
+  | 'board';
 
 export type WellId =
   | 'values'
@@ -127,6 +131,8 @@ export interface VisualOptions {
   endLabels?: boolean;
   /** Warna per seri: nomor warna palet (0–7) untuk seri pertama, kedua, dan seterusnya. Kosong = urutan palet. */
   slots?: number[];
+  /** Penjelasan klik: kalimat penyusun laporan tentang langkah berikutnya, tampil di panel penjelasan. */
+  next?: string;
   /** Bacaan otomatis: kata untuk satu dan banyak item, mis. `state` dan `states`. */
   words?: { one?: string; many?: string };
   /** Bacaan otomatis: item saling tumpang tindih, sehingga total dan bagiannya tidak disebut. */
@@ -409,7 +415,7 @@ export interface Page {
   filters?: FilterCard[];
 }
 
-export type PaletteId = 'standar' | 'laut' | 'senja' | 'hutan' | 'cetak' | 'jalur' | 'periksa';
+export type PaletteId = 'standar' | 'laut' | 'senja' | 'hutan' | 'cetak' | 'jalur' | 'periksa' | 'lencana';
 
 export interface ThemeSettings {
   mode: 'light' | 'dark';

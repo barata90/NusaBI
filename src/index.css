@@ -336,25 +336,66 @@ body {
 .reader [data-testid='visual-card'] .reader-title {
   display: none;
 }
-.reader-filter {
+.reader-explain {
   position: sticky;
-  bottom: 16px;
+  bottom: 14px;
   z-index: 40;
   display: flex;
-  gap: 14px;
-  width: fit-content;
-  max-width: calc(100% - 32px);
-  margin: 0 auto;
-  padding: 9px 14px;
-  border-radius: 8px;
-  background: var(--text-primary);
-  color: var(--surface);
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  width: min(1080px, calc(100% - 32px));
+  max-height: 46vh;
+  margin: 18px auto 0;
+  padding: 16px 20px;
+  overflow: auto;
+  border-radius: 12px;
+  border-top: 7px solid var(--accent);
+  background: var(--surface);
+  color: var(--text-primary);
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.2);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.reader-explain h2 {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.reader-explain p {
+  max-width: 88ch;
+  margin-top: 4px;
+}
+.reader-explain-next {
+  font-weight: 600;
+}
+.reader-explain-scope {
+  color: var(--text-muted);
   font-size: 14px;
 }
-.reader-filter button {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  white-space: nowrap;
+.reader-explain button {
+  flex-shrink: 0;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.reader-privacy {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .reader-explain {
+    flex-direction: column;
+    gap: 10px;
+    bottom: 8px;
+    width: calc(100% - 16px);
+    max-height: 58vh;
+    padding: 12px 14px;
+    font-size: 15px;
+  }
 }
 .reader-wait {
   max-width: 460px;

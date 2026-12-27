@@ -21,6 +21,10 @@ import { DotsVisual } from '../../visuals/DotsVisual';
 import { LinesVisual } from '../../visuals/LinesVisual';
 import { ProcessVisual } from '../../visuals/ProcessVisual';
 import { ReadingVisual } from '../../visuals/ReadingVisual';
+import { BoardVisual } from '../../visuals/BoardVisual';
+import { FlowVisual } from '../../visuals/FlowVisual';
+import { PyramidVisual } from '../../visuals/PyramidVisual';
+import { WalkVisual } from '../../visuals/WalkVisual';
 import { TimelineVisual } from '../../visuals/TimelineVisual';
 import { usePublishStore } from '../../app/publish';
 
@@ -518,6 +522,18 @@ function VisualContent({
         break;
       case 'reading':
         body = <ReadingVisual {...props} />;
+        break;
+      case 'walk':
+        body = <WalkVisual {...props} />;
+        break;
+      case 'pyramid':
+        body = <PyramidVisual {...props} />;
+        break;
+      case 'flow':
+        body = <FlowVisual {...props} />;
+        break;
+      case 'board':
+        body = <BoardVisual {...props} />;
         break;
       case 'matrix':
         body = <MatrixVisual {...props} />;

@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { editPublication, loadPublication, usePublishStore } from '../../app/publish';
 import { subscribeEngineStatus, getEngineStatus } from '../../engine/duckdb';
 import { useT } from '../../i18n';
+import { useModelStore } from '../../model/store';
 import { useActivePage, useReportStore } from '../../report/store';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { VisualFrame } from '../report/VisualFrame';
+import { ExplainPanel } from './ExplainPanel';
 import { phoneHeight, phoneSpan, ROW } from './phone';
 
 const PHONE = 760;
@@ -42,6 +44,7 @@ export function ReaderShell() {
     return () => window.removeEventListener('hashchange', open);
   }, [status, setPage]);
 
+  const smallest = useModelStore((s) => Math.max(0, ...s.measures.map((m) => m.smallest?.min ?? 0)));
   const visuals = [...page.visuals].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
   const what = filter?.tuples.map((tp) => tp.map((v) => String(v ?? '')).join(', ')).join('; ');
 
@@ -51,6 +54,7 @@ export function ReaderShell() {
         <div className="reader-bar">
           <h1>{publication?.title}</h1>
           <div className="reader-tools">
+            {smallest > 0 && <span className="reader-privacy">{t('reader.privacy', { n: smallest })}</span>}
             {status === 'ready' && (
               <button type="button" onClick={editPublication}>
                 {t('reader.edit')}
@@ -114,12 +118,9 @@ export function ReaderShell() {
           </div>
         )}
         {filter && (
-          <p className="reader-filter" role="status">
-            {t('reader.filtered', { what: what ?? '' })}
-            <button type="button" onClick={() => clear(page.id, null)}>
-              {t('reader.clear')}
-            </button>
-          </p>
+          <ErrorBoundary scope="visual" label={what} resetKeys={[filter]}>
+            <ExplainPanel page={page} filter={filter} onClear={() => clear(page.id, null)} />
+          </ErrorBoundary>
         )}
       </main>
     </div>

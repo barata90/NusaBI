@@ -680,3 +680,13 @@ Pemeriksaan semua baris (*full-population test*) menghasilkan bagian yang sangat
 **Bacaan otomatis** (`ReadingVisual.tsx`, `readingData.ts`) menulis satu kesimpulan dan paling banyak tiga alasan dari hasil query yang sedang tampil: siapa yang terbesar, berapa item yang mencakup 80%, apa yang menonjol, dan perubahan titik terakhir. Kalimatnya disusun dengan aturan tetap, bukan model bahasa, sehingga tidak dapat menyebut angka yang tidak ada dan tidak meramal. Untuk rasio dan item yang tumpang tindih, total dan bagiannya tidak disebut.
 
 Opsi baru: warna per seri (`slots`), teks tabel dibungkus (`wrap`), slicer yang selalu punya satu pilihan (`required`), kata untuk item bacaan (`words`), dan item tumpang tindih (`overlap`). Label di dalam heatmap dan peta mengikuti format measure, nama batang mendatar ditulis dua baris, dan tulisan di dalam batang bertumpuk memakai tinta yang terbaca. Ada skala `pink` dan palet `periksa` yang semua pasangan warnanya lolos uji buta warna. Format laporan naik ke versi 14.
+
+## 91. Data karyawan: Neraca orang, Piramida, Perpindahan, Papan status, dan penjelasan setiap klik
+
+Laporan karyawan selalu ditanya satu hal: mengapa jumlahnya berbeda dari bulan lalu. **Neraca orang** (`WalkVisual.tsx`) memulai dari jumlah awal, menambah dan mengurangi setiap alasan, dan berakhir di jumlah akhir. Perubahannya jauh lebih kecil daripada jumlah orang, jadi skala dimulai sedikit di bawah nilai terendah dan batang penuh diberi tanda potong agar tidak terbaca sebagai batang dari nol. **Piramida** (`PyramidVisual.tsx`) membandingkan dua kelompok menurut golongan umur. **Perpindahan** (`FlowVisual.tsx`) menggambar orang yang pindah dari satu unit ke unit lain, dengan yang terbesar saja dan sisanya disebut jumlahnya. **Papan status** (`BoardVisual.tsx`) menunjukkan hasil setiap pemeriksaan setiap bulan; hasilnya selalu berupa bentuk dan kata, bukan warna saja.
+
+**Penjelasan setiap klik** (`explain/explain.ts`, `ui/reader/ExplainPanel.tsx`): di papan baca, klik pada satu titik memunculkan kalimat tentang nilai itu, bagiannya dari keseluruhan, urutannya, dan jaraknya dari nilai yang biasa. Kalimatnya disusun dengan aturan tetap. Penyusun laporan dapat menambah arti sebuah nilai (`report.glossary`) dan langkah berikutnya (`next`).
+
+**Kelompok kecil disembunyikan per measure** (`smallest`): bila jumlah orang pada satu sel di bawah batas, measure mengembalikan kosong. Aturannya dipasang di compiler, jadi berlaku sama di grafik, tabel, dan ekspor. Ini pengaman kedua: berkas data tetap harus digabung kelompok kecilnya sebelum diterbitkan.
+
+Palet `lencana` lolos uji buta warna untuk semua pasangan warnanya. Format laporan naik ke versi 15.

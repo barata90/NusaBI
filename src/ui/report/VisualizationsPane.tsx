@@ -67,6 +67,10 @@ export const VISUAL_ICON: Record<VisualType, IconName> = {
   dots: 'vDots',
   process: 'vProcess',
   reading: 'vReading',
+  walk: 'vWalk',
+  pyramid: 'vPyramid',
+  flow: 'vFlow',
+  board: 'vBoard',
 };
 
 export function VisualizationsPane() {
