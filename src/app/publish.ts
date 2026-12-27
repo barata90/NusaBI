@@ -27,8 +27,16 @@ export async function loadPublication(): Promise<void> {
       return usePublishStore.setState({ status: 'none' });
     }
   }
-  usePublishStore.setState({ status: 'loading', publication, error: '' });
+  // Alamat dapat membuka satu bagian langsung, mis. dari tautan "lihat cara laporan ini dibuat":
+  // ?edit penyunting, ?edit=quality (catalog, lineage, access) tata kelola, ?edit=sql layar SQL, ?tour panduan halaman,
+  // dan ?new NusaBI yang kosong untuk mencoba berkas sendiri.
+  const ask = new URLSearchParams(location.search);
   if (publication.lang) useLangStore.getState().setLang(publication.lang);
+  if (ask.has('new')) {
+    document.title = 'NusaBI';
+    return usePublishStore.setState({ status: 'none' });
+  }
+  usePublishStore.setState({ status: 'loading', publication, error: '' });
   document.title = publication.title;
   try {
     const response = await fetch(base + publication.report);
@@ -36,9 +44,6 @@ export async function loadPublication(): Promise<void> {
     useUiStore.getState().setReportMode('read');
     await openReportFile({ name: publication.report, text: await response.text() });
     useUiStore.setState({ toasts: [] });
-    // Alamat dapat membuka satu bagian langsung, mis. dari tautan "lihat cara laporan ini dibuat":
-    // ?edit penyunting, ?edit=quality (catalog, lineage, access) tata kelola, ?edit=sql layar SQL, ?tour panduan halaman.
-    const ask = new URLSearchParams(location.search);
     if (ask.has('edit')) {
       editPublication();
       const part = ask.get('edit') ?? '';

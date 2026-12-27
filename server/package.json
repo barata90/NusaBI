@@ -1,0 +1,26 @@
+{
+  "name": "nusabi-server",
+  "private": true,
+  "version": "0.1.0",
+  "description": "NusaBI untuk tim: sambungan database, akun pembaca, pembaruan harian, dan perhitungan di server.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@duckdb/node-api": "1.5.4-r.1",
+    "mysql2": "3.27.0",
+    "oracledb": "26.2.0",
+    "pg": "8.23.1",
+    "pg-cursor": "2.22.1",
+    "tedious": "20.6.0"
+  },
+  "devDependencies": {
+    "@types/oracledb": "^26.1.0",
+    "@types/pg": "^8.23.1",
+    "@types/pg-cursor": "^2.7.2"
+  }
+}
