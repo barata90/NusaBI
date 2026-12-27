@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { deleteTable, describeIssue, inspectDateTable, loadSample, renameTable, replaceTableSource } from '../../app/actions';
+import { deleteTable, describeIssue, inspectDateTable, loadSample, renameTable, replaceTableSource, rereadTables } from '../../app/actions';
 import { runQuery } from '../../app/services';
+import { setTeamDialog, useTeamStore } from '../../app/team';
 import { useUiStore } from '../../app/uiStore';
 import { quoteIdent } from '../../engine/sql';
 import { useLocale, useT } from '../../i18n';
@@ -129,6 +130,7 @@ function TableToolbar({
   const t = useT();
   const locale = useLocale();
   const [name, setName] = useState(table.name);
+  const onServer = useTeamStore((s) => s.me !== null);
   const [markOpen, setMarkOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   useEffect(() => setName(table.name), [table.name]);
@@ -141,7 +143,9 @@ function TableToolbar({
             table: tables.find((x) => x.id === table.source.calendar?.tableId)?.name ?? '?',
             column: table.source.calendar?.column ?? '?',
           })
-        : t('data.source', { file: table.source.fileName });
+        : table.source.database
+          ? t(table.source.database.sql ? 'team.db.sourceQuery' : 'team.db.source', { name: table.source.database.sql ? table.source.database.connection : `${table.source.database.connection}, ${table.source.fileName}` })
+          : t('data.source', { file: table.source.fileName });
   return (
     <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2">
       <label className="sr-only" htmlFor="table-name">
@@ -174,7 +178,12 @@ function TableToolbar({
       <button type="button" className="btn" onClick={onTransform} data-testid="open-transform">
         <Icon name="wand" size={15} /> {t('transform.open')}
       </button>
-      {!isGeneratedTable(table) && (
+      {table.source.database && onServer && (
+        <button type="button" className="btn" onClick={() => void rereadTables([table.id])} data-testid="reread">
+          <Icon name="sync" size={15} /> {t('team.db.reread')}
+        </button>
+      )}
+      {!isGeneratedTable(table) && !(table.source.database && onServer) && (
         <label className="btn cursor-pointer">
           <Icon name="upload" size={15} /> {t('transform.replaceSource')}
           <input
@@ -333,6 +342,7 @@ function ColumnProfile({ table }: { table: TableMeta }) {
 
 export function EmptyState({ onSample }: { onSample(): void }) {
   const t = useT();
+  const onServer = useTeamStore((s) => s.me !== null);
   return (
     <div className="flex h-full items-center justify-center p-8">
       <div className="max-w-lg text-center">
@@ -343,6 +353,11 @@ export function EmptyState({ onSample }: { onSample(): void }) {
           <button type="button" className="btn btn-primary" onClick={() => document.querySelector<HTMLInputElement>('[data-testid="import-input"]')?.click()}>
             <Icon name="upload" size={16} /> {t('empty.import')}
           </button>
+          {onServer && (
+            <button type="button" className="btn btn-primary" onClick={() => setTeamDialog('database')} data-testid="empty-database">
+              <Icon name="table" size={16} /> {t('team.db.menu')}
+            </button>
+          )}
           <button type="button" className="btn" onClick={onSample} data-testid="open-sample">
             <Icon name="report" size={16} /> {t('empty.sample')}
           </button>

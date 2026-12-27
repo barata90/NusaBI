@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { editPublication, loadPublication, usePublishStore } from '../../app/publish';
 import { subscribeEngineStatus, getEngineStatus } from '../../engine/duckdb';
+import { useTeamStore } from '../../app/team';
 import { useUiStore } from '../../app/uiStore';
-import { useT } from '../../i18n';
+import { useLocale, useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
 import { useActivePage, useReportStore } from '../../report/store';
 import { ErrorBoundary } from '../common/ErrorBoundary';
@@ -36,6 +37,10 @@ export function ReaderShell() {
   const touring = useUiStore((s) => s.touring);
   const setTouring = useUiStore((s) => s.setTouring);
   const [engine, setEngine] = useState(getEngineStatus());
+  const locale = useLocale();
+  const reading = useTeamStore((s) => s.reading);
+  const onServer = useTeamStore((s) => s.info !== null);
+  const mayEdit = useTeamStore((s) => s.me?.edits ?? false);
 
   useEffect(() => subscribeEngineStatus(setEngine), []);
   useEffect(() => {
@@ -66,6 +71,12 @@ export function ReaderShell() {
       <header className="reader-head shrink-0">
         <div className="reader-bar">
           <h1>{publication?.title}</h1>
+          {reading && status === 'ready' && (
+            <p className="reader-data" data-testid="reader-data">
+              <span>{t('team.home.data', { date: new Date(reading.at).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' }) })}</span>
+              {reading.role && <span>{t('team.home.role', { role: reading.role })}</span>}
+            </p>
+          )}
           <div className="reader-tools">
             {status === 'ready' && (
               <button type="button" className="reader-walk" onClick={() => setTouring(!touring)} aria-pressed={touring} data-testid="tour-start">
@@ -91,7 +102,7 @@ export function ReaderShell() {
                 {t('about.open')}
               </button>
             )}
-            {status === 'ready' && (
+            {status === 'ready' && (!reading || mayEdit) && (
               <button type="button" className="reader-edit" onClick={editPublication}>
                 {t('reader.edit')}
               </button>
@@ -137,8 +148,12 @@ export function ReaderShell() {
                 <p>
                   <b>{t('reader.loading')}</b>
                 </p>
-                <progress max={1} value={engine.state === 'loading' ? engine.progress : engine.state === 'ready' ? 1 : undefined} />
-                <p>{t('reader.engine')}</p>
+                {!onServer && (
+                  <>
+                    <progress max={1} value={engine.state === 'loading' ? engine.progress : engine.state === 'ready' ? 1 : undefined} />
+                    <p>{t('reader.engine')}</p>
+                  </>
+                )}
               </>
             )}
           </div>

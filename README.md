@@ -1,8 +1,19 @@
 # NusaBI
 
-NusaBI adalah aplikasi *Business Intelligence* yang berjalan penuh di browser, sebagai alternatif Power BI untuk analis data. Semua pengolahan data dilakukan oleh DuckDB-WASM di perangkat pengguna; baris data tidak pernah dikirim ke server. Aplikasi bersifat statis, sehingga cukup di-deploy ke hosting statis seperti Cloudflare Pages dan dibatasi aksesnya dengan Cloudflare Access; konfigurasi untuk Vercel juga tersedia. Asisten agentik yang opsional memakai satu fungsi server (Cloudflare Pages Function atau Vercel Function) sebagai perantara ke penyedia yang dipilih, yaitu Anthropic API, DeepSeek API, atau model gratis di OpenRouter. Asisten ini menjalankan alatnya di browser untuk menyusun dan mengubah laporan, dan yang dikirim hanya pesan pengguna, ringkasan model (skema dan *measure*), serta hasil alat; hasil agregat ikut dikirim hanya bila pengguna mengizinkannya.
+**NusaBI adalah versi Power BI yang saya bangun sendiri, dari mesin hitungnya sampai layarnya, dan masih terus dikembangkan.** Laporan disusun dan dibaca di browser. Setiap klik pada grafik atau tabel dijawab dengan penjelasan yang ditulis saat itu juga dari angkanya.
 
-Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Fase 3 berjalan dengan Sub-fase 3A (deteksi anomali dan *insight* otomatis), 3B (template laporan), 3C (asisten bahasa alami), 3D (peramalan dengan musiman), dan 3E (asisten agentik yang menggantikan dialog tanya-jawab 3C), kelimanya selesai; sisa rencananya ada di bagian [Fase 3 (rencana)](#fase-3-rencana). Fase 4 (analisis lanjutan, tata kelola data, SQL dan Python, panduan halaman, serta keluaran PowerPoint, Excel, dan Power BI) selesai; lihat [Fase 4](#fase-4-analisis-lanjutan-tata-kelola-sql-dan-keluaran-selesai).
+> **In English.** NusaBI is my own version of Power BI, built by one person and still growing. You open a file or a database table, clean it in steps, write formulas in the language of Power BI, and get pages with charts. Every click on a chart or a table is answered with an explanation in words. It also checks the data with rules, tests whether a difference is real, looks ahead, and writes PowerPoint, Excel, Power BI and dbt projects.
+> A company can run the small server in `server/`: accounts, rights for every person, databases, new data every morning, email, and 100 million rows on a small computer.
+> **[See it with real data](https://everyone-accounted-for.vercel.app/report)**, **[try it with your own file](https://everyone-accounted-for.vercel.app/report?new)**, or **[compare it with Power BI and Tableau](https://everyone-accounted-for.vercel.app/nusabi#compared)**. The documents below are in Indonesian. The app speaks Indonesian and English.
+
+NusaBI dapat dipakai dengan dua cara:
+
+- **Di browser saja.** Semua pengolahan data dilakukan DuckDB-WASM di perangkat pengguna, dan baris data tidak pernah dikirim ke mana pun. Aplikasinya statis, jadi cukup diletakkan di hosting seperti Cloudflare Pages atau Vercel.
+- **Untuk tim**, dengan server kecil yang dijalankan kantornya sendiri: sambungan ke *database*, akun dan hak baca setiap orang, data baru setiap pagi, email, dan data yang sangat besar. Lihat [docs/SERVER.md](docs/SERVER.md).
+
+Asisten agentik yang opsional memakai satu fungsi server sebagai perantara ke penyedia yang dipilih, yaitu Anthropic API, DeepSeek API, atau model gratis di OpenRouter. Asisten ini menjalankan alatnya di browser untuk menyusun dan mengubah laporan. Yang dikirim hanya pesan pengguna, ringkasan model (skema dan *measure*), serta hasil alat; hasil agregat ikut dikirim hanya bila pengguna mengizinkannya.
+
+Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Fase 3 berjalan dengan Sub-fase 3A (deteksi anomali dan *insight* otomatis), 3B (template laporan), 3C (asisten bahasa alami), 3D (peramalan dengan musiman), dan 3E (asisten agentik yang menggantikan dialog tanya-jawab 3C), kelimanya selesai; sisa rencananya ada di bagian [Fase 3 (rencana)](#fase-3-rencana). Fase 4 (analisis lanjutan, tata kelola data, SQL dan Python, panduan halaman, serta keluaran PowerPoint, Excel, dan Power BI) selesai; lihat [Fase 4](#fase-4-analisis-lanjutan-tata-kelola-sql-dan-keluaran-selesai). Fase 5 (server untuk tim) selesai; lihat [Fase 5](#fase-5-nusabi-untuk-tim-selesai).
 
 ![Laporan contoh NusaBI](docs/screenshots/laporan.jpg)
 
@@ -445,10 +456,37 @@ Isinya dipilih dari yang paling sering diminta lowongan kerja di bidang data: uj
 
 **Format laporan versi 16**; laporan versi 1 sampai 15 tetap dapat dibuka.
 
+### Fase 5: NusaBI untuk tim (selesai)
+
+Server kecil di folder [`server/`](server) menambahkan yang biasanya hanya ada di aplikasi berbayar. Cara memasang, pengaturan, dan hasil pengukurannya ada di [docs/SERVER.md](docs/SERVER.md).
+
+**Sumber data**
+- Sambungan langsung ke PostgreSQL, MySQL, SQL Server, Oracle, SQLite, DuckDB, Snowflake, BigQuery, dan Databricks, serta folder berisi Excel, CSV, Parquet, atau JSON dan berkas di internet.
+- **Impor dari database** di penyunting: memilih tabel atau menulis `SELECT`, melihat isinya, lalu memakainya di laporan.
+
+**Orang dan hak baca**
+- Akun dengan kata sandi, atau akun perusahaan (Microsoft, Google, Okta, dan lainnya) lewat *OpenID Connect*, dengan hak menurut kelompoknya.
+- Setiap peran punya berkas data sendiri di server, sehingga baris orang lain tidak dapat ditemukan dengan cara apa pun.
+
+**Data baru setiap pagi**
+- Jadwal per laporan. Data baru baru dipakai bila semua aturan pentingnya terpenuhi; selain itu pembaca tetap melihat data terakhir yang benar.
+- Riwayat pembaruan, 20 versi terakhir laporan, dan banyaknya pembaca.
+- Pesan ke Teams, Slack, atau email bila ada masalah.
+
+**Email**
+- Ringkasan harian menurut hak baca penerimanya, dengan PowerPoint atau Excel bila diminta, dan peringatan bila sebuah angka melewati batas.
+
+**Data besar**
+- Hitungan berjalan di server. Dengan 100 juta baris di komputer 2 prosesor, pembaruan memerlukan 11,7 detik, dan halaman yang sudah dihitung terbuka seketika.
+
+**Uji**: `server/tests/` menjalankan semuanya terhadap *database* sungguhan di GitHub Actions, `e2e/server/` dari sudut pandang pembaca, penyusun, dan pengelola, dan contoh Docker dijalankan sampai emailnya diterima. Keputusannya ada di [docs/DECISIONS.md](docs/DECISIONS.md) butir 99 sampai 104.
+
+**Format laporan versi 17** (sumber `database`); laporan versi 1 sampai 16 tetap dapat dibuka.
+
 ### Batasan yang diketahui
 
 - Proyek Power BI sudah diperiksa dengan pustaka dan skema Microsoft, tetapi belum dibuka di Power BI Desktop. SQL proyek dbt memakai dialek DuckDB, sehingga sebagian fungsinya perlu disesuaikan untuk gudang data lain.
-- Belum ada koneksi langsung ke basis data: NusaBI membaca berkas, atau hasil yang ditulis program lain seperti proyek dbt itu.
+- Tanpa server, NusaBI hanya membaca berkas. Dengan server, data disalin dari *database* menurut jadwal (paling sering setiap lima menit); grafik yang bertanya langsung ke *database* pada setiap klik belum ada. Batas lainnya ada di [docs/SERVER.md](docs/SERVER.md#yang-belum-ada).
 - Diuji di Chromium dan WebKit (*build* Playwright untuk Linux). Safari macOS asli dan Firefox belum diuji.
 - Nama kolom otomatis CSV (`column14`, `Nilai_1`) masih berbeda polanya dari Excel (`Kolom 4`, `Nama (2)`) (T16, ditunda).
 - Pratinjau impor CSV besar lebih lambat daripada sebelum Sub-fase 2E (sekitar 5 detik untuk 3 juta baris, sebelumnya kurang dari 1 detik), karena pemeriksaan tafsir `12.500` memindai kolom bilangan bulat sampai akhir berkas agar tidak ada nilai di akhir berkas yang bergeser tanpa peringatan.
@@ -539,6 +577,16 @@ Halaman **Analisis** (Fase 4) menunjukkan kelompok yang paling membedakan transa
 |---|---|
 | ![Aturan kualitas data](docs/screenshots/kelola.jpg) | ![Panduan halaman](docs/screenshots/panduan.jpg) |
 
+NusaBI untuk tim (Fase 5):
+
+| Daftar laporan, umur datanya, dan hasil pemeriksaannya | Impor langsung dari *database* |
+|---|---|
+| ![Daftar laporan di server](docs/screenshots/server-daftar.jpg) | ![Impor dari database](docs/screenshots/server-database.jpg) |
+
+| Orang dan laporan yang boleh dibacanya | Riwayat pembaruan dengan alasan bila ada masalah |
+|---|---|
+| ![Orang dan hak baca](docs/screenshots/server-orang.jpg) | ![Riwayat pembaruan](docs/screenshots/server-pembaruan.jpg) |
+
 | Matriks dan grafik sebar (mode gelap) | Model dan editor measure |
 |---|---|
 | ![Halaman produk mode gelap](docs/screenshots/produk-gelap.jpg) | ![Tampilan model](docs/screenshots/model.jpg) |
@@ -575,6 +623,7 @@ Panel asisten agentik atas laporan contoh: permintaan "Buat halaman ringkasan pe
 - [docs/MEASURES.md](docs/MEASURES.md): referensi bahasa measure.
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): asumsi yang diambil.
 - [docs/DECISIONS.md](docs/DECISIONS.md): keputusan teknis dan alasannya.
+- [docs/SERVER.md](docs/SERVER.md): NusaBI untuk tim, dari mencoba sampai memasangnya di kantor.
 - [docs/DEPLOY.md](docs/DEPLOY.md): deploy ke Cloudflare Pages dengan Cloudflare Access.
 - [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md): deploy ke Vercel dan ketentuan paket Hobby.
 - [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md): hasil uji lapangan otomatis (impor, model, *measure*, dashboard, simpan dan ekspor, skala, lintas browser, ketahanan), dijalankan ulang dengan `npm run uji:lapangan`.

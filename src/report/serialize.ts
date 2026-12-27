@@ -481,7 +481,18 @@ export function validateReport(raw: Json): ReportFile {
     obj(tt.source, `${p}.source`);
     const source = tt.source as Record<string, Json>;
     str(source.fileName, `${p}.source.fileName`);
-    expect(['csv', 'excel', 'parquet', 'json', 'derived', 'calendar'].includes(source.format as string), `${p}.source.format`, 'unknown format');
+    expect(['csv', 'excel', 'parquet', 'json', 'derived', 'calendar', 'database'].includes(source.format as string), `${p}.source.format`, 'unknown format');
+    if (source.format === 'database') {
+      obj(source.database, `${p}.source.database`);
+      const db = source.database as Record<string, Json>;
+      str(db.connection, `${p}.source.database.connection`);
+      if (db.sql !== undefined) str(db.sql, `${p}.source.database.sql`);
+      else {
+        obj(db.table, `${p}.source.database.table`);
+        str((db.table as Record<string, Json>).name, `${p}.source.database.table.name`);
+      }
+      if (db.limit !== undefined) num(db.limit, `${p}.source.database.limit`);
+    }
     if (source.format === 'derived') str(source.baseTableId, `${p}.source.baseTableId`);
     if (source.format === 'calendar') {
       obj(source.calendar, `${p}.source.calendar`);

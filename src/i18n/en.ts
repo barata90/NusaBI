@@ -1,6 +1,7 @@
 import { analysisEn } from './analysis';
 import { governEn } from './govern';
 import { storyEn } from './story';
+import { teamEn } from './team';
 import type { Dictionary } from './index';
 
 /** English dictionary. TypeScript enforces that every Indonesian key is translated. */
@@ -1831,4 +1832,5 @@ export const en: Dictionary = {
   ...analysisEn,
   ...governEn,
   ...storyEn,
+  ...teamEn,
 };

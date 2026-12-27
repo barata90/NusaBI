@@ -1,0 +1,10 @@
+# Penyedia OpenID Connect untuk uji (lihat company.test.ts). Kata sandinya "password".
+issuer: http://127.0.0.1:55556/dex
+storage: { type: memory }
+web: { http: 0.0.0.0:5556 }
+oauth2: { skipApprovalScreen: true }
+staticClients:
+  - { id: nusabi, name: NusaBI, secret: rahasia-dex, redirectURIs: ['http://localhost:8080/api/company/back'] }
+enablePasswordDB: true
+staticPasswords:
+  - { email: ani@contoh.id, username: ani, userID: '1', hash: '$2a$10$2b2cU8CPhOTaGrs1HRQuAueS7JTT5ZHsHSzYiFPm1leZck7Mc8T4W' }

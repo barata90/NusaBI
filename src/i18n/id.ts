@@ -1,6 +1,7 @@
 import { analysisId } from './analysis';
 import { governId } from './govern';
 import { storyId } from './story';
+import { teamId } from './team';
 
 /** Kamus bahasa Indonesia (bahasa utama). Kunci kamus lain wajib identik (lihat en.ts). */
 export const id = {
@@ -1831,4 +1832,5 @@ export const id = {
   ...analysisId,
   ...governId,
   ...storyId,
+  ...teamId,
 } as const;

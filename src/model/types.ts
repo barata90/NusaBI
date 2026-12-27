@@ -62,15 +62,26 @@ export interface CalendarSpec {
   locale: 'id' | 'en';
 }
 
+/** Yang dibaca dari sebuah database lewat server NusaBI: satu tabel, atau hasil satu SELECT. */
+export interface DatabaseSource {
+  /** Nama sambungan di pengaturan server. Alamat dan kata sandinya hanya ada di server. */
+  connection: string;
+  table?: { schema: string | null; name: string };
+  sql?: string;
+  /** Di penyunting hanya sekian baris pertama yang dipakai; pembaruan di server selalu membaca semuanya. */
+  limit?: number;
+}
+
 export interface DataSource {
   /**
    * `derived` = tabel turunan yang dimulai dari hasil akhir tabel lain (`baseTableId`);
-   * `calendar` = tabel tanggal yang dibangkitkan (`calendar`).
+   * `calendar` = tabel tanggal yang dibangkitkan (`calendar`); `database` = dibaca lewat server NusaBI (`database`).
    */
-  format: SourceFormat | 'derived' | 'calendar';
+  format: SourceFormat | 'derived' | 'calendar' | 'database';
   fileName: string;
   baseTableId?: string;
   calendar?: CalendarSpec;
+  database?: DatabaseSource;
   fileSize?: number;
   csv?: CsvOptions;
   excel?: ExcelOptions;

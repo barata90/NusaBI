@@ -60,8 +60,10 @@
  *   dan `sensitivity` (Kepekaan dan target); penggeser pada measure (`parameter`); garis acuan dan garis tren; tata kelola
  *   (`model.govern`): aturan kualitas data, kamus, dan peran akses.
  *   Semua bagian baru opsional, sehingga migrasi v15 → v16 tidak mengubah isi berkas.
+ * - 17: sumber tabel `database` (Sub-fase 5A): nama sambungan di server NusaBI, dan tabel atau SELECT yang dibaca.
+ *   Kata sandi dan alamat database tidak pernah ada di berkas. Migrasi v16 → v17 tidak mengubah isi berkas.
  */
-export const LATEST_REPORT_VERSION = 16;
+export const LATEST_REPORT_VERSION = 17;
 
 type Obj = Record<string, unknown>;
 

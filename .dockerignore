@@ -1,0 +1,14 @@
+.git
+node_modules
+server/node_modules
+dist
+server/dist
+server/example/data
+test-results
+uji-data
+datasets/terbuka/**/unduhan
+docs
+.env
+.env.*
+.dev.vars*
+.vercel

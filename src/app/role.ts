@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { browserEngine as engine } from '../engine/duckdb';
 import { quoteIdent } from '../engine/sql';
-import { modelForRole, roleSelects } from '../govern/access';
+import { finishedTable, modelForRole, roleSelects } from '../govern/access';
 import { EMPTY_GOVERNANCE, type AccessRole } from '../govern/types';
 import type { TableMeta } from '../model/types';
 import { modelSnapshot, useModelStore } from '../model/store';
@@ -71,7 +71,7 @@ export async function fileForRole(file: ReportFile, role: AccessRole, encode: (s
     name: `${file.name} - ${role.name}`,
     model: {
       ...file.model,
-      tables: file.model.tables.map(({ steps: _steps, rawSqlName: _raw, rawColumns: _columns, stepIssues: _issues, ...t }) => ({ ...t, source: { format: 'parquet', fileName: `${t.name}.parquet` } }) as TableMeta),
+      tables: file.model.tables.map(finishedTable),
       govern: { ...(file.model.govern ?? EMPTY_GOVERNANCE), roles: [] },
     },
     data,

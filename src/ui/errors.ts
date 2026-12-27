@@ -1,5 +1,6 @@
 import { ImportError } from '../engine/import/importer';
 import { TopNError } from '../visuals/topN';
+import { TeamError, teamErrorText } from '../app/teamError';
 import { MULTIPLE_VALUES_ERROR } from '../engine/measure/compiler';
 import { MeasureError, type MeasureErrorCode } from '../engine/measure/errors';
 import { TransformError } from '../engine/transform/errors';
@@ -38,6 +39,7 @@ export const ENCODING_LABEL: Record<string, string> = {
 
 /** Pesan galat yang dapat dibaca pengguna untuk semua jenis galat aplikasi. */
 export function describeError(e: unknown, t: TFunction): string {
+  if (e instanceof TeamError) return teamErrorText(e, t);
   if (e instanceof MeasureError) return describeMeasureError(e, t);
   if (e instanceof TransformError) {
     const params = e.detail ? { ...e.params, ...e.detail.params, exprCode: e.detail.code } : e.params;

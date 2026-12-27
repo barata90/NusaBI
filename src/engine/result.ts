@@ -25,7 +25,7 @@ export function isoDateTime(ms: number): string {
   return millis ? `${base}.${pad(millis, 3)}` : base;
 }
 
-function timeFromMicros(us: bigint | number): string {
+export function timeFromMicros(us: bigint | number): string {
   const totalMs = Number(us) / 1000;
   const h = Math.floor(totalMs / 3_600_000);
   const m = Math.floor((totalMs % 3_600_000) / 60_000);

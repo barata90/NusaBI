@@ -4,6 +4,7 @@ const PORT = 4173;
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: 'server/**',
   timeout: 90_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,

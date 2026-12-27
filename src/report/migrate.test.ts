@@ -530,7 +530,7 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(v9.version).toBe(9);
     const report = parseReportText(FASE3A);
     expect(report.version).toBe(LATEST_REPORT_VERSION);
-    expect(LATEST_REPORT_VERSION).toBe(16);
+    expect(LATEST_REPORT_VERSION).toBe(17);
     expect(report.model).toEqual(v9.model);
     expect(report.report).toEqual(v9.report);
     const visuals = report.report.pages.flatMap((p) => p.visuals);

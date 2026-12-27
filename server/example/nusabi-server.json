@@ -1,0 +1,18 @@
+{
+  "title": "NusaMart",
+  "language": "id",
+  "store": "data/store",
+  "timezone": "Asia/Jakarta",
+  "databases": {
+    "penjualan": { "type": "sqlite", "title": "Database penjualan", "path": "data/penjualan.sqlite" },
+    "berkas": { "type": "folder", "title": "Folder contoh", "path": "../../samples" }
+  },
+  "reports": {
+    "penjualan": { "title": "Penjualan NusaMart", "file": "data/penjualan.nusabi.json", "schedule": { "at": "06:30" } }
+  },
+  "people": {
+    "admin": { "title": "Rina, pengelola", "password": "coba-nusabi-admin", "admin": true },
+    "direktur": { "title": "Dewi, direktur", "password": "coba-nusabi-direktur", "reads": { "penjualan": "*" } },
+    "manajer": { "title": "Bagus, manajer wilayah", "password": "coba-nusabi-manajer", "reads": { "penjualan": "peran_jawa" } }
+  }
+}

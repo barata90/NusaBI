@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { handleDroppedFiles, isDirty } from './app/actions';
 import { redo, undo } from './app/history';
+import { setTeamDialog, useTeamStore } from './app/team';
 import { useUiStore, type View } from './app/uiStore';
 import { getDuckDB } from './engine/duckdb';
 import { useLangStore, useT, type MessageKey } from './i18n';
@@ -28,6 +29,11 @@ const TemplateDialog = lazy(() => import('./ui/templates/TemplateDialog').then((
 // Asisten agentik (Sub-fase 3E) dimuat saat panelnya pertama kali dibuka.
 const AssistantPanel = lazy(() => import('./ui/assistant/AssistantPanel').then((m) => ({ default: m.AssistantPanel })));
 
+// Server NusaBI (Sub-fase 5A): hanya dimuat bila aplikasi dijalankan oleh server itu.
+const TeamShell = lazy(() => import('./ui/team/TeamShell').then((m) => ({ default: m.TeamShell })));
+const DatabaseDialog = lazy(() => import('./ui/team/DatabaseDialog').then((m) => ({ default: m.DatabaseDialog })));
+const PublishDialog = lazy(() => import('./ui/team/PublishDialog').then((m) => ({ default: m.PublishDialog })));
+
 const NAV: Array<{ view: View; label: MessageKey; icon: IconName }> = [
   { view: 'report', label: 'nav.report', icon: 'report' },
   { view: 'data', label: 'nav.data', icon: 'table' },
@@ -48,16 +54,18 @@ export default function App() {
   const lang = useLangStore((s) => s.lang);
   const [dragging, setDragging] = useState(false);
   const published = usePublishStore((s) => s.status);
+  const teamDialog = useTeamStore((s) => s.dialog);
 
   // Laporan terbitan (publish.json) dicari lebih dulu; tanpa berkas itu aplikasi berjalan seperti biasa.
   useEffect(() => {
     if (usePublishStore.getState().status === 'checking') void loadPublication();
   }, []);
 
-  // Mulai memuat engine segera agar impor pertama terasa cepat.
+  // Mulai memuat engine segera agar impor pertama terasa cepat. Laporan yang dibaca lewat server tidak membutuhkannya.
   useEffect(() => {
+    if (published === 'checking' || published === 'team' || (published !== 'editing' && useTeamStore.getState().info)) return;
     getDuckDB().catch(() => undefined);
-  }, []);
+  }, [published]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', mode === 'dark');
@@ -135,6 +143,12 @@ export default function App() {
   }, []);
 
   if (published === 'checking') return null;
+  if (published === 'team')
+    return (
+      <Suspense fallback={null}>
+        <TeamShell />
+      </Suspense>
+    );
   if (published === 'loading' || published === 'ready' || published === 'error') return <ReaderShell />;
 
   return (
@@ -212,6 +226,11 @@ export default function App() {
           <Suspense fallback={null}>
             <CompareDialog comparison={comparison} />
           </Suspense>
+        </ErrorBoundary>
+      )}
+      {teamDialog && (
+        <ErrorBoundary scope="panel" onReset={() => setTeamDialog(null)}>
+          <Suspense fallback={null}>{teamDialog === 'database' ? <DatabaseDialog /> : <PublishDialog />}</Suspense>
         </ErrorBoundary>
       )}
       {templateOpen && (

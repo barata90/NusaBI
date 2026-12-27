@@ -928,3 +928,265 @@ body {
   margin-top: 10px;
   text-decoration: underline;
 }
+
+/* Server NusaBI: masuk, daftar laporan, orang. Memakai warna dan huruf yang sama dengan papan baca. */
+.reader-data {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  flex: 1 1 auto;
+  font-size: 14px;
+  opacity: 0.85;
+}
+.team .reader-tabs a {
+  padding: 7px 12px 8px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  opacity: 0.82;
+}
+.team .reader-tabs a[aria-current='page'] {
+  background: color-mix(in oklab, currentColor 9%, transparent);
+  opacity: 1;
+}
+.team-lang {
+  height: 30px;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+}
+.team-lang option {
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.team-page {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 26px var(--reader-pad) 64px;
+}
+.team-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.team-title h2,
+.team-gate h2 {
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.team-empty {
+  max-width: 60ch;
+  font-size: 17px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+.team-button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 18px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.team-button.main {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.team-button:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.team-button:disabled {
+  opacity: 0.55;
+}
+.team-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, auto) auto;
+  align-items: center;
+  gap: 8px 28px;
+  padding: 18px 0;
+  border-top: 1px solid var(--border-strong);
+}
+.team-list > li:last-child {
+  border-bottom: 1px solid var(--border-strong);
+}
+.team-report h3 {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.team-report h3 a {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: color-mix(in oklab, currentColor 30%, transparent);
+  text-underline-offset: 4px;
+}
+.team-report h3 a:hover {
+  text-decoration-color: currentColor;
+}
+.team-report p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+.team-health {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.team-acts {
+  display: flex;
+  gap: 18px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.team-acts button {
+  text-decoration: inherit;
+  text-underline-offset: inherit;
+}
+.gov-table.team-people {
+  max-width: none;
+}
+.gov-table.team-people > tbody > tr > td {
+  vertical-align: top;
+}
+.team-once {
+  margin-bottom: 22px;
+  padding: 16px 20px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 15px;
+}
+.team-once code {
+  margin-right: 16px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.team-once button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.team-gate {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.15fr) minmax(340px, 1fr);
+  overflow-y: auto;
+}
+.team-gate-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(24px, 6vw, 84px);
+  background: var(--reader-head, var(--accent));
+  color: var(--reader-ink, var(--accent-contrast));
+}
+.team-gate-name h1 {
+  max-width: 14ch;
+  font-size: clamp(34px, 5vw, 64px);
+  line-height: 1.04;
+  font-weight: 780;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.team-gate-name p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.team-gate-name img {
+  width: 28px;
+  height: 28px;
+}
+.team-gate-name select {
+  margin-left: 14px;
+}
+.team-gate section {
+  align-self: center;
+  width: 100%;
+  max-width: 440px;
+  padding: clamp(24px, 5vw, 56px);
+}
+.team-gate form,
+.team-form form {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+}
+.team-gate .team-button {
+  width: 100%;
+  margin-top: 4px;
+}
+.team-gate label,
+.team-form label {
+  display: grid;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.team-gate input,
+.team-form input {
+  height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  font-size: 16px;
+  font-weight: 400;
+}
+.team-or {
+  margin: 16px 0 -6px;
+  text-align: center;
+  color: var(--text-muted);
+}
+.team-hint {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+.team-said {
+  min-height: 21px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--danger);
+}
+@media (max-width: 760px) {
+  .team-gate {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .team-gate-name {
+    flex-direction: row;
+    align-items: center;
+    padding: 20px 24px;
+  }
+  .team-gate-name h1 {
+    font-size: 26px;
+  }
+  .team-gate section {
+    align-self: start;
+    margin: 0 auto;
+  }
+  .team-list > li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+  .team-health:empty {
+    display: none;
+  }
+}
