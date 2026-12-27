@@ -1,5 +1,7 @@
 # NusaBI untuk tim
 
+*Panduan ini dalam bahasa Inggris: [SERVER.en.md](SERVER.en.md).*
+
 NusaBI di browser cukup untuk satu orang dengan berkasnya sendiri. Sebuah kantor biasanya membutuhkan lebih dari itu: data dibaca langsung dari *database*, setiap orang masuk dengan akunnya dan hanya melihat barisnya sendiri, datanya baru setiap pagi, dan laporannya tetap cepat walaupun barisnya ratusan juta.
 
 Folder `server/` berisi satu program yang mengerjakan semua itu. Program ini dijalankan di komputer kantor sendiri. Laporan, akun, dan datanya tidak pernah keluar dari komputer itu, dan tidak ada biaya lisensi per orang.
@@ -167,15 +169,16 @@ Bila sebuah aturan penting dilanggar, sebuah kolom hilang, atau *database* tidak
 
 Laporan dihitung di server. Browser hanya menerima hasilnya, jadi laporan juga terbuka cepat di ponsel.
 
-Diukur dengan 100 juta baris penjualan (berkas Parquet 1.036 MB) di komputer dengan 2 prosesor 2,1 GHz:
+Diukur di komputer dengan 2 prosesor 2,1 GHz:
 
-| Langkah | Lama |
+| Yang diukur | Lama |
 |---|---|
-| Pembaruan lengkap: membaca, dua aturan, satu peran | 11,7 detik |
-| Satu grafik yang belum pernah dihitung | 0,3 sampai 4,6 detik |
+| Pembaruan lengkap 100 juta baris penjualan (berkas Parquet 1.036 MB), dua aturan, dan satu peran | 11,7 detik |
+| Satu grafik atas baris itu yang belum pernah dihitung | 0,3 sampai 4,6 detik |
 | Satu halaman berisi enam grafik sesudah pembaruan | 0,009 detik |
+| 1.000 orang masuk, 20 sekaligus, dan membuka halaman pertama sebuah laporan kepegawaian (11 pertanyaan) | 55 detik untuk semuanya |
 
-Pengukurannya dapat diulang dengan `NUSABI_PERF_ROWS=100000000 npx vitest run tests/large.test.ts` di folder `server/`. Dari *database*, lama pembaruan bergantung pada kecepatan *database* dan jaringannya.
+Tiga yang pertama dapat diulang dengan `NUSABI_PERF_ROWS=100000000 npx vitest run tests/large.test.ts` di folder `server/`. Dari *database*, lama pembaruan bergantung pada kecepatan *database* dan jaringannya.
 
 ## Keamanan
 

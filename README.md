@@ -3,8 +3,8 @@
 **NusaBI adalah versi Power BI yang saya bangun sendiri, dari mesin hitungnya sampai layarnya, dan masih terus dikembangkan.** Laporan disusun dan dibaca di browser. Setiap klik pada grafik atau tabel dijawab dengan penjelasan yang ditulis saat itu juga dari angkanya.
 
 > **In English.** NusaBI is my own version of Power BI, built by one person and still growing. You open a file or a database table, clean it in steps, write formulas in the language of Power BI, and get pages with charts. Every click on a chart or a table is answered with an explanation in words. It also checks the data with rules, tests whether a difference is real, looks ahead, and writes PowerPoint, Excel, Power BI and dbt projects.
-> A company can run the small server in `server/`: accounts, rights for every person, databases, new data every morning, email, and 100 million rows on a small computer.
-> **[See it with real data](https://everyone-accounted-for.vercel.app/report)**, **[try it with your own file](https://everyone-accounted-for.vercel.app/report?new)**, or **[compare it with Power BI and Tableau](https://everyone-accounted-for.vercel.app/nusabi#compared)**. The documents below are in Indonesian. The app speaks Indonesian and English.
+> A company can run the small server in `server/`: accounts, rights for every person, databases, new data every morning, email, and 100 million rows on a small computer. [How to try it and set it up](docs/SERVER.en.md).
+> **[See it with real data](https://everyone-accounted-for.vercel.app/report)**, **[try it with your own file](https://everyone-accounted-for.vercel.app/report?new)**, or **[compare it with Power BI and Tableau](https://everyone-accounted-for.vercel.app/nusabi#compared)**. The rest of this page is in Indonesian. The app speaks Indonesian and English.
 
 NusaBI dapat dipakai dengan dua cara:
 
@@ -623,7 +623,7 @@ Panel asisten agentik atas laporan contoh: permintaan "Buat halaman ringkasan pe
 - [docs/MEASURES.md](docs/MEASURES.md): referensi bahasa measure.
 - [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): asumsi yang diambil.
 - [docs/DECISIONS.md](docs/DECISIONS.md): keputusan teknis dan alasannya.
-- [docs/SERVER.md](docs/SERVER.md): NusaBI untuk tim, dari mencoba sampai memasangnya di kantor.
+- [docs/SERVER.md](docs/SERVER.md): NusaBI untuk tim, dari mencoba sampai memasangnya di kantor ([English](docs/SERVER.en.md)).
 - [docs/DEPLOY.md](docs/DEPLOY.md): deploy ke Cloudflare Pages dengan Cloudflare Access.
 - [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md): deploy ke Vercel dan ketentuan paket Hobby.
 - [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md): hasil uji lapangan otomatis (impor, model, *measure*, dashboard, simpan dan ekspor, skala, lintas browser, ketahanan), dijalankan ulang dengan `npm run uji:lapangan`.
