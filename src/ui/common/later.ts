@@ -1,5 +1,5 @@
 import { createElement, lazy, type ComponentProps, type ComponentType } from 'react';
-import { again } from '../../engine/again';
+import { code } from '../../engine/again';
 
 /** Galat browser saat berkas kode tidak sampai: jaringannya putus, atau versi lamanya sudah diganti di server. */
 export const isMissingPart = (e: Error): boolean => /dynamically imported module|Importing a module script failed|Unable to preload CSS/i.test(e.message);
@@ -19,14 +19,16 @@ export function askAgain(): void {
  * `load()` mengambil berkasnya sebelum dibutuhkan.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sama dengan batas tipe milik lazy()
-export function later<T extends ComponentType<any>>(get: () => Promise<{ default: T }>): ComponentType<ComponentProps<T>> & { load(): Promise<unknown> } {
+export function later<M, T extends ComponentType<any>>(get: () => Promise<M>, pick: (m: M) => T): ComponentType<ComponentProps<T>> & { load(): Promise<unknown> } {
   let wanted: Promise<{ default: T }> | null = null;
   const load = () =>
-    (wanted ??= again(get).catch((e: unknown) => {
-      wanted = null;
-      missed.add(() => (Part = lazy(load)));
-      throw e;
-    }));
+    (wanted ??= code(get)
+      .then((m) => ({ default: pick(m) }))
+      .catch((e: unknown) => {
+        wanted = null;
+        missed.add(() => (Part = lazy(load)));
+        throw e;
+      }));
   let Part = lazy(load);
   const Later = (props: ComponentProps<T>) => createElement(Part, props);
   return Object.assign(Later, { load });

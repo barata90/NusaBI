@@ -18,11 +18,11 @@ import { phoneHeight, phoneSpan, ROW } from './phone';
 import { noteTap } from './tapped';
 
 // Penjelasan dimuat sesudah laporan tampil, karena memuat pustaka uji statistik.
-const ExplainPanel = later(() => import('./ExplainPanel').then((m) => ({ default: m.ExplainPanel })));
+const ExplainPanel = later(() => import('./ExplainPanel'), (m) => m.ExplainPanel);
 
-const Tour = later(() => import('./Tour').then((m) => ({ default: m.Tour })));
-const Comments = later(() => import('./Comments').then((m) => ({ default: m.Comments })));
-const AboutData = later(() => import('./AboutData').then((m) => ({ default: m.AboutData })));
+const Tour = later(() => import('./Tour'), (m) => m.Tour);
+const Comments = later(() => import('./Comments'), (m) => m.Comments);
+const AboutData = later(() => import('./AboutData'), (m) => m.AboutData);
 
 const PHONE = 900;
 

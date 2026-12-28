@@ -1126,6 +1126,7 @@ export const en: Dictionary = {
   'boundary.visualHint': 'Other visuals and the report are not affected. Change or delete this visual, or try again.',
   'boundary.partVisual': 'This chart cannot be drawn yet.',
   'boundary.part': 'Some files did not arrive. Check your connection, then try again.',
+  'boundary.partEdit': 'If it keeps failing, save the report and load this page again.',
   'boundary.panel': 'This section cannot be displayed.',
   'boundary.panelHint': 'Your model, data, and report are intact. Try again, undo the last change, or save the report before continuing.',
   'boundary.app': 'NusaBI ran into a display error.',

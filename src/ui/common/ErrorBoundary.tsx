@@ -1,6 +1,8 @@
-import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { Component, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { saveReport } from '../../app/actions';
 import { canUndo, undo } from '../../app/history';
+import { reloadOnce } from '../../app/part';
+import { usePublishStore } from '../../app/publish';
 import { useUiStore } from '../../app/uiStore';
 import { t as translate, useT } from '../../i18n';
 import { Icon } from './Icon';
@@ -67,6 +69,18 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 }
 
+/**
+ * Kode yang tidak sampai saat sebuah laporan dibaca: halamannya dimuat ulang sendiri, sekali. Saat menyusun tidak, karena laporannya
+ * dapat belum tersimpan.
+ */
+function useReload(error: Error): boolean {
+  const reload = isMissingPart(error) && usePublishStore.getState().status === 'ready';
+  useEffect(() => {
+    if (reload) reloadOnce();
+  }, [reload]);
+  return reload;
+}
+
 function Details({ error }: { error: Error }) {
   const t = useT();
   return (
@@ -80,14 +94,16 @@ function Details({ error }: { error: Error }) {
 function VisualFallback({ error, label, onRetry }: { error: Error; label?: string; onRetry(): void }) {
   const t = useT();
   const late = isMissingPart(error);
+  const reading = useReload(error);
   return (
     <div role="alert" className="flex h-full flex-col items-start justify-center gap-1 overflow-auto p-3 text-sm" data-testid="visual-boundary">
       <p className="flex items-center gap-1.5 font-medium text-[var(--danger)]">
         <Icon name="alert" size={16} />
         {late ? t('boundary.partVisual') : label ? t('boundary.visualNamed', { name: label }) : t('boundary.visual')}
       </p>
-      <p className="text-xs text-[var(--text-muted)]">{t(late ? 'boundary.part' : 'boundary.visualHint')}</p>
-      <button type="button" className="btn h-7 px-2 text-xs" onClick={onRetry}>
+      <p className="text-xs text-[var(--text-muted)]">{late ? `${t('boundary.part')}${reading ? '' : ` ${t('boundary.partEdit')}`}` : t('boundary.visualHint')}</p>
+      {/* Menekan tombolnya tidak ikut memilih visualnya: bingkai yang digambar ulang di antara tekan dan lepas membatalkan kliknya. */}
+      <button type="button" className="btn h-7 px-2 text-xs" onMouseDown={(e) => e.stopPropagation()} onClick={reading ? () => location.reload() : onRetry}>
         {t('boundary.retry')}
       </button>
       {!late && <Details error={error} />}
@@ -97,6 +113,7 @@ function VisualFallback({ error, label, onRetry }: { error: Error; label?: strin
 
 function PanelFallback({ error, onRetry }: { error: Error; onRetry(): void }) {
   const t = useT();
+  useReload(error);
   const undoable = canUndo();
   return (
     <div role="alert" className="m-6 max-w-2xl rounded-lg border border-[var(--danger)] bg-[var(--surface)] p-5" data-testid="panel-boundary">
@@ -132,6 +149,7 @@ function PanelFallback({ error, onRetry }: { error: Error; onRetry(): void }) {
 function AppFallback({ error, onRetry }: { error: Error; onRetry(): void }) {
   // Di lapis akar, hook i18n dapat ikut bermasalah; pakai fungsi terjemahan biasa.
   const t = translate;
+  useReload(error);
   return (
     <div role="alert" className="mx-auto mt-16 max-w-xl rounded-lg border border-[var(--danger)] bg-[var(--surface)] p-6" data-testid="app-boundary">
       <p className="text-lg font-semibold text-[var(--danger)]">{t('boundary.app')}</p>

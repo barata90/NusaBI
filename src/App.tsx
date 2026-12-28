@@ -21,19 +21,19 @@ import { ReportView } from './ui/report/ReportView';
 import { SaveDialog } from './ui/report/SaveDialog';
 
 // Tata kelola (Sub-fase 4B) dimuat saat pertama kali dibuka.
-const LabView = later(() => import('./ui/lab/LabView').then((m) => ({ default: m.LabView })));
-const Tour = later(() => import('./ui/reader/Tour').then((m) => ({ default: m.Tour })));
-const CompareDialog = later(() => import('./ui/report/CompareDialog').then((m) => ({ default: m.CompareDialog })));
-const GovernView = later(() => import('./ui/govern/GovernView').then((m) => ({ default: m.GovernView })));
+const LabView = later(() => import('./ui/lab/LabView'), (m) => m.LabView);
+const Tour = later(() => import('./ui/reader/Tour'), (m) => m.Tour);
+const CompareDialog = later(() => import('./ui/report/CompareDialog'), (m) => m.CompareDialog);
+const GovernView = later(() => import('./ui/govern/GovernView'), (m) => m.GovernView);
 // Template laporan (definisi, perencana, dialog) dimuat saat dialognya pertama kali dibuka.
-const TemplateDialog = later(() => import('./ui/templates/TemplateDialog').then((m) => ({ default: m.TemplateDialog })));
+const TemplateDialog = later(() => import('./ui/templates/TemplateDialog'), (m) => m.TemplateDialog);
 // Asisten agentik (Sub-fase 3E) dimuat saat panelnya pertama kali dibuka.
-const AssistantPanel = later(() => import('./ui/assistant/AssistantPanel').then((m) => ({ default: m.AssistantPanel })));
+const AssistantPanel = later(() => import('./ui/assistant/AssistantPanel'), (m) => m.AssistantPanel);
 
 // Server NusaBI (Sub-fase 5A): hanya dimuat bila aplikasi dijalankan oleh server itu.
-const TeamShell = later(() => import('./ui/team/TeamShell').then((m) => ({ default: m.TeamShell })));
-const DatabaseDialog = later(() => import('./ui/team/DatabaseDialog').then((m) => ({ default: m.DatabaseDialog })));
-const PublishDialog = later(() => import('./ui/team/PublishDialog').then((m) => ({ default: m.PublishDialog })));
+const TeamShell = later(() => import('./ui/team/TeamShell'), (m) => m.TeamShell);
+const DatabaseDialog = later(() => import('./ui/team/DatabaseDialog'), (m) => m.DatabaseDialog);
+const PublishDialog = later(() => import('./ui/team/PublishDialog'), (m) => m.PublishDialog);
 
 const NAV: Array<{ view: View; label: MessageKey; icon: IconName }> = [
   { view: 'report', label: 'nav.report', icon: 'report' },

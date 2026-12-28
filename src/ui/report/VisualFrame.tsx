@@ -40,27 +40,27 @@ import { phoneRoom } from '../reader/phone';
 // Visual berbasis ECharts dimuat malas: pustaka ECharts dan jenis grafiknya baru diunduh saat visual
 // pertama yang membutuhkannya tampil, sehingga bundel utama mengecil. Tabel, matriks, dan slicer
 // tetap dimuat langsung (ringan dan tanpa ECharts).
-const CardVisual = later(() => import('../../visuals/CardVisual').then((m) => ({ default: m.CardVisual })));
-const KpiVisual = later(() => import('../../visuals/CardVisual').then((m) => ({ default: m.KpiVisual })));
-const CartesianVisual = later(() => import('../../visuals/CartesianVisual').then((m) => ({ default: m.CartesianVisual })));
-const PieVisual = later(() => import('../../visuals/PieVisual').then((m) => ({ default: m.PieVisual })));
-const ScatterVisual = later(() => import('../../visuals/ScatterVisual').then((m) => ({ default: m.ScatterVisual })));
-const WaterfallVisual = later(() => import('../../visuals/WaterfallVisual').then((m) => ({ default: m.WaterfallVisual })));
-const FunnelVisual = later(() => import('../../visuals/FunnelVisual').then((m) => ({ default: m.FunnelVisual })));
-const GaugeVisual = later(() => import('../../visuals/GaugeVisual').then((m) => ({ default: m.GaugeVisual })));
-const TreemapVisual = later(() => import('../../visuals/TreemapVisual').then((m) => ({ default: m.TreemapVisual })));
-const HeatmapVisual = later(() => import('../../visuals/HeatmapVisual').then((m) => ({ default: m.HeatmapVisual })));
-const MapVisual = later(() => import('../../visuals/MapVisual').then((m) => ({ default: m.MapVisual })));
+const CardVisual = later(() => import('../../visuals/CardVisual'), (m) => m.CardVisual);
+const KpiVisual = later(() => import('../../visuals/CardVisual'), (m) => m.KpiVisual);
+const CartesianVisual = later(() => import('../../visuals/CartesianVisual'), (m) => m.CartesianVisual);
+const PieVisual = later(() => import('../../visuals/PieVisual'), (m) => m.PieVisual);
+const ScatterVisual = later(() => import('../../visuals/ScatterVisual'), (m) => m.ScatterVisual);
+const WaterfallVisual = later(() => import('../../visuals/WaterfallVisual'), (m) => m.WaterfallVisual);
+const FunnelVisual = later(() => import('../../visuals/FunnelVisual'), (m) => m.FunnelVisual);
+const GaugeVisual = later(() => import('../../visuals/GaugeVisual'), (m) => m.GaugeVisual);
+const TreemapVisual = later(() => import('../../visuals/TreemapVisual'), (m) => m.TreemapVisual);
+const HeatmapVisual = later(() => import('../../visuals/HeatmapVisual'), (m) => m.HeatmapVisual);
+const MapVisual = later(() => import('../../visuals/MapVisual'), (m) => m.MapVisual);
 // Visual analisis lanjutan (Sub-fase 4A) digambar tanpa ECharts, tetapi memuat pustaka uji statistik.
-const CompareVisual = later(() => import('../../visuals/CompareVisual').then((m) => ({ default: m.CompareVisual })));
-const DriversVisual = later(() => import('../../visuals/DriversVisual').then((m) => ({ default: m.DriversVisual })));
-const BreakdownVisual = later(() => import('../../visuals/BreakdownVisual').then((m) => ({ default: m.BreakdownVisual })));
-const GroupsVisual = later(() => import('../../visuals/GroupsVisual').then((m) => ({ default: m.GroupsVisual })));
-const CohortVisual = later(() => import('../../visuals/CohortVisual').then((m) => ({ default: m.CohortVisual })));
-const MultiplesVisual = later(() => import('../../visuals/MultiplesVisual').then((m) => ({ default: m.MultiplesVisual })));
-const ParameterVisual = later(() => import('../../visuals/ParameterVisual').then((m) => ({ default: m.ParameterVisual })));
-const SensitivityVisual = later(() => import('../../visuals/SensitivityVisual').then((m) => ({ default: m.SensitivityVisual })));
-const InsightVisual = later(() => import('../../visuals/InsightVisual').then((m) => ({ default: m.InsightVisual })));
+const CompareVisual = later(() => import('../../visuals/CompareVisual'), (m) => m.CompareVisual);
+const DriversVisual = later(() => import('../../visuals/DriversVisual'), (m) => m.DriversVisual);
+const BreakdownVisual = later(() => import('../../visuals/BreakdownVisual'), (m) => m.BreakdownVisual);
+const GroupsVisual = later(() => import('../../visuals/GroupsVisual'), (m) => m.GroupsVisual);
+const CohortVisual = later(() => import('../../visuals/CohortVisual'), (m) => m.CohortVisual);
+const MultiplesVisual = later(() => import('../../visuals/MultiplesVisual'), (m) => m.MultiplesVisual);
+const ParameterVisual = later(() => import('../../visuals/ParameterVisual'), (m) => m.ParameterVisual);
+const SensitivityVisual = later(() => import('../../visuals/SensitivityVisual'), (m) => m.SensitivityVisual);
+const InsightVisual = later(() => import('../../visuals/InsightVisual'), (m) => m.InsightVisual);
 
 /** Kode gambar yang dimuat belakangan, menurut jenis visualnya. */
 const PARTS: Partial<Record<VisualConfig['type'], { load(): Promise<unknown> }>> = {

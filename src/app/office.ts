@@ -1,4 +1,4 @@
-import { again } from '../engine/again';
+import { code } from '../engine/again';
 import { quoteIdent } from '../engine/sql';
 import { localeOf, t, useLangStore } from '../i18n';
 import { modelSnapshot } from '../model/store';
@@ -23,8 +23,8 @@ export async function exportPowerBi(): Promise<void> {
   const report = useReportStore.getState();
   ui.setBusy(t('out.busy'));
   try {
-    const { powerBiProject } = await again(() => import('../output/powerbi'));
-    const { strToU8, zipSync } = await again(() => import('fflate'));
+    const { powerBiProject } = await code(() => import('../output/powerbi'));
+    const { strToU8, zipSync } = await code(() => import('fflate'));
     const model = modelSnapshot();
     const tables = useRoleStore.getState().tables ?? model.tables;
     const data: Record<string, string> = {};
@@ -49,7 +49,7 @@ export async function exportDbt(): Promise<void> {
   const ui = useUiStore.getState();
   ui.setBusy(t('out.busy'));
   try {
-    const [{ dbtProject, dbtTables }, { strToU8, zipSync }] = await again(() => Promise.all([import('../output/dbt'), import('fflate')]));
+    const [{ dbtProject, dbtTables }, { strToU8, zipSync }] = await Promise.all([code(() => import('../output/dbt')), code(() => import('fflate'))]);
     const role = useRoleStore.getState().tables;
     const model = role ? { ...modelSnapshot(), tables: role } : modelSnapshot();
     const tables = await dbtTables({ query: runQuery }, model, Boolean(role));

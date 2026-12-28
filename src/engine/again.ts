@@ -32,3 +32,28 @@ export async function fetchAgain(url: string, waits?: number[]): Promise<Respons
     throw e;
   }
 }
+
+/** Nomor permintaan ulang. Tidak pernah berulang, karena alamat yang sudah pernah gagal tidak berguna lagi. */
+let asked = 0;
+
+/** Alamat berkas yang disebut galatnya, dengan nomor baru di belakangnya. Safari tidak menyebut alamatnya. */
+function freshAddress(e: unknown): string | null {
+  const url = /https?:\/\/[^\s?'"]+\.js/.exec(e instanceof Error ? e.message : '')?.[0];
+  return url && new URL(url).origin === location.origin ? `${url}?again=${++asked}` : null;
+}
+
+/**
+ * Kode yang dimuat belakangan. Sebagian browser (misalnya Chrome 153) menyimpan kegagalan sebuah alamat selama halamannya terbuka,
+ * sehingga alamat yang sama tidak pernah diminta lagi. Percobaan berikutnya memakai alamat yang sedikit berbeda.
+ */
+export function code<M>(get: () => Promise<M>): Promise<M> {
+  let fresh: string | null = null;
+  return again(async () => {
+    try {
+      return await (fresh ? (import(/* @vite-ignore */ fresh) as Promise<M>) : get());
+    } catch (e) {
+      fresh = freshAddress(e);
+      throw e;
+    }
+  });
+}

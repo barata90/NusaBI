@@ -1,4 +1,4 @@
-import { again } from '../engine/again';
+import { code } from '../engine/again';
 import { browserEngine } from '../engine/duckdb';
 import {
   defaultTableName,
@@ -920,7 +920,7 @@ export async function loadSample(): Promise<void> {
   const ui = useUiStore.getState();
   ui.setBusy(t('open.loadingData'));
   try {
-    const { sampleReport, sampleFiles } = await again(() => import('./sample'));
+    const { sampleReport, sampleFiles } = await code(() => import('./sample'));
     const pending = await applyReportFile(sampleReport());
     const files = await sampleFiles();
     for (const table of pending) {
@@ -1015,7 +1015,7 @@ export async function exportPage(kind: 'png' | 'pdf'): Promise<void> {
   el.classList.add('exporting');
   try {
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const { toPng } = await again(() => import('html-to-image'));
+    const { toPng } = await code(() => import('html-to-image'));
     const background = getComputedStyle(el).backgroundColor || (theme.mode === 'dark' ? '#0b0c0d' : '#ecebe6');
     const dataUrl = await toPng(el, {
       pixelRatio: 2,
@@ -1028,7 +1028,7 @@ export async function exportPage(kind: 'png' | 'pdf'): Promise<void> {
       download(blob, `${base}.png`);
       toast('success', t('export.done', { name: `${base}.png` }));
     } else {
-      const { jsPDF } = await again(() => import('jspdf'));
+      const { jsPDF } = await code(() => import('jspdf'));
       const w = el.scrollWidth;
       const h = el.scrollHeight;
       const pdf = new jsPDF({ orientation: w >= h ? 'landscape' : 'portrait', unit: 'px', format: [w, h], hotfixes: ['px_scaling'] });

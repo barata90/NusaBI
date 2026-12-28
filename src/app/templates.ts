@@ -1,4 +1,4 @@
-import { again } from '../engine/again';
+import { code } from '../engine/again';
 import { browserEngine } from '../engine/duckdb';
 import { materializeTable } from '../engine/transform/materialize';
 import { dependencyOrder, dependentsOf } from '../engine/transform/deps';
@@ -130,7 +130,7 @@ export async function loadTemplateDemo(tpl: TemplateDef): Promise<boolean> {
   ui.setBusy(t('template.demoLoading'));
   let files: File[];
   try {
-    const { demoFiles } = await again(() => import('./templateDemo'));
+    const { demoFiles } = await code(() => import('./templateDemo'));
     files = await demoFiles(tpl.demo.files);
   } catch (e) {
     toast('error', t('template.failed', { message: describeError(e, t) }));
