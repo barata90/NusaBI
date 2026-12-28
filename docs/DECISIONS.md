@@ -824,3 +824,13 @@ Urutannya sama untuk semua visual (`src/visuals/fit.ts`): nama dibagi menjadi be
 Judul laporan dan tombolnya ikut tergulir di halaman sempit, dan hanya tab halamannya yang menempel di atas. Di ponsel setinggi 844 piksel hal itu menambah ruang grafik dari sekitar 580 menjadi 780 piksel.
 
 Kolom dan *waterfall* hanya diputar saat dibaca, tidak saat disunting, sehingga penyusunnya selalu melihat bentuk yang dipilihnya. Sekali diputar, bentuknya tetap selama halaman terbuka, dan tingginya tidak menyusut saat sebuah klik menyisakan sedikit batang. Tanpa kedua aturan itu halamannya bergeser di bawah jari pembaca pada setiap klik.
+
+## 112. Berkas yang tidak sampai diminta lagi, lalu dijelaskan
+
+Aplikasi yang dipecah menjadi banyak berkas berhenti sama sekali bila satu berkas awalnya tidak sampai: browser tidak menjalankan apa pun dan halamannya kosong. Itu terjadi di jaringan yang lemah, dan juga pada hosting yang sesekali memeriksa pengunjungnya bila permintaannya banyak dari satu alamat, misalnya satu kantor. Tiga hal menjaganya.
+
+1. **Sebelum aplikasinya berjalan**, `public/start.js` (tanpa ketergantungan pada berkas lain) menangkap skrip atau gaya yang gagal dimuat. Halamannya dimuat sekali lagi, paling sering sekali semenit, dan bila tetap gagal tulisannya menyebut sebabnya beserta tombol "Coba lagi". Memuat ulang seluruh halaman dipilih, bukan meminta satu berkas itu saja, karena pemeriksaan pengunjung oleh hosting hanya dapat selesai lewat halamannya.
+2. **Sesudah berjalan**, semua kode yang dimuat belakangan lewat `later()` dan semua data lewat `fetchAgain()`: tiga kali lagi dengan jeda 0,5, 1,5, dan 4 detik. `lazy()` milik React menyimpan kegagalannya untuk selamanya, sehingga tombol "Coba lagi" di bingkai visual membuat yang baru. Kode worker DuckDB diambil lebih dulu lalu dijalankan dari salinannya, karena worker yang berkasnya tidak sampai membuat setiap query menunggu selamanya.
+3. **Sesudah halaman pertama tampil**, kode untuk jenis visual di halaman lain, penjelasan, panduan, dan keterangan data diambil tanpa menunggu diklik.
+
+Jumlah berkasnya juga dikurangi. Kode yang selalu dibutuhkan dirakit menjadi dua berkas (pustaka dan NusaBI), dan bagian ECharts yang dipakai bersama menjadi satu. *Service worker* tidak dipilih: ia membuat pembaca melihat versi lama sesudah versi baru terbit, sedangkan yang dibutuhkan di sini hanya ketahanan selama satu kunjungan.

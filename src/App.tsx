@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { handleDroppedFiles, isDirty } from './app/actions';
 import { redo, undo } from './app/history';
 import { setTeamDialog, useTeamStore } from './app/team';
@@ -7,6 +7,7 @@ import { getDuckDB } from './engine/duckdb';
 import { useLangStore, useT, type MessageKey } from './i18n';
 import { useReportStore } from './report/store';
 import { ErrorBoundary } from './ui/common/ErrorBoundary';
+import { later } from './ui/common/later';
 import { Icon, type IconName } from './ui/common/Icon';
 import { Overlays } from './ui/common/Overlays';
 import { DataView } from './ui/data/DataView';
@@ -14,25 +15,25 @@ import { ImportDialog } from './ui/data/ImportDialog';
 import { Header } from './ui/Header';
 import { ModelView } from './ui/model/ModelView';
 import { RelinkDialog } from './ui/report/RelinkDialog';
-import { loadPublication, usePublishStore } from './app/publish';
+import { usePublishStore } from './app/publish';
 import { ReaderShell } from './ui/reader/ReaderShell';
 import { ReportView } from './ui/report/ReportView';
 import { SaveDialog } from './ui/report/SaveDialog';
 
 // Tata kelola (Sub-fase 4B) dimuat saat pertama kali dibuka.
-const LabView = lazy(() => import('./ui/lab/LabView').then((m) => ({ default: m.LabView })));
-const Tour = lazy(() => import('./ui/reader/Tour').then((m) => ({ default: m.Tour })));
-const CompareDialog = lazy(() => import('./ui/report/CompareDialog').then((m) => ({ default: m.CompareDialog })));
-const GovernView = lazy(() => import('./ui/govern/GovernView').then((m) => ({ default: m.GovernView })));
+const LabView = later(() => import('./ui/lab/LabView').then((m) => ({ default: m.LabView })));
+const Tour = later(() => import('./ui/reader/Tour').then((m) => ({ default: m.Tour })));
+const CompareDialog = later(() => import('./ui/report/CompareDialog').then((m) => ({ default: m.CompareDialog })));
+const GovernView = later(() => import('./ui/govern/GovernView').then((m) => ({ default: m.GovernView })));
 // Template laporan (definisi, perencana, dialog) dimuat saat dialognya pertama kali dibuka.
-const TemplateDialog = lazy(() => import('./ui/templates/TemplateDialog').then((m) => ({ default: m.TemplateDialog })));
+const TemplateDialog = later(() => import('./ui/templates/TemplateDialog').then((m) => ({ default: m.TemplateDialog })));
 // Asisten agentik (Sub-fase 3E) dimuat saat panelnya pertama kali dibuka.
-const AssistantPanel = lazy(() => import('./ui/assistant/AssistantPanel').then((m) => ({ default: m.AssistantPanel })));
+const AssistantPanel = later(() => import('./ui/assistant/AssistantPanel').then((m) => ({ default: m.AssistantPanel })));
 
 // Server NusaBI (Sub-fase 5A): hanya dimuat bila aplikasi dijalankan oleh server itu.
-const TeamShell = lazy(() => import('./ui/team/TeamShell').then((m) => ({ default: m.TeamShell })));
-const DatabaseDialog = lazy(() => import('./ui/team/DatabaseDialog').then((m) => ({ default: m.DatabaseDialog })));
-const PublishDialog = lazy(() => import('./ui/team/PublishDialog').then((m) => ({ default: m.PublishDialog })));
+const TeamShell = later(() => import('./ui/team/TeamShell').then((m) => ({ default: m.TeamShell })));
+const DatabaseDialog = later(() => import('./ui/team/DatabaseDialog').then((m) => ({ default: m.DatabaseDialog })));
+const PublishDialog = later(() => import('./ui/team/PublishDialog').then((m) => ({ default: m.PublishDialog })));
 
 const NAV: Array<{ view: View; label: MessageKey; icon: IconName }> = [
   { view: 'report', label: 'nav.report', icon: 'report' },
@@ -55,11 +56,6 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
   const published = usePublishStore((s) => s.status);
   const teamDialog = useTeamStore((s) => s.dialog);
-
-  // Laporan terbitan (publish.json) dicari lebih dulu; tanpa berkas itu aplikasi berjalan seperti biasa.
-  useEffect(() => {
-    if (usePublishStore.getState().status === 'checking') void loadPublication();
-  }, []);
 
   // Mulai memuat engine segera agar impor pertama terasa cepat. Laporan yang dibaca lewat server tidak membutuhkannya.
   useEffect(() => {

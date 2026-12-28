@@ -1124,6 +1124,8 @@ export const id = {
   'boundary.visual': 'Visual ini tidak dapat ditampilkan.',
   'boundary.visualNamed': 'Visual "{name}" tidak dapat ditampilkan.',
   'boundary.visualHint': 'Visual lain dan laporan tidak terpengaruh. Ubah atau hapus visual ini, atau coba lagi.',
+  'boundary.partVisual': 'Grafik ini belum dapat digambar.',
+  'boundary.part': 'Sebagian berkas belum sampai. Periksa koneksi Anda, lalu coba lagi.',
   'boundary.panel': 'Bagian ini tidak dapat ditampilkan.',
   'boundary.panelHint': 'Model, data, dan laporan Anda masih utuh. Coba lagi, urungkan perubahan terakhir, atau simpan laporan sebelum melanjutkan.',
   'boundary.app': 'NusaBI mengalami galat tampilan.',

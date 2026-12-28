@@ -3,6 +3,7 @@ import ehWasmUrl from '@duckdb/duckdb-wasm/dist/duckdb-eh.wasm?url';
 import ehWorkerUrl from '@duckdb/duckdb-wasm/dist/duckdb-browser-eh.worker.js?url';
 import { tableToIPC, type Table } from 'apache-arrow';
 import { arrowToResult, type QueryEngine, type QueryResult } from './result';
+import { again } from './again';
 import { arrowFileToStreamParts } from './arrowIpc';
 
 /**
@@ -98,11 +99,21 @@ async function resolveWasmUrl(onProgress: (p: number) => void): Promise<string> 
   return URL.createObjectURL(new Blob(buffers, { type: 'application/wasm' }));
 }
 
+/**
+ * Kode worker diambil lebih dulu, lalu dijalankan dari salinannya. Worker yang berkasnya tidak sampai tidak menggagalkan apa pun:
+ * setiap permintaan kepadanya menunggu selamanya, sehingga laporannya tidak pernah selesai disiapkan.
+ */
+async function workerCode(): Promise<string> {
+  const res = await fetch(HOSTED ? `${HOSTED}/duckdb-browser-eh.worker.js` : ehWorkerUrl);
+  if (!res.ok) throw new Error(`Gagal memuat engine: HTTP ${res.status}`);
+  return URL.createObjectURL(await res.blob());
+}
+
 async function boot(): Promise<Instance> {
   setStatus({ state: 'loading', progress: 0 });
   try {
-    const wasmUrl = await resolveWasmUrl((p) => setStatus({ state: 'loading', progress: p }));
-    const worker = new Worker(HOSTED ? `${HOSTED}/duckdb-browser-eh.worker.js` : ehWorkerUrl);
+    const [wasmUrl, code] = await Promise.all([again(() => resolveWasmUrl((p) => setStatus({ state: 'loading', progress: p }))), again(workerCode)]);
+    const worker = new Worker(code);
     const logger = new duckdb.VoidLogger();
     const db = new duckdb.AsyncDuckDB(logger, worker);
     await db.instantiate(wasmUrl);

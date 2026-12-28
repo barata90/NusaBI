@@ -4,6 +4,7 @@ import retailUrl from '../../datasets/terbuka/penjualan-online-retail-uci/transa
 import flowsUrl from '../../datasets/terbuka/persediaan-minyak-eia/weekly_flows.csv?url';
 import openingUrl from '../../datasets/terbuka/persediaan-minyak-eia/opening_stocks.csv?url';
 import productsUrl from '../../datasets/terbuka/persediaan-minyak-eia/products.csv?url';
+import { fetchAgain } from '../engine/again';
 
 /**
  * Berkas dataset demo template (aset statis same-origin), dimuat malas oleh tombol "Coba dengan data contoh".
@@ -24,7 +25,7 @@ export async function demoFiles(paths: string[]): Promise<File[]> {
       const url = DEMO_URLS[path];
       const name = path.split('/').pop()!;
       if (!url) throw new Error(`${name}: tidak ada di daftar aset demo`);
-      const res = await fetch(url);
+      const res = await fetchAgain(url);
       if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
       return new File([await res.blob()], name, { type: 'text/csv' });
     }),

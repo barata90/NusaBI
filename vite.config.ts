@@ -99,6 +99,19 @@ export default defineConfig(({ command }) => ({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 2500,
+    rolldownOptions: {
+      output: {
+        // Kunjungan pertama membutuhkan beberapa berkas saja, sehingga lebih sedikit yang dapat gagal di jaringan yang lemah.
+        // Pustaka dipisah dari kode NusaBI: setelah versi baru terbit, browser hanya mengambil yang berubah.
+        codeSplitting: {
+          groups: [
+            { name: 'libraries', tags: ['$initial'], test: /node_modules/, priority: 3 },
+            { name: 'nusabi', tags: ['$initial'], priority: 2 },
+            { name: 'charts', test: /node_modules[\\/](echarts|zrender)[\\/]/, minShareCount: 2, priority: 1 },
+          ],
+        },
+      },
+    },
   },
   test: {
     include: ['src/**/*.test.ts'],

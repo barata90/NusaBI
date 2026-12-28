@@ -1,26 +1,28 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { editPublication, loadPublication, usePublishStore } from '../../app/publish';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { editPublication, usePublishStore } from '../../app/publish';
 import { subscribeEngineStatus, getEngineStatus } from '../../engine/duckdb';
 import { closeComments, commentsOn, loadComments, openComments, useCommentStore } from '../../app/comments';
+import { part } from '../../app/part';
 import { useTeamStore } from '../../app/team';
 import { useUiStore } from '../../app/uiStore';
 import { useLocale, useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
 import { useActivePage, useReportStore } from '../../report/store';
 import { ErrorBoundary } from '../common/ErrorBoundary';
+import { later } from '../common/later';
 import { Menu } from '../common/Menu';
 import { Overlays } from '../common/Overlays';
-import { VisualFrame } from '../report/VisualFrame';
+import { loadVisuals, VisualFrame } from '../report/VisualFrame';
 import { asTouch, clickHint, EXAMPLE_ORDER } from './clickHint';
 import { phoneHeight, phoneSpan, ROW } from './phone';
 import { noteTap } from './tapped';
 
 // Penjelasan dimuat sesudah laporan tampil, karena memuat pustaka uji statistik.
-const ExplainPanel = lazy(() => import('./ExplainPanel').then((m) => ({ default: m.ExplainPanel })));
+const ExplainPanel = later(() => import('./ExplainPanel').then((m) => ({ default: m.ExplainPanel })));
 
-const Tour = lazy(() => import('./Tour').then((m) => ({ default: m.Tour })));
-const Comments = lazy(() => import('./Comments').then((m) => ({ default: m.Comments })));
-const AboutData = lazy(() => import('./AboutData').then((m) => ({ default: m.AboutData })));
+const Tour = later(() => import('./Tour').then((m) => ({ default: m.Tour })));
+const Comments = later(() => import('./Comments').then((m) => ({ default: m.Comments })));
+const AboutData = later(() => import('./AboutData').then((m) => ({ default: m.AboutData })));
 
 const PHONE = 900;
 
@@ -72,6 +74,17 @@ export function ReaderShell() {
     return () => window.removeEventListener('hashchange', open);
   }, [status, setPage]);
 
+  // Begitu halaman pertama tampil, kode untuk penjelasannya, panduannya, dan grafik di halaman lain diambil lebih dulu. Klik dan
+  // tab berikutnya tidak menunggu jaringan, dan tetap bekerja bila sambungannya terputus.
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const timer = setTimeout(() => {
+      const types = useReportStore.getState().pages.flatMap((p) => p.visuals.map((v) => v.type));
+      void Promise.allSettled([ExplainPanel.load(), import('./example'), loadVisuals(types), Tour.load(), AboutData.load()]);
+    }, 1200);
+    return () => clearTimeout(timer);
+  }, [status]);
+
   const smallest = useModelStore((s) => Math.max(0, ...s.measures.map((m) => m.smallest?.min ?? 0)));
   const visuals = [...page.visuals].sort((a, b) => a.layout.y - b.layout.y || a.layout.x - b.layout.x);
   const what = filter?.tuples.map((tp) => tp.map((v) => String(v ?? '')).join(', ')).join('; ');
@@ -104,9 +117,9 @@ export function ReaderShell() {
             triggerClassName="reader-menu"
             trigger={t('out.menu')}
             items={[
-              ...(['pptx', 'xlsx'] as const).flatMap((k) => (['page', 'all'] as const).map((s) => ({ label: t(`out.${k}${s === 'page' ? 'Page' : 'All'}`), onSelect: () => void import('../../app/office').then((m) => m.exportOffice(k, s)) }))),
-              { label: t('out.powerbi'), onSelect: () => void import('../../app/office').then((m) => m.exportPowerBi()) },
-              { label: t('out.summary'), onSelect: () => void import('../../app/office').then((m) => m.copySummary()) },
+              ...(['pptx', 'xlsx'] as const).flatMap((k) => (['page', 'all'] as const).map((s) => ({ label: t(`out.${k}${s === 'page' ? 'Page' : 'All'}`), onSelect: () => void part(() => import('../../app/office')).then((m) => m?.exportOffice(k, s)) }))),
+              { label: t('out.powerbi'), onSelect: () => void part(() => import('../../app/office')).then((m) => m?.exportPowerBi()) },
+              { label: t('out.summary'), onSelect: () => void part(() => import('../../app/office')).then((m) => m?.copySummary()) },
             ]}
           />
         )}
@@ -175,7 +188,8 @@ export function ReaderShell() {
                 <p>
                   <b>{t('reader.failed')}</b> {error}
                 </p>
-                <button type="button" onClick={() => void loadPublication()}>
+                {/* Seluruh halamannya dimuat ulang: hosting yang sedang memeriksa pengunjungnya hanya dapat menyelesaikannya lewat halaman. */}
+                <button type="button" onClick={() => location.reload()}>
                   {t('reader.retry')}
                 </button>
               </>
@@ -186,7 +200,7 @@ export function ReaderShell() {
                 </p>
                 {!onServer && (
                   <>
-                    <progress max={1} value={engine.state === 'loading' ? engine.progress : engine.state === 'ready' ? 1 : undefined} />
+                    <progress aria-label={t('reader.loading')} max={1} value={engine.state === 'loading' ? engine.progress : engine.state === 'ready' ? 1 : undefined} />
                     <p>{t('reader.engine')}</p>
                   </>
                 )}

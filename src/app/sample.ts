@@ -4,6 +4,7 @@ import penjualanUrl from '../../samples/penjualan.csv?url';
 import produkUrl from '../../samples/produk.csv?url';
 import targetBulananUrl from '../../samples/target_bulanan.csv?url';
 import tokoMentahUrl from '../../samples/toko_mentah.csv?url';
+import { fetchAgain } from '../engine/again';
 import { migrateReport } from '../report/migrate';
 import { validateReport, type ReportFile } from '../report/serialize';
 
@@ -26,7 +27,7 @@ const FILES: Array<[string, string]> = [
 export async function sampleFiles(): Promise<File[]> {
   return Promise.all(
     FILES.map(async ([name, url]) => {
-      const res = await fetch(url);
+      const res = await fetchAgain(url);
       if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
       return new File([await res.blob()], name, { type: 'text/csv' });
     }),

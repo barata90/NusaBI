@@ -1,21 +1,10 @@
 import { expect, test, type Page } from './csp';
+import { publishSample } from './terbitan';
 
 /**
  * Laporan contoh dibaca di ponsel dan di tablet, lewat publish.json: setiap halamannya selebar layar, setiap visual digambar,
  * dan tidak ada nama, angka, atau isi yang terpotong di tepinya.
  */
-async function publishSample(page: Page) {
-  await page.goto('/');
-  await expect(page.getByTestId('engine-status')).toHaveAttribute('data-state', 'ready', { timeout: 60_000 });
-  await page.getByTestId('open-sample').click();
-  await expect(page.getByTestId('visual-card').first()).toContainText('Rp 6,1 M');
-  await expect(page.getByTestId('busy-overlay')).toHaveCount(0);
-  await page.keyboard.press('Control+s');
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('save-confirm').click()]);
-  const path = await download.path();
-  await page.route('**/publish.json', (r) => r.fulfill({ json: { report: 'terbitan.nusabi.json', title: 'Laporan contoh', lang: 'id' } }));
-  await page.route('**/terbitan.nusabi.json', (r) => r.fulfill({ path, contentType: 'application/json' }));
-}
 
 /** Yang keluar dari tempatnya: halaman yang lebih lebar dari layar, tulisan dan gambar di luar visualnya, dan isi yang tersembunyi. */
 const cut = (page: Page) =>

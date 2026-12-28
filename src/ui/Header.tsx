@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { compareWithFile, exportPage, handleDroppedFiles, loadSample, newReport, openReportFile, rereadTables } from '../app/actions';
 import { redo, undo, useHistoryStore } from '../app/history';
+import { part } from '../app/part';
 import { setTeamDialog, useTeamStore } from '../app/team';
 import { useUiStore, type ReportMode } from '../app/uiStore';
 import { getEngineStatus, subscribeEngineStatus, type EngineStatus } from '../engine/duckdb';
@@ -21,7 +22,7 @@ function useEngineStatus(): EngineStatus {
 /** Penulis PowerPoint dan Excel dimuat saat pertama kali dipakai. */
 const office = (kind: 'pptx' | 'xlsx', scope: 'page' | 'all') => {
   useUiStore.getState().setView('report');
-  void import('../app/office').then((m) => m.exportOffice(kind, scope));
+  void part(() => import('../app/office')).then((m) => m?.exportOffice(kind, scope));
 };
 
 export function Header() {
@@ -82,9 +83,9 @@ export function Header() {
           { label: t('out.pptxAll'), onSelect: () => office('pptx', 'all'), icon: <Icon name="download" size={16} /> },
           { label: t('out.xlsxPage'), onSelect: () => office('xlsx', 'page'), icon: <Icon name="download" size={16} /> },
           { label: t('out.xlsxAll'), onSelect: () => office('xlsx', 'all'), icon: <Icon name="download" size={16} /> },
-          { label: t('out.powerbi'), onSelect: () => void import('../app/office').then((m) => m.exportPowerBi()), icon: <Icon name="download" size={16} /> },
-          { label: t('out.dbt'), onSelect: () => void import('../app/office').then((m) => m.exportDbt()), icon: <Icon name="download" size={16} /> },
-          { label: t('out.summary'), onSelect: () => void import('../app/office').then((m) => m.copySummary()), icon: <Icon name="copy" size={16} /> },
+          { label: t('out.powerbi'), onSelect: () => void part(() => import('../app/office')).then((m) => m?.exportPowerBi()), icon: <Icon name="download" size={16} /> },
+          { label: t('out.dbt'), onSelect: () => void part(() => import('../app/office')).then((m) => m?.exportDbt()), icon: <Icon name="download" size={16} /> },
+          { label: t('out.summary'), onSelect: () => void part(() => import('../app/office')).then((m) => m?.copySummary()), icon: <Icon name="copy" size={16} /> },
         ]}
       />
       <input

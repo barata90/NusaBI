@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { later } from '../common/later';
 import { showTeam } from '../../app/publish';
 import { changePassword, companyAddress, signIn, signOut, team, TeamError, teamErrorText, useTeamStore, type TeamReport } from '../../app/team';
 import { LANGS, useLangStore, useLocale, useT, type Lang } from '../../i18n';
@@ -7,9 +8,9 @@ import { Menu } from '../common/Menu';
 import { Overlays } from '../common/Overlays';
 import { StateMark } from '../govern/QualityTab';
 
-const People = lazy(() => import('./People').then((m) => ({ default: m.People })));
-const MailDialog = lazy(() => import('./MailDialog').then((m) => ({ default: m.MailDialog })));
-const Updates = lazy(() => import('./Updates').then((m) => ({ default: m.Updates })));
+const People = later(() => import('./People').then((m) => ({ default: m.People })));
+const MailDialog = later(() => import('./MailDialog').then((m) => ({ default: m.MailDialog })));
+const Updates = later(() => import('./Updates').then((m) => ({ default: m.Updates })));
 
 /** Di luar laporan: masuk, daftar laporan, dan pengelolaan orang. */
 export function TeamShell() {

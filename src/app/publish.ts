@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { fetchAgain } from '../engine/again';
 import { t, useLangStore } from '../i18n';
 import { openReportFile } from './actions';
 import { isPublication, type Publication } from './publication';
@@ -16,19 +17,28 @@ interface PublishState {
 
 export const usePublishStore = create<PublishState>(() => ({ status: 'checking', publication: null, error: '' }));
 
+/**
+ * Tidak ada publish.json: NusaBI biasa. Halaman yang mengumumkannya (`<link rel="preload" href="…/publish.json">`) pasti memuat
+ * sebuah laporan, jadi di sana yang tampil adalah penjelasan dan tombol untuk mencoba lagi.
+ */
+function missing(error: string): void {
+  const promised = document.querySelector('link[rel="preload"][href$="publish.json"]') !== null;
+  usePublishStore.setState(promised ? { status: 'error', error } : { status: 'none' });
+}
+
 export async function loadPublication(): Promise<void> {
   const base = import.meta.env.BASE_URL;
   let publication = usePublishStore.getState().publication;
   if (!publication) {
     try {
-      const response = await fetch(`${base}publish.json`);
+      const response = await fetchAgain(`${base}publish.json`);
       const raw: unknown = response.ok && (response.headers.get('content-type') ?? '').includes('json') ? await response.json() : null;
       const server = (raw as { server?: TeamInfo } | null)?.server;
       if (server) return openTeam(server);
-      if (!isPublication(raw)) return usePublishStore.setState({ status: 'none' });
+      if (!isPublication(raw)) return missing(`HTTP ${response.status}`);
       publication = raw;
-    } catch {
-      return usePublishStore.setState({ status: 'none' });
+    } catch (e) {
+      return missing(e instanceof Error ? e.message : String(e));
     }
   }
   // Alamat dapat membuka satu bagian langsung, mis. dari tautan "lihat cara laporan ini dibuat":
@@ -43,7 +53,7 @@ export async function loadPublication(): Promise<void> {
   usePublishStore.setState({ status: 'loading', publication, error: '' });
   document.title = publication.title;
   try {
-    const response = await fetch(base + publication.report);
+    const response = await fetchAgain(base + publication.report);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     useUiStore.getState().setReportMode('read');
     await openReportFile({ name: publication.report, text: await response.text() });

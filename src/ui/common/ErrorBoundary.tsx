@@ -4,6 +4,7 @@ import { canUndo, undo } from '../../app/history';
 import { useUiStore } from '../../app/uiStore';
 import { t as translate, useT } from '../../i18n';
 import { Icon } from './Icon';
+import { askAgain, isMissingPart } from './later';
 
 /**
  * Error boundary (T24, T30). Galat saat render tidak lagi mengosongkan seluruh aplikasi:
@@ -52,6 +53,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   private reset = () => {
+    askAgain();
     this.props.onReset?.();
     this.setState({ error: null });
   };
@@ -77,17 +79,18 @@ function Details({ error }: { error: Error }) {
 
 function VisualFallback({ error, label, onRetry }: { error: Error; label?: string; onRetry(): void }) {
   const t = useT();
+  const late = isMissingPart(error);
   return (
     <div role="alert" className="flex h-full flex-col items-start justify-center gap-1 overflow-auto p-3 text-sm" data-testid="visual-boundary">
       <p className="flex items-center gap-1.5 font-medium text-[var(--danger)]">
         <Icon name="alert" size={16} />
-        {label ? t('boundary.visualNamed', { name: label }) : t('boundary.visual')}
+        {late ? t('boundary.partVisual') : label ? t('boundary.visualNamed', { name: label }) : t('boundary.visual')}
       </p>
-      <p className="text-xs text-[var(--text-muted)]">{t('boundary.visualHint')}</p>
+      <p className="text-xs text-[var(--text-muted)]">{t(late ? 'boundary.part' : 'boundary.visualHint')}</p>
       <button type="button" className="btn h-7 px-2 text-xs" onClick={onRetry}>
         {t('boundary.retry')}
       </button>
-      <Details error={error} />
+      {!late && <Details error={error} />}
     </div>
   );
 }
