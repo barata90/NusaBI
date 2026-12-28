@@ -4,7 +4,29 @@
 
 > **In English.** NusaBI is my own version of Power BI, built by one person and still growing. You open a file or a database table, clean it in steps, write formulas in the language of Power BI, and get pages with charts. Every click on a chart or a table is answered with an explanation in words. It also checks the data with rules, tests whether a difference is real, looks ahead, and writes PowerPoint, Excel, Power BI and dbt projects.
 > A company can run the small server in `server/`: accounts, rights for every person, databases, new data every morning or every minute while somebody is reading, comments beside a chart, email, and 100 million rows on a small computer. [How to try it and set it up](docs/SERVER.en.md).
-> **[See it with real data](https://everyone-accounted-for.vercel.app/report)**, **[try it with your own file](https://everyone-accounted-for.vercel.app/report?new)**, or **[compare it with Power BI and Tableau](https://everyone-accounted-for.vercel.app/nusabi#compared)**. The rest of this page is in Indonesian. The app speaks Indonesian and English.
+> The app speaks Indonesian and English. After the next two tables, this page continues in Indonesian.
+
+**Where to open it.** Dapat dibuka langsung di browser, sebagai pengganti Power BI.
+
+| Open | What it is | What you need |
+| --- | --- | --- |
+| [NusaBI without an account](https://everyone-accounted-for.vercel.app/report?new) | The tool itself, empty and ready for your own file. The file stays on your device. Only the AI assistant is missing | Nothing. Click and start |
+| [nusabi.vercel.app](https://nusabi.vercel.app) | The tool with the AI assistant | A free Vercel account, a login, and my approval, one person at a time, because the assistant runs on my own key. After the login, press the button that asks for access |
+| [NusaBI for a team](docs/SERVER.en.md) | A server that a company runs itself, with accounts, rights and databases | Docker or Node.js |
+
+**What runs on it.** Tujuh proyek saya memakai NusaBI untuk *dashboard*-nya. Every dashboard below opens without an account.
+
+| Project | The question it answers | Dashboard | More |
+| --- | --- | --- | --- |
+| Everyone Accounted For | Where did everybody in the headcount go? 184 monthly files about two million real employees | [Open](https://everyone-accounted-for.vercel.app/report) | [Site](https://everyone-accounted-for.vercel.app), [code](https://github.com/barata90/everyone-accounted-for) |
+| Every Line Checked | Which payments need a question? 3,258,830 real invoice lines, each one tested | [Open](https://every-line-checked.vercel.app/report) | [Site](https://every-line-checked.vercel.app), [code](https://github.com/barata90/every-line-checked) |
+| First to Notice | What did eleven Malaysian wallets and digital banks change, and who gains? | [Open](https://first-to-notice.vercel.app/report) | [Site](https://first-to-notice.vercel.app), [code](https://github.com/barata90/first-to-notice) |
+| Cause for Alarm | Which number needs a call this morning? 25 million rows from the rail network of Kuala Lumpur | [Open](https://cause-for-alarm.vercel.app/report) | [Site](https://cause-for-alarm.vercel.app), [code](https://github.com/barata90/cause-for-alarm) |
+| Straight Answers | Can you trust this survey? 35,512 online interviews from three countries | [Open](https://straight-answers.vercel.app/report) | [Site](https://straight-answers.vercel.app), [code](https://github.com/barata90/straight-answers) |
+| Wellhead to Boardroom | What did one late order cost? Followed from the SAP tables to the board report, on synthetic data | [Open](https://wellhead-to-boardroom.vercel.app/report) | [Site](https://wellhead-to-boardroom.vercel.app), [code](https://github.com/barata90/wellhead-to-boardroom) |
+| Sunday to Thursday | Five teams, five questions, one working week, with the open data of Qatar | [Open](https://sunday-to-thursday.vercel.app/report) | [Site](https://sunday-to-thursday.vercel.app), [code](https://github.com/barata90/sunday-to-thursday) |
+
+Each project also made the tool better. First to Notice brought the reading mode and the timeline, Cause for Alarm the line map and the calendar, Every Line Checked three more charts, and Everyone Accounted For twelve, the server for teams and the view for phones. [How it compares with Power BI and Tableau](https://everyone-accounted-for.vercel.app/nusabi#compared).
 
 NusaBI dapat dipakai dengan dua cara:
 
