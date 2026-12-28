@@ -105,9 +105,17 @@ export default defineConfig(({ command }) => ({
         // Pustaka dipisah dari kode NusaBI: setelah versi baru terbit, browser hanya mengambil yang berubah.
         codeSplitting: {
           groups: [
-            { name: 'libraries', tags: ['$initial'], test: /node_modules/, priority: 3 },
-            { name: 'nusabi', tags: ['$initial'], priority: 2 },
-            { name: 'charts', test: /node_modules[\\/](echarts|zrender)[\\/]/, minShareCount: 2, priority: 1 },
+            { name: 'libraries', tags: ['$initial'], test: /node_modules/, priority: 5 },
+            { name: 'nusabi', tags: ['$initial'], priority: 4 },
+            { name: 'charts', test: /node_modules[\\/](echarts|zrender)[\\/]/, minShareCount: 2, priority: 3 },
+            // Grafik ECharts yang lazim. Peta dan treemap tetap terpisah: besar, dan jarang dipakai.
+            { name: 'drawing', test: /[\\/]src[\\/]visuals[\\/](EChart|Cartesian|Waterfall|Funnel|Pie|Scatter|Heatmap|Gauge)/, priority: 2 },
+            // Yang dibutuhkan sesudah halaman pertama tampil: penjelasan, panduan, keterangan data, dan analisis lanjutan.
+            {
+              name: 'reading',
+              test: /[\\/]src[\\/](visuals[\\/](Compare|Drivers|Breakdown|Groups|Cohort|Multiples|Parameter|Sensitivity|Insight)Visual|ui[\\/]reader[\\/](ExplainPanel|Tour|AboutData|example)\.)/,
+              priority: 1,
+            },
           ],
         },
       },

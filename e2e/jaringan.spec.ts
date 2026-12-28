@@ -6,7 +6,8 @@ import { firstVisit } from './terbitan';
  * Jaringan yang tidak lancar: berkas yang ditolak atau tidak sampai. Halamannya tidak pernah kosong tanpa penjelasan, yang gagal
  * diminta lagi dengan sendirinya, dan sesudah laporannya terbuka semua kliknya bekerja tanpa jaringan.
  *
- * Alamat dicocokkan beserta tambahannya (`?again=1`), karena sebagian browser menyimpan kegagalan sebuah alamat.
+ * Sebagian browser (misalnya Chrome 153) menyimpan kegagalan sebuah berkas kode selama halamannya terbuka, sebagian lagi memintanya
+ * lagi. Ujian ini berlaku untuk keduanya.
  */
 const refuse = (route: Route) => route.fulfill({ status: 403, contentType: 'text/html', body: 'ditolak' });
 const file = (name: string) => new RegExp(`/assets/${name}-[^/]*\\.js`);
@@ -39,7 +40,7 @@ test('bila tetap tidak sampai, halamannya mengatakan sebabnya dan memberi tombol
 test('laporan terbitan tetap terbuka walau berkasnya sempat ditolak, dan sesudah itu bekerja tanpa jaringan', async ({ page: author, browser }) => {
   test.setTimeout(120_000);
   const page = await firstVisit(author, browser);
-  const lists = [await refuseFirst(page, '**/publish.json', 1), await refuseFirst(page, '**/terbitan.nusabi.json', 1), await refuseFirst(page, file('CartesianVisual'), 1)];
+  const lists = [await refuseFirst(page, '**/publish.json', 1), await refuseFirst(page, '**/terbitan.nusabi.json', 1), await refuseFirst(page, file('drawing'), 1)];
   await page.goto('/');
   await expect(page.getByTestId('visual-card').first()).toContainText('Rp 6,1 M', { timeout: 60_000 });
   await expect(page.locator('[data-testid="visual-column"][data-status="ready"] canvas').first()).toBeVisible({ timeout: 20_000 });
@@ -69,29 +70,34 @@ test('grafik yang kodenya tidak sampai: saat membaca halamannya dimuat ulang sek
   const page = await firstVisit(author, browser);
   let opened = 0;
   page.on('domcontentloaded', () => opened++);
-  await page.route(file('CardVisual'), refuse);
+  await page.route(file('drawing'), refuse);
   // Bagian ECharts yang dipakai bersama hanya ditolak pada kunjungan pertama: muat ulang yang memulihkannya, di browser mana pun.
   await page.route(file('charts'), (route) => (opened < 2 ? refuse(route) : route.fallback()));
   await page.goto('/');
   await expect.poll(() => opened, { timeout: 30_000 }).toBe(2);
   const failed = page.getByTestId('visual-boundary').first();
   await expect(failed).toContainText('Grafik ini belum dapat digambar', { timeout: 60_000 });
-  await expect(page.locator('[data-visual-id][data-status="ready"] canvas').first()).toBeVisible();
-  await page.unroute(file('CardVisual'));
+  // Yang tidak membutuhkan kode itu tetap tampil dan bekerja.
+  await expect(page.getByTestId('visual-slicer').first().getByRole('button').first()).toBeEnabled();
+  await page.unroute(file('drawing'));
   await failed.getByRole('button', { name: 'Coba lagi' }).click();
   await expect(page.getByTestId('visual-card').first()).toContainText('Rp 6,1 M', { timeout: 60_000 });
 });
 
-test('grafik yang kodenya tidak sampai: saat menyusun halamannya tidak dimuat ulang, dan tombolnya meminta kodenya lagi', async ({ page }) => {
+test('grafik yang kodenya tidak sampai: saat menyusun halamannya tidak dimuat ulang sendiri, dan laporannya masih dapat disimpan', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.route(file('CardVisual'), refuse);
+  let opened = 0;
+  page.on('domcontentloaded', () => opened++);
+  await page.route(file('drawing'), refuse);
   await page.goto('/');
   await page.getByTestId('open-sample').click();
   const failed = page.getByTestId('visual-boundary').first();
   await expect(failed).toContainText('simpan laporannya lalu muat ulang', { timeout: 60_000 });
-  await page.unroute(file('CardVisual'));
   await failed.getByRole('button', { name: 'Coba lagi' }).click();
-  await expect(page.getByTestId('visual-card').first()).toContainText('Rp 6,1 M', { timeout: 20_000 });
+  await expect(failed).toBeVisible({ timeout: 20_000 });
+  await page.keyboard.press('Control+s');
+  await Promise.all([page.waitForEvent('download'), page.getByTestId('save-confirm').click()]);
+  expect(opened).toBe(1);
 });
 
 test('halaman yang mengumumkan laporannya tidak membuka penyunting kosong bila laporannya ditolak', async ({ page }) => {

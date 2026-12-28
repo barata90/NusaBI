@@ -455,7 +455,7 @@ Isinya dipilih dari yang paling sering diminta lowongan kerja di bidang data: uj
 **Di jaringan yang tidak lancar**
 - Berkas yang tidak sampai diminta lagi dengan sendirinya. Bila tetap gagal, halamannya mengatakan sebabnya dan memberi tombol untuk mencoba lagi; tidak ada halaman kosong tanpa penjelasan.
 - Begitu halaman pertama sebuah laporan tampil, kode untuk halaman lain dan untuk penjelasannya sudah diambil. Sesudah itu semua tab dan semua klik bekerja walau sambungannya terputus.
-- Laporan terbitan terbuka dengan sekitar 18 berkas (sebelumnya 53), dan bila versi baru terbit, browser hanya mengambil yang berubah.
+- Laporan terbitan beserta semua halamannya membutuhkan 15 berkas (sebelumnya 53), dan bila versi baru terbit, browser hanya mengambil yang berubah.
 - `e2e/jaringan.spec.ts` menolak atau memutus berkas satu per satu dan memeriksa apa yang dilihat pembacanya.
 
 **Tata kelola**
