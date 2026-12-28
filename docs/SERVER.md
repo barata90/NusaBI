@@ -1,6 +1,6 @@
-# NusaBI untuk tim
+<p><a href="SERVER.en.md"><picture><source media="(prefers-color-scheme: dark)" srcset="tab/english-off-dark.svg"><img src="tab/english-off.svg" alt="English" height="42"></picture></a><a href="SERVER.md"><picture><source media="(prefers-color-scheme: dark)" srcset="tab/indonesia-on-dark.svg"><img src="tab/indonesia-on.svg" alt="Bahasa Indonesia (halaman ini)" height="42"></picture></a></p>
 
-*Panduan ini dalam bahasa Inggris: [SERVER.en.md](SERVER.en.md).*
+# NusaBI untuk tim
 
 NusaBI di browser cukup untuk satu orang dengan berkasnya sendiri. Sebuah kantor biasanya membutuhkan lebih dari itu: data dibaca langsung dari *database*, setiap orang masuk dengan akunnya dan hanya melihat barisnya sendiri, datanya baru setiap pagi, dan laporannya tetap cepat walaupun barisnya ratusan juta.
 

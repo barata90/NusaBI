@@ -8,7 +8,7 @@ NusaBI adalah aplikasi *Business Intelligence* (BI) yang berjalan penuh di brows
 
 Prioritas: kualitas data dan akurasi angka lebih dulu, tampilan sesudahnya. Antarmuka berbahasa Indonesia, dengan i18n bertipe sehingga bahasa lain mudah ditambahkan (bahasa Inggris sudah lengkap).
 
-Status fase ada di `README.md`. Asumsi di `docs/ASSUMPTIONS.md`, keputusan teknis di `docs/DECISIONS.md`, referensi bahasa *measure* di `docs/MEASURES.md`.
+Status fase ada di `README.id.md` (bahasa Indonesia) dan `README.md` (bahasa Inggris). Isi keduanya sama, jadi setiap perubahan ditulis di kedua berkas. Asumsi di `docs/ASSUMPTIONS.md`, keputusan teknis di `docs/DECISIONS.md`, referensi bahasa *measure* di `docs/MEASURES.md`.
 
 ## Perintah
 

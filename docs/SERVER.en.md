@@ -1,6 +1,6 @@
-# NusaBI for a team
+<p><a href="SERVER.en.md"><picture><source media="(prefers-color-scheme: dark)" srcset="tab/english-on-dark.svg"><img src="tab/english-on.svg" alt="English (this page)" height="42"></picture></a><a href="SERVER.md"><picture><source media="(prefers-color-scheme: dark)" srcset="tab/indonesia-off-dark.svg"><img src="tab/indonesia-off.svg" alt="Bahasa Indonesia" height="42"></picture></a></p>
 
-*This guide in Indonesian: [SERVER.md](SERVER.md).*
+# NusaBI for a team
 
 NusaBI in the browser is enough for one person with their own files. An office usually needs more: data straight from the database, an account for everybody who then sees only their own rows, new data every morning, and reports that stay fast with a hundred million rows.
 

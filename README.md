@@ -1,20 +1,24 @@
+<p><a href="README.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/tab/english-on-dark.svg"><img src="docs/tab/english-on.svg" alt="English (this page)" height="42"></picture></a><a href="README.id.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/tab/indonesia-off-dark.svg"><img src="docs/tab/indonesia-off.svg" alt="Bahasa Indonesia" height="42"></picture></a></p>
+
 # NusaBI
 
-**NusaBI adalah versi Power BI yang saya bangun sendiri, dari mesin hitungnya sampai layarnya, dan masih terus dikembangkan.** Laporan disusun dan dibaca di browser. Setiap klik pada grafik atau tabel dijawab dengan penjelasan yang ditulis saat itu juga dari angkanya.
+**NusaBI is my own version of Power BI. I built it alone, from the engine that calculates to the screens, and it is still growing.** You build and read reports in the browser. Every click on a chart or a table is answered with an explanation, written at that moment from the numbers.
 
-> **In English.** NusaBI is my own version of Power BI, built by one person and still growing. You open a file or a database table, clean it in steps, write formulas in the language of Power BI, and get pages with charts. Every click on a chart or a table is answered with an explanation in words. It also checks the data with rules, tests whether a difference is real, looks ahead, and writes PowerPoint, Excel, Power BI and dbt projects.
-> A company can run the small server in `server/`: accounts, rights for every person, databases, new data every morning or every minute while somebody is reading, comments beside a chart, email, and 100 million rows on a small computer. [How to try it and set it up](docs/SERVER.en.md).
-> The app speaks Indonesian and English. After the next two tables, this page continues in Indonesian.
+You open a file or a database table, clean it in steps, write formulas in the language of Power BI, and get pages with charts. NusaBI also checks the data with rules, tests whether a difference is real, looks ahead, and writes PowerPoint, Excel, Power BI and dbt projects. The app speaks Indonesian and English.
 
-**Where to open it.** Dapat dibuka langsung di browser, sebagai pengganti Power BI.
+## Where to open it
+
+NusaBI opens in the browser, and you can use it in place of Power BI.
 
 | Open | What it is | What you need |
 | --- | --- | --- |
 | [NusaBI without an account](https://everyone-accounted-for.vercel.app/report?new) | The tool itself, empty and ready for your own file. The file stays on your device. Only the AI assistant is missing | Nothing. Click and start |
-| [nusabi.vercel.app](https://nusabi.vercel.app) | The tool with the AI assistant | A free Vercel account, a login, and my approval, one person at a time, because the assistant runs on my own key. After the login, press the button that asks for access |
+| [nusabi.vercel.app](https://nusabi.vercel.app/?lang=en) | The tool with the AI assistant | A free Vercel account and my approval, because the assistant runs on my own key. Create the account, log in, and press the button that asks for access. My Vercel plan lets in only one outside person at a time |
 | [NusaBI for a team](docs/SERVER.en.md) | A server that a company runs itself, with accounts, rights and databases | Docker or Node.js |
 
-**What runs on it.** Tujuh proyek saya memakai NusaBI untuk *dashboard*-nya. Every dashboard below opens without an account.
+## What runs on it
+
+Seven of my projects use NusaBI for their dashboards. Every dashboard below opens without an account.
 
 | Project | The question it answers | Dashboard | More |
 | --- | --- | --- | --- |
@@ -28,20 +32,22 @@
 
 Each project also made the tool better. First to Notice brought the reading mode and the timeline, Cause for Alarm the line map and the calendar, Every Line Checked three more charts, and Everyone Accounted For twelve, the server for teams and the view for phones. [How it compares with Power BI and Tableau](https://everyone-accounted-for.vercel.app/nusabi#compared).
 
-NusaBI dapat dipakai dengan dua cara:
+## Two ways to use it
 
-- **Di browser saja.** Semua pengolahan data dilakukan DuckDB-WASM di perangkat pengguna, dan baris data tidak pernah dikirim ke mana pun. Aplikasinya statis, jadi cukup diletakkan di hosting seperti Cloudflare Pages atau Vercel.
-- **Untuk tim**, dengan server kecil yang dijalankan kantornya sendiri: sambungan ke *database*, akun dan hak baca setiap orang, data baru setiap pagi, email, dan data yang sangat besar. Lihat [docs/SERVER.md](docs/SERVER.md).
+- **In the browser only.** DuckDB-WASM does all the work on the device of the user, and no row of data is ever sent anywhere. The app is static, so a host such as Cloudflare Pages or Vercel is enough.
+- **For a team**, with a small server that the office runs itself: connections to databases, an account and rights for every person, new data every morning, email, and very large data. See [docs/SERVER.en.md](docs/SERVER.en.md).
 
-Asisten agentik yang opsional memakai satu fungsi server sebagai perantara ke penyedia yang dipilih, yaitu Anthropic API, DeepSeek API, atau model gratis di OpenRouter. Asisten ini menjalankan alatnya di browser untuk menyusun dan mengubah laporan. Yang dikirim hanya pesan pengguna, ringkasan model (skema dan *measure*), serta hasil alat; hasil agregat ikut dikirim hanya bila pengguna mengizinkannya.
+The assistant is optional. It uses one server function as the link to the provider you choose: the Anthropic API, the DeepSeek API, or a free model on OpenRouter. The assistant runs its tools in the browser to build and change the report. Only the messages of the user, a summary of the model (tables, columns and measures) and the results of the tools are sent. Added-up results are sent only if the user allows it.
 
-Status: Fase 1 (MVP) dan Fase 2 (transformasi data, *time intelligence*, format kondisional dan navigasi, visual lanjutan, pengalaman mengedit dan memfilter, serta kedalaman mesin dan mutu) selesai, disusul Sub-fase 2E yang memperbaiki temuan uji lapangan (31 dari 32 temuan diperbaiki; lihat [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md)). Fase 3 berjalan dengan Sub-fase 3A (deteksi anomali dan *insight* otomatis), 3B (template laporan), 3C (asisten bahasa alami), 3D (peramalan dengan musiman), dan 3E (asisten agentik yang menggantikan dialog tanya-jawab 3C), kelimanya selesai; sisa rencananya ada di bagian [Fase 3 (rencana)](#fase-3-rencana). Fase 4 (analisis lanjutan, tata kelola data, SQL dan Python, panduan halaman, serta keluaran PowerPoint, Excel, dan Power BI) selesai; lihat [Fase 4](#fase-4-analisis-lanjutan-tata-kelola-sql-dan-keluaran-selesai). Fase 5 (server untuk tim) selesai; lihat [Fase 5](#fase-5-nusabi-untuk-tim-selesai).
+## Status
 
-![Laporan contoh NusaBI](docs/screenshots/laporan.jpg)
+Phase 1 (the first usable version) and Phase 2 (cleaning data, *time intelligence*, conditional formatting and navigation, more charts, editing and filtering, a deeper engine and quality) are done. Phase 2E then repaired what a field test had found (31 of 32 findings; see [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md), in Indonesian). In Phase 3, five parts are done: 3A (unusual values and automatic insights), 3B (report templates), 3C (the assistant in everyday language), 3D (forecasts with seasons), and 3E (the assistant that works in steps and replaced the dialog of 3C). The rest of the plan is under [Phase 3 (plan)](#phase-3-plan). Phase 4 (deeper analysis, data governance, SQL and Python, the walk through a page, and files for PowerPoint, Excel and Power BI) is done; see [Phase 4](#phase-4-deeper-analysis-data-governance-sql-and-files-done). Phase 5 (the server for teams) is done; see [Phase 5](#phase-5-nusabi-for-a-team-done).
 
-## Menjalankan
+![The sample report of NusaBI](docs/screenshots/laporan.jpg)
 
-Prasyarat: Node.js 20 atau lebih baru.
+## Run it
+
+You need Node.js 20 or newer.
 
 ```bash
 npm install
@@ -51,41 +57,43 @@ npm install
 npm run dev
 ```
 
-Buka http://localhost:5173, lalu klik **Buka laporan contoh** atau seret file CSV/Excel/Parquet/JSON ke jendela.
+Open http://localhost:5173/?lang=en, then click **Open sample report**, or drag a CSV, Excel, Parquet or JSON file into the window.
 
-Untuk mencoba transformasi data: buka laporan contoh, pilih **Data** → tabel **Toko** → **Transformasi**. Klik setiap langkah untuk melihat pratinjau dan jumlah baris yang dibuang, ubah parameternya, lalu **Terapkan ke model**. Halaman laporan **Hasil Transformasi** memakai tabel hasil tersebut beserta tabel turunan **Ringkasan Produk**.
+The app starts in Indonesian. The address above opens it in English, and the menu at the top changes the language at any time. The data and the page names of the sample report stay in Indonesian, so this guide gives a page name as you see it on the screen, with its meaning behind it.
 
-Untuk mencoba format kondisional dan navigasi: buka laporan contoh, pilih halaman **Format & Navigasi**. Klik tombol **Elektronik 2024** atau **Tren kuartal 2024** (menerapkan bookmark), lalu tombol panah untuk kembali. Pilih tabel atau matriks, lalu di panel **Visualisasi** → **Format kondisional** tambah atau ubah aturan; kanvas langsung mengikuti. Buka panel **Bookmark** di bilah bawah untuk menyimpan keadaan halaman, slicer, cross-filter, dan drill.
+To try cleaning data: open the sample report, choose **Data** → the table **Toko** (shops) → **Transform**. Click any step to see a preview and the number of rows it removed, change its settings, then choose **Apply to model**. The page **Hasil Transformasi** (results of the cleaning) uses that table and the derived table **Ringkasan Produk** (product summary).
 
-Untuk mencoba visual lanjutan: buka laporan contoh, pilih halaman **Visual Lanjutan**. Klik tahap funnel untuk memfilter visual lain, aktifkan **Mode telusur** pada treemap lalu klik sebuah kategori, dan pakai tombol tabel di sudut visual untuk melihat angka di balik waterfall, peta, atau heatmap. Untuk membuat peta sendiri: tambah visual **Peta choropleth**, isi sumur **Lokasi** dan **Nilai**, lalu di panel **Format** klik **Impor GeoJSON…** dan pilih `samples/wilayah-sederhana.geojson` (atau seret berkas `.geojson` ke jendela). Lokasi yang tidak cocok dan wilayah tanpa data dilaporkan di bawah peta.
+To try conditional formatting and navigation: open the sample report and choose the page **Format & Navigasi** (formatting and navigation). Click the button **Elektronik 2024** or **Tren kuartal 2024** (each applies a bookmark), then the arrow button to go back. Select a table or a matrix, and add or change a rule in the panel **Visualizations** → **Conditional formatting**; the canvas follows at once. Open the panel **Bookmarks** in the bottom bar to save the state of the page, the slicers, the cross-filter and the drill.
 
-Untuk mencoba filter, undo/redo, dan slicer sinkron: buka laporan contoh, pilih halaman **Filter & Interaksi**, lalu buka panel **Filter** di bilah bawah. Halaman ini difilter "tahun berjalan" dengan tanggal acuan 31 Desember 2024; ubah tanggal acuannya atau jenis filternya dan angka langsung mengikuti. Pilih tabel **Produk teratas** untuk melihat filter Top 5 tingkat visual. Pilih kategori di slicer, lalu buka halaman **Ringkasan**: slicer kategori di sana ikut terpilih. Klik **Baca** di header untuk mode baca (tombol **Top 3 produk** langsung bekerja, kartu filter tersembunyi tidak tampil), lalu **Edit** untuk kembali menyusun. Setiap perubahan susunan dapat diurungkan dengan Ctrl/Cmd+Z atau tombol panah di header.
+To try the advanced charts: open the sample report and choose the page **Visual Lanjutan** (advanced charts). Click a stage of the funnel to filter the other charts, switch on **Drill mode** on the treemap and click a category, and use the table button in the corner of a chart to see the numbers behind a waterfall, a map or a heatmap. To make your own map: add a **Choropleth map**, fill the wells **Location** and **Values**, then click **Import GeoJSON…** in the panel **Format** and choose `samples/wilayah-sederhana.geojson` (or drag a `.geojson` file into the window). Places that do not match and areas without data are listed below the map.
 
-Untuk mencoba *time intelligence*: buka laporan contoh, pilih halaman **Time Intelligence**, lalu ubah slicer tahun. Di **Data** → **Tabel tanggal**, buat tabel tanggal baru dari `Penjualan[tanggal]` (relasi dibuat otomatis), atau buka tabel **Kalender** → **Tabel tanggal…** untuk melihat hasil pemeriksaan penanda tabel tanggal. Di **Model** → **Galeri**, pilih pola (YTD, MTD, periode sebelumnya, pertumbuhan YoY/MoM, rata-rata bergerak, kontribusi terhadap total), measure dasar, dan kolom tanggal; measure yang dibuat langsung terbuka di editor.
+To try filters, undo and redo, and slicers that work together: open the sample report, choose the page **Filter & Interaksi** (filters and interaction), then open the panel **Filters** in the bottom bar. This page is filtered to the current year with 31 December 2024 as the reference date; change the date or the type of filter and the numbers follow at once. Select the table **Produk teratas** (top products) to see a Top 5 filter on one chart. Choose a category in the slicer, then open the page **Ringkasan** (summary): the category slicer there has the same selection. Click **Read** in the header for reading mode (the button **Top 3 produk** then works directly, and hidden filter cards are not shown), and **Edit** to go back to building. Every change of the layout can be undone with Ctrl/Cmd+Z or the arrow buttons in the header.
 
-Untuk mencoba fungsi *measure* lanjutan: buka laporan contoh, pilih halaman **Fungsi Lanjutan** (difilter tahun 2024). Grafik kolom membandingkan penjualan menurut tanggal transaksi dan tanggal lunas (relasi nonaktif yang diaktifkan dengan USERELATIONSHIP), nama bulan urut Januari s.d. Desember berkat *sort by column*, dan batangnya diberi format kondisional (warna dan pola bentuk) beserta keterangannya. Kartu memakai VAR, iterasi dengan *context transition* (`AVERAGEX(VALUES(…), [Total Penjualan])`), dan CALCULATETABLE; tabel memakai ENDOFMONTH dan NEXTMONTH. Di **Data** → **Kalender** → **Urutkan menurut kolom**, ubah atau hapus urutan nama bulan (kolom yang tidak bernilai tunggal ditolak beserta contohnya). Di **Model**, relasi `Penjualan[tanggal_lunas]` yang nonaktif menampilkan cara memakainya. Pilih grafik batang, kolom, garis, area, atau sebar, lalu di **Format kondisional** tambahkan aturan atau skala gradasi (boleh dari *measure* lain).
+To try *time intelligence*: open the sample report, choose the page **Time Intelligence**, and change the year slicer. In **Data** → **Date table**, make a new date table from `Penjualan[tanggal]` (the sales date; the relationship is made for you), or open the table **Kalender** (calendar) → **Date table…** to see the checks of the date table. In **Model** → **Gallery**, choose a pattern (year to date, month to date, previous period, growth on the year or the month, moving average, share of total), a base measure and a date column; the new measure opens in the editor.
 
-Untuk mencoba deteksi anomali dan *insight* otomatis: buka laporan contoh, pilih halaman **Insight**. Visual **Insight otomatis** menampilkan kartu periode terakhir, penyumbang perubahan per dimensi, anomali, dan pencilan, masing-masing dengan angka, metode, dan ambangnya. Klik **Jelaskan** pada kartu anomali Desember 2023 untuk melihat penyumbang perubahan November → Desember 2023, lalu pilih pulau di slicer dan lihat semua kartu dihitung ulang. Kedua grafik garis menampilkan pita rentang harapan dan penanda segitiga untuk titik anomali; tombol tabel di sudut grafik menampilkan nilai harapan, rentang, dan skor-z setiap titik. Pilih grafik garis atau area mana pun, lalu di panel **Format** → **Analitik** aktifkan **Deteksi anomali** dan ubah ambang atau lebar jendelanya. Visual Insight baru ditambahkan dari panel **Visualisasi**: isi sumur **Nilai** (measure), **Waktu** (kolom tanggal), dan **Dimensi**.
+To try the advanced *measure* functions: open the sample report and choose the page **Fungsi Lanjutan** (advanced functions, filtered to 2024). The column chart compares sales by transaction date and by payment date (an inactive relationship, switched on with USERELATIONSHIP), the month names run from January to December because of *sort by column*, and the columns have conditional formatting (colour and pattern) with a legend. The cards use VAR, iteration with *context transition* (`AVERAGEX(VALUES(…), [Total Penjualan])`) and CALCULATETABLE; the table uses ENDOFMONTH and NEXTMONTH. In **Data** → **Kalender** → **Sort by column**, change or remove the order of the month names (a column with more than one value per name is refused, with examples). In **Model**, the inactive relationship `Penjualan[tanggal_lunas]` shows how to use it. Select a bar, column, line, area or scatter chart and add a rule or a colour scale under **Conditional formatting** (also from another *measure*).
 
-Untuk mencoba analisis lanjutan: buka laporan contoh, pilih halaman **Analisis**. Klik **Elektronik** di grafik pertama: judul halaman, uji beda, dan grafik lain ikut berubah. Geser **Perubahan Harga** dan lihat penjualan dalam skenario. Klik **Pandu saya** di header untuk penjelasan halaman satu per satu dengan panah kanan dan kiri.
+To try unusual values and automatic insights: open the sample report and choose the page **Insight**. The visual **Auto insights** shows cards for the latest period, the drivers of the change per dimension, unusual values and outliers, each with its numbers, method and threshold. Click **Explain** on the card for December 2023 to see what drove the change from November to December 2023, then choose an island in the slicer and watch every card being calculated again. Both line charts show a band for the expected range and triangles for unusual points; the table button in the corner of a chart shows the expected value, the range and the z-score of every point. Select any line or area chart, then switch on **Anomaly detection** in the panel **Format** → **Analytics** and change the threshold or the width of the window. Add a new insight visual from the panel **Visualizations**: fill the wells **Values** (a measure), **Time** (a date column) and **Dimensions**.
 
-Untuk mencoba tata kelola dan SQL: buka laporan contoh, pilih **Kelola**. Satu dari lima aturan dilanggar: tiga transaksi memakai kode produk yang tidak dikenal; klik jumlahnya untuk melihat barisnya. Di **Siapa melihat apa**, klik **Lihat sebagai peran ini** dan semua angka menyusut ke Pulau Jawa. Pilih **SQL** untuk bertanya langsung ke data, lalu **Bawa ke Python (.zip)**. Menu **File** berisi unduhan PowerPoint, Excel, dan proyek Power BI, serta **Bandingkan dengan versi lain**.
+To try the deeper analysis: open the sample report and choose the page **Analisis** (analysis). Click **Elektronik** in the first chart: the page title, the difference test and the other charts change with it. Move **Perubahan Harga** (price change) and see the sales in that scenario. Click **Walk me through it** in the header for an explanation of the page, one chart at a time, with the right and left arrow keys.
 
-Untuk mencoba asisten agentik: buat kunci API di Anthropic Console (https://console.anthropic.com/settings/keys), di DeepSeek Platform (https://platform.deepseek.com/api_keys, berbayar dengan saldo prabayar, tetapi tarifnya jauh lebih rendah), atau di OpenRouter (https://openrouter.ai/settings/keys, gratis untuk model `:free` dengan batas 50 permintaan per hari, dan setiap langkah agen memakai satu permintaan), lalu jalankan server pengembangan dengan kunci itu di variabel lingkungan `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, atau `OPENROUTER_API_KEY`. Bila lebih dari satu kunci dipasang, panel menampilkan pilihan penyedia. Buka laporan contoh, klik **Tanya asisten**, lalu tulis permintaan di panel kanan, misalnya "Buat halaman ringkasan penjualan 2024: total penjualan, penjualan per bulan, dan per kategori". Agen membuat halaman, *measure*, dan visual, lalu menata letaknya; setiap tindakan tampil di log aksi. Lanjutkan percakapan, misalnya "Tampilkan hanya 5 kategori teratas di grafik kategori" atau "Tambahkan filter pulau Jawa di halaman ini". Pertanyaan angka seperti "Berapa penjualan kategori Elektronik tahun 2024?" (jawaban acuan 2.276.773.950 rupiah) dan pertanyaan lain dari [set tanya-jawab NusaMart](datasets/sintetis/tanya-jawab-nusamart) dijawab dengan *measure* yang nilainya dihitung di browser dan tampil di log aksi; centang **Izinkan agen membaca hasil agregat** sebelum percakapan dimulai bila angka itu boleh dikirim ke penyedia dan disebut dalam jawaban. **Urungkan giliran terakhir** (atau Ctrl/Cmd+Z) membatalkan semua perubahan satu giliran sekaligus. Tanpa kunci, panel menyatakan asisten belum dikonfigurasi dan fitur lain tetap berjalan.
+To try data governance and SQL: open the sample report and choose **Govern**. One of the five rules is broken: three transactions use a product code that does not exist; click the number to see the rows. Under **Who sees what**, click **View as this role**, and every number shrinks to the island of Java. Choose **SQL** to ask the data directly, then **Take it to Python (.zip)**. The menu **File** has downloads for PowerPoint, Excel and a Power BI project, and **Compare with another version…**.
+
+To try the assistant: make an API key in the Anthropic Console (https://console.anthropic.com/settings/keys), on the DeepSeek Platform (https://platform.deepseek.com/api_keys, paid from a balance, at much lower prices), or on OpenRouter (https://openrouter.ai/settings/keys, free for `:free` models with a limit of 50 requests per day, and every step of the agent uses one request). Then start the development server with that key in the environment variable `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY` or `OPENROUTER_API_KEY`. With more than one key, the panel lets you choose the provider. Open the sample report, click **Ask the assistant**, and write a request in the panel on the right, for example "Make a summary page of the 2024 sales: total sales, sales per month and per category". The agent makes the page, the measures and the charts, and arranges them; every action appears in the action log. Go on with the conversation, for example "Show only the top 5 categories in the category chart" or "Add a filter for the island of Java on this page". Questions about a number, such as "What were the sales of the category Elektronik in 2024?" (the reference answer is 2,276,773,950 rupiah), and the other questions of the [NusaMart question set](datasets/sintetis/tanya-jawab-nusamart) are answered with a *measure* whose value is calculated in the browser and shown in the action log. Tick **Allow the agent to read aggregate results** before the conversation starts if that number may be sent to the provider and mentioned in the answer. **Undo last turn** (or Ctrl/Cmd+Z) takes back all changes of one turn at once. Without a key, the panel says that the assistant is not set up, and everything else keeps working.
 
 ```bash
-ANTHROPIC_API_KEY=isi-kunci-anda npm run dev
+ANTHROPIC_API_KEY=your-key npm run dev
 ```
 
 ```bash
-DEEPSEEK_API_KEY=isi-kunci-anda npm run dev
+DEEPSEEK_API_KEY=your-key npm run dev
 ```
 
 ```bash
-OPENROUTER_API_KEY=isi-kunci-anda npm run dev
+OPENROUTER_API_KEY=your-key npm run dev
 ```
 
-Perintah lain:
+Other commands:
 
 ```bash
 npm test
@@ -103,611 +111,614 @@ npm run build
 npm run perf
 ```
 
-Hasil build ada di `dist/`. `npm run perf` mengukur fitur Fase 2 dan Sub-fase 3A atas 1 juta baris sintetis (hasilnya dicatat di [docs/DECISIONS.md](docs/DECISIONS.md) butir 55 dan 67). Panduan deploy dengan akses terbatas (undangan berbasis email) dan pengaktifan asisten (*secret* kunci API di Cloudflare Pages) ada di [docs/DEPLOY.md](docs/DEPLOY.md); deploy ke Vercel, beserta ketentuan paket Hobby yang perlu dipertimbangkan, ada di [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md).
-
-## Fitur
+The build is written to `dist/`. `npm run perf` measures the functions of Phase 2 and Phase 3A on 1 million synthetic rows (the results are in [docs/DECISIONS.md](docs/DECISIONS.md), items 55 and 67). [docs/DEPLOY.md](docs/DEPLOY.md) explains how to publish the app for invited people only (invitations by email) and how to switch on the assistant (the API key as a *secret* in Cloudflare Pages). [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md) does the same for Vercel, with the terms of the Hobby plan to keep in mind. These three documents are in Indonesian.
+
+## Features
 
-### Fase 1 — MVP (selesai)
-
-**Impor dan kualitas data**
-- Seret-lepas file CSV/TSV, Excel (.xlsx), Parquet, dan JSON (array, NDJSON, berorientasi kolom, objek bersarang diratakan satu tingkat).
-- Deteksi tipe kolom otomatis. Untuk CSV, DuckDB memindai seluruh file sehingga nilai janggal di baris akhir tidak menggagalkan impor; bila tetap gagal, semua kolom diimpor sebagai teks disertai peringatan (tidak ada baris yang hilang diam-diam).
-- Format lokal Indonesia: pemisah titik koma, desimal koma (`1.234,56`), dan tanggal `dd/mm/yyyy` dideteksi; opsi pemisah, desimal, format tanggal, *encoding*, dan *header* dapat diubah dengan pratinjau langsung.
-- Pratinjau tabel dengan *virtual scrolling* baris dan kolom, diuji dengan 1 juta baris.
-- Profil kolom (min, maks, perkiraan nilai unik, rata-rata, % kosong) dan penggantian tipe kolom dengan laporan jumlah nilai yang gagal dikonversi beserta contohnya, sebelum perubahan diterapkan.
-
-**Model data**
-- Banyak tabel, relasi *one-to-many* lewat formulir sederhana, dan deteksi otomatis relasi dari nama kolom yang sama.
-- Pemeriksaan relasi: kunci duplikat di sisi *one* ditolak, tipe yang tidak cocok ditolak, baris yatim (*orphan*) dilaporkan dengan contoh nilainya, relasi yang menimbulkan jalur filter ganda dibuat nonaktif.
-- Filter mengalir dari sisi *one* ke sisi *many* (*single-direction cross-filter*), termasuk model multi-fakta dan *snowflake*.
-- Diagram model.
+### Phase 1: the first usable version (done)
+
+**Import and data quality**
+- Drag and drop CSV/TSV, Excel (.xlsx), Parquet and JSON files (arrays, NDJSON, column-oriented JSON; nested objects are flattened by one level).
+- Column types are found automatically. For CSV, DuckDB reads the whole file, so that an odd value in the last rows does not break the import; if it still fails, every column is imported as text with a warning (no row disappears silently).
+- Indonesian number and date formats: a semicolon as separator, a decimal comma (`1.234,56`) and dates as `dd/mm/yyyy` are recognised; separator, decimal sign, date format, *encoding* and *header* can be changed with a live preview.
+- Table preview with *virtual scrolling* of rows and columns, tested with 1 million rows.
+- Column profile (minimum, maximum, estimated number of different values, average, share of empty values), and a change of type that first reports how many values cannot be converted, with examples.
+
+**Data model**
+- Many tables, *one-to-many* relationships through a simple form, and relationships suggested from columns with the same name.
+- Checks of a relationship: duplicate keys on the *one* side are refused, types that do not match are refused, rows without a partner (*orphans*) are reported with example values, and a relationship that would make a second filter path is created as inactive.
+- Filters flow from the *one* side to the *many* side (*single-direction cross-filter*), also in models with several fact tables and in *snowflake* models.
+- A diagram of the model.
 
-**Measure (bahasa mirip DAX)**
-- SUM, AVERAGE, COUNT, COUNTA, COUNTROWS, DISTINCTCOUNT, MIN, MAX, iterator SUMX/AVERAGEX/MINX/MAXX/COUNTX dengan RELATED, DIVIDE, IF, SWITCH, CALCULATE dengan filter boolean, ALL, REMOVEFILTERS, KEEPFILTERS, serta fungsi skalar umum. Referensi lengkap: [docs/MEASURES.md](docs/MEASURES.md).
-- Dikompilasi menjadi SQL DuckDB; galat memakai pesan yang jelas dan menandai posisi bagian ekspresi yang salah. Editor menampilkan nilai total secara langsung.
-- Semantik BLANK mengikuti DAX (mis. `BLANK + 5 = 5`, agregasi atas nol baris menghasilkan BLANK). Total dan subtotal selalu dihitung ulang oleh engine, sehingga measure non-aditif tetap akurat.
+**Measures (a language like DAX)**
+- SUM, AVERAGE, COUNT, COUNTA, COUNTROWS, DISTINCTCOUNT, MIN, MAX, the iterators SUMX/AVERAGEX/MINX/MAXX/COUNTX with RELATED, DIVIDE, IF, SWITCH, CALCULATE with boolean filters, ALL, REMOVEFILTERS, KEEPFILTERS, and common scalar functions. Complete reference: [docs/MEASURES.md](docs/MEASURES.md) (in Indonesian).
+- Compiled to DuckDB SQL. An error message says clearly what is wrong and marks the place in the expression. The editor shows the total while you type.
+- BLANK behaves as in DAX (for example `BLANK + 5 = 5`, and an aggregation over no rows gives BLANK). The engine always calculates totals and subtotals anew, so that a measure that cannot simply be added up stays correct.
 
-**Visual dan interaktivitas**
-- Kartu, KPI (dengan target dan tren), batang dan kolom (berkelompok, bertumpuk, 100%), garis, area, pai/donat, sebar (dengan ukuran), tabel (urut lewat header, total), matriks/pivot (baris bertingkat dengan subtotal, kolom, total).
-- Panel field dengan *drag-and-drop* ke sumur (sumbu, legenda, nilai, tooltip, dll.), termasuk alternatif keyboard lewat menu "+". Kolom numerik otomatis menjadi measure implisit (dapat diganti Jumlah/Rata-rata/Min/Maks/Hitung/Hitung unik); kolom tanggal otomatis menjadi hierarki Tahun → Kuartal → Bulan.
-- Slicer: daftar, dropdown, rentang tanggal, slider angka (pilihan tunggal atau ganda).
-- *Cross-filtering* antar visual (klik; Ctrl/Cmd+klik untuk pilihan ganda), *drill-down* dan *drill-up* hierarki, "tampilkan level berikutnya", tooltip berformat lokal.
-- Tampilan tabel alternatif untuk setiap grafik (aksesibilitas dan verifikasi angka).
+**Charts and interaction**
+- Card, KPI (with target and trend), bar and column (clustered, stacked, 100%), line, area, pie and donut, scatter (with size), table (sorted by a click on the header, with totals), matrix or pivot table (nested rows with subtotals, columns, totals).
+- A field panel with *drag and drop* into wells (axis, legend, values, tooltip and more), and the "+" menu for the keyboard. A number column becomes a measure by itself (sum, average, minimum, maximum, count or distinct count); a date column becomes the hierarchy Year → Quarter → Month.
+- Slicers: list, dropdown, date range, number slider (single or multiple choice).
+- *Cross-filtering* between charts (click; Ctrl/Cmd+click for more than one), *drill-down* and *drill-up* in a hierarchy, "go to the next level", tooltips in the local number format.
+- A table view for every chart, for accessibility and for checking the numbers.
 
-**Laporan**
-- Kanvas grid dengan *drag & resize*, banyak halaman (tambah, ganti nama, duplikat, hapus), panel samping dapat disembunyikan.
-- Tema terang/gelap (mengikuti sistem secara default) dan empat palet kategoris yang diuji pemisahan warna untuk buta warna.
-- Simpan/muat laporan `.nusabi.json` (model, measure, tata letak, pilihan slicer), opsional dengan data tertanam (Arrow IPC + gzip). Laporan tanpa data meminta file sumber dan mencocokkan nama file otomatis; opsi impor dan penggantian tipe diterapkan ulang.
-- Ekspor halaman ke PNG dan PDF.
-- Antarmuka bahasa Indonesia dan Inggris.
+**Report**
+- A grid canvas where you move and resize, many pages (add, rename, duplicate, delete), side panels that can be hidden.
+- Light and dark theme (follows the system by default), and four category palettes tested for colour blindness.
+- Save and open reports as `.nusabi.json` (model, measures, layout, slicer selections), with the data inside if you want (Arrow IPC and gzip). A report without data asks for its source files and matches the file names by itself; the import options and the changed types are applied again.
+- Export a page to PNG and PDF.
+- Screens in Indonesian and English.
 
-**Mutu**
-- Test unit/integrasi (kompilator measure, planner, relasi, filter, impor, format, serialisasi) yang menjalankan SQL hasil kompilasi langsung di DuckDB-WASM dan membandingkan angka dengan hitungan manual; test e2e Playwright di bawah CSP produksi (setiap pelanggaran CSP menggagalkan test).
-- CSP ketat tanpa CDN pihak ketiga (`public/_headers`).
+**Quality**
+- Unit and integration tests (measure compiler, planner, relationships, filters, import, formats, saving) run the compiled SQL in DuckDB-WASM and compare the numbers with manual calculations; Playwright tests run in a browser under the content security policy (CSP) of production, and every violation of it makes a test fail.
+- A strict CSP without files from third-party servers (`public/_headers`).
 
-### Fase 2A: transformasi data ala Power Query (selesai)
+### Phase 2A: cleaning data in the way of Power Query (done)
 
-**Editor transformasi**
-- Editor per tabel (tombol **Transformasi** di tampilan Data) dengan daftar langkah yang diterapkan: tambah, ubah parameter, hapus, urutkan ulang, dan nonaktifkan langkah. Setiap langkah dapat dipratinjau (100 baris pertama, jumlah baris dihitung penuh) beserta laporan jumlah baris yang dibuang/bertambah, nilai yang gagal dikonversi, baris *merge* tanpa pasangan, pemisah yang tidak ditemukan, dan sel BLANK yang dilewati *unpivot*.
-- Langkah yang galat ditandai dengan pesan yang jelas; langkah sesudahnya tidak diterapkan dan tabel memakai hasil langkah valid terakhir, sehingga aplikasi tetap berjalan.
-- Perubahan disimpan sebagai draf sampai **Terapkan ke model** diklik.
+**The editor**
+- One editor per table (the button **Transform** in the Data view) with the list of applied steps: add a step, change its settings, delete it, move it, or switch it off. Every step has a preview (the first 100 rows, with the full row count) and reports how many rows were removed or added, which values could not be converted, which rows of a *merge* found no partner, whether a separator was missing, and which BLANK cells *unpivot* skipped.
+- A step with an error is marked with a clear message. Later steps are not applied, and the table uses the last valid step, so the app keeps running.
+- Changes stay a draft until you click **Apply to model**.
 
-**Operasi** (semantik mengikuti Power Query, detail di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md))
-- Kolom: pilih, hapus, ganti nama, ubah tipe (termasuk format tanggal teks), pisah kolom (pemisah: setiap/pertama/terakhir, atau posisi), gabung kolom, format teks (*trim*, huruf besar/kecil), ganti nilai, isi ke bawah/atas, kolom kalkulasi dengan bahasa ekspresi yang sama dengan *measure*.
-- Baris: filter (teks, angka, tanggal, BLANK; kombinasi DAN/ATAU), urutkan, hapus duplikat, hapus baris kosong/bernilai tertentu/teratas/terbawah, pertahankan N baris teratas.
-- Tabel: *group by* dengan agregasi (jumlah, rata-rata, median, min, maks, hitung, hitung baris, hitung unik), *merge queries* (inner, left, right, full, left anti, right anti), *append queries*, *pivot*, *unpivot*, *transpose*.
+**Operations** (they follow Power Query; details in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), in Indonesian)
+- Columns: choose, remove, rename, change type (also dates written as text), split (by every, the first or the last separator, or by position), merge, format text (*trim*, upper and lower case), replace values, fill down and up, calculated columns in the same expression language as *measures*.
+- Rows: filter (text, number, date, BLANK; combined with AND/OR), sort, remove duplicates, remove rows that are empty, have a certain value, or are at the top or the bottom, keep the first N rows.
+- Tables: *group by* with aggregations (sum, average, median, minimum, maximum, count, count of rows, distinct count), *merge queries* (inner, left, right, full, left anti, right anti), *append queries*, *pivot*, *unpivot*, *transpose*.
 
-**Model dan penyimpanan**
-- Setiap langkah dikompilasi menjadi SQL DuckDB (rantai CTE) dan hasil akhirnya menjadi tabel model biasa yang dapat dipakai di relasi, *measure*, dan visual.
-- Tabel turunan (*reference*) dibangun dari hasil akhir tabel lain; tabel yang bergantung (lewat *merge*, *append*, atau tabel turunan) dibangun ulang otomatis.
-- Riwayat langkah tersimpan di `.nusabi.json` (format versi 2) bersama data mentah, dan diterapkan ulang saat laporan dibuka atau file sumber diganti (**Ganti file sumber**). Kolom yang hilang dilaporkan dan langkah terkait ditandai.
-- Laporan Fase 1 (versi 1) tetap dapat dibuka lewat migrasi otomatis; penggantian tipe kolom lama menjadi langkah "Ubah tipe".
-- Fungsi teks baru untuk ekspresi: LEFT, RIGHT, MID, TRIM, SUBSTITUTE, VALUE.
+**Model and saving**
+- Every step is compiled to DuckDB SQL (a chain of common table expressions), and the result is a normal table of the model that can be used in relationships, *measures* and charts.
+- A derived table (*reference*) is built from the final result of another table; tables that depend on it (through *merge*, *append* or a reference) are rebuilt automatically.
+- The steps are saved in `.nusabi.json` (format version 2) together with the raw data, and applied again when the report is opened or a source file is replaced (**Replace source file**). Missing columns are reported, and the steps that need them are marked.
+- Reports of Phase 1 (version 1) still open; an old change of a column type becomes a "Change type" step.
+- New text functions for expressions: LEFT, RIGHT, MID, TRIM, SUBSTITUTE, VALUE.
 
-### Sub-fase 2B: *time intelligence* dan fungsi *measure* lanjutan (selesai)
+### Phase 2B: *time intelligence* and advanced *measure* functions (done)
 
-**Tabel tanggal**
-- Tabel tanggal dibuat otomatis dari rentang sebuah kolom tanggal (opsional diperluas ke tahun penuh): tanggal, tahun, kuartal, bulan, nama bulan, minggu (ISO), hari dalam minggu, nama hari, dan tahun-bulan terurut. Nama kolom, bulan, dan hari mengikuti bahasa antarmuka saat tabel dibuat. Relasi dari kolom sumber dapat dibuat sekaligus, dan tabel dibangun ulang otomatis saat data sumber berubah.
-- Penanda tabel tanggal untuk tabel apa pun, dengan pemeriksaan BLANK, duplikat, tanggal terlewat, dan nilai berjam beserta jumlah dan contohnya. Lencana di tampilan Data menunjukkan bila penanda menjadi bermasalah setelah data berubah. Hierarki tanggal otomatis tetap berfungsi pada kolom tabel tanggal.
+**Date table**
+- A date table is made from the range of a date column (extended to full years if you want): date, year, quarter, month, month name, week (ISO), day of the week, day name, and a year-month that sorts correctly. The names of columns, months and days follow the language of the screen when the table is made. The relationship from the source column can be made at the same time, and the table is rebuilt when the source data changes.
+- Any table can be marked as a date table. The check looks for BLANK, duplicates, missing dates and values with a time, with counts and examples. A badge in the Data view tells you when the mark becomes a problem after the data has changed. The automatic date hierarchy still works on the columns of a date table.
 
-**Bahasa *measure***
-- *Time intelligence*: TOTALYTD, TOTALQTD, TOTALMTD, DATESYTD, DATESQTD, DATESMTD, SAMEPERIODLASTYEAR, DATEADD, PARALLELPERIOD, PREVIOUSDAY, PREVIOUSMONTH, PREVIOUSQUARTER, PREVIOUSYEAR, DATESBETWEEN, DATESINPERIOD, FIRSTDATE, LASTDATE, termasuk tahun fiskal, fungsi bertingkat (mis. YTD tahun lalu), total/subtotal, tabel tanggal yang difilter sebagian, dan awal/akhir data. Semantik mengikuti DAX; perbedaan yang disengaja dicatat di [docs/MEASURES.md](docs/MEASURES.md).
-- Konteks filter: FILTER, ALLEXCEPT, ALLSELECTED, VALUES, DISTINCT, SELECTEDVALUE, HASONEVALUE, ISBLANK, serta EOMONTH, EDATE, DATEDIFF, dan aritmetika tanggal.
-- Beberapa filter pada kolom yang sama dalam satu CALCULATE kini diiriskan seperti DAX, dan baris visual dengan beberapa kolom dari satu tabel hanya memuat kombinasi yang ada (*auto-exist*).
+**The *measure* language**
+- *Time intelligence*: TOTALYTD, TOTALQTD, TOTALMTD, DATESYTD, DATESQTD, DATESMTD, SAMEPERIODLASTYEAR, DATEADD, PARALLELPERIOD, PREVIOUSDAY, PREVIOUSMONTH, PREVIOUSQUARTER, PREVIOUSYEAR, DATESBETWEEN, DATESINPERIOD, FIRSTDATE, LASTDATE, with fiscal years, nested functions (for example the year to date of last year), totals and subtotals, date tables that are partly filtered, and the start and end of the data. The meaning follows DAX; intended differences are listed in [docs/MEASURES.md](docs/MEASURES.md) (in Indonesian).
+- Filter context: FILTER, ALLEXCEPT, ALLSELECTED, VALUES, DISTINCT, SELECTEDVALUE, HASONEVALUE, ISBLANK, and also EOMONTH, EDATE, DATEDIFF and calculations with dates.
+- Several filters on the same column in one CALCULATE now intersect, as in DAX, and the rows of a chart with several columns from one table show only combinations that exist (*auto-exist*).
 
-**Galeri *measure* siap pakai**: YTD, MTD, periode sebelumnya (bulan/kuartal/tahun), pertumbuhan YoY (%), pertumbuhan MoM (%), rata-rata bergerak N bulan, dan kontribusi terhadap total (total visual atau keseluruhan). Satu klik membuat *measure* biasa yang dapat diedit.
+**A gallery of ready-made *measures***: year to date, month to date, previous period (month, quarter, year), growth on the year (%), growth on the month (%), moving average over N months, and share of total (of the chart or of everything). One click makes a normal *measure* that you can edit.
 
-**Transformasi**: operasi "Gunakan baris pertama sebagai *header*" dengan deteksi tipe kolom opsional.
+**Cleaning data**: the operation "Use the first row as *header*", with automatic column types if you want.
 
-**Penyimpanan**: format laporan versi 3; laporan versi 1 dan 2 tetap dapat dibuka lewat migrasi otomatis.
+**Saving**: report format version 3; versions 1 and 2 still open.
 
-### Sub-fase 2C-1: format kondisional dan navigasi laporan (selesai)
+### Phase 2C-1: conditional formatting and navigation (done)
 
-**Format kondisional** (tabel per kolom/nilai, matriks per nilai, kartu, dan KPI)
-- Warna latar atau warna teks berdasarkan aturan: lebih besar/kecil dari (dengan atau tanpa batas), antara (batas inklusif/eksklusif per sisi), sama/tidak sama dengan, teks berisi/tidak berisi, kosong (BLANK), dan tidak kosong. Ambang berupa angka atau persen dari rentang min–maks; aturan dievaluasi berurutan.
-- Skala gradasi dua atau tiga warna dengan min/tengah/maks otomatis atau manual, data bar (nilai negatif tumbuh ke kiri dari sumbu nol, opsi batang saja), dan set ikon (panah, bentuk, tanda) atau ikon per aturan.
-- Dasar nilai dapat berupa field itu sendiri atau measure lain (dihitung terpisah sehingga baris visual tidak berubah).
-- Matriks: penerapan pada sel nilai, subtotal (baris induk dan kolom Total), dan baris Total dapat diatur masing-masing; rentang otomatis dihitung per kelompok sel.
-- Palet bernama dengan varian terang/gelap yang diuji kontrasnya; setiap aturan warna disertai penanda bentuk dan teks pendamping (tooltip, pembaca layar, dan teks terlihat di kartu/KPI), sehingga makna tidak hanya lewat warna.
-- Panel pengaturan di **Format** dengan pratinjau langsung (kanvas ikut berubah), format yang rusak ditandai beserta alasannya, dan semua aturan tersimpan di laporan.
+**Conditional formatting** (tables per column or value, matrices per value, cards and KPIs)
+- Background or text colour by rules: greater or less than (with or without the limit itself), between (each limit included or excluded), equal or not equal, text contains or does not contain, empty (BLANK), and not empty. A threshold is a number or a percentage of the range from minimum to maximum; rules are read in order.
+- Colour scales with two or three colours and automatic or manual minimum, middle and maximum; data bars (negative values grow to the left of zero, bars only if you want); icon sets (arrows, shapes, signs) or an icon per rule.
+- The value behind a rule can be the field itself or another measure (calculated separately, so that the rows of the chart do not change).
+- Matrix: formatting of value cells, subtotals (parent rows and the Total column) and the Total row is set separately; automatic ranges are calculated per group of cells.
+- Named palettes with light and dark variants, tested for contrast. Every colour rule comes with a shape and a text (tooltip, screen reader, and visible text on a card or KPI), so that the meaning never depends on colour alone.
+- A panel in **Format** with a live preview (the canvas changes too); a broken format is marked with the reason, and all rules are saved in the report.
 
-**Bookmark**
-- Menyimpan halaman aktif, pilihan slicer, cross-filter, dan keadaan drill. Daftar bookmark dapat diterapkan, diganti nama, diurutkan ulang, diperbarui dengan keadaan saat ini, dan dihapus.
-- Bookmark yang merujuk halaman, slicer, visual, atau kolom yang sudah tidak ada ditandai di daftar; saat diterapkan, bagian yang hilang dilewati dan dilaporkan tanpa merusak laporan.
+**Bookmarks**
+- They save the active page, the slicer selections, the cross-filter and the drill. In the list, a bookmark can be applied, renamed, moved, updated with the current state, and deleted.
+- A bookmark that points to a page, slicer, chart or column that no longer exists is marked in the list; when it is applied, the missing part is skipped and reported, and the report stays intact.
 
-**Tombol navigasi**
-- Elemen kanvas **Tombol** dengan teks dan/atau ikon, empat gaya (utama, sekunder, garis tepi, tanpa latar), dan aksi pindah ke halaman, terapkan bookmark, kembali, atau hapus semua filter halaman. Dapat dioperasikan dengan keyboard, punya tooltip, mengikuti tema terang/gelap, dan menandai tujuan yang sudah dihapus.
-- Riwayat halaman untuk aksi kembali, juga lewat tombol panah di bilah halaman.
+**Navigation buttons**
+- A **Button** on the canvas with text, an icon or both, in four styles (primary, secondary, outline, without background). It goes to a page, applies a bookmark, goes back, or clears all filters of the page. It works with the keyboard, has a tooltip, follows the light and dark theme, and is marked when its target was deleted.
+- A page history for going back, also with the arrow button in the page bar.
 
-**Penyimpanan**: format laporan versi 4; laporan versi 1–3 tetap dapat dibuka dengan tampilan dan angka yang sama.
+**Saving**: report format version 4; versions 1 to 3 still open with the same look and the same numbers.
 
-**Mutu**: test e2e yang mengklik grafik kini menunggu sinyal selesai render (`data-chart-ready`), sehingga stabil saat mesin sibuk.
+**Quality**: browser tests that click a chart now wait for the signal that it is drawn (`data-chart-ready`), so they are stable on a busy machine.
 
-### Sub-fase 2C-2: visual lanjutan (selesai)
+### Phase 2C-2: advanced charts (done)
 
-**Visual baru** (semuanya punya sumur field di panel, cross-filter, tooltip berformat lokal, tampilan tabel alternatif, tema terang/gelap, palet aman buta warna, dan ekspor PNG/PDF)
-- **Waterfall**: kenaikan dan penurunan dari total berjalan, batang total dari engine, subtotal per grup (opsional), garis penghubung, label bertanda +/− dan pola garis untuk penurunan. Selisih karena measure tidak aditif dilaporkan; kategori di luar batas digabung menjadi "Lainnya".
-- **Funnel**: batang terpusat yang lebarnya tepat sebanding dengan nilai, persentase terhadap tahap pertama atau tahap sebelumnya.
-- **Gauge**: nilai, minimum, maksimum, dan target dari measure atau angka tetap (otomatis seperti Power BI), capaian target, catatan bila nilai di luar rentang.
-- **Treemap**: hierarki dengan drill dan tampilan bertingkat ("level berikutnya"); nilai nol, negatif, dan kosong dilaporkan.
-- **Heatmap**: matriks baris × kolom dengan skala gradasi (berurutan atau divergen), drill pada baris, sel tanpa nilai berpola garis, legenda skala.
-- **Peta choropleth**: GeoJSON diimpor pengguna, properti fitur dipilih otomatis atau manual dengan jumlah kecocokan, pencocokan nama/kode tidak peka huruf besar/kecil, laporan lokasi data yang tidak cocok, wilayah tanpa data, dan lokasi ganda. GeoJSON dapat disimpan di laporan (batas 5 MB, dengan peringatan) atau diimpor ulang saat laporan dibuka.
-- Drill tersedia pada waterfall, funnel, treemap, dan heatmap.
+**New charts** (all with field wells in the panel, cross-filter, tooltips in the local number format, a table view, light and dark theme, palettes safe for colour blindness, and export to PNG and PDF)
+- **Waterfall**: increases and decreases from a running total, total bars from the engine, subtotals per group (optional), connecting lines, labels with + and −, and a line pattern for decreases. A gap caused by a measure that cannot be added up is reported; categories over the limit are combined into "Other".
+- **Funnel**: centred bars whose width is exactly in proportion to the value, with the percentage of the first or the previous stage.
+- **Gauge**: value, minimum, maximum and target from a measure or a fixed number (automatic as in Power BI), the share of the target reached, and a note when the value is outside the range.
+- **Treemap**: a hierarchy with drill and nested levels ("next level"); zero, negative and empty values are reported.
+- **Heatmap**: a matrix of rows and columns with a colour scale (one direction or two), drill on the rows, a line pattern for cells without a value, and a legend of the scale.
+- **Choropleth map**: the user imports a GeoJSON file, the matching property is chosen automatically or by hand with the number of matches, names and codes match without regard to capital letters, and the report lists places that do not match, areas without data, and duplicate places. The GeoJSON can be saved in the report (up to 5 MB, with a warning) or imported again when the report is opened.
+- Drill works on the waterfall, funnel, treemap and heatmap.
 
-**Perbaikan**: label kartu dan KPI yang panjang (mis. "Penjualan YTD Tahun Lalu") dibungkus dua baris dan memiliki tooltip teks penuh; nilai teks pada kartu tidak lagi terpotong.
+**Repairs**: long labels on cards and KPIs (for example "Penjualan YTD Tahun Lalu") wrap over two lines and have a tooltip with the full text; text values on a card are no longer cut off.
 
-**Penyimpanan**: format laporan versi 5; laporan versi 1–4 tetap dapat dibuka dengan tampilan dan angka yang sama.
+**Saving**: report format version 5; versions 1 to 4 still open with the same look and the same numbers.
 
-### Sub-fase 2D-1: pengalaman mengedit dan memfilter (selesai)
+### Phase 2D-1: editing and filtering (done)
 
-**Undo/redo**
-- Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z (atau Ctrl+Y), dan tombol di header dengan nama perubahan di tooltip. Mencakup tata letak, konfigurasi dan format visual, halaman, kartu filter, bookmark, grup sinkronisasi, relasi, *measure*, langkah transformasi (tabel dibangun ulang dari data mentah), nama tabel, penanda tabel tanggal, dan penyembunyian field.
-- Riwayat 100 langkah; perubahan beruntun (mengetik judul, menggeser dengan panah) digabung. Riwayat dikosongkan saat laporan baru/dibuka dan saat tabel ditambah atau dihapus; data (impor, ganti file sumber), pilihan slicer, *cross-filter*, dan *drill* tidak ikut di-*undo*.
+**Undo and redo**
+- Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z (or Ctrl+Y), and buttons in the header with the name of the change in the tooltip. They cover the layout, the settings and format of charts, pages, filter cards, bookmarks, slicer groups, relationships, *measures*, cleaning steps (the table is rebuilt from the raw data), table names, the date table mark, and hidden fields.
+- A history of 100 steps; changes in a row (typing a title, moving with the arrow keys) are combined. The history is cleared when a report is created or opened and when a table is added or removed; data (imports, replaced source files), slicer selections, the *cross-filter* and the *drill* are not part of *undo*.
 
-**Panel Filter** (tingkat visual, halaman, dan seluruh laporan)
-- Filter dasar (sertakan/kecualikan nilai), lanjutan (sampai empat kondisi dengan DAN/ATAU, termasuk kosong/tidak kosong), rentang angka/tanggal dengan batas inklusif atau eksklusif, tanggal relatif (N hari/minggu/bulan/kuartal/tahun terakhir, periode berjalan, N periode kalender sebelumnya, opsional dengan tanggal acuan tetap), dan Top N menurut *measure* di tingkat visual (nilai seri ikut, seperti TOPN).
-- Setiap kartu dapat dikunci dan disembunyikan untuk mode baca. Semua tingkat diiriskan dengan slicer, *cross-filter*, dan *drill*; ALLSELECTED memulihkannya seperti slicer. Bookmark kini menyimpan kartu filter; bookmark lama tetap diterapkan tanpa mengubah filter.
+**The filter panel** (for one chart, a page, or the whole report)
+- Basic filters (include or exclude values), advanced filters (up to four conditions with AND/OR, also empty and not empty), number and date ranges with each limit included or excluded, relative dates (the last N days, weeks, months, quarters or years, the current period, the previous N calendar periods, with a fixed reference date if you want), and Top N by a *measure* for one chart (ties are included, as in TOPN).
+- Every card can be locked and hidden for reading mode. All levels intersect with the slicers, the *cross-filter* and the *drill*; ALLSELECTED restores them like slicers. Bookmarks now save the filter cards; old bookmarks still apply without changing the filters.
 
-**Slicer yang disinkronkan**: grup sinkronisasi per slicer dan daftar halaman untuk menambahkan salinan slicer yang disinkronkan; pilihan sama di semua halaman, juga saat bookmark diterapkan.
+**Slicers that work together**: a group per slicer, and a list of pages to add a copy to; the selection is the same on every page, also when a bookmark is applied.
 
-**Field tersembunyi**: tabel, kolom, dan *measure* dapat disembunyikan dari panel field laporan (tetap dapat dipakai di model, *measure*, filter, dan visual yang sudah memakainya), dengan opsi "Tampilkan item tersembunyi".
+**Hidden fields**: tables, columns and *measures* can be hidden from the field panel of the report (they still work in the model, in *measures*, in filters and in charts that already use them), with the option "Show hidden items".
 
-**Mode edit dan mode baca**: pengalih di header. Di mode edit klik tombol navigasi memilihnya (Ctrl/Cmd+klik menjalankan aksi); di mode baca tombol langsung bekerja, tata letak dan panel penyusunan dikunci.
+**Edit mode and reading mode**: a switch in the header. In edit mode, a click on a navigation button selects it (Ctrl/Cmd+click runs the action); in reading mode the buttons work directly, and the layout and the building panels are locked.
 
-**Kategori "Lainnya"** pada pai/donat dan treemap: N kategori terbesar atau ambang persen; nilai "Lainnya" dihitung engine atas kategori yang digabung sehingga total tetap benar, juga untuk *measure* tidak aditif.
+**The category "Other"** on pie, donut and treemap: the N largest categories or a percentage threshold; the engine calculates "Other" over the combined categories, so the total stays right, also for a *measure* that cannot be added up.
 
-**Penyimpanan**: format laporan versi 6; laporan versi 1–5 tetap dapat dibuka dengan tampilan dan angka yang sama.
+**Saving**: report format version 6; versions 1 to 5 still open with the same look and the same numbers.
 
-### Sub-fase 2D-2: kedalaman mesin dan mutu (selesai)
+### Phase 2D-2: a deeper engine and quality (done)
 
-**Bahasa *measure*** (semantik DAX; perbedaan yang disengaja dicatat di [docs/MEASURES.md](docs/MEASURES.md))
-- Variabel `VAR … RETURN` di posisi ekspresi mana pun, dievaluasi sekali di konteks definisinya (tidak dievaluasi ulang di dalam CALCULATE), termasuk variabel tabel dan konstanta untuk jumlah interval fungsi tanggal.
-- USERELATIONSHIP untuk relasi nonaktif (tanggal ganda), juga sebagai argumen filter TOTALYTD/QTD/MTD; jalur filter yang menjadi ganda ditolak dengan galat yang jelas.
-- STARTOFMONTH/QUARTER/YEAR, ENDOFMONTH/QUARTER/YEAR (sebagai nilai maupun filter, termasuk tahun fiskal), serta NEXTDAY/NEXTMONTH/NEXTQUARTER/NEXTYEAR.
-- CALCULATETABLE sebagai tabel COUNTROWS dan iterator, sebagai variabel, dan sebagai filter CALCULATE berupa VALUES/DISTINCT atau fungsi tabel tanggal.
-- *Context transition* pada iterasi atas satu kolom: `SUMX`/`AVERAGEX`/`MINX`/`MAXX`/`COUNTX` dan `COUNTROWS(FILTER(…))` atas `VALUES`, `DISTINCT`, atau `ALL(Tabel[Kolom])` menerima *measure*, dengan domain iterasi persis seperti DAX (termasuk baris BLANK untuk kunci yatim).
+**The *measure* language** (the meaning follows DAX; intended differences are listed in [docs/MEASURES.md](docs/MEASURES.md), in Indonesian)
+- Variables with `VAR … RETURN` in any place of an expression, calculated once in the context where they are defined (not again inside CALCULATE), also as table variables and as constants for the number of intervals in a date function.
+- USERELATIONSHIP for inactive relationships (two dates), also as a filter of TOTALYTD/QTD/MTD; a second filter path is refused with a clear message.
+- STARTOFMONTH/QUARTER/YEAR, ENDOFMONTH/QUARTER/YEAR (as a value and as a filter, with fiscal years), and NEXTDAY/NEXTMONTH/NEXTQUARTER/NEXTYEAR.
+- CALCULATETABLE as the table of COUNTROWS and the iterators, as a variable, and as a filter of CALCULATE in the form of VALUES/DISTINCT or a date table function.
+- *Context transition* when iterating over one column: `SUMX`/`AVERAGEX`/`MINX`/`MAXX`/`COUNTX` and `COUNTROWS(FILTER(…))` over `VALUES`, `DISTINCT` or `ALL(Table[Column])` accept a *measure*, over exactly the same values as in DAX (with the BLANK row for keys without a partner).
 
-**Model dan visual**
-- Urutkan kolom menurut kolom lain (*sort by column*, mis. nama bulan menurut nomor bulan) dengan pemeriksaan satu nilai pengurut per nilai, berlaku di grafik, legenda, tabel, matriks, heatmap, slicer, dan panel Filter; dapat di-*undo*.
-- Format kondisional pada grafik batang, kolom, garis, area, dan sebar: warna isi dari aturan atau gradasi (boleh dari *measure* lain), dengan pola/simbol berbentuk penanda aturan, keterangan di bawah grafik, dan baris tooltip.
+**Model and charts**
+- Sort one column by another (*sort by column*, for example month names by month number), with a check that every value has one sort value. It applies to charts, legends, tables, matrices, heatmaps, slicers and the filter panel, and can be undone.
+- Conditional formatting on bar, column, line, area and scatter charts: the fill colour from rules or a colour scale (also from another *measure*), with a pattern or symbol per rule, an explanation below the chart, and a line in the tooltip.
 
-**Mutu dan performa**
-- Visual grafik dimuat malas: bundel utama turun dari 1,88 MB (568 kB gzip) menjadi 1,16 MB (324 kB gzip).
-- Uji performa fitur Fase 2 atas 1 juta baris (`npm run perf`, versi ringan ikut di suite); YTD harian dipercepat ±26 kali dengan agregasi awal sebelum *join* himpunan tanggal.
-- GitHub Actions v7 (Node 24), peninjauan `npm audit` dengan pembaruan patch/minor yang aman, dan pembersihan berkas sisa di root.
+**Quality and speed**
+- Charts load only when they are needed: the main bundle went from 1.88 MB (568 kB with gzip) to 1.16 MB (324 kB with gzip).
+- A speed test of the functions of Phase 2 on 1 million rows (`npm run perf`, with a light version in the normal tests); a daily year-to-date became about 26 times faster by adding up before the *join* with the dates.
+- GitHub Actions v7 (Node 24), a review of `npm audit` with safe patch and minor updates, and leftover files removed from the root folder.
 
-**Penyimpanan**: format laporan versi 7; laporan versi 1–6 tetap dapat dibuka dengan tampilan dan angka yang sama.
+**Saving**: report format version 7; versions 1 to 6 still open with the same look and the same numbers.
 
-### Sub-fase 2E: perbaikan temuan uji lapangan (selesai)
+### Phase 2E: repairs after the field test (done)
 
-**Impor di *build* produksi**
-- Excel, JSON, dan Parquet kini terimpor di bawah CSP produksi (tanpa `'unsafe-eval'`). Build gagal bila kode yang membutuhkan `eval`/`new Function` masuk ke hasil build, dan semua e2e gagal bila terjadi pelanggaran CSP.
-- Berkas yang tidak didukung (termasuk `.xls` lama) lewat pemilih berkas ditolak dengan notifikasi, sama dengan seret-lepas.
+**Import in the production *build***
+- Excel, JSON and Parquet now import under the CSP of production (without `'unsafe-eval'`). The build fails if code that needs `eval` or `new Function` gets into it, and every browser test fails on a violation of the CSP.
+- Files that are not supported (also the old `.xls`) are refused with a message in the file picker, as with drag and drop.
 
-**Angka dan tanggal tanpa salah tafsir diam-diam**
-- Angka seperti `12.500` yang dapat berarti 12.500 atau 12,5 ditandai di dialog impor dengan pilihan eksplisit. Bawaan: pemisah ribuan untuk berkas berpemisah titik koma tanpa angka desimal bertitik lain; tafsir yang dipakai diumumkan sesudah impor.
-- **Ubah tipe** teks ke angka memiliki format angka (otomatis, titik desimal, Indonesia `1.234,5`, internasional `1,234.5`) yang membaca mata uang, persen, dan, bila dipilih, kurung sebagai negatif. Nilai bertafsir ganda seperti `2.300` disebut di laporan konversi; bilangan bulat tidak lagi membulatkan pecahan diam-diam.
-- **Ubah tipe** ke tanggal mengenal nama bulan Indonesia/Inggris dan serial tanggal Excel; Otomatis memilih format yang membaca semua nilai. Tanggal ISO tanpa jam diimpor sebagai Tanggal, dan waktu dari Excel tidak lagi meleset satu milidetik.
-- ID di atas 2^53 (NIK, nomor rekening) tampil, difilter, dan dicocokkan dengan digit yang tepat; bilangan bulat di luar rentang BIGINT (nomor resi 20 digit) diimpor sebagai teks dengan peringatan.
-- Encoding CSV ditebak otomatis (termasuk Windows-1252 dari Excel Windows); baris judul di atas *header* dan baris total yang terverifikasi pada ekspor laporan dapat dilewati saat impor.
+**Numbers and dates without a silent misreading**
+- A number such as `12.500`, which can mean 12,500 or 12.5, is marked in the import dialog with an explicit choice. By default the point is a thousands separator in files separated by semicolons that have no other number with a decimal point; the reading that was used is announced after the import.
+- **Change type** from text to number has a number format (automatic, decimal point, Indonesian `1.234,5`, international `1,234.5`) that reads currencies, percentages and, if you choose it, brackets as negative. Values with two possible readings, such as `2.300`, are named in the conversion report; whole numbers no longer round fractions silently.
+- **Change type** to date knows Indonesian and English month names and the serial numbers of Excel; Automatic chooses the format that reads every value. An ISO date without a time is imported as a date, and times from Excel are no longer one millisecond off.
+- IDs above 2^53 (identity numbers, account numbers) are shown, filtered and matched with the exact digits; whole numbers outside the range of BIGINT (20-digit tracking numbers) are imported as text with a warning.
+- The encoding of a CSV file is detected (also Windows-1252 from Excel on Windows); title rows above the *header* and total rows that were verified can be skipped when a report export is imported.
 
-**Ketahanan dan kejelasan**
-- *Error boundary* di akar aplikasi, setiap tampilan, dialog, dan visual: galat render menampilkan pilihan coba lagi, urungkan, atau simpan laporan, tanpa layar putih. Menggeser visual dengan panah beruntun tidak lagi membuat aplikasi macet.
-- Galat mesin dan berkas rusak tampil sebagai kalimat berbahasa antarmuka tanpa potongan SQL; ekspresi *measure* yang gagal saat dihitung ditolak di editor.
-- Deteksi relasi otomatis memeriksa kecocokan nilai dan menyebut baris tanpa pasangan; mengganti nama kolom kunci lewat transformasi ikut memperbarui relasi, *measure*, dan visual; perubahan tipe kolom pada berkas sumber yang dihubungkan ulang diberitahukan.
-- Grid data menjangkau baris terakhir pada jutaan baris dan selalu menampilkan nilai terbaru; impor yang berjalan dapat dibatalkan; menyimpan jutaan baris dengan data tertanam tidak lagi membekukan antarmuka (pengodean di Web Worker).
-- PDF halaman dikompresi (sekitar ukuran PNG) dan memuat lapisan teks yang dapat dicari; angka tabel tidak terpotong elipsis.
+**Resilience and clarity**
+- An *error boundary* around the app, every view, every dialog and every chart: when drawing fails, you can try again, undo, or save the report, and the screen never turns white. Moving a chart quickly with the arrow keys no longer freezes the app.
+- Engine errors and broken files are shown as sentences in the language of the screen, without pieces of SQL; a *measure* that fails while it is calculated is refused in the editor.
+- The suggested relationships are checked against the values, and rows without a partner are named; renaming a key column in a cleaning step also updates the relationships, *measures* and charts; a changed column type in a source file that is linked again is announced.
+- The data grid reaches the last of millions of rows and always shows the latest values; a running import can be cancelled; saving millions of rows inside a report no longer freezes the screen (the encoding runs in a Web Worker).
+- A page as PDF is compressed (about the size of a PNG) and has a text layer that can be searched; numbers in tables are not cut off with dots.
 
-**Penyimpanan**: format laporan versi 8; laporan versi 1 sampai 7 tetap terbuka dengan tampilan dan angka yang sama. Perilaku impor baru hanya berlaku untuk impor baru (`importRules`), sehingga laporan lama yang membuka berkas sumbernya dengan opsi tersimpan memberi angka yang sama.
+**Saving**: report format version 8; versions 1 to 7 still open with the same look and the same numbers. The new import rules apply only to new imports (`importRules`), so an old report that reads its source files again with the saved options gives the same numbers.
 
-### Sub-fase 3A: deteksi anomali dan *insight* otomatis (selesai)
+### Phase 3A: unusual values and automatic insights (done)
 
-**Metode yang dapat diverifikasi** (rinci di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) bagian Sub-fase 3A dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 64 sampai 66)
-- Nilai harapan = median bergerak terpusat (bawaan 5 titik) ditambah median residual; skor-z termodifikasi (Iglewicz dan Hoaglin) dengan skala MAD ÷ 0,6745, atau MeanAD × 1,2533 bila MAD = 0. Titik ditandai bila |skor-z| melebihi ambang (bawaan 3,5); anomali setara dengan nilai di luar rentang harapan.
-- Perubahan besar: skor-z termodifikasi selisih antarperiode terhadap seluruh selisih deret. Pencilan dimensi: skor-z termodifikasi nilai setiap anggota dimensi terhadap median semua nilai.
-- Semua nilai *measure* berasal dari *planner* dengan filter visual yang sama (slicer, *cross-filter*, panel Filter, Top N), dan statistiknya dihitung di DuckDB atas hasil itu, sehingga *measure* non-aditif dan *time intelligence* tetap benar. Deret dan dimensi yang terlalu pendek, kunci periode BLANK, periode tanpa nilai, dan batas baris dilaporkan di catatan, tidak dibuang diam-diam.
+**Methods that can be verified** (details in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), part 3A, and [docs/DECISIONS.md](docs/DECISIONS.md), items 64 to 66, both in Indonesian)
+- Expected value = the centred moving median (5 points by default) plus the median of the residuals; the modified z-score (Iglewicz and Hoaglin) uses the scale MAD ÷ 0.6745, or MeanAD × 1.2533 when MAD = 0. A point is marked when |z-score| is above the threshold (3.5 by default); that is the same as a value outside the expected range.
+- Large changes: the modified z-score of the change between two periods, compared with all changes in the series. Outliers in a dimension: the modified z-score of each member, compared with the median of all members.
+- All values of a *measure* come from the *planner* with the filters of the chart (slicers, *cross-filter*, filter panel, Top N), and the statistics are calculated in DuckDB on that result. So a *measure* that cannot be added up, and *time intelligence*, stay correct. Series and dimensions that are too short, periods with a BLANK key, periods without a value and row limits are named in a note, never dropped silently.
 
-**Visual "Insight otomatis"** (sumur Nilai, Waktu, dan sampai enam Dimensi)
-- Kartu periode terakhir (dibanding periode sebelumnya dan periode yang sama tahun lalu), penyumbang perubahan per dimensi (selisih setiap nilai, porsi terhadap selisih total, peringatan bila measure tidak aditif), anomali, perubahan besar, dan pencilan dimensi. Setiap kartu menyebut angka, metode, ambang, skala, dan jumlah titik.
-- Tombol **Jelaskan** pada kartu anomali dan perubahan besar menghitung penyumbang perubahan untuk periode itu; **Kembali ke periode terakhir** memulihkannya.
-- Satuan periode hari, bulan, kuartal, atau tahun (otomatis dari bagian tanggal terdalam di sumur Waktu); kolom bukan tanggal membentuk deret menurut nilai kolom. Ambang dan lebar jendela dapat diatur dan dapat di-*undo*.
+**The visual "Auto insights"** (wells Values, Time, and up to six Dimensions)
+- Cards for the latest period (compared with the period before and the same period last year), the drivers of the change per dimension (the difference of each value, its share of the total difference, and a warning when the measure cannot be added up), unusual values, large changes, and outliers. Every card names its numbers, method, threshold, scale and number of points.
+- The button **Explain** on a card with an unusual value or a large change calculates the drivers for that period; **Back to the latest period** restores the card.
+- The unit is day, month, quarter or year (automatic, from the smallest date part in the well Time); a column that is not a date makes a series in the order of its values. The threshold and the width of the window can be set and undone.
 
-**Deteksi anomali pada grafik garis dan area** (panel **Format** → **Analitik**)
-- Pita rentang harapan, penanda segitiga ke atas atau ke bawah untuk anomali (bentuk dan warna), baris *tooltip* (nilai harapan, rentang, skor-z), keterangan dan catatan metode di bawah grafik, serta kolom tambahan di tampilan tabel.
-- Menilai *measure* pertama menurut urutan sumbu sampai 5.000 titik; tidak tersedia bila sumur Legenda terisi atau area 100%, dan alasannya ditampilkan.
+**Unusual values on line and area charts** (panel **Format** → **Analytics**)
+- A band for the expected range, a triangle up or down for an unusual value (shape and colour), *tooltip* lines (expected value, range, z-score), an explanation with the method below the chart, and extra columns in the table view.
+- It looks at the first *measure*, in the order of the axis, up to 5,000 points. It is not available when the well Legend is filled or on a 100% area chart, and the reason is shown.
 
-**Sumbu tanggal harian**: setiap kolom tanggal di sumur visual punya pemilih bagian tanggal (Tahun, Kuartal, Bulan, Hari, atau **Tanggal lengkap**). Kolom tanggal yang diseret ke sumbu tetap menjadi hierarki Tahun → Kuartal → Bulan; pilih **Tanggal lengkap** dan hapus butir lainnya untuk grafik garis harian dengan deteksi anomali.
+**A daily date axis**: every date column in a well has a choice of date parts (Year, Quarter, Month, Day, or **Full date**). A date column that you drag to the axis still becomes the hierarchy Year → Quarter → Month; choose **Full date** and remove the other parts for a daily line chart with anomaly detection.
 
-**Mesin**: kolom urutan `__nusabi_ord` pada query *planner* (`PlanRequest.ordinal`) agar statistik deret mengikuti urutan sumbu, termasuk *sort by column*.
+**Engine**: a sort column `__nusabi_ord` in the query of the *planner* (`PlanRequest.ordinal`), so that the statistics follow the order of the axis, also with *sort by column*.
 
-**Penyimpanan**: format laporan versi 9; laporan versi 1 sampai 8 tetap terbuka dengan SQL dan angka yang sama.
+**Saving**: report format version 9; versions 1 to 8 still open with the same SQL and the same numbers.
 
-### Sub-fase 3B: template laporan (selesai)
+### Phase 3B: report templates (done)
 
-Menu **File** → **Laporan dari template…** (atau tombol **Laporan dari template** di layar awal) membuka galeri tiga template: **Penjualan**, **Keuangan**, dan **Persediaan**. Setiap template adalah model bintang (tabel fakta, tabel dimensi, tabel tanggal) beserta relasi, *measure*, dan halaman laporan. Nama tabel, kolom, *measure*, dan halaman mengikuti bahasa antarmuka saat template diterapkan. Rincian aturan ada di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) asumsi 180 sampai 193 dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 69 sampai 71.
+The menu **File** → **Report from template…** (or the button **Report from template** on the first screen) opens a gallery with three templates: **Sales**, **Finance** and **Inventory**. Every template is a star model (fact tables, dimension tables, a date table) with relationships, *measures* and report pages. The names of tables, columns, *measures* and pages follow the language of the screen when the template is applied. The rules are in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), assumptions 180 to 193, and [docs/DECISIONS.md](docs/DECISIONS.md), items 69 to 71 (in Indonesian).
 
-**Mencoba**
-- **Coba dengan data contoh** membuka laporan baru berisi data riil: Online Retail II (UCI) untuk Penjualan, realisasi APBD 34 provinsi 2012 sampai 2020 (World Bank INDO-DAPOER) untuk Keuangan, dan neraca stok minyak mingguan AS 2023 sampai 2024 (EIA) untuk Persediaan. Dialog pencocokan langsung terbuka dengan pasangan kolom yang disarankan; tekan **Terapkan template**.
-- **Pakai data saya** memakai tabel yang sudah diimpor. Pilih tabel sumber untuk setiap tabel template, periksa pasangan kolom dan statusnya (cocok, diubah tipenya, dibentuk dari kolom lain, tidak tersedia), lalu terapkan.
+**How to try it**
+- **Try with sample data** opens a new report with real data: Online Retail II (UCI) for Sales, the budgets that 34 Indonesian provinces carried out from 2012 to 2020 (World Bank INDO-DAPOER) for Finance, and the weekly US petroleum stocks of 2023 and 2024 (EIA) for Inventory. The matching dialog opens with suggested pairs of columns; press **Apply template**.
+- **Use my data** works with the tables that you have imported. Choose a source table for every table of the template, check the pairs of columns and their status (matches, type changed, derived from other columns, not available), then apply it.
 
-**Pencocokan kolom**
-- Tabel dan kolom disarankan menurut sinonim nama (bahasa Indonesia dan Inggris) dan kecocokan tipe; setiap saran dapat diganti.
-- Tabel dimensi bersumber dari tabel pengguna atau dibentuk dari nilai unik kolom kunci di tabel fakta. Kolom yang tidak ada dapat dibentuk dari kolom lain: nilai penjualan = jumlah × harga satuan, tanggal dari tahun dan bulan, nilai jurnal = debit − kredit, mutasi bersih = masuk − keluar, atau masuk dan keluar dari jumlah bertanda.
-- Kolom tanggal dan angka bertipe teks dikonversi dengan format yang dapat dipilih per kolom; kolom kategori (jenis akun Pendapatan/Beban) dipetakan per nilai.
+**Matching the columns**
+- Tables and columns are suggested by the synonyms of their names (Indonesian and English) and by type; every suggestion can be changed.
+- A dimension table comes from a table of the user, or is made from the different values of a key column in the fact table. A missing column can be made from others: sales = quantity × unit price, a date from year and month, a journal amount = debit − credit, net movement = in − out, or in and out from one signed quantity.
+- Dates and numbers stored as text are converted with a format that you can choose per column; category columns (income and expense accounts) are mapped value by value.
 
-**Validasi sebelum penerapan** (di DuckDB, tanpa mengubah data)
-- Galat yang menghalangi penerapan: tabel fakta wajib tanpa sumber, kolom wajib yang tidak ada dan tidak dapat dibentuk, tipe yang tidak kompatibel, satu kolom untuk dua kolom template, satu tabel untuk dua tabel template, kunci dimensi yang tidak unik, dan kolom kategori tanpa nilai terpetakan.
-- Peringatan dengan contoh nilai: nilai yang gagal dikonversi, jam yang dibuang, baris fakta tanpa pasangan di dimensi, kunci kosong, atribut ganda per kunci pada dimensi yang dibentuk dari fakta, dan nilai tanpa kategori. Kolom pengguna yang tidak dipakai template disebut per tabel.
-- Pratinjau menyebut jumlah halaman, visual, *measure*, dan relasi yang akan dibuat, serta bagian template yang dilewati karena datanya tidak ada (mis. visual per toko tanpa tabel toko, halaman anggaran tanpa tabel anggaran).
+**Checks before it is applied** (in DuckDB, without changing the data)
+- Errors that stop it: a required fact table without a source, a required column that is missing and cannot be made from others, types that do not fit, one column used for two columns of the template, one table used for two tables of the template, a dimension key that is not unique, and a category column without a mapped value.
+- Warnings with example values: values that cannot be converted, a time that is dropped, fact rows without a partner in the dimension, empty keys, several attributes per key in a dimension made from facts, and values without a category. Columns of the user that the template does not need are listed per table.
+- The preview says how many pages, charts, *measures* and relationships will be made, and which parts are skipped because there is no data for them (for example charts per shop without a table of shops, or the budget page without a budget table).
 
-**Penerapan**
-- Tabel pengguna mendapat langkah transformasi berlabel (ganti nama kolom, ubah tipe, kolom kategori, kolom turunan) yang dapat diperiksa dan diubah di editor transformasi. Tabel dimensi dari fakta, tabel tanggal, relasi, *measure*, dan halaman dibuat baru; relasi diperiksa dengan aturan dialog relasi dan *measure* dikompilasi terhadap model akhir.
-- Halaman template menggantikan laporan kosong atau ditambahkan sesudah halaman yang ada. Bila visual dilewati, visual lain di barisnya dilebarkan menutup celah.
-- Bila penerapan gagal di tengah jalan, tabel baru dibuang dan tabel pengguna dikembalikan ke data semula. Ringkasan hasil menyebut halaman, tabel, relasi, dan *measure* yang dibuat beserta bagian yang dilewati.
+**When it is applied**
+- The tables of the user get labelled cleaning steps (rename a column, change a type, category column, derived column) that can be checked and changed in the editor. Dimension tables from facts, the date table, relationships, *measures* and pages are new; relationships are checked with the rules of the relationship dialog, and *measures* are compiled against the final model.
+- The pages of the template replace an empty report, or are added after the existing pages. If a chart is skipped, the other charts in its row are widened to close the gap.
+- If something fails halfway, the new tables are removed and the tables of the user go back to their earlier data. The summary names the pages, tables, relationships and *measures* that were made, and the parts that were skipped.
 
-**Pengujian**: setiap template diterapkan di test pada data sintetis dan data riil dengan jalur impor aplikasi. Angka *measure* sama dengan SQL langsung pada data mentah; total pendapatan dan belanja per provinsi per tahun sama dengan total yang dilaporkan World Bank (608 nilai); stok akhir setiap produk setiap minggu sama dengan stok mingguan yang dilaporkan EIA (520 nilai); dan setiap visual halaman hasil dapat dihitung tanpa galat.
+**Tests**: every template is applied in a test, on synthetic and on real data, through the import of the app. The *measures* give the same numbers as SQL on the raw data; the total income and expenditure per province and year equal the totals reported by the World Bank (608 values); the closing stock of every product in every week equals the weekly stock reported by the EIA (520 values); and every chart on the resulting pages can be calculated without an error.
 
-**Penyimpanan**: format laporan tetap versi 9, karena hasil template hanya memakai bagian laporan yang sudah ada.
+**Saving**: the report format stays at version 9, because a template uses only parts of a report that already existed.
 
-### Sub-fase 3C: asisten bahasa alami (selesai, digantikan Sub-fase 3E)
+### Phase 3C: the assistant in everyday language (done, replaced by Phase 3E)
 
-Bagian ini mencatat keadaan saat Sub-fase 3C selesai. Dialog tanya-jawabnya digantikan panel agen Sub-fase 3E; penyedia, kunci API, fungsi server, ringkasan model, contoh nilai, dan pemeriksaan nilai teks tetap dipakai.
+This part describes the state at the end of Phase 3C. The question dialog was replaced by the agent panel of Phase 3E; the providers, the API keys, the server function, the summary of the model, the example values and the check of text values are still in use.
 
-Tombol **Tanya asisten** di header membuka dialog untuk bertanya dengan bahasa sehari-hari, dalam bahasa Indonesia atau Inggris mengikuti bahasa antarmuka. Penyedia model bahasa yang dipilih, yaitu Anthropic API (model di `src/assistant/server/anthropic.ts`), DeepSeek API (model `deepseek-flash`), atau model gratis di OpenRouter (router `openrouter/free`), mengusulkan *measure* dalam bahasa *measure* NusaBI dan satu visual, lalu NusaBI memeriksa usulan itu dan menghitung nilainya di browser sebelum pengguna menambahkannya ke laporan. Rincian aturan ada di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) asumsi 194 sampai 217 dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 72 sampai 78.
+The button **Ask the assistant** in the header opened a dialog for questions in everyday language, in Indonesian or English, following the language of the screen. The provider that you choose, which is the Anthropic API (the model is named in `src/assistant/server/anthropic.ts`), the DeepSeek API (model `deepseek-flash`) or a free model on OpenRouter (router `openrouter/free`), suggests *measures* in the language of NusaBI and one chart. NusaBI checks the suggestion and calculates its values in the browser before the user adds it to the report. The rules are in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), assumptions 194 to 217, and [docs/DECISIONS.md](docs/DECISIONS.md), items 72 to 78 (in Indonesian).
 
-**Yang dikirim**
-- Pertanyaan dan ringkasan model: nama tabel dan kolom beserta tipenya, jumlah baris, relasi, dan *measure*. Ringkasan dapat dibuka di dialog sebelum bertanya. Baris data tidak dikirim.
-- Contoh nilai kolom teks hanya bila pengguna mencentangnya (paling banyak 20 nilai per kolom, hanya kolom dengan paling banyak 50 nilai unik). Pada putaran perbaikan, NusaBI dapat menyebut ejaan satu nilai yang sama (tanpa membedakan huruf besar-kecil) dengan nilai tulisan asisten beserta kolomnya; hal ini disebut di dialog.
-- Permintaan menuju `/api/asisten` di origin yang sama, yaitu Cloudflare Pages Function atau Vercel Function yang memegang kunci API sebagai *secret*. CSP tidak berubah dan kunci tidak pernah ada di browser.
-- Tujuan pengiriman mengikuti penyedia yang dipilih di dialog dan disebut di teks privasinya. Saat DeepSeek dipilih, dialog juga menyebut bahwa menurut kebijakan privasi DeepSeek data diproses dan disimpan di Republik Rakyat Tiongkok dan dapat dipakai untuk melatih model. Saat varian gratis OpenRouter dipilih, dialog menyebut bahwa model dipilih OpenRouter, kebijakan data mengikuti penyedia model, dan batas pemakaiannya. Permintaan tidak pernah dialihkan sendiri ke penyedia lain.
+**What is sent**
+- The question and a summary of the model: the names of tables and columns with their types, the number of rows, the relationships and the *measures*. The summary can be opened in the dialog before you ask. Rows of data are not sent.
+- Example values of text columns, only if the user ticks the box (at most 20 values per column, and only columns with at most 50 different values). In the repair round, NusaBI can name the spelling of one value that equals the value written by the assistant apart from capital letters, with its column; the dialog says so.
+- Requests go to `/api/asisten` on the same origin, a Cloudflare Pages Function or a Vercel Function that keeps the API key as a *secret*. The CSP does not change, and the key is never in the browser.
+- The destination follows the provider chosen in the dialog and is named in its privacy text. With DeepSeek, the dialog also says that, according to the privacy policy of DeepSeek, the data is processed and stored in the People's Republic of China and may be used to train models. With the free variant of OpenRouter, the dialog says that OpenRouter chooses the model, that the data policy is that of the model's provider, and what the usage limits are. A request is never sent on to another provider by itself.
 
-**Pemeriksaan sebelum dipakai**
-- Setiap ekspresi dikompilasi dengan kompilator *measure* yang sama dengan editor. Nama yang bentrok, rujukan kolom atau *measure* yang tidak ada, sumur visual wajib yang kosong, dan bagian tanggal pada kolom bukan tanggal dilaporkan sebagai masalah.
-- Nilai teks pada filter (mis. `Produk[kategori] = "kopi"`) dicari di data. Bila tidak ada, NusaBI mencari ejaan yang sama tanpa membedakan huruf besar-kecil di kolom itu dan di kolom teks lain, lalu menyebut kolom dan ejaan yang ditemukan.
-- Masalah dikirim kembali ke asisten satu kali untuk diperbaiki. Usulan yang tetap bermasalah ditampilkan beserta masalahnya dan tidak dapat ditambahkan.
-- Nilai *measure* baru dan *measure* jawaban dihitung DuckDB di browser, sebagai total tanpa filter laporan.
+**Checks before use**
+- Every expression is compiled with the same *measure* compiler as in the editor. Names that are already taken, references to columns or *measures* that do not exist, empty required wells, and date parts on a column that is not a date are reported as problems.
+- Text values in a filter (for example `Produk[kategori] = "kopi"`) are looked up in the data. If a value is not there, NusaBI looks for the same spelling without regard to capital letters, in that column and in other text columns, and names the column and the spelling it found.
+- Problems are sent back to the assistant once for repair. A suggestion that still has problems is shown with them and cannot be added.
+- DuckDB calculates the values of new *measures* and of the answer in the browser, as a total without the filters of the report.
 
-**Penerapan**: **Tambahkan ke laporan** memasang *measure* baru dan visual usulan (kartu, batang, kolom, garis, area, pai, tabel, atau matriks) di halaman aktif sebagai satu langkah *undo*.
+**Adding it**: the button "Add to report" put the new *measures* and the suggested chart (card, bar, column, line, area, pie, table or matrix) on the active page as one *undo* step.
 
-**Pemakaian**: dialog menampilkan token masukan (termasuk yang dibaca dari *cache*), token keluaran, jumlah permintaan, dan nama model untuk setiap pertanyaan. Satu pertanyaan memakai satu permintaan, atau dua bila usulan pertama perlu diperbaiki.
+**Usage**: for every question the dialog shows the input tokens (with those read from the *cache*), the output tokens, the number of requests and the name of the model. A question takes one request, or two if the first suggestion needs a repair.
 
-**Mengaktifkan**: lokal dengan `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, dan/atau `OPENROUTER_API_KEY` saat `npm run dev` (bagian [Menjalankan](#menjalankan)); produksi dengan *secret* bernama sama di Cloudflare Pages ([docs/DEPLOY.md](docs/DEPLOY.md) bagian 5) atau di Vercel ([docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md) bagian 2). Variabel opsional `ASSISTANT_PROVIDER` menentukan penyedia utama, `DEEPSEEK_MODEL` mengganti model DeepSeek, dan `OPENROUTER_MODEL` menyematkan satu model gratis OpenRouter. Hosting statis tanpa Functions tetap menjalankan semua fitur lain, dan dialog menyatakan asisten tidak tersedia.
+**Switching it on**: locally with `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY` and/or `OPENROUTER_API_KEY` for `npm run dev` (see [Run it](#run-it)); in production with a *secret* of the same name in Cloudflare Pages ([docs/DEPLOY.md](docs/DEPLOY.md), part 5) or in Vercel ([docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md), part 2). The optional variable `ASSISTANT_PROVIDER` sets the main provider, `DEEPSEEK_MODEL` changes the DeepSeek model, and `OPENROUTER_MODEL` fixes one free OpenRouter model. A static host without functions still runs everything else, and the dialog says that the assistant is not available.
 
-**Pengujian**
-- Handler server diuji dengan klien tiruan: parameter permintaan (model, *structured outputs*, *prompt caching*, *fallback*), validasi permintaan, penolakan model, jawaban terpotong, keluaran yang tidak sesuai skema, dan pemetaan galat API.
-- Penyedia DeepSeek diuji dengan `fetch` tiruan: isi permintaan (mode JSON, *thinking*, urutan pesan untuk *context caching*), pembacaan jawaban dan pemakaian token, properti yang dilengkapi, pemetaan kode galat HTTP dan `finish_reason`, serta pemilihan penyedia. Panggilan dengan kunci DeepSeek sungguhan belum dijalankan.
-- Penyedia OpenRouter diuji dengan `fetch` tiruan: skema usulan dan `require_parameters`, penolakan model berbayar, model pilihan router dan token *cache*, galat di badan jawaban berstatus 200, serta pemetaan kode galat. Panggilan dengan kunci OpenRouter sungguhan belum dijalankan.
-- Ke-13 pertanyaan set evaluasi NusaMart dijalankan melalui alur asisten dengan usulan tiruan berisi ekspresi acuan, dan setiap nilai sama dengan jawaban yang dihitung langsung dari CSV. Putaran perbaikan diuji dengan usulan yang memfilter "kopi" di kolom yang salah.
-- E2E Playwright di bawah CSP produksi dengan `/api/asisten` tiruan: isi permintaan (tanpa baris data), perbaikan, galat server, status hosting, penerapan, *undo*, serta pilihan penyedia, catatan privasi DeepSeek, dan catatan batas harian varian gratis.
-- Function disusun dan dijalankan di workerd dengan Wrangler (tanpa `nodejs_compat`); permintaan ke DeepSeek API dan OpenRouter dengan kunci palsu ditolak dan dipetakan menjadi galat kunci.
-- Vercel Function dibangun dengan `vercel build` lokal lalu dijalankan di Node dengan kunci OpenRouter palsu, dengan hasil yang sama. `src/hosting.test.ts` memastikan header `vercel.json` sama dengan `public/_headers` dan impor di rantai fungsi Vercel memakai ekstensi `.js`.
-- Mutu jawaban model sungguhan belum dievaluasi otomatis, karena evaluasi itu membutuhkan kunci API dan berbiaya.
+**Tests**
+- The server handler is tested with a stand-in client: the parameters of a request (model, *structured outputs*, *prompt caching*, *fallback*), the validation of a request, a refusal by the model, a cut-off answer, output that does not fit the schema, and the translation of API errors.
+- The DeepSeek provider is tested with a stand-in for `fetch`: the content of a request (JSON mode, *thinking*, the order of messages for *context caching*), reading the answer and the token usage, properties that are filled in, the translation of HTTP error codes and `finish_reason`, and the choice of provider. No call with a real DeepSeek key has been made yet.
+- The OpenRouter provider is tested with a stand-in for `fetch`: the schema of a suggestion and `require_parameters`, the refusal of paid models, the model chosen by the router and *cache* tokens, an error inside an answer with status 200, and the translation of error codes. No call with a real OpenRouter key has been made yet.
+- The 13 questions of the NusaMart set run through the assistant with prepared suggestions that hold the reference expressions, and every value equals the answer calculated directly from the CSV files. The repair round is tested with a suggestion that filters "kopi" (coffee) in the wrong column.
+- Playwright tests under the CSP of production with a stand-in for `/api/asisten`: the content of a request (without rows of data), a repair, a server error, the status of the host, adding a suggestion, *undo*, the choice of provider, the privacy note for DeepSeek, and the note on the daily limit of the free variant.
+- The function is built and run in workerd with Wrangler (without `nodejs_compat`); requests to the DeepSeek API and OpenRouter with a false key are refused and become the error for a wrong key.
+- The Vercel Function is built locally with `vercel build` and run in Node with a false OpenRouter key, with the same result. `src/hosting.test.ts` makes sure that the headers in `vercel.json` equal those in `public/_headers`, and that the imports of the Vercel function use the extension `.js`.
+- The quality of the answers of a real model has not been evaluated automatically, because that needs an API key and costs money.
 
-**Penyimpanan**: format laporan tetap versi 9.
+**Saving**: the report format stays at version 9.
 
-### Sub-fase 3D: peramalan dengan musiman (selesai)
+### Phase 3D: forecasts with seasons (done)
 
-Grafik garis dan area dapat meramal *measure* pertama sesudah titik terakhir (panel **Format** → **Analitik** → **Peramalan**). Ramalan tampil sebagai garis putus-putus dengan pita interval prediksi, dan catatan di bawah grafik menyebut model yang dipakai, cara memilihnya, akurasinya terhadap pembanding sederhana, parameter, dan hasil uji balik. Rincian aturan ada di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) asumsi 218 sampai 232 dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 79 sampai 82.
+Line and area charts can forecast the first *measure* after the last point (panel **Format** → **Analytics** → **Forecast**). The forecast is a dashed line with a band for the prediction interval, and the note below the chart names the model, how it was chosen, its accuracy against a simple comparison, its parameters and the result of the backtest. The rules are in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), assumptions 218 to 232, and [docs/DECISIONS.md](docs/DECISIONS.md), items 79 to 82 (in Indonesian).
 
-**Metode yang dapat diverifikasi**
-- Enam keluarga ETS dengan galat aditif (Hyndman dkk., 2008): *simple exponential smoothing*, Holt, Holt teredam, musiman tanpa tren, Holt-Winters, dan Holt-Winters teredam, masing-masing pada skala asli dan skala log (mendekati musiman dan tren multiplikatif), ditambah naive dan naive musiman sebagai pembanding: 14 kandidat.
-- Model dipilih dengan validasi silang *rolling origin* di luar sampel (sampai lima lipatan, horizon uji mengikuti horizon ramalan), dengan MASE pada skala asli. Pada mode otomatis, model ETS hanya terpilih bila MASE-nya lebih kecil dari pembanding naive yang ikut dinilai pada lipatan yang sama.
-- Interval prediksi 80, 90, 95, atau 99% dengan rumus tertutup (varians ramalan kelas 1 Hyndman dkk.), atau tanpa interval.
-- **Uji balik**: "abaikan N titik terakhir" melatih model tanpa N titik itu, lalu membandingkan ramalan dengan nilai aktualnya (MAE, MAPE, dan berapa nilai aktual yang berada di dalam interval).
-- Rekursi, keadaan awal, ramalan, dan faktor varians sama dengan statsmodels 0.15.0 sampai 10⁻⁸ pada 15 kasus uji, dan SSE hasil optimasi tidak lebih buruk dari optimasi statsmodels dengan batas yang sama.
+**Methods that can be verified**
+- Six families of ETS models with additive errors (Hyndman et al., 2008): *simple exponential smoothing*, Holt, damped Holt, seasonal without a trend, Holt-Winters, and damped Holt-Winters, each on the original scale and on the log scale (close to multiplicative seasons and trends), plus naive and seasonal naive for comparison: 14 candidates.
+- The model is chosen by cross-validation with a *rolling origin*, outside the sample (up to five folds, with the same horizon as the forecast), by MASE on the original scale. In automatic mode, an ETS model is chosen only if its MASE is smaller than that of the naive models on the same folds.
+- Prediction intervals of 80, 90, 95 or 99% with a closed formula (the forecast variance of class 1 in Hyndman et al.), or without an interval.
+- **Backtest**: "ignore the last N points" trains the model without those N points, then compares the forecast with the actual values (MAE, MAPE, and how many actual values lie inside the interval).
+- The recursion, the starting state, the forecast and the variance factors equal those of statsmodels 0.15.0 to 10⁻⁸ in 15 test cases, and the SSE after optimisation is never worse than that of statsmodels with the same limits.
 
-**Pengaturan**: periode ke depan, panjang musim (otomatis dari sumbu: harian 7, mingguan 52, per jam 24, bulanan 12, kuartalan 4), model (otomatis atau satu keluarga), skala (otomatis, asli, log), interval, dan uji balik. Semua dapat di-*undo*.
+**Settings**: periods ahead, season length (automatic from the axis: daily 7, weekly 52, hourly 24, monthly 12, quarterly 4), model (automatic or one family), scale (automatic, original, log), interval, and backtest. All of them can be undone.
 
-**Sumbu**: tanggal, tanggal-waktu, teks tahun-bulan (`2024-01`), teks tahun-kuartal (`2024 K1`), teks tahun, atau angka, berjarak tetap dan urut naik. Periode yang terlewati, kategori kosong, periode ganda, deret yang terpotong batas kategori, dan nilai BLANK dilaporkan sebagai alasan; NusaBI tidak mengisi celah sendiri. Kunci periode masa depan dibentuk dalam format yang sama dengan data.
+**Axis**: dates, dates with a time, year-month text (`2024-01`), year-quarter text (`2024 K1`), year text, or numbers, with a fixed step and in rising order. Missing periods, an empty category, duplicate periods, a series cut off by the category limit, and BLANK values are given as the reason; NusaBI does not fill gaps by itself. The names of future periods have the same format as the data.
 
-**Tampilan tabel**: kolom ramalan dan batas interval untuk periode uji balik dan masa depan, serta tabel perbandingan semua kandidat (status, MASE, MAE, RMSE, MAPE, parameter) dengan penanda model yang dipakai.
+**Table view**: columns for the forecast and the interval limits, for the periods of the backtest and of the future, and a table that compares all candidates (status, MASE, MAE, RMSE, MAPE, parameters) and marks the model in use.
 
-**Mesin**: dihitung di Web Worker dari hasil query utama visual, sehingga filter, slicer, *cross-filter*, dan *time intelligence* berlaku sama dengan grafik. Deret harian 1.096 titik dengan 14 kandidat selesai dalam 164 ms (Node).
+**Engine**: calculated in a Web Worker from the result of the chart's main query, so that filters, slicers, the *cross-filter* and *time intelligence* apply as in the chart. A daily series of 1,096 points with 14 candidates takes 164 ms (Node).
 
-**Dibandingkan dengan dokumentasi Tableau dan Power BI** (diperiksa 18 Desember 2026 dari halaman resmi *How Forecasting Works*, *Describe a Forecast*, dan *Forecast Options* di help.tableau.com, serta *Use the Analytics pane in Power BI Desktop* di learn.microsoft.com):
+**Compared with the documentation of Tableau and Power BI** (checked on 18 December 2026 on the official pages *How Forecasting Works*, *Describe a Forecast* and *Forecast Options* at help.tableau.com, and *Use the Analytics pane in Power BI Desktop* at learn.microsoft.com):
 
-| Aspek | NusaBI | Tableau | Power BI |
+| Subject | NusaBI | Tableau | Power BI |
 |---|---|---|---|
-| Metode | ETS aditif, skala asli dan log, plus naive dan naive musiman | *Exponential smoothing*, termasuk model multiplikatif | Tidak disebut di halaman dokumentasi ("Predicts future values based on historical trends") |
-| Pemilihan model | Validasi silang di luar sampel (MASE), pembanding naive ikut dinilai | "The best of up to eight models"; AIC model musiman dan nonmusiman dibandingkan; parameter dioptimasi dengan galat satu langkah di dalam sampel | Tidak disebut |
-| Ukuran mutu yang ditampilkan | MASE, MAE, RMSE, MAPE per kandidat dari validasi silang; uji balik dengan cakupan interval | RMSE, MAE, MASE, MAPE, AIC di *Describe Forecast* (sampel perhitungannya tidak disebut) | Tidak disebut |
-| Interval | 80, 90, 95, 99%, atau tanpa | 90, 95, 99%, atau nilai sendiri | *Confidence interval* (dapat diatur) |
-| Abaikan titik terakhir | Ya, dengan perbandingan terhadap nilai aktual | Ya ("Ignore last", bawaan 1 periode) | Tidak disebut di halaman itu |
-| Sumbu waktu | Tanggal (termasuk harian), tanggal-waktu, teks periode, atau angka berjarak tetap | Dimensi tanggal atau bilangan bulat; "Exact dates are invalid for forecasting" | "If you have time data in your data source" |
-| Jenis visual | Garis dan area | Tidak dibandingkan | "The forecasting feature is only available for line chart visuals" |
+| Method | Additive ETS on the original and the log scale, plus naive and seasonal naive | *Exponential smoothing*, also multiplicative models | Not named on the documentation page ("Predicts future values based on historical trends") |
+| Choice of model | Cross-validation outside the sample (MASE), with the naive models as candidates | "The best of up to eight models"; the AIC of seasonal and non-seasonal models is compared; parameters are optimised on the one-step error inside the sample | Not mentioned |
+| Quality measures shown | MASE, MAE, RMSE and MAPE per candidate from the cross-validation; backtest with the coverage of the interval | RMSE, MAE, MASE, MAPE and AIC in *Describe Forecast* (the sample behind them is not named) | Not mentioned |
+| Interval | 80, 90, 95, 99%, or none | 90, 95, 99%, or your own value | *Confidence interval* (can be set) |
+| Ignore the last points | Yes, with a comparison with the actual values | Yes ("Ignore last", 1 period by default) | Not mentioned on that page |
+| Time axis | Dates (also daily), dates with a time, period text, or numbers with a fixed step | A date dimension or whole numbers; "Exact dates are invalid for forecasting" | "If you have time data in your data source" |
+| Type of chart | Line and area | Not compared | "The forecasting feature is only available for line chart visuals" |
 
-Klaim di kolom Tableau dan Power BI dibatasi pada yang tertulis di halaman tersebut; perilaku yang tidak didokumentasikan tidak dibandingkan. Halaman Power BI juga tidak menyebut algoritmanya, jadi tabel ini tidak menilai mutu ramalan Power BI.
+The columns for Tableau and Power BI hold only what those pages say; behaviour that is not documented is not compared. The Power BI page does not name its algorithm either, so this table does not judge the quality of its forecasts.
 
-**Laporan contoh**: halaman **Peramalan** berisi penjualan bulanan dengan uji balik 3 bulan terakhir, transaksi per kuartal dengan interval 80%, dan transaksi harian dengan musim mingguan. **Dataset terbuka baru**: CO2 Mauna Loa (NOAA) dan penjualan listrik eceran AS (EIA), dengan hasil peramalan yang dikunci test (lihat [Dataset demo](#dataset-demo)).
+**Sample report**: the page **Peramalan** (forecasts) has monthly sales with a backtest on the last 3 months, transactions per quarter with an 80% interval, and daily transactions with a weekly season. **New open datasets**: CO2 at Mauna Loa (NOAA) and US retail electricity sales (EIA), with forecasts that are fixed in tests (see [Demo datasets](#demo-datasets)).
 
-**Penyimpanan**: format laporan versi 10; laporan versi 1 sampai 9 tetap terbuka dengan SQL dan angka yang sama.
+**Saving**: report format version 10; versions 1 to 9 still open with the same SQL and the same numbers.
 
-### Sub-fase 3E: asisten agentik (selesai)
+### Phase 3E: the assistant that works in steps (done)
 
-**Tanya asisten** kini membuka panel percakapan di sisi kanan kanvas, dan asisten bekerja sebagai agen: model memanggil alat yang dijalankan NusaBI di browser, membaca hasilnya, lalu melanjutkan sampai permintaan selesai. Dalam satu giliran agen dapat membaca struktur laporan, membuat dan mengubah *measure*, menambah halaman, menambah, mengubah, dan menghapus visual, memasang dan menghapus filter, serta menata letak halaman. Pesan berikutnya melanjutkan percakapan yang sama, sehingga permintaan seperti "urutkan grafik itu dari nilai terbesar" merujuk visual yang sudah dibuat. Rincian aturan ada di [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) asumsi 233 sampai 245 dan [docs/DECISIONS.md](docs/DECISIONS.md) butir 83 sampai 87.
+**Ask the assistant** now opens a conversation panel on the right of the canvas, and the assistant works as an agent: the model calls tools that NusaBI runs in the browser, reads the results, and goes on until the request is finished. In one turn the agent can read the structure of the report, make and change *measures*, add pages, add, change and delete charts, add and remove filters, and arrange a page. The next message continues the same conversation, so a request such as "sort that chart from the largest value" refers to the chart that was just made. The rules are in [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md), assumptions 233 to 245, and [docs/DECISIONS.md](docs/DECISIONS.md), items 83 to 87 (in Indonesian).
 
-**Alat agen** (15)
-- Membaca: `get_report` (halaman, visual beserta id, posisi, dan field, serta kartu filter), `get_model` (ringkasan model terbaru), `check_measure` (kompilasi ekspresi dan tipe hasilnya), `find_values` (apakah nilai teks yang ditanyakan ada di sebuah kolom, dan ejaannya di data bila berbeda), dan `query` (hasil agregat, hanya dengan izin).
-- Mengubah: `create_measure`, `update_measure`, `delete_measure`, `add_page`, `add_visual` (17 jenis: kartu, KPI, batang, kolom, garis, area, pai, sebar, tabel, matriks, slicer, waterfall, funnel, gauge, treemap, heatmap, dan Insight), `update_visual` (judul, field, legenda, label data, urutan, tumpukan, peramalan, dan pita anomali), `delete_visual`, `add_filter` (sertakan, kecualikan, rentang, dan Top/Bottom N, pada tingkat laporan, halaman, atau visual), `remove_filter`, dan `arrange_page` (visual disusun per baris dengan lebar dibagi rata).
+**The tools of the agent** (15)
+- Reading: `get_report` (pages, charts with their id, position and fields, and filter cards), `get_model` (the latest summary of the model), `check_measure` (compiles an expression and gives the type of its result), `find_values` (whether a text value exists in a column, and its spelling in the data if it differs), and `query` (added-up results, only with permission).
+- Changing: `create_measure`, `update_measure`, `delete_measure`, `add_page`, `add_visual` (17 types: card, KPI, bar, column, line, area, pie, scatter, table, matrix, slicer, waterfall, funnel, gauge, treemap, heatmap and insights), `update_visual` (title, fields, legend, data labels, sorting, stacking, forecast and the band for unusual values), `delete_visual`, `add_filter` (include, exclude, range, and Top/Bottom N, for the report, a page or one chart), `remove_filter`, and `arrange_page` (charts in rows with equal widths).
 
-**Pemeriksaan dan kendali**
-- Argumen setiap alat diperiksa di browser terhadap skemanya sebelum alat dijalankan. Ekspresi *measure* dikompilasi kompilator yang sama dengan editor, nilai teks dicari di data, dan field visual diperiksa terhadap sumur jenis visualnya. Masalah dikembalikan ke model sebagai hasil alat beserta alasannya, lalu model memperbaikinya pada langkah berikutnya. Tidak ada SQL dari model yang dijalankan.
-- Mengubah atau menghapus *measure* yang sudah ada sebelum percakapan, serta menghapus visual atau filter yang sudah ada, menunggu **Izinkan** atau **Tolak**. Penolakan dikirim ke model sebagai hasil alat, dan tindakan itu tidak dijalankan. Mengubah visual yang sudah ada tidak meminta persetujuan karena perubahannya langsung terlihat di kanvas dan dapat diurungkan.
-- Semua perubahan satu giliran menjadi satu langkah *undo*. **Hentikan** menghentikan giliran di tengah jalan; perubahan yang sudah dibuat tetap ada dan dapat diurungkan.
-- Satu giliran paling banyak 24 langkah model. Panel menampilkan token masukan (termasuk yang dibaca dari *cache*), token keluaran, jumlah permintaan, dan nama model untuk seluruh percakapan.
+**Checks and control**
+- The arguments of every tool are checked in the browser against its schema before the tool runs. A *measure* is compiled by the same compiler as in the editor, text values are looked up in the data, and the fields of a chart are checked against the wells of its type. A problem goes back to the model as the result of the tool, with the reason, and the model repairs it in the next step. No SQL from the model is ever run.
+- Changing or deleting a *measure* that existed before the conversation, and deleting an existing chart or filter, waits for **Allow** or **Decline**. A refusal goes to the model as the result of the tool, and the action is not run. Changing an existing chart does not ask, because the change is visible on the canvas at once and can be undone.
+- All changes of one turn are one *undo* step. **Stop** ends a turn halfway; the changes made so far stay and can be undone.
+- One turn has at most 24 model steps. The panel shows the input tokens (with those read from the *cache*), the output tokens, the number of requests and the name of the model for the whole conversation.
 
-**Yang dikirim**: pesan pengguna, ringkasan model yang ditetapkan saat percakapan dimulai, struktur laporan bila agen memanggil `get_report`, dan hasil setiap alat. Baris data tidak dikirim. Contoh nilai kolom teks hanya dikirim bila dicentang (aturan Sub-fase 3C). Tanpa izin hasil agregat, alat `query` tidak ditawarkan, dan nilai total *measure* hanya tampil kepada pengguna; model menerima keterangan bahwa nilai itu tidak dikirim. Percakapan hanya ada di memori halaman dan tidak disimpan di laporan, browser, maupun server aplikasi.
+**What is sent**: the messages of the user, the summary of the model as it was when the conversation started, the structure of the report when the agent calls `get_report`, and the result of every tool. Rows of data are not sent. Example values of text columns are sent only if the box is ticked (the rules of Phase 3C). Without permission for added-up results, the tool `query` is not offered, and the total of a *measure* is shown only to the user; the model is told that the value was not sent. The conversation lives only in the memory of the page and is not saved in the report, the browser or the server.
 
-**Penyedia**: Anthropic API memakai *strict tool use* (argumen dijamin sesuai skema), *adaptive thinking* dengan catatan kemajuan di antara pemanggilan alat, `effort` `medium`, dan *prompt caching* atas instruksi, daftar alat, ringkasan model, dan percakapan. DeepSeek API dan model gratis OpenRouter memakai *function calling* format Chat Completions dengan skema alat yang sama; argumennya tidak dijamin sesuai skema, sehingga pemeriksaan di browser menjadi satu-satunya penjaga. Isi pesan model dikirim kembali apa adanya pada langkah berikutnya, termasuk blok *thinking* Anthropic dan `reasoning_content` DeepSeek.
+**Providers**: the Anthropic API uses *strict tool use* (arguments are guaranteed to fit the schema), *adaptive thinking* with progress notes between the calls, `effort` `medium`, and *prompt caching* of the instructions, the list of tools, the summary of the model and the conversation. The DeepSeek API and the free OpenRouter models use *function calling* in the format of Chat Completions with the same schemas; their arguments are not guaranteed to fit, so the check in the browser is the only guard. The content of a model message is sent back unchanged in the next step, also the *thinking* blocks of Anthropic and the `reasoning_content` of DeepSeek.
 
-**Dibandingkan dengan dokumentasi Tableau Agent dan Copilot Power BI** (diperiksa 18 Desember 2026 dari *Explore Your Data with Tableau Agent* di dokumentasi Tableau Cloud dan *Create and Edit Power BI Reports with Copilot* di learn.microsoft.com):
+**Compared with the documentation of Tableau Agent and Copilot in Power BI** (checked on 18 December 2026 in *Explore Your Data with Tableau Agent* in the documentation of Tableau Cloud and *Create and Edit Power BI Reports with Copilot* at learn.microsoft.com):
 
-| Aspek | NusaBI 3E | Tableau Agent | Copilot Power BI (halaman laporan) |
+| Subject | NusaBI 3E | Tableau Agent | Copilot in Power BI (report page) |
 |---|---|---|---|
-| Cakupan perubahan | Halaman baru, visual (17 jenis), *measure*, filter tiga tingkat, dan tata letak, di halaman mana pun dalam satu giliran | Satu lembar kerja: membuat viz, *calculated field*, filter dan urutan; membangun *dashboard* tercantum sebagai belum didukung, dan agen tidak mengenal lembar kerja lain | Membuat halaman laporan, menambah visual, mengubah jenis atau field visual, dan menghapus visual |
-| Membuat dan memakai *measure* dalam satu permintaan | Ya: *measure* dikompilasi dulu, lalu dipakai visual pada langkah yang sama | Membuat kalkulasi lalu memakainya dalam langkah yang sama tercantum sebagai belum didukung | Tidak disebut di halaman itu |
-| Format dan interaktivitas | Legenda, label data, urutan, tumpukan, peramalan, pita anomali, filter, dan slicer | Format viz, garis acuan, kontrol filter, parameter, dan *action* tercantum sebagai belum didukung | "Copilot doesn't support styling or formatting changes" |
-| Persetujuan sebelum mengubah isi yang sudah ada | Ya, untuk mengubah atau menghapus *measure* dan menghapus visual atau filter yang ada sebelum percakapan | Tidak disebut | Tidak disebut |
-| *Undo* | Satu giliran agen menjadi satu langkah *undo* | Halaman menyebut *Retry* dan *Recreate* untuk viz | "Use undo and redo to reverse recent Copilot actions" |
-| Data yang dikirim ke model | Skema dan *measure*; contoh nilai dan hasil agregat hanya dengan izin | Metadata field dan sampai 1.000 nilai teks unik saat pengindeksan; Tableau Cloud memakai Einstein Trust Layer | Tidak dibahas di halaman itu |
-| Penyedia model | Anthropic API, DeepSeek API, atau model gratis OpenRouter, dengan kunci pengelola aplikasi | Tableau Cloud tidak menyebut modelnya; Tableau Server memakai penyedia LLM milik pelanggan | Tidak dibahas di halaman itu |
+| What it can change | New pages, charts (17 types), *measures*, filters on three levels, and the layout, on any page in one turn | One worksheet: making a viz, *calculated fields*, filters and sorting; building a *dashboard* is listed as not supported yet, and the agent does not know other worksheets | Makes report pages, adds charts, changes the type or the fields of a chart, and deletes charts |
+| Making and using a *measure* in one request | Yes: the *measure* is compiled first and then used by the chart in the same turn | Making a calculation and using it in the same step is listed as not supported yet | Not mentioned on that page |
+| Format and interaction | Legend, data labels, sorting, stacking, forecast, band for unusual values, filters and slicers | Formatting a viz, reference lines, filter controls, parameters and *actions* are listed as not supported yet | "Copilot doesn't support styling or formatting changes" |
+| Asks before it changes existing content | Yes, before it changes or deletes a *measure* and before it deletes a chart or filter that existed before the conversation | Not mentioned | Not mentioned |
+| *Undo* | One turn of the agent is one *undo* step | The page names *Retry* and *Recreate* for a viz | "Use undo and redo to reverse recent Copilot actions" |
+| Data sent to the model | Tables, columns and *measures*; example values and added-up results only with permission | Field metadata and up to 1,000 different text values when indexing; Tableau Cloud uses the Einstein Trust Layer | Not discussed on that page |
+| Model provider | Anthropic API, DeepSeek API, or a free OpenRouter model, with the key of whoever runs the app | Tableau Cloud does not name its model; Tableau Server uses the LLM provider of the customer | Not discussed on that page |
 
-Klaim di kolom Tableau dan Copilot dibatasi pada yang tertulis di kedua halaman tersebut. Tabel ini membandingkan cakupan alat dan kendali yang terdokumentasi; ketepatan hasil belum dibandingkan, karena mutu jawaban model sungguhan di NusaBI belum dievaluasi.
+The columns for Tableau and Copilot hold only what those two pages say. This table compares the documented tools and controls; the accuracy of the results has not been compared, because the answers of a real model in NusaBI have not been evaluated yet.
 
-**Pengujian**
-- `src/assistant/assistant.test.ts` (28 test) menjalankan alat atas laporan contoh di DuckDB: ke-13 pertanyaan set tanya-jawab NusaMart lewat `create_measure` dengan nilai yang sama dengan jawaban dari CSV, izin hasil agregat dan `query`, pemeriksaan nilai teks ("kopi" di `Produk[kategori]` ditemukan sebagai "Kopi" di `Produk[subkategori]`), *measure* yang dirujuk *measure* lain, sumur visual yang salah, tata letak, filter (sertakan, kecualikan, rentang, bagian tanggal, Top N tingkat visual), persetujuan, pemotongan hasil alat, dan skema strict. Loop agen diuji dengan langkah model tiruan: satu halaman utuh dalam lima langkah, galat alat yang diperbaiki model, penolakan, penghentian saat menunggu persetujuan, batas langkah, dan galat server serta jaringan; setiap permintaan harus memuat permintaan sebelumnya tanpa perubahan.
-- `src/assistant/server/handler.test.ts` (25 test) menguji parameter Anthropic API (beta, *thinking*, `effort`, alat strict, titik *cache*, isi asisten yang dikirim kembali, penggabungan pesan pengguna berurutan), pembacaan langkah model, isi permintaan dan galat DeepSeek serta OpenRouter, dan validasi permintaan.
-- `src/app/history.test.ts` menguji grup riwayat: satu giliran menjadi satu langkah *undo* dan *redo*.
-- E2E Playwright (5 test) di bawah CSP produksi dengan `/api/asisten` tiruan: halaman utuh dari enam tindakan dengan nilai Rp 3,2 M dan baris pemakaian, tab halaman baru terpilih, permintaan tanpa nilai agregat bila izin tidak diberikan, *undo* dan *redo* satu giliran, persetujuan yang ditolak lalu diizinkan, hasil `query` dengan izin, percakapan yang dimulai ulang saat laporan baru dibuat, status hosting, serta tiga penyedia dan galat saldo dan batas permintaan.
-- Panggilan dengan kunci API sungguhan belum dijalankan untuk ketiga penyedia, sehingga mutu keputusan agen dan kecocokan format alat dengan model gratis OpenRouter belum terverifikasi.
+**Tests**
+- `src/assistant/assistant.test.ts` (28 tests) runs the tools on the sample report in DuckDB: the 13 questions of the NusaMart set through `create_measure`, with the same values as the answers from the CSV files, the permission for added-up results and `query`, the check of text values ("kopi" in `Produk[kategori]` is found as "Kopi" in `Produk[subkategori]`), *measures* that other *measures* use, wrong wells, the layout, filters (include, exclude, range, date part, Top N on one chart), approvals, shortened tool results, and the strict schema. The loop of the agent is tested with prepared model steps: a whole page in five steps, tool errors that the model repairs, a refusal, a stop while waiting for approval, the step limit, and server and network errors; every request must contain the earlier request unchanged.
+- `src/assistant/server/handler.test.ts` (25 tests) tests the parameters of the Anthropic API (beta, *thinking*, `effort`, strict tools, *cache* points, assistant content that is sent back, joined user messages), reading the model steps, the content of requests to DeepSeek and OpenRouter and their errors, and the validation of requests.
+- `src/app/history.test.ts` tests the history groups: one turn becomes one *undo* and *redo* step.
+- Playwright tests (5) under the CSP of production with a stand-in for `/api/asisten`: a whole page from six actions with the value Rp 3,2 M and the usage line, the new page selected, a request without added-up values when the permission is not given, *undo* and *redo* of one turn, an approval that is declined and then allowed, the result of `query` with permission, a conversation that starts again when a new report is made, the status of the host, the three providers, and the errors for an empty balance and the request limit.
+- No call with a real API key has been made for the three providers, so the quality of the agent's decisions and the fit of the tool format with the free OpenRouter models have not been verified yet.
 
-**Penyimpanan**: format laporan tetap versi 10; agen hanya menghasilkan *measure*, halaman, visual, dan filter biasa.
+**Saving**: the report format stays at version 10; the agent makes only normal *measures*, pages, charts and filters.
 
-### Fase 4: analisis lanjutan, tata kelola, SQL, dan keluaran (selesai)
+### Phase 4: deeper analysis, data governance, SQL and files (done)
 
-Isinya dipilih dari yang paling sering diminta lowongan kerja di bidang data: uji statistik, kualitas data, tata kelola, SQL, Python, dan presentasi.
+The content was chosen from what job ads in data work ask for most: statistical tests, data quality, governance, SQL, Python, and presentations.
 
-**Analisis**
-- **Faktor yang membedakan**: mencari kelompok yang hasilnya paling berbeda dari yang lain, dengan koreksi untuk banyak perbandingan, beserta kombinasi yang menonjol.
-- **Uji beda (A/B)**: proporsi atau rata-rata dengan selang kepercayaan. Bila bedanya belum jelas, visual mengatakannya dan menyebut banyaknya data yang diperlukan.
-- **Uraian bertahap**: angka diuraikan langkah demi langkah; faktor berikutnya dipilih pembaca atau dari data.
-- **Kelompok yang mirip**, **Kohor**, dan **Grafik kecil berjajar**.
-- **Penggeser skenario** serta **Kepekaan dan target**: pembaca menggeser asumsi, dan NusaBI menghitung penggeser mana yang paling berpengaruh serta nilai yang diperlukan untuk mencapai target.
-- Garis acuan pada grafik batang, kolom, garis, dan area; garis tren pada grafik sebar.
-- Fungsi *measure* MEDIAN, PERCENTILE.INC, STDEV, dan VAR beserta versi barisnya.
+**Analysis**
+- **What makes the difference**: finds the groups whose result differs most from the rest, corrected for the number of comparisons, with the combinations that stand out.
+- **Difference test (A/B)**: shares or averages with a confidence interval. If the difference is not clear yet, the visual says so and names the amount of data that is needed.
+- **Step-by-step breakdown**: a number is taken apart one step at a time; the reader or the data chooses the next factor.
+- **Similar groups**, **Cohorts**, and **Small charts side by side**.
+- **Scenario slider** and **Sensitivity and target**: the reader moves an assumption, and NusaBI calculates which slider matters most and which value reaches the target.
+- Reference lines on bar, column, line and area charts; a trend line on scatter charts.
+- The *measure* functions MEDIAN, PERCENTILE.INC, STDEV and VAR, also in their row-by-row versions.
 
-**Penjelasan otomatis**
-- Setiap jenis grafik mendapat satu kesimpulan yang dihitung dari angka yang tampil, tanpa model bahasa.
-- **Panduan halaman**: visual ditunjuk satu per satu beserta artinya, dapat dipakai untuk presentasi layar penuh.
-- **Angka hidup**: `{Nama measure}` di judul dan teks mengikuti filter, klik, peran, dan penggeser.
-- Penanda klik di papan baca menunjukkan apa yang dapat diklik dan bahwa penjelasannya ditulis saat itu juga.
-- Penjelasannya mengikuti jenis angkanya: jumlah disebut sebagai bagian dari semuanya, rata-rata dan rasio dibandingkan dengan angka keseluruhan, dan waktu dibandingkan dengan titik sebelumnya. Kalimat terakhirnya menyebut berapa grafik lain yang ikut berubah.
-- Saat dibaca, seluruh bidang gambar menerima klik: batang yang pendek, nama di sumbunya, dan bulan mana pun pada sebuah garis. Bulan yang dipilih ditandai di garisnya.
-- **Pilihan di grafik lain yang mengubah grafik ini** diatur untuk setiap visual (di Power BI: *Edit interactions*) dan ikut tertulis di proyek Power BI. Grafik yang selalu menampilkan bulan yang sama tidak lagi menjadi kosong karena klik di grafik lain.
-- **Tampilkan semuanya dan tandai pilihannya**: grafik batang dan kolom dapat tetap memperlihatkan semua datanya saat grafik lain diklik, dengan bagian pilihannya sebagai batang gelap di dalamnya dan kedua angkanya tertulis.
-- Setiap *measure* dapat punya tulisan sendiri bila angkanya tidak ada, misalnya "tidak diumumkan".
+**Automatic explanations**
+- Every type of chart gets one conclusion, calculated from the numbers on the screen, without a language model.
+- **A walk through the page**: charts are shown one by one with their meaning, also for a presentation on the full screen.
+- **Live numbers**: `{Name of a measure}` in a title or a text follows the filters, clicks, roles and sliders.
+- Marks on the reading page show what can be clicked, and that the explanation is written at that moment.
+- The explanation follows the kind of number: a sum is described as a part of the whole, an average or a ratio is compared with the overall number, and a moment in time with the point before it. The last sentence says how many other charts changed.
+- While reading, the whole drawing area takes the click: a short bar, the name on its axis, and any month on a line. The chosen month is marked on the line.
+- **Selections in other charts that change this one** is set for every chart (in Power BI: *Edit interactions*) and is also written into the Power BI project. A chart that always shows the same month no longer becomes empty because of a click in another chart.
+- **Show everything and mark the selection**: bar and column charts can keep all their data when another chart is clicked, with the selected part as a dark bar inside and both numbers written out.
+- Every *measure* can have its own text for a missing number, for example "not published".
 
-**Dibaca di ponsel dan tablet**
-- Halamannya menjadi satu kolom, dan setiap visual setinggi isinya. Tidak perlu menyusun tata letak kedua untuk ponsel.
-- Setiap nama dan angka tetap terbaca: nama panjang dibagi menjadi beberapa baris, kolom dengan nama panjang digambar mendatar, bulan disingkat, dan angka kartu mengecil sampai muat.
-- Kolom teks sebuah tabel berbagi satu kolom, sehingga angkanya terlihat tanpa digulir. Bila masih ada kolom di sebelah kanan, tepinya memudar dan nama barisnya tetap di tempatnya.
-- Judul laporannya ikut tergulir, dan hanya tab halamannya yang tetap di atas. Batang atau baris yang diketuk tidak pernah tertutup penjelasannya.
-- `e2e/ponsel.spec.ts` membuka setiap halaman laporan contoh di ponsel dan di tablet, dan gagal bila ada nama, angka, atau gambar yang terpotong, atau bila halamannya naik turun selama dimuat.
+**Reading on a phone and a tablet**
+- The page becomes one column, and every chart is as tall as its content. No second layout for phones is needed.
+- Every name and number stays readable: long names wrap over several lines, columns with long names are drawn as bars, months are shortened, and the number on a card shrinks until it fits.
+- The text columns of a table share one column, so that the numbers are visible without scrolling. If there are more columns to the right, the edge fades and the name of the row stays in place.
+- The title of the report scrolls away, and only the page tabs stay at the top. The bar or row that you tap is never covered by its explanation.
+- `e2e/ponsel.spec.ts` opens every page of the sample report on a phone and on a tablet, and fails if a name, a number or a picture is cut off, or if the page jumps while it loads.
 
-**Di jaringan yang tidak lancar**
-- Berkas yang tidak sampai diminta lagi dengan sendirinya. Bila tetap gagal, halamannya mengatakan sebabnya dan memberi tombol untuk mencoba lagi; tidak ada halaman kosong tanpa penjelasan.
-- Begitu halaman pertama sebuah laporan tampil, kode untuk halaman lain dan untuk penjelasannya sudah diambil. Sesudah itu semua tab dan semua klik pada grafiknya bekerja walau sambungannya terputus.
-- Laporan terbitan beserta semua halamannya membutuhkan 15 berkas (sebelumnya 53), dan bila versi baru terbit, browser hanya mengambil yang berubah.
-- `e2e/jaringan.spec.ts` menolak atau memutus berkas satu per satu dan memeriksa apa yang dilihat pembacanya.
+**On a weak network**
+- A file that does not arrive is asked for again. If it still fails, the page says why and gives a button to try again; there is no empty page without an explanation.
+- As soon as the first page of a report is on the screen, the code for the other pages and for the explanations has been fetched. From then on every tab and every click on a chart works without a connection.
+- A published report with all its pages needs 15 files (53 before), and when a new version is published, the browser fetches only what has changed.
+- `e2e/jaringan.spec.ts` refuses or breaks off the files one by one and checks what the reader sees.
 
-**Tata kelola**
-- Sepuluh jenis aturan kualitas dengan contoh baris yang melanggar, dan usulan aturan dari isi data.
-- Kamus data (arti, penanggung jawab, status, kerahasiaan), asal-usul angka dari berkas sampai halaman, dan dokumentasi yang dapat diunduh.
-- Peran: melihat laporan seperti yang dilihat sebuah peran, dan berkas tersendiri yang tidak memuat baris orang lain.
-- Bandingkan dua versi laporan: yang ditambah, dihapus, dan diubah, termasuk rumusnya.
+**Data governance**
+- Ten types of quality rules with examples of the rows that break them, and rules suggested from the data.
+- A data dictionary (meaning, responsible person, status, confidentiality), the origin of a number from the file to the page, and documentation to download.
+- Roles: see the report as a role sees it, and a separate file that does not hold the rows of other people.
+- Compare two versions of a report: what was added, deleted and changed, with the formulas.
 
-**SQL, Python, dan keluaran**
-- SQL langsung ke semua tabel, hanya membaca; hasilnya dibaca otomatis dan dapat dijadikan tabel model. SQL setiap visual dapat dilihat.
-- PowerPoint dengan grafik asli yang dapat disunting, Excel dengan satu lembar per visual, dan ringkasan halaman sebagai teks.
-- Proyek Power BI (`.pbip`): model, relasi, rumus, peran, dan halaman.
-- Proyek dbt untuk pembaruan harian: data mentah, langkah transformasi sebagai SQL, setiap aturan kualitas sebagai pemeriksaan, nilai setiap *measure*, halaman dokumentasi, dan jadwal GitHub Actions yang gagal bila sebuah aturan berat dilanggar.
+**SQL, Python and files**
+- SQL on all tables, read only; the result is read automatically and can become a table of the model. The SQL of every chart can be seen.
+- PowerPoint with real charts that can be edited, Excel with one sheet per chart, and a summary of a page as text.
+- A Power BI project (`.pbip`): model, relationships, formulas, roles and pages.
+- A dbt project for a daily refresh: raw data, the cleaning steps as SQL, every quality rule as a test, the value of every *measure*, documentation pages, and a GitHub Actions schedule that fails when a serious rule is broken.
 
-**Uji**: `src/stats/stats.test.ts` mencocokkan statistik dengan SciPy; `src/test/sampleReport4.test.ts` mencocokkan halaman Analisis dengan angka yang dihitung terpisah memakai pandas; `src/govern/govern.test.ts`, `src/output/*.test.ts`, `src/lab/sql.test.ts`, dan `src/report/compare.test.ts` menguji sisanya; `e2e/fase4.spec.ts` menjalankan semuanya di browser di bawah CSP produksi. Keputusannya ada di [docs/DECISIONS.md](docs/DECISIONS.md) butir 92 sampai 98 dan 108 sampai 111.
+**Tests**: `src/stats/stats.test.ts` compares the statistics with SciPy; `src/test/sampleReport4.test.ts` compares the page Analisis with numbers calculated separately in pandas; `src/govern/govern.test.ts`, `src/output/*.test.ts`, `src/lab/sql.test.ts` and `src/report/compare.test.ts` test the rest; `e2e/fase4.spec.ts` runs all of it in a browser under the CSP of production. The decisions are in [docs/DECISIONS.md](docs/DECISIONS.md), items 92 to 98 and 108 to 111 (in Indonesian).
 
-**Format laporan versi 16**; laporan versi 1 sampai 15 tetap dapat dibuka.
+**Report format version 16**; versions 1 to 15 still open.
 
-### Fase 5: NusaBI untuk tim (selesai)
+### Phase 5: NusaBI for a team (done)
 
-Server kecil di folder [`server/`](server) menambahkan yang biasanya hanya ada di aplikasi berbayar. Cara memasang, pengaturan, dan hasil pengukurannya ada di [docs/SERVER.md](docs/SERVER.md).
+A small server in the folder [`server/`](server) adds what usually only paid products have. How to install it, its settings and the measured speeds are in [docs/SERVER.en.md](docs/SERVER.en.md).
 
-**Sumber data**
-- Sambungan langsung ke PostgreSQL, MySQL, SQL Server, Oracle, SQLite, DuckDB, Snowflake, BigQuery, dan Databricks, serta folder berisi Excel, CSV, Parquet, atau JSON dan berkas di internet.
-- **Impor dari database** di penyunting: memilih tabel atau menulis `SELECT`, melihat isinya, lalu memakainya di laporan.
+**Data sources**
+- Direct connections to PostgreSQL, MySQL, SQL Server, Oracle, SQLite, DuckDB, Snowflake, BigQuery and Databricks, and also folders with Excel, CSV, Parquet or JSON files, and files on the internet.
+- **Import from a database** in the editor: choose a table or write a `SELECT`, look at the content, then use it in the report.
 
-**Orang dan hak baca**
-- Akun dengan kata sandi, atau akun perusahaan (Microsoft, Google, Okta, dan lainnya) lewat *OpenID Connect*, dengan hak menurut kelompoknya.
-- Setiap peran punya berkas data sendiri di server, sehingga baris orang lain tidak dapat ditemukan dengan cara apa pun.
+**People and rights**
+- Accounts with a password, or the account of the company (Microsoft, Google, Okta and others) through *OpenID Connect*, with rights by group.
+- Every role has its own data file on the server, so there is no way to find the rows of other people.
 
-**Data baru setiap pagi**
-- Jadwal per laporan. Data baru baru dipakai bila semua aturan pentingnya terpenuhi; selain itu pembaca tetap melihat data terakhir yang benar.
-- **Mengikuti sumbernya**: selama ada yang membaca, datanya dibaca lagi paling cepat setiap menit, dan angka di halaman yang terbuka berganti sendiri tanpa klik.
-- Riwayat pembaruan, 20 versi terakhir laporan, dan banyaknya pembaca.
-- Pesan ke Teams, Slack, atau email bila ada masalah.
+**New data every morning**
+- A schedule per report. New data is used only if all important rules hold; otherwise the readers keep the last correct data.
+- **Follow the source**: while somebody is reading, the data is read again as often as every minute, and the numbers on the open page change without a click.
+- The history of updates, the last 20 versions of a report, and the number of readers.
+- A message to Teams, Slack or email when something is wrong.
 
-**Komentar**
-- Setiap pembaca dapat menulis di samping sebuah grafik. Komentarnya mencatat umur data dan pilihan yang dilihat penulisnya, dan bawaannya hanya terlihat oleh orang yang melihat baris yang sama.
+**Comments**
+- Every reader can write beside a chart. A comment remembers the age of the data and the selections its writer saw, and by default only people who see the same rows can see it.
 
 **Email**
-- Ringkasan harian menurut hak baca penerimanya, dengan PowerPoint atau Excel bila diminta, dan peringatan bila sebuah angka melewati batas.
+- A daily summary by the rights of its reader, with PowerPoint or Excel if wanted, and a warning when a number passes a limit.
 
-**Data besar**
-- Hitungan berjalan di server. Dengan 100 juta baris di komputer 2 prosesor, pembaruan memerlukan 11,7 detik, dan halaman yang sudah dihitung terbuka seketika.
-- Untuk tabel yang sangat besar, pembaruan dapat membaca hanya hari-hari terakhir. Dengan 20 juta baris di PostgreSQL, lamanya turun dari 55,9 menjadi sekitar 7,5 detik.
+**Large data**
+- The server does the calculations. With 100 million rows on a computer with 2 processors, an update takes 11.7 seconds, and a page that was calculated before opens at once.
+- For very large tables, an update can read only the latest days. With 20 million rows in PostgreSQL, it went from 55.9 to about 7.5 seconds.
 
-**Uji**: `server/tests/` menjalankan semuanya terhadap *database* sungguhan di GitHub Actions, `e2e/server/` dari sudut pandang pembaca, penyusun, dan pengelola, dan contoh Docker dijalankan sampai emailnya diterima. Keputusannya ada di [docs/DECISIONS.md](docs/DECISIONS.md) butir 99 sampai 104.
+**Tests**: `server/tests/` runs everything against real databases in GitHub Actions, `e2e/server/` looks at it as a reader, an author and an administrator, and the Docker example runs until its email has arrived. The decisions are in [docs/DECISIONS.md](docs/DECISIONS.md), items 99 to 104 (in Indonesian).
 
-**Format laporan versi 17** (sumber `database`); laporan versi 1 sampai 16 tetap dapat dibuka.
+**Report format version 17** (the source `database`); versions 1 to 16 still open.
 
-### Batasan yang diketahui
+### Known limits
 
-- Proyek Power BI sudah diperiksa dengan pustaka dan skema Microsoft, tetapi belum dibuka di Power BI Desktop. SQL proyek dbt memakai dialek DuckDB, sehingga sebagian fungsinya perlu disesuaikan untuk gudang data lain.
-- Tanpa server, NusaBI hanya membaca berkas. Dengan server, data disalin dari *database* menurut jadwal (paling sering setiap lima menit); grafik yang bertanya langsung ke *database* pada setiap klik belum ada. Batas lainnya ada di [docs/SERVER.md](docs/SERVER.md#yang-belum-ada).
-- Diuji di Chromium dan WebKit (*build* Playwright untuk Linux). Safari macOS asli dan Firefox belum diuji.
-- Nama kolom otomatis CSV (`column14`, `Nilai_1`) masih berbeda polanya dari Excel (`Kolom 4`, `Nama (2)`) (T16, ditunda).
-- Pratinjau impor CSV besar lebih lambat daripada sebelum Sub-fase 2E (sekitar 5 detik untuk 3 juta baris, sebelumnya kurang dari 1 detik), karena pemeriksaan tafsir `12.500` memindai kolom bilangan bulat sampai akhir berkas agar tidak ada nilai di akhir berkas yang bergeser tanpa peringatan.
-- Membatalkan impor CSV besar baru berlaku sesudah DuckDB selesai membaca berkas (sekitar 5 detik untuk 3 juta baris); tidak ada tabel yang dibuat.
-- Hasil agregasi angka di atas 2^53 ditampilkan sebagai angka pendekatan (15 sampai 17 digit penting), seperti Excel; Excel sendiri hanya menyimpan 15 digit penting untuk sel angka, jadi ID panjang di Excel harus berupa teks.
-- Berkas CSV Windows-1252 didekode di thread utama (memori sekitar tiga kali ukuran berkas); membuka laporan dengan data tertanam sangat besar masih mendekode base64 di thread utama.
-- Lapisan teks PDF hanya memuat teks yang tampil sebagai teks di kanvas (judul, kartu, tabel, matriks, slicer); label di dalam grafik tetap berupa gambar.
-- Peramalan memakai ETS dengan galat aditif pada skala asli atau log; model multiplikatif murni, ARIMA, regresi dengan variabel lain (mis. cuaca, hari libur), dan musiman ganda (mis. harian dan tahunan sekaligus) belum ada. Interval mengasumsikan galat normal dan tidak memuat ketidakpastian parameter.
-- Peramalan hanya untuk grafik garis dan area tanpa Legenda (satu deret), dengan sumbu berjarak tetap; deret dengan celah harus dilengkapi lebih dulu (mis. lewat tabel tanggal). Pada deret pendek, validasi silang dapat hanya memakai satu lipatan, dan catatan menyebutnya.
-- Deteksi anomali dan *insight* tidak memodelkan musiman: bulan yang selalu tinggi (mis. Desember) dapat ditandai bila jauh dari median bergerak di sekitarnya. Penandaan berarti skor-z melewati ambang, bukan uji signifikansi statistik.
-- Pada deret harian berekor tebal (curah hujan, kunjungan halaman), ambang 3,5 menandai banyak titik (mis. 415 dari 2.192 hari hujan di Jakarta pada dataset demo). Untuk data seperti ini pakai satuan bulan atau ambang yang lebih tinggi; kartu Insight tetap mengurutkan anomali menurut skor-z terbesar.
-- Penerapan template tidak dapat di-*undo* (riwayat dikosongkan seperti saat membuka laporan). Langkah template dapat dinonaktifkan di editor transformasi, dan *measure*, relasi, serta halaman dapat dihapus satu per satu; simpan laporan sebelum menerapkan bila perlu kembali.
-- Satu tabel data hanya dapat menjadi sumber satu tabel template, karena tabel diubah di tempat. Angka teks dibaca dengan format lokal otomatis hanya bila semua nilainya terbaca; bila ada nilai seperti "n/a", pilih format angka di dialog pencocokan.
-- Template persediaan menghitung stok akhir dari stok awal ditambah kumulatif mutasi; mutasi bertanggal sebelum tanggal stok awal tidak dikoreksi.
-- Asisten bahasa alami membutuhkan Cloudflare Pages Functions, Vercel Functions, atau server pengembangan, ditambah kunci Anthropic API, DeepSeek API, atau OpenRouter; tanpa kunci panel hanya menampilkan status. Anthropic dan DeepSeek berbayar (DeepSeek tidak menyediakan kuota gratis menurut halaman harganya); varian OpenRouter gratis tetapi dibatasi 50 permintaan per hari per akun (1.000 bila akun pernah membeli kredit minimal 10 dolar AS), dan setiap langkah agen memakai satu permintaan, sehingga satu halaman utuh dapat memakai lima permintaan atau lebih.
-- Model gratis OpenRouter dipilih acak oleh router untuk setiap langkah, sehingga satu giliran dapat dikerjakan beberapa model berbeda dan mutunya dapat berbeda antarlangkah; argumen alat yang keliru tetap ditolak pemeriksaan di browser. Mutunya belum dievaluasi dengan kunci sungguhan.
-- DeepSeek dan model OpenRouter tidak menegakkan skema alat, sehingga argumen yang tidak sesuai lebih sering dikembalikan sebagai galat dan menambah langkah dibanding Anthropic API; mutunya belum dievaluasi dengan kunci sungguhan.
-- Agen belum mengubah jenis visual di tempat (untuk itu agen menghapus visual dan membuat yang baru, dengan persetujuan bila visualnya sudah ada), belum mengubah format kondisional, bookmark, tombol navigasi, slicer sinkron, warna, tabel, transformasi, atau relasi, dan belum membuat peta choropleth. Pilihan slicer dan *cross-filter* tidak dibaca agen.
-- Nilai total dan hasil `query` dihitung atas seluruh data tanpa filter laporan, sedangkan visual mengikuti filter halaman dan slicer, sehingga angkanya dapat berbeda.
-- Pemeriksaan agen menjamin *measure* dan visual dapat dihitung, tetapi tidak menjamin hasilnya sesuai maksud permintaan. Periksa log aksi dan ekspresi *measure*; satu giliran dapat diurungkan sekaligus.
-- Percakapan dimulai ulang saat halaman dimuat ulang atau laporan diganti, dan ringkasan model tidak diperbarui di tengah percakapan (agen membaca perubahan lewat `get_model`). Percakapan yang sangat panjang (lebih dari 3 MiB atau 600 pesan) harus dimulai baru.
-- Deteksi anomali belum tersedia untuk grafik batang dan kolom, grafik dengan legenda, dan area 100%. Penyumbang perubahan hanya membandingkan dua periode bernilai berurutan (atau periode pilihan "Jelaskan" dengan periode sebelumnya), dan pilihan "Jelaskan" tidak disimpan di laporan atau bookmark.
+- The Power BI project was checked with the library and the schemas of Microsoft, but has not been opened in Power BI Desktop yet. The SQL of the dbt project is written for DuckDB, so some functions need changes for another data warehouse.
+- Without the server, NusaBI reads only files. With the server, data is copied from the database on a schedule (at most every five minutes); charts that ask the database at every click do not exist yet. Other limits are in [docs/SERVER.en.md](docs/SERVER.en.md#what-is-still-missing).
+- Tested in Chromium and WebKit (the Playwright *build* for Linux). The real Safari on macOS and Firefox have not been tested.
+- The automatic column names for CSV (`column14`, `Nilai_1`) still have another pattern than those for Excel (`Kolom 4`, `Nama (2)`) (finding T16, postponed).
+- The import preview of a large CSV file is slower than before Phase 2E (about 5 seconds for 3 million rows, earlier less than 1 second), because the check for numbers such as `12.500` reads whole-number columns to the end of the file, so that no value there shifts without a warning.
+- Cancelling the import of a large CSV file takes effect only after DuckDB has read the file (about 5 seconds for 3 million rows); no table is made.
+- Added-up numbers above 2^53 are shown as approximate numbers (15 to 17 significant digits), as in Excel; Excel itself keeps only 15 significant digits in a number cell, so long IDs in Excel must be text.
+- Windows-1252 CSV files are decoded on the main thread (memory about three times the size of the file); opening a report with very large data inside still decodes base64 on the main thread.
+- The text layer of a PDF holds only what is text on the canvas (titles, cards, tables, matrices, slicers); labels inside charts are pictures.
+- Forecasts use ETS with additive errors on the original or the log scale; purely multiplicative models, ARIMA, regression with other variables (weather, holidays) and double seasons (daily and yearly at once) do not exist yet. The interval assumes normal errors and does not include the uncertainty of the parameters.
+- Forecasts exist only for line and area charts without a Legend (one series), with a fixed step on the axis; a series with gaps must be completed first (for example with a date table). On a short series the cross-validation may use only one fold, and the note says so.
+- Anomaly detection and insights do not model seasons: a month that is always high (such as December) can be marked if it is far from the moving median around it. A mark means that the z-score passed the threshold; it is not a test of statistical significance.
+- On daily series with many extreme values (rainfall, page views), the threshold 3.5 marks many points (for example 415 of 2,192 days of rain in Jakarta in the demo dataset). For such data use months or a higher threshold; the insight card still sorts by the largest z-score.
+- Applying a template cannot be undone (the history is cleared, as when a report is opened). The steps of the template can be switched off in the editor, and *measures*, relationships and pages can be deleted one by one; save the report first if you may want to go back.
+- One data table can be the source of only one table of a template, because the table is changed in place. Numbers stored as text are read with the automatic local format only if every value can be read; if there is a value such as "n/a", choose the number format in the matching dialog.
+- The inventory template calculates the closing stock from the opening stock plus all movements; movements dated before the opening stock are not corrected.
+- The assistant needs Cloudflare Pages Functions, Vercel Functions or the development server, and a key for the Anthropic API, the DeepSeek API or OpenRouter; without a key the panel only shows its status. Anthropic and DeepSeek cost money (DeepSeek has no free quota according to its price page); the OpenRouter variant is free but limited to 50 requests per day and account (1,000 if the account has ever bought credit for at least 10 US dollars). Every step of the agent uses one request, so a whole page can take five requests or more.
+- The router of OpenRouter picks a free model at random for every step, so several models can work on one turn and the quality can vary between steps; the check in the browser still refuses wrong tool arguments. The quality has not been evaluated with a real key.
+- DeepSeek and the OpenRouter models do not enforce the tool schemas, so arguments that do not fit are returned as errors more often and add steps, compared with the Anthropic API; the quality has not been evaluated with a real key.
+- The agent cannot change the type of an existing chart (it deletes the chart and makes a new one, with approval if the chart existed before). It cannot change conditional formatting, bookmarks, navigation buttons, slicer groups, colours, tables, cleaning steps or relationships yet, and it cannot make a choropleth map. It does not read slicer selections and the *cross-filter*.
+- Totals and the results of `query` are calculated over all data without the filters of the report, while a chart follows the filters of its page and the slicers, so the numbers can differ.
+- The checks guarantee that a *measure* and a chart can be calculated, not that the result is what you meant. Look at the action log and the expression of the *measure*; one turn can be undone at once.
+- The conversation starts again when the page is reloaded or another report is opened, and the summary of the model is not refreshed during a conversation (the agent reads changes through `get_model`). A very long conversation (more than 3 MiB or 600 messages) must be started again.
+- Anomaly detection does not exist yet for bar and column charts, charts with a legend, and 100% area charts. The drivers of a change compare only two periods with values that follow each other (or the period chosen with "Explain" and the one before it), and that choice is not saved in the report or in a bookmark.
 
-### Fase 3 (rencana)
+### Phase 3 (plan)
 
-- **Asisten bahasa alami**: selesai di Sub-fase 3C, lalu menjadi asisten agentik di Sub-fase 3E (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3E.
-- **Deteksi anomali dan *insight* otomatis**: selesai di Sub-fase 3A (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3A.
-- **Kolaborasi hanya-lihat lewat tautan**: laporan (opsional dengan data tertanam) dibuka dari tautan dalam mode baca, tetap statis dan di belakang Cloudflare Access; penyimpanan dan masa berlaku tautan dirancang bersama fase autentikasi.
-- **Template laporan**: selesai di Sub-fase 3B (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3B.
-- **Peramalan**: selesai di Sub-fase 3D (lihat bagian di atas); lanjutannya dicatat di kandidat *backlog* Sub-fase 3D.
-- Autentikasi sungguhan tetap dirancang sebagai fase terpisah; saat ini akses dibatasi oleh Cloudflare Access.
+- **The assistant in everyday language**: done in Phase 3C, then became the agent of Phase 3E (see above); the next ideas are in the list for Phase 3E.
+- **Unusual values and automatic insights**: done in Phase 3A (see above); the next ideas are in the list for Phase 3A.
+- **Reading a report through a link**: a report (with its data inside if wanted) opens from a link in reading mode, still static and behind Cloudflare Access; where links are stored and how long they live will be designed together with sign-in.
+- **Report templates**: done in Phase 3B (see above); the next ideas are in the list for Phase 3B.
+- **Forecasts**: done in Phase 3D (see above); the next ideas are in the list for Phase 3D.
+- A real sign-in is still planned as a phase of its own; at the moment Cloudflare Access limits who can open the app.
 
-#### Kandidat *backlog* dari Fase 2
+#### Ideas left from Phase 2
 
-Fitur berikut sengaja belum dibangun di Fase 2 dan belum dijadwalkan; daftar ini bukan temuan uji lapangan dan tidak termasuk cakupan Sub-fase 2E.
+These were left out of Phase 2 on purpose and have no date; they are not findings of the field test and not part of Phase 2E.
 
-- **Model**: relasi dua arah, *many-to-many*, dan CROSSFILTER; USERELATIONSHIP yang menimbulkan jalur filter ganda (ditolak dengan galat); Excel .xls lama (ditolak dengan pesan yang meminta menyimpan ulang sebagai .xlsx).
-- **Bahasa *measure***: *context transition* atas baris tabel fakta (mis. `SUMX(Penjualan, [M])`), FILTER dengan *measure* sebagai filter CALCULATE, iterasi atas fungsi tabel tanggal atau ALLSELECTED, dan iterasi bertingkat; variabel yang bergantung pada konteks di dalam ekspresi baris dan variabel tabel di konteks lain; CALCULATETABLE atas tabel utuh sebagai filter; parameter *Extension*/*Truncation* DATEADD terbaru; kalender fiskal berbasis minggu. Semua bentuk ini menghasilkan galat yang jelas, bukan angka yang berbeda.
-- **Transformasi**: *merge* dengan pencocokan kabur (*fuzzy*) dan ekspansi kolom bersarang; pisah kolom menjadi baris; kolom kondisional berbasis formulir (sudah dapat ditulis dengan IF); *undo* di dalam editor transformasi.
-- **Format kondisional**: warna dari nilai field dan aturan berbasis persentil; format pada kolom/baris kunci matriks; format pada pai, waterfall, funnel, treemap, heatmap, peta, dan bidang area (kini titik area yang diformat).
-- **Navigasi dan filter**: bookmark per visual atau sebagian, dan grup bookmark; aksi tombol tautan web dan *drill-through*; filter menurut nilai *measure* per baris visual; Top N tingkat halaman/laporan; tanggal relatif "N periode berikutnya" dan minggu yang dimulai hari Minggu; menyeret field ke panel Filter; slicer sinkron tanpa tampil; "Lainnya" sebagai sumber *cross-filter*.
-- **Visual**: peta dengan TopoJSON, proyeksi ulang, geser/perbesar, peta titik/gelembung, dan drill antarlevel wilayah (peta dasar daring sengaja tidak, karena CSP dan tanpa pihak ketiga); sumur *Breakdown* waterfall; pita warna gauge; urutan baris/kolom heatmap menurut nilai.
-- ***Undo***: impor atau penggantian data, pilihan slicer, dan aset GeoJSON.
-- **Dependensi**: temuan *moderate* `minimatch` pada alat lint (`eslint`, `typescript-eslint`) menunggu rilis yang memakai `minimatch` 11 (alasan di [docs/DECISIONS.md](docs/DECISIONS.md) butir 54).
+- **Model**: relationships in both directions, *many-to-many*, and CROSSFILTER; a USERELATIONSHIP that makes a second filter path (refused with an error); the old Excel .xls (refused with a message that asks for .xlsx).
+- **The *measure* language**: *context transition* over the rows of a fact table (for example `SUMX(Penjualan, [M])`), FILTER with a *measure* as a filter of CALCULATE, iteration over a date table function or ALLSELECTED, and nested iteration; variables that depend on the context inside a row expression, and table variables in another context; CALCULATETABLE over a whole table as a filter; the newest *Extension*/*Truncation* parameters of DATEADD; fiscal calendars based on weeks. All of these give a clear error, never a different number.
+- **Cleaning data**: *merge* with *fuzzy* matching and the expansion of nested columns; splitting a column into rows; conditional columns with a form (they can already be written with IF); *undo* inside the editor.
+- **Conditional formatting**: colours from a field value and rules based on percentiles; formatting of the key columns and rows of a matrix; formatting on pie, waterfall, funnel, treemap, heatmap, map and the area itself (now only the points of an area).
+- **Navigation and filters**: bookmarks for one chart or a part, and groups of bookmarks; buttons with a web link and *drill-through*; filters by the value of a *measure* per row of a chart; Top N for a page or a report; the relative date "the next N periods" and weeks that start on Sunday; dragging a field into the filter panel; a slicer that works on a page without being shown; "Other" as the source of a *cross-filter*.
+- **Charts**: maps with TopoJSON, another projection, moving and zooming, maps with points or bubbles, and drill between levels of areas (no online base map on purpose, because of the CSP and because no third party is used); the *Breakdown* well of the waterfall; colour bands on the gauge; rows and columns of a heatmap sorted by value.
+- ***Undo***: imports and replaced data, slicer selections, and GeoJSON files.
+- **Dependencies**: a *moderate* finding for `minimatch` in the lint tools (`eslint`, `typescript-eslint`) waits for a release that uses `minimatch` 11 (the reason is in [docs/DECISIONS.md](docs/DECISIONS.md), item 54).
 
-#### Kandidat *backlog* dari Sub-fase 3A
+#### Ideas left from Phase 3A
 
-- Komponen musiman (mis. STL) pada nilai harapan, sehingga musim yang berulang tidak ditandai sebagai anomali.
-- Deteksi anomali untuk grafik batang dan kolom, dan per seri bila sumur Legenda terisi.
-- Penjelasan anomali terhadap nilai harapan (saat ini terhadap periode bernilai sebelumnya).
-- Kartu insight sebagai sumber *cross-filter*, dan pilihan "Jelaskan" yang ikut tersimpan di bookmark.
+- A seasonal part (for example STL) in the expected value, so that a season that comes back every year is not marked as unusual.
+- Anomaly detection for bar and column charts, and per series when the well Legend is filled.
+- An explanation of an unusual value compared with the expected value (now compared with the period before).
+- Insight cards as the source of a *cross-filter*, and a choice of "Explain" that is saved in bookmarks.
 
-#### Kandidat *backlog* dari Sub-fase 3B
+#### Ideas left from Phase 3B
 
-- Template buatan pengguna: menyimpan model dan halaman laporan sendiri sebagai template yang dapat dipakai ulang dengan dialog pencocokan yang sama.
-- Satu tabel pengguna sebagai sumber beberapa tabel template (mis. satu berkas datar berisi transaksi dan atribut produk tanpa membentuk dimensi dari fakta).
-- *Undo* penerapan template, yang membutuhkan cuplikan tabel fisik DuckDB.
-- Template tambahan (mis. SDM, proyek, layanan pelanggan) dan stok awal per tanggal pada template persediaan.
+- Templates made by the user: saving your own model and pages as a template that can be used again with the same matching dialog.
+- One table of the user as the source of several tables of a template (for example one flat file with transactions and product attributes, without making the dimension from the facts).
+- *Undo* for applying a template, which needs a copy of the physical DuckDB tables.
+- More templates (for example HR, projects, customer service) and an opening stock per date in the inventory template.
 
-#### Kandidat *backlog* dari Sub-fase 3C
+#### Ideas left from Phase 3C
 
-- Evaluasi otomatis dengan panggilan Anthropic API, DeepSeek API, dan model gratis OpenRouter sungguhan atas set tanya-jawab NusaMart, dijalankan atas persetujuan karena berbiaya (kecuali OpenRouter, yang dibatasi kuota harian), ditambah pertanyaan yang sengaja ambigu atau di luar kemampuan bahasa *measure*. Untuk DeepSeek, uji pertama juga memastikan kombinasi *thinking mode* dan mode JSON diterima API; untuk OpenRouter, bahwa router memilih model yang mendukung `json_schema` dan menerima `max_tokens` 16.000.
-- Percakapan lanjutan dan perubahan visual, field, dan filter yang ada: selesai di Sub-fase 3E.
-- Batas pemakaian per pengguna di Function (mis. berdasarkan identitas Cloudflare Access) dan penyedia lain di balik kontrak yang sama (lapisan penyedia sudah ada sejak penyedia DeepSeek, lihat [docs/DECISIONS.md](docs/DECISIONS.md) butir 75).
+- An automatic evaluation with real calls to the Anthropic API, the DeepSeek API and the free OpenRouter models on the NusaMart question set, run only with approval because it costs money (except OpenRouter, which has a daily limit), plus questions that are ambiguous on purpose or outside the *measure* language. For DeepSeek, the first test also shows whether the API accepts *thinking mode* together with JSON mode; for OpenRouter, whether the router picks a model that supports `json_schema` and accepts `max_tokens` 16,000.
+- A longer conversation and changes to existing charts, fields and filters: done in Phase 3E.
+- A usage limit per user in the function (for example by the identity from Cloudflare Access), and other providers behind the same contract (the layer for providers has existed since DeepSeek was added, see [docs/DECISIONS.md](docs/DECISIONS.md), item 75).
 
-#### Kandidat *backlog* dari Sub-fase 3D
+#### Ideas left from Phase 3D
 
-- Peramalan per seri bila sumur Legenda terisi, dan untuk grafik kolom.
-- Komponen musiman dari model peramalan untuk nilai harapan deteksi anomali (backlog 3A), sehingga bulan yang selalu tinggi tidak ditandai.
-- Model ETS multiplikatif penuh dan kriteria informasi (AICc) sebagai pilihan pemilihan model kedua; musiman ganda untuk data per jam dan harian.
-- Interval dengan *bootstrap* residual sebagai pembanding rumus tertutup, dan ramalan hierarkis yang jumlahnya konsisten antarlevel.
+- Forecasts per series when the well Legend is filled, and for column charts.
+- The seasonal part of the forecast model as the expected value of the anomaly detection (from the list for 3A), so that a month that is always high is not marked.
+- Fully multiplicative ETS models and an information criterion (AICc) as a second way to choose a model; double seasons for hourly and daily data.
+- Intervals from a *bootstrap* of the residuals, to compare with the closed formula, and forecasts on several levels whose sums agree.
 
-#### Kandidat *backlog* dari Sub-fase 3E
+#### Ideas left from Phase 3E
 
-- Evaluasi agen dengan kunci sungguhan atas tugas yang dapat diperiksa otomatis: ke-13 pertanyaan NusaMart, penyusunan halaman (jenis visual, field, dan filter yang diharapkan), serta permintaan yang sengaja ambigu atau di luar kemampuan alat. Untuk DeepSeek, uji pertama juga memastikan *thinking mode* dengan pemanggilan alat dan `reasoning_content` yang dikirim kembali diterima API; untuk OpenRouter, bahwa router memilih model yang mendukung pemanggilan alat.
-- Alat tambahan: mengganti jenis visual dengan pemetaan sumur, format kondisional, bookmark, slicer sinkron, tabel tanggal, dan langkah transformasi, masing-masing dengan pemeriksaan dan persetujuan yang sama.
-- Nilai yang mengikuti filter halaman, slicer, dan *cross-filter* aktif pada `query` dan nilai total, dan pemeriksaan visual hasil agen dengan tangkapan kanvas.
-- Percakapan yang tersimpan bersama laporan (opsional), dan pemadatan percakapan panjang (*compaction*) agar tidak perlu dimulai baru.
-- Batas pemakaian per pengguna di fungsi server (mis. berdasarkan identitas Cloudflare Access).
+- An evaluation of the agent with real keys on tasks that can be checked automatically: the 13 NusaMart questions, building a page (the expected chart types, fields and filters), and requests that are ambiguous on purpose or outside the tools. For DeepSeek, the first test also shows whether the API accepts *thinking mode* with tool calls and the `reasoning_content` that is sent back; for OpenRouter, whether the router picks a model that supports tool calls.
+- More tools: changing the type of a chart with its wells, conditional formatting, bookmarks, slicer groups, date tables, and cleaning steps, each with the same checks and approvals.
+- Values that follow the page filters, slicers and *cross-filter* in `query` and in totals, and a check of the agent's charts with a picture of the canvas.
+- Conversations saved with the report (optional), and a shorter form of long conversations (*compaction*), so that they need not start again.
+- A usage limit per user in the server function (for example by the identity from Cloudflare Access).
 
-## Tangkapan layar
+## Screenshots
 
-Halaman **Analisis** (Fase 4) menunjukkan kelompok yang paling membedakan transaksi di atas 1 juta. Kesimpulan di atas grafik dihitung dari angkanya, dan judul halaman mengikuti setiap klik. Di bawahnya ada uji beda antarmetode bayar, uraian bertahap, dan penggeser skenario.
+The pictures show the Indonesian screens; every screen also exists in English.
 
-![Halaman Analisis](docs/screenshots/analisis.jpg)
+The page **Analisis** (Phase 4) shows which group makes the biggest difference for transactions above 1 million rupiah. The conclusion above the chart is calculated from its numbers, and the page title follows every click. Below it are the difference test between payment methods, the step-by-step breakdown, and the scenario slider.
 
-| Kelola: aturan kualitas dengan baris yang melanggar | Panduan halaman, dapat dipakai untuk presentasi |
+![The page Analisis](docs/screenshots/analisis.jpg)
+
+| Govern: quality rules with the rows that break them | The walk through a page, also for presentations |
 |---|---|
-| ![Aturan kualitas data](docs/screenshots/kelola.jpg) | ![Panduan halaman](docs/screenshots/panduan.jpg) |
+| ![Data quality rules](docs/screenshots/kelola.jpg) | ![The walk through a page](docs/screenshots/panduan.jpg) |
 
-NusaBI untuk tim (Fase 5):
+NusaBI for a team (Phase 5):
 
-| Daftar laporan, umur datanya, dan hasil pemeriksaannya | Impor langsung dari *database* |
+| The list of reports, the age of their data, and the result of the checks | Import straight from a database |
 |---|---|
-| ![Daftar laporan di server](docs/screenshots/server-daftar.jpg) | ![Impor dari database](docs/screenshots/server-database.jpg) |
+| ![The list of reports on the server](docs/screenshots/server-daftar.jpg) | ![Import from a database](docs/screenshots/server-database.jpg) |
 
-| Orang dan laporan yang boleh dibacanya | Riwayat pembaruan dengan alasan bila ada masalah |
+| People and the reports they may read | The history of updates, with the reason when something is wrong |
 |---|---|
-| ![Orang dan hak baca](docs/screenshots/server-orang.jpg) | ![Riwayat pembaruan](docs/screenshots/server-pembaruan.jpg) |
+| ![People and rights](docs/screenshots/server-orang.jpg) | ![The history of updates](docs/screenshots/server-pembaruan.jpg) |
 
-| Komentar di samping grafik | Terbitkan, dan ikuti sumbernya selama ada yang membaca |
+| Comments beside a chart | Publish, and follow the source while somebody is reading |
 |---|---|
-| ![Komentar pembaca](docs/screenshots/server-komentar.jpg) | ![Terbitkan ke server](docs/screenshots/server-terbitkan.jpg) |
+| ![Comments of readers](docs/screenshots/server-komentar.jpg) | ![Publish on the server](docs/screenshots/server-terbitkan.jpg) |
 
-| Matriks dan grafik sebar (mode gelap) | Model dan editor measure |
+| Matrix and scatter chart (dark mode) | Model and measure editor |
 |---|---|
-| ![Halaman produk mode gelap](docs/screenshots/produk-gelap.jpg) | ![Tampilan model](docs/screenshots/model.jpg) |
+| ![The product page in dark mode](docs/screenshots/produk-gelap.jpg) | ![The Model view](docs/screenshots/model.jpg) |
 
-Halaman **Visual Lanjutan**: gauge, funnel, peta choropleth, waterfall dengan subtotal per pulau, treemap, dan heatmap.
+The page **Visual Lanjutan** (advanced charts): gauge, funnel, choropleth map, waterfall with subtotals per island, treemap, and heatmap.
 
-![Halaman Visual Lanjutan](docs/screenshots/visual-lanjutan.jpg)
+![The page Visual Lanjutan](docs/screenshots/visual-lanjutan.jpg)
 
-Halaman **Fungsi Lanjutan**: kartu dengan *context transition*, VAR, USERELATIONSHIP, dan CALCULATETABLE; grafik nama bulan yang diurutkan menurut nomor bulan dengan format kondisional (warna dan pola bentuk, keterangan di bawah grafik); tabel ENDOFMONTH dan NEXTMONTH.
+The page **Fungsi Lanjutan** (advanced functions): cards with *context transition*, VAR, USERELATIONSHIP and CALCULATETABLE; a chart of month names sorted by month number with conditional formatting (colour and pattern, explained below the chart); a table with ENDOFMONTH and NEXTMONTH.
 
-![Halaman Fungsi Lanjutan](docs/screenshots/fungsi-lanjutan.jpg)
+![The page Fungsi Lanjutan](docs/screenshots/fungsi-lanjutan.jpg)
 
-Halaman **Insight**: visual Insight otomatis dengan kartu periode terakhir, penyumbang perubahan, anomali beserta metodenya, dan pencilan; grafik garis bulanan dan harian dengan pita rentang harapan dan penanda anomali.
+The page **Insight**: the visual Auto insights with cards for the latest period, the drivers of the change, unusual values with their method, and outliers; a monthly and a daily line chart with the band for the expected range and marks for unusual values.
 
-![Halaman Insight](docs/screenshots/insight.jpg)
+![The page Insight](docs/screenshots/insight.jpg)
 
-Halaman **Peramalan**: penjualan bulanan dengan uji balik 3 bulan terakhir (garis aktual berlanjut di dalam pita), transaksi per kuartal dengan interval 80%, dan transaksi harian dengan musim mingguan; catatan di bawah grafik menyebut model terpilih, jumlah lipatan validasi silang, MASE terhadap naive musiman, parameter, dan model musiman yang belum ikut dinilai karena deret terlalu pendek. Panel **Format** → **Analitik** memuat pengaturan peramalan.
+The page **Peramalan** (forecasts): monthly sales with a backtest on the last 3 months (the actual line goes on inside the band), transactions per quarter with an 80% interval, and daily transactions with a weekly season. The note below a chart names the chosen model, the number of folds of the cross-validation, the MASE against seasonal naive, the parameters, and the seasonal models that were left out because the series is too short. The panel **Format** → **Analytics** has the settings of the forecast.
 
-![Halaman Peramalan](docs/screenshots/peramalan.jpg)
+![The page Peramalan](docs/screenshots/peramalan.jpg)
 
-Template **Penjualan** dengan data contoh Online Retail II: kartu, tren bulanan dengan penjualan tahun lalu, produk teratas, dan penjualan per wilayah dan per tahun (visual per toko dilewati karena data toko tidak ada, dan visual di sebelahnya dilebarkan). Dialog pencocokan template **Keuangan**: tabel akun bersumber dari tabel indikator, nilai kolom kategori dipetakan ke Pendapatan dan Beban, dan tabel unit dibentuk dari tabel transaksi.
+The template **Sales** with the sample data Online Retail II: cards, the monthly trend with the sales of last year, top products, and sales per region and per year (the charts per shop were skipped because there is no data about shops, and the charts beside them were widened). The matching dialog of the template **Finance**: the account table comes from the indicator table, the values of the category column are mapped to income and expenses, and the unit table is made from the transactions.
 
-| Halaman hasil template Penjualan | Dialog pencocokan template Keuangan |
+| A page made by the template Sales | The matching dialog of the template Finance |
 |---|---|
-| ![Halaman hasil template Penjualan](docs/screenshots/template-penjualan.jpg) | ![Dialog pencocokan kolom template Keuangan](docs/screenshots/template-pencocokan.jpg) |
+| ![A page made by the template Sales](docs/screenshots/template-penjualan.jpg) | ![The matching dialog of the template Finance](docs/screenshots/template-pencocokan.jpg) |
 
-Panel asisten agentik atas laporan contoh: permintaan "Buat halaman ringkasan penjualan 2024", log aksi dengan catatan kemajuan agen (halaman baru, tiga *measure* baru beserta nilai yang dihitung di browser, lima visual, dan penataan halaman), jawaban agen, dan tombol **Urungkan giliran terakhir**. Halaman **Penjualan 2024** di kanvas berisi kartu Rp 3,2 M, Rp 2,3 M, dan 3.282 transaksi, grafik kolom per bulan, dan grafik batang per kategori; kategori (Kosong) berasal dari tiga transaksi berkode produk P099 yang sengaja tidak ada di tabel Produk. Panel Visualisasi dan Data disembunyikan selama panel asisten terbuka dan dapat dibuka dari bilah bawah. Langkah model pada gambar ini adalah langkah tiruan (tanpa kunci API); alat, pemeriksaan, nilai, dan perubahan laporan dijalankan NusaBI.
+The assistant panel on the sample report: the request "Make a summary page of the 2024 sales", the action log with the agent's progress notes (a new page, three new *measures* with the values calculated in the browser, five charts, and the arrangement of the page), the answer of the agent, and the button **Undo last turn**. The page **Penjualan 2024** (sales 2024) on the canvas has cards with Rp 3,2 M (3.2 billion rupiah), Rp 2,3 M and 3,282 transactions, a column chart per month and a bar chart per category; the category (Kosong), which means empty, comes from three transactions with the product code P099, which is missing in the product table on purpose. The panels Visualizations and Data are hidden while the assistant is open and can be opened from the bottom bar. The model steps in this picture are prepared steps (without an API key); the tools, checks, values and changes were run by NusaBI.
 
-![Panel asisten agentik](docs/screenshots/asisten.jpg)
+![The assistant panel](docs/screenshots/asisten.jpg)
 
-## Dokumentasi
+## Documentation
 
-- [docs/PANDUAN-PENGEMBANGAN.md](docs/PANDUAN-PENGEMBANGAN.md): ringkasan proyek, perintah, struktur folder, konvensi kode.
-- [docs/MEASURES.md](docs/MEASURES.md): referensi bahasa measure.
-- [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): asumsi yang diambil.
-- [docs/DECISIONS.md](docs/DECISIONS.md): keputusan teknis dan alasannya.
-- [docs/SERVER.md](docs/SERVER.md): NusaBI untuk tim, dari mencoba sampai memasangnya di kantor ([English](docs/SERVER.en.md)).
-- [docs/DEPLOY.md](docs/DEPLOY.md): deploy ke Cloudflare Pages dengan Cloudflare Access.
-- [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md): deploy ke Vercel dan ketentuan paket Hobby.
-- [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md): hasil uji lapangan otomatis (impor, model, *measure*, dashboard, simpan dan ekspor, skala, lintas browser, ketahanan), dijalankan ulang dengan `npm run uji:lapangan`.
+The server guide exists in both languages. The other documents are in Indonesian.
 
-## Dataset demo
+- [docs/SERVER.en.md](docs/SERVER.en.md): NusaBI for a team, from trying it to installing it in the office.
+- [docs/PANDUAN-PENGEMBANGAN.md](docs/PANDUAN-PENGEMBANGAN.md): summary of the project, commands, folders, code conventions.
+- [docs/MEASURES.md](docs/MEASURES.md): reference of the measure language.
+- [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md): assumptions that were made.
+- [docs/DECISIONS.md](docs/DECISIONS.md): technical decisions and their reasons.
+- [docs/DEPLOY.md](docs/DEPLOY.md): publishing on Cloudflare Pages with Cloudflare Access.
+- [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md): publishing on Vercel, and the terms of the Hobby plan.
+- [docs/TEMUAN-UJI-LAPANGAN.md](docs/TEMUAN-UJI-LAPANGAN.md): results of the automatic field test (import, model, *measures*, dashboards, saving and export, scale, browsers, resilience), run again with `npm run uji:lapangan`.
 
-Folder [`datasets/`](datasets/README.md) mengumpulkan dataset untuk demonstrasi: data dari fase sebelumnya (laporan contoh, uji impor, uji lapangan), data sintetis untuk deteksi anomali dengan kunci jawabannya, data keuangan dan persediaan untuk template laporan, data riil untuk tombol **Coba dengan data contoh** di galeri template (Online Retail II, realisasi APBD INDO-DAPOER, dan stok minyak EIA), tanya-jawab untuk asisten bahasa alami, serta data terbuka berbagai bidang: gempa bumi (USGS), cuaca tujuh kota (Open-Meteo), indikator pembangunan ASEAN (World Bank), emisi CO2 (Our World in Data), kunjungan artikel Wikipedia, CO2 atmosfer bulanan Mauna Loa (NOAA), dan penjualan listrik eceran AS per sektor (EIA). Setiap dataset menyebut sumber, lisensi, dan langkah demo; test mengimpor setiap CSV dengan jalur impor aplikasi dan memeriksa contoh *measure*, temuan anomali, dan hasil peramalan yang ditulis di README-nya. Contoh: ramalan CO2 dengan uji balik Januari 2024 sampai Desember 2025 memilih Holt-Winters skala log (MASE validasi silang 0,28, naive musiman 3,35) dengan MAPE 0,17% dan 24 dari 24 nilai aktual di dalam interval 95%; pada listrik eceran, model terpilih hanya sedikit lebih baik dari naive musiman (MASE 1,02 berbanding 1,03), dan catatan grafik menyebutnya apa adanya.
+## Demo datasets
 
-## Dataset contoh
+The folder [`datasets/`](datasets/README.md) collects datasets for demonstrations: data from earlier phases (sample report, import tests, field test), synthetic data for anomaly detection with its answer key, finance and inventory data for the templates, real data for the button **Try with sample data** (Online Retail II, the INDO-DAPOER budgets and the EIA petroleum stocks), questions and answers for the assistant, and open data from many fields: earthquakes (USGS), the weather of seven cities (Open-Meteo), development indicators of ASEAN (World Bank), CO2 emissions (Our World in Data), visits to Wikipedia articles, monthly CO2 in the air at Mauna Loa (NOAA), and US retail electricity sales by sector (EIA). Every dataset names its source, its licence and the steps of a demo, in Indonesian; tests import every CSV file through the app and check the example *measures*, unusual values and forecasts in its README. Example: the CO2 forecast with a backtest from January 2024 to December 2025 chooses Holt-Winters on the log scale (cross-validation MASE 0.28, seasonal naive 3.35), with a MAPE of 0.17% and 24 of 24 actual values inside the 95% interval; for retail electricity the chosen model is only slightly better than seasonal naive (MASE 1.02 against 1.03), and the note at the chart says exactly that.
 
-`samples/` berisi data penjualan sintetis jaringan toko fiktif "NusaMart" (total < 500 KB), laporan `contoh-penjualan.nusabi.json`, dan GeoJSON contoh `wilayah-sederhana.geojson`. Data dibuat deterministik oleh `npm run samples`. Tiga transaksi sengaja memakai kode produk yang tidak ada (P099) untuk memperlihatkan peringatan integritas referensial.
+## Sample dataset
 
-| File | Isi | Dipakai laporan contoh |
+`samples/` holds synthetic sales data of the invented shop chain "NusaMart" (less than 500 KB in total), the report `contoh-penjualan.nusabi.json`, and the sample GeoJSON `wilayah-sederhana.geojson`. `npm run samples` makes the same data every time. Three transactions use a product code that does not exist (P099) on purpose, to show the warning about missing partners.
+
+| File | Content | Used in the sample report |
 |---|---|---|
-| `penjualan.csv` | 6.211 transaksi 2023–2024 | ya, ditambah kolom kalkulasi `tanggal_lunas` (tunai 0, QRIS 1, kartu 2, transfer 3 hari) dengan relasi nonaktif ke Kalender |
-| `produk.csv` | 27 produk | ya |
-| `kalender.csv` | tabel tanggal 2023–2024 (731 hari) | ya, ditandai sebagai tabel tanggal, ditambah kolom kalkulasi `periode_kuartal` dan `tahun_bulan`, dan `nama_bulan` diurutkan menurut `bulan` |
-| `toko_mentah.csv` | 12 toko versi "kotor": baris kosong, baris ganda, spasi berlebih, kota dan provinsi digabung | ya, dibersihkan dengan 5 langkah menjadi tabel Toko |
-| `target_bulanan.csv` | target per toko format lebar (satu kolom per bulan) | ya, di-*unpivot* menjadi tabel Target |
-| `toko.csv`, `target.csv` | versi bersih kedua tabel di atas | acuan test dan laporan format versi 1 |
-| `wilayah-sederhana.geojson` | 7 poligon kasar pulau-pulau besar, digambar tangan (bukan data peta resmi, CC0) | ya, tertanam di laporan untuk peta per pulau |
+| `penjualan.csv` | 6,211 transactions, 2023 to 2024 | yes, with the calculated column `tanggal_lunas` (payment date: cash 0, QRIS 1, card 2, bank transfer 3 days later) and an inactive relationship to the calendar |
+| `produk.csv` | 27 products | yes |
+| `kalender.csv` | date table 2023 to 2024 (731 days) | yes, marked as a date table, with the calculated columns `periode_kuartal` and `tahun_bulan`, and `nama_bulan` sorted by `bulan` |
+| `toko_mentah.csv` | 12 shops in a "dirty" version: empty rows, duplicate rows, extra spaces, city and province in one column | yes, cleaned in 5 steps into the table Toko |
+| `target_bulanan.csv` | targets per shop in a wide format (one column per month) | yes, turned into the table Target with *unpivot* |
+| `toko.csv`, `target.csv` | clean versions of the two tables above | reference for the tests and for reports of format version 1 |
+| `wilayah-sederhana.geojson` | 7 rough polygons of the large islands, drawn by hand (not official map data, CC0) | yes, inside the report for the map per island |
 
-Laporan contoh juga memuat tabel turunan **Ringkasan Produk** (dari Penjualan: *group by* per produk lalu *merge* dengan Produk). Test memastikan Toko dan Target hasil transformasi identik baris demi baris dengan `toko.csv` dan `target.csv`, dan total Ringkasan Produk sama dengan total Penjualan.
+The sample report also has the derived table **Ringkasan Produk** (from the sales: *group by* product, then *merge* with the products). Tests make sure that the cleaned tables Toko and Target equal `toko.csv` and `target.csv` row by row, and that the total of Ringkasan Produk equals the total of the sales.
 
-Halaman **Format & Navigasi** memperlihatkan format kondisional (data bar, ikon capaian target, aturan teks, gradasi warna teks, gradasi matriks dengan subtotal), tombol navigasi, dan tiga bookmark. Test memastikan ikon capaian setiap toko sama dengan rasio penjualan/target yang dihitung langsung, dan bookmark "Elektronik 2024" memberi angka yang sama dengan agregasi langsung.
+The page **Format & Navigasi** shows conditional formatting (data bars, icons for the target reached, text rules, text colour scales, a matrix with a colour scale and subtotals), navigation buttons and three bookmarks. Tests make sure that the icon of every shop agrees with its ratio of sales to target, calculated directly, and that the bookmark "Elektronik 2024" gives the same numbers as a direct sum.
 
-Halaman **Time Intelligence** memakai *measure* YTD, YTD tahun lalu, pertumbuhan YTD dan YoY, rata-rata 3 bulan, porsi dari total visual, dan bulan terpilih. Test mencocokkan setiap angka bulanan, subtotal tahun, dan total halaman ini dengan agregasi langsung dari `penjualan.csv`.
+The page **Time Intelligence** uses *measures* for the year to date, the year to date of last year, growth of the year to date and on the year, a 3-month average, the share of the chart total, and the selected month. Tests compare every monthly number, the subtotals per year and the total of this page with direct sums from `penjualan.csv`.
 
-Halaman **Filter & Interaksi** memuat filter halaman "tahun berjalan" (tanggal acuan 31 Desember 2024) dan filter tersembunyi serta terkunci yang membuang kode produk P099, tabel dengan filter Top 5 produk, slicer kategori yang disinkronkan dengan slicer kategori di halaman Ringkasan, pai subkategori dengan "Lainnya", treemap produk dengan ambang "Lainnya" 4%, serta tombol dan bookmark "Top 3 produk" yang menyimpan filter. Kolom kunci Penjualan dan *measure* bantu gauge disembunyikan dari panel field. Test mencocokkan kartu, Top N (termasuk seri), irisan dan nilai "Lainnya", serta efek slicer sinkron dan bookmark dengan agregasi langsung dari CSV.
+The page **Filter & Interaksi** has a page filter for the current year (reference date 31 December 2024), a hidden and locked filter that removes the product code P099, a table with a Top 5 filter, a category slicer that works together with the one on the page Ringkasan, a pie of subcategories with "Other", a treemap of products with a 4% threshold for "Other", and the button and bookmark "Top 3 produk" that save a filter. The key columns of the sales and the helper *measures* of the gauge are hidden from the field panel. Tests compare the cards, the Top N (with ties), the slices and the value of "Other", and the effect of the shared slicer and the bookmark with direct sums from the CSV files.
 
-Halaman **Visual Lanjutan** memuat gauge penjualan terhadap target, funnel jumlah transaksi per metode bayar, peta penjualan per pulau, waterfall selisih penjualan terhadap target per toko dengan subtotal per pulau, treemap kategori → subkategori → produk, dan heatmap bulan × kategori. Test mencocokkan setiap langkah dan total berjalan waterfall, urutan dan persentase funnel, gauge, nilai treemap (datar, bertingkat, dan setelah drill), setiap sel heatmap, dan pencocokan peta dengan agregasi langsung dari CSV. Nama "JAWA" dan "kalimantan" di GeoJSON sengaja berbeda huruf besar/kecilnya dari data; Maluku dan Papua tampil sebagai wilayah tanpa data.
+The page **Visual Lanjutan** has a gauge of sales against the target, a funnel of transactions per payment method, a map of sales per island, a waterfall of the gap between sales and target per shop with subtotals per island, a treemap category → subcategory → product, and a heatmap month × category. Tests compare every step and the running total of the waterfall, the order and percentages of the funnel, the gauge, the values of the treemap (flat, nested, and after a drill), every cell of the heatmap, and the matching of the map with direct sums from the CSV files. The names "JAWA" and "kalimantan" in the GeoJSON differ from the data in their capital letters on purpose; Maluku and Papua appear as areas without data.
 
-Halaman **Fungsi Lanjutan** (filter halaman tahun 2024) memuat kartu rata-rata bulanan (*context transition*), jumlah bulan di atas rata-rata (VAR dengan iterasi), penjualan menurut tanggal lunas (USERELATIONSHIP), dan transaksi Elektronik ≥ 2 unit (CALCULATETABLE); grafik kolom per nama bulan (urut menurut nomor bulan) dengan format kondisional bulan kuat/lemah; dan tabel porsi bulan dalam tahun, penjualan hari terakhir bulan (ENDOFMONTH), dan bulan berikutnya (NEXTMONTH). Test mencocokkan setiap angka, urutan bulan, dan format kondisional dengan agregasi langsung dari CSV; Desember 2024 tidak punya bulan berikutnya karena Januari 2025 di luar tabel tanggal.
+The page **Fungsi Lanjutan** (page filter 2024) has cards with the monthly average (*context transition*), the number of months above the average (VAR with iteration), sales by payment date (USERELATIONSHIP), and electronics transactions of 2 units or more (CALCULATETABLE); a column chart per month name (sorted by month number) with conditional formatting for strong and weak months; and a table with the share of a month in its year, the sales on the last day of the month (ENDOFMONTH) and the next month (NEXTMONTH). Tests compare every number, the order of the months and the conditional formatting with direct sums from the CSV files; December 2024 has no next month because January 2025 is outside the date table.
 
-Halaman **Insight** memuat visual Insight otomatis Total Penjualan per bulan dengan dimensi kategori, pulau, metode bayar, dan produk; visual Insight Rata-rata per Transaksi per kuartal (measure tidak aditif, deret 8 periode); grafik garis penjualan bulanan dan transaksi harian (jendela 7 hari) dengan deteksi anomali; dan slicer pulau. Test mencocokkan setiap titik deret, nilai harapan, rentang, skor-z, anomali, perubahan besar, penyumbang perubahan (termasuk "Jelaskan" Desember 2023 dan slicer Jawa), pencilan dimensi, serta catatan deret pendek dan selisih tidak aditif dengan agregasi langsung dari CSV dan implementasi acuan terpisah. Pada data contoh, Desember 2023 ditandai sebagai anomali penjualan bulanan (skor-z 5,72) dan 22 Desember 2024 sebagai anomali transaksi harian.
+The page **Insight** has the visual Auto insights for total sales per month with the dimensions category, island, payment method and product; the same visual for the average per transaction per quarter (a measure that cannot be added up, 8 periods); line charts of monthly sales and daily transactions (a window of 7 days) with anomaly detection; and an island slicer. Tests compare every point, expected value, range, z-score, unusual value, large change, driver of a change (also "Explain" for December 2023 and the slicer Jawa), outlier, and the notes on short series and on differences that cannot be added up with direct sums from the CSV files and a separate reference program. In the sample data, December 2023 is marked as unusual in the monthly sales (z-score 5.72), and 22 December 2024 in the daily transactions.
 
-Halaman **Peramalan** memuat penjualan bulanan dengan ramalan 6 bulan dan uji balik 3 bulan terakhir, transaksi per kuartal (sumbu teks `2023 K1`) dengan interval 80%, dan transaksi harian dengan ramalan 28 hari. Test mencocokkan setiap deret dengan agregasi langsung dari CSV, menghitung ulang MASE validasi silang model naive dengan implementasi terpisah, dan menghitung ulang MAE serta cakupan interval uji balik dari nilai aktual. Pada data contoh, transaksi harian diramal dengan Holt-Winters skala log (MASE 0,89, naive musiman 1,48); deret bulanan 21 titik latih terlalu pendek untuk model ETS musiman (butuh 24), dan catatan grafik menyebutnya.
-
+The page **Peramalan** has monthly sales with a forecast for 6 months and a backtest on the last 3 months, transactions per quarter (axis text `2023 K1`) with an 80% interval, and daily transactions with a forecast for 28 days. Tests compare every series with direct sums from the CSV files, calculate the cross-validation MASE of the naive model again in a separate program, and calculate the MAE and the coverage of the interval in the backtest again from the actual values. In the sample data, the daily transactions are forecast with Holt-Winters on the log scale (MASE 0.89, seasonal naive 1.48); the monthly series has 21 points for training, too few for a seasonal ETS model (24 are needed), and the note at the chart says so.
