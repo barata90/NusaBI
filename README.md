@@ -450,7 +450,7 @@ Isinya dipilih dari yang paling sering diminta lowongan kerja di bidang data: uj
 - Setiap nama dan angka tetap terbaca: nama panjang dibagi menjadi beberapa baris, kolom dengan nama panjang digambar mendatar, bulan disingkat, dan angka kartu mengecil sampai muat.
 - Kolom teks sebuah tabel berbagi satu kolom, sehingga angkanya terlihat tanpa digulir. Bila masih ada kolom di sebelah kanan, tepinya memudar dan nama barisnya tetap di tempatnya.
 - Judul laporannya ikut tergulir, dan hanya tab halamannya yang tetap di atas. Batang atau baris yang diketuk tidak pernah tertutup penjelasannya.
-- `e2e/ponsel.spec.ts` membuka setiap halaman laporan contoh di ponsel dan di tablet, dan gagal bila ada nama, angka, atau gambar yang terpotong.
+- `e2e/ponsel.spec.ts` membuka setiap halaman laporan contoh di ponsel dan di tablet, dan gagal bila ada nama, angka, atau gambar yang terpotong, atau bila halamannya naik turun selama dimuat.
 
 **Tata kelola**
 - Sepuluh jenis aturan kualitas dengan contoh baris yang melanggar, dan usulan aturan dari isi data.

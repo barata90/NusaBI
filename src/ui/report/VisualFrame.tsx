@@ -479,7 +479,7 @@ function DataVisualFrame({ visual, pageId, selected, comments, phone }: Props) {
           })}
         </p>
       )}
-      <div className="no-drag relative min-h-0 flex-1" style={phone ? { ...(showData ? { flex: 'none', height: 440 } : {}), ...(data.status !== 'error' && data.status !== 'needsFields' && !data.results ? { minHeight: phoneRoom(visual) } : {}) } : undefined}>
+      <div className="no-drag relative min-h-0 flex-1" style={phone && showData ? { flex: 'none', height: 440 } : undefined}>
         {/* Galat render isi visual tidak menghapus bingkai: judul dan menu (hapus/duplikat) tetap tersedia. */}
         <ErrorBoundary scope="visual" label={title} resetKeys={[visual, data, showData]}>
           <VisualContent
@@ -562,8 +562,9 @@ function VisualContent({
       </p>
     );
   }
+  // Selama angkanya dihitung dan selama kode gambarnya diambil, tempatnya sama tinggi: halamannya tidak naik turun.
   const spinner = (
-    <div className="flex h-full items-center justify-center" aria-busy="true">
+    <div className="flex h-full items-center justify-center" aria-busy="true" style={phone ? { minHeight: phoneRoom(visual) } : undefined}>
       <span className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
       <span className="sr-only">{t('visual.loading')}</span>
     </div>

@@ -96,3 +96,20 @@ test('di ponsel hanya tab halamannya yang tetap di atas, dan baris yang diketuk 
     })
     .toBeGreaterThanOrEqual(0);
 });
+
+test('halamannya hampir tidak bergeser selama angkanya dihitung', async ({ page }) => {
+  await publishSample(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    const w = window as unknown as { moved: number };
+    w.moved = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as Array<PerformanceEntry & { value: number; hadRecentInput: boolean }>) if (!e.hadRecentInput) w.moved += e.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.goto('/');
+  await expect(page.getByTestId('visual-card').first()).toContainText('Rp 6,1 M', { timeout: 60_000 });
+  await expect(page.locator('[data-visual-id][data-status="loading"]')).toHaveCount(0);
+  // 0,1 adalah batas "baik" dari ukuran yang dipakai peramban untuk pergeseran tata letak.
+  expect(await page.evaluate(() => (window as unknown as { moved: number }).moved)).toBeLessThan(0.1);
+});

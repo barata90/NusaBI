@@ -356,3 +356,4 @@ Semantik fungsi mengikuti DAX. Perbedaan yang disengaja dicatat di `docs/MEASURE
 278. **Kartu angka** mengecilkan hurufnya sampai angkanya muat, paling kecil 15 piksel. Kartu KPI selebar 330 piksel atau lebih menaruh garis trennya di samping angkanya.
 279. **Di layar sentuh** ajakannya menyebut mengetuk, bukan mengeklik. Hanya kalimat bawaan NusaBI yang diganti; kalimat yang ditulis penyusun laporan tetap seperti aslinya.
 280. **Titik yang baru diklik** dijaga tetap terlihat: bila tertutup panel penjelasan, halamannya digulir sampai titik itu berada di atasnya. Pilihan lewat papan ketik tidak menggulir halaman.
+281. **Tempat selama memuat**: di halaman sempit setiap visual langsung mendapat tinggi perkiraan, dan tinggi itu bertahan sampai gambarnya selesai dibuat. Setelah itu tingginya mengikuti isinya.

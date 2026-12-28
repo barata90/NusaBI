@@ -10,9 +10,9 @@ const AUTO: VisualConfig['type'][] = [
   ...(['timeline', 'changes', 'lines', 'calendar', 'dots', 'process'] as const),
 ];
 
-/** Tempat yang disediakan selama angkanya dihitung, sehingga halamannya hampir tidak bergeser sesudahnya. */
+/** Tempat yang disediakan selama angkanya dihitung dan gambarnya disiapkan, sehingga halamannya hampir tidak bergeser sesudahnya. */
 export const phoneRoom = (v: Pick<VisualConfig, 'type' | 'layout'>): number | undefined => {
-  if (v.type === 'card') return 86;
+  if (v.type === 'card') return 80;
   if (v.type === 'kpi') return 130;
   return AUTO.includes(v.type) && v.type !== 'text' && v.type !== 'parameter' ? Math.max(200, Math.min(520, v.layout.h * ROW)) : undefined;
 };
