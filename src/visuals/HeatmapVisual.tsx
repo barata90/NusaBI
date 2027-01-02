@@ -101,7 +101,7 @@ export function HeatmapVisual({ visual, queries, results, env, selectedKeys, onP
             if (c.value === null || !model.domain) {
               return { value: [c.ci, c.ri, 0], itemStyle: { color: blankFill, borderColor: tokens.surface, borderWidth: 2, opacity: selected ? 1 : 0.3 }, label: { show: false } };
             }
-            const { fill, ink } = scaleColor(c.value, model.domain, scale, env.mode);
+            const { fill, ink } = scaleColor(c.value, model.domain, scale, env.mode, env.palette[0]);
             return {
               value: [c.ci, c.ri, c.value],
               itemStyle: { color: fill, borderColor: tokens.surface, borderWidth: 2, opacity: selected ? 1 : 0.3 },
@@ -133,6 +133,7 @@ export function HeatmapVisual({ visual, queries, results, env, selectedKeys, onP
       {model.domain && (
         <ScaleLegend
           scale={scale}
+          own={env.palette[0]}
           mode={env.mode}
           minText={env.valueText(view.value, model.domain.min)}
           maxText={env.valueText(view.value, model.domain.max)}

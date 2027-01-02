@@ -181,6 +181,19 @@ export interface VisualOptions {
   guides?: Guide[];
   /** Sebar: garis tren lurus beserta seberapa kuat hubungannya. */
   trend?: boolean;
+  // --- v18: gambar yang menunjuk ke jawabannya ---
+  /** Batang, kolom, garis: nama kategori atau seri yang tetap berwarna; yang lain abu-abu. */
+  highlight?: Array<string | number>;
+  /** KPI: nilai kedua adalah sasaran (bawaan), atau pembanding yang selisihnya ditulis. */
+  compare?: 'target' | 'against';
+  /** KPI dengan pembanding: keterangannya, mis. "dibanding tahun lalu". */
+  compareLabel?: string;
+  /** Garis: dua measure di sumur Tooltip (batas bawah dan atas) digambar sebagai pita. */
+  band?: boolean;
+  /** Sebar: garis tempat sumbu X sama dengan sumbu Y. */
+  diagonal?: boolean;
+  /** Tabel: urutan awal sebelum pembaca mengeklik judul kolom. */
+  tableSort?: { kind: 'key' | 'measure'; index: number; dir: 'asc' | 'desc' };
 }
 
 /** `max` dan `min`: faktor yang nilai teratas atau terbawahnya paling menonjol dipilih dari data. */
@@ -249,8 +262,8 @@ export interface OthersOptions {
   percent?: number;
 }
 
-/** Skala berurutan satu warna (termasuk `pink`, dipakai untuk hal yang masih harus ditanyakan) atau divergen. */
-export type ColorScaleId = CfColor | 'pink' | 'diverging';
+/** Skala berurutan satu warna (termasuk `pink`, dipakai untuk hal yang masih harus ditanyakan, dan `palette`, warna pertama palet laporan) atau divergen. */
+export type ColorScaleId = CfColor | 'pink' | 'palette' | 'diverging';
 
 export interface MapOptions {
   /** Id aset GeoJSON di `report.geo`. */
@@ -465,7 +478,7 @@ export interface Page {
   filters?: FilterCard[];
 }
 
-export type PaletteId = 'standar' | 'laut' | 'senja' | 'hutan' | 'cetak' | 'jalur' | 'periksa' | 'lencana';
+export type PaletteId = 'standar' | 'laut' | 'senja' | 'hutan' | 'cetak' | 'jalur' | 'periksa' | 'lencana' | 'doha';
 
 export interface ThemeSettings {
   mode: 'light' | 'dark';

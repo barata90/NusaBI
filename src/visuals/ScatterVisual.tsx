@@ -77,6 +77,10 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
     const fullLegend = lines <= Math.max(2, Math.floor((h * 0.25) / 24));
     const legendRoom = showLegend ? 12 + 24 * (fullLegend ? lines : 1) : 0;
     const largest = sizeField ? (narrow ? 30 : 40) : 10;
+    // Garis tempat X sama dengan Y, sepanjang rentang yang ada di kedua sumbu.
+    const both = visual.options.diagonal ? model.groups.flatMap((g) => g.rows.map((r) => [Number(r[offset]), Number(r[offset + 1])])).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b)) : [];
+    const edge = (pick: (...n: number[]) => number, i: number) => both.reduce((m, p) => pick(m, p[i]!), both[0]?.[i] ?? 0);
+    const diagonal = both.length > 1 ? [Math.max(edge(Math.min, 0), edge(Math.min, 1)), Math.min(edge(Math.max, 0), edge(Math.max, 1))] : null;
     const axisCommon = {
       type: 'value',
       scale: true,
@@ -117,8 +121,14 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
         color: seriesColor(env.palette, gi, tokens),
         itemStyle: { borderColor: tokens.surface, borderWidth: 2 },
         markLine:
-          gi === 0 && trend
-            ? { silent: true, symbol: 'none', animation: false, label: { show: false }, lineStyle: { color: tokens.textSecondary, width: 2, type: 'solid' }, data: [[trend.a, trend.b].map((v) => ({ coord: [v, trend.fit.intercept + trend.fit.slope * v] }))] }
+          gi === 0 && (trend || diagonal)
+            ? {
+                silent: true, symbol: 'none', animation: false, label: { show: false }, lineStyle: { color: tokens.textSecondary, width: 2, type: 'solid' },
+                data: [
+                  ...(trend ? [[trend.a, trend.b].map((v) => ({ coord: [v, trend.fit.intercept + trend.fit.slope * v] }))] : []),
+                  ...(diagonal ? [[{ coord: [diagonal[0], diagonal[0]], lineStyle: { width: 1.5, type: [5, 4] } }, { coord: [diagonal[1], diagonal[1]] }]] : []),
+                ],
+              }
             : undefined,
         data: g.rows.map((r) => {
           const sel = !hasSelection || selectedKeys!.has(selectionKey(legend ? [r[0]!, r[1]!] : [r[0]!])) || selectedKeys!.has(selectionKey([r[0]!]));

@@ -41,8 +41,8 @@
  *   interval prediksi, dan uji balik). Bagian baru opsional dan ketiadaannya berarti tanpa peramalan,
  *   sehingga migrasi v9 → v10 tidak mengubah isi berkas; aplikasi versi 9 menolak berkas v10 karena
  *   tidak akan menampilkan ramalan.
- * - 11: dipakai salinan NusaBI di dua portofolio (visual teks dan kalender). Nomornya dilewati agar
- *   berkas dari salinan itu tidak dibaca dengan arti yang berbeda.
+ * - 11: dipakai salinan NusaBI di dua portofolio (visual teks dan kalender). Nama sumur dan opsinya sedikit berbeda,
+ *   dan diterjemahkan oleh v11ToV12.
  * - 12 (papan baca): visual `text`, `timeline` (Linimasa), dan `changes` (Perubahan); sumur `start`,
  *   `end`, `before`, `after`, `when`; opsi `subtitle`, `step`, `endLabels`, `today`; palet `cetak`.
  *   Semua bagian baru opsional, sehingga migrasi v10 → v12 tidak mengubah isi berkas; aplikasi versi
@@ -62,8 +62,11 @@
  *   Semua bagian baru opsional, sehingga migrasi v15 → v16 tidak mengubah isi berkas.
  * - 17: sumber tabel `database` (Sub-fase 5A): nama sambungan di server NusaBI, dan tabel atau SELECT yang dibaca.
  *   Kata sandi dan alamat database tidak pernah ada di berkas. Migrasi v16 → v17 tidak mengubah isi berkas.
+ * - 18: opsi yang menunjuk ke jawabannya (`highlight`, `compare` dan `compareLabel`, `band`, `diagonal`), urutan awal tabel
+ *   (`tableSort`), skala warna `palette`, dan palet `doha`. Semuanya berasal dari salinan versi 11, sehingga berkas versi 11
+ *   sekarang dapat dibuka (lihat v11ToV12). Migrasi v17 → v18 tidak mengubah isi berkas.
  */
-export const LATEST_REPORT_VERSION = 17;
+export const LATEST_REPORT_VERSION = 18;
 
 type Obj = Record<string, unknown>;
 
@@ -154,6 +157,29 @@ function v9ToV10(report: Obj): void {
   void report;
 }
 
+/**
+ * v11 → v12: berkas dari salinan NusaBI di dua portofolio. Kalender menaruh tanggalnya di sumur `axis`, garis acuan bernama
+ * `reference`, awal sumbu berupa angka (`axisMin`), dan urutan awal tabel bernama `sortBy`.
+ */
+function v11ToV12(report: Obj): void {
+  const pages = isObj(report.report) && Array.isArray(report.report.pages) ? report.report.pages : [];
+  for (const visual of pages.flatMap((p) => (isObj(p) && Array.isArray(p.visuals) ? p.visuals : []))) {
+    if (!isObj(visual)) continue;
+    if (visual.type === 'calendar' && isObj(visual.fields) && visual.fields.axis !== undefined && visual.fields.when === undefined) {
+      const { axis, ...rest } = visual.fields;
+      visual.fields = { ...rest, when: axis };
+    }
+    const o = visual.options;
+    if (!isObj(o)) continue;
+    if (isObj(o.reference)) o.guides = [{ kind: 'fixed', value: o.reference.value, ...(typeof o.reference.label === 'string' ? { label: o.reference.label } : {}) }];
+    if (typeof o.axisMin === 'number' && visual.type === 'line') o.near = true;
+    if (isObj(o.sortBy) && visual.type === 'table') o.tableSort = o.sortBy;
+    // "change" di salinan itu berarti selisih terhadap pembandingnya, sama dengan "against".
+    if (o.compare === 'change') o.compare = 'against';
+    for (const k of ['reference', 'axisMin', 'sortBy']) delete o[k];
+  }
+}
+
 /** Menaikkan objek laporan ke versi terbaru. Objek yang bukan laporan dikembalikan apa adanya. */
 export function migrateReport(raw: unknown): unknown {
   if (!isObj(raw)) return raw;
@@ -169,6 +195,7 @@ export function migrateReport(raw: unknown): unknown {
   if (version < 8) v7ToV8(out);
   if (version < 9) v8ToV9(out);
   if (version < 10) v9ToV10(out);
+  if (version === 11) v11ToV12(out);
   out.version = LATEST_REPORT_VERSION;
   return out;
 }

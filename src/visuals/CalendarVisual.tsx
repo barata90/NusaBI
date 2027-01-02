@@ -44,7 +44,7 @@ export function CalendarVisual({ visual, queries, results, env, selectedKeys, on
         {domain && (
           <span className="flex items-center gap-2">
             {env.valueText(measure, domain.min)}
-            <span aria-hidden="true" className="inline-block h-2.5 w-28 rounded-[3px]" style={{ background: scaleGradientCss(scale, env.mode) }} />
+            <span aria-hidden="true" className="inline-block h-2.5 w-28 rounded-[3px]" style={{ background: scaleGradientCss(scale, env.mode, env.palette[0]) }} />
             {env.valueText(measure, domain.max)}
           </span>
         )}
@@ -69,7 +69,7 @@ export function CalendarVisual({ visual, queries, results, env, selectedKeys, on
                 ))}
               {days.map((d) => {
                 const dim = active && !active.has(selectionKey([d.value]));
-                const paint = d.measure === null || !domain ? null : scaleColor(Math.max(domain.min, Math.min(domain.max, d.measure)), domain, scale, env.mode);
+                const paint = d.measure === null || !domain ? null : scaleColor(Math.max(domain.min, Math.min(domain.max, d.measure)), domain, scale, env.mode, env.palette[0]);
                 const x = label + (d.week - from) * cell;
                 const y = 15 + d.weekday * cell;
                 return (

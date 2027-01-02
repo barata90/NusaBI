@@ -31,6 +31,8 @@ const FC_STACK = '__nusabi_ramalan';
 const FC_LINE = '__nusabi_ramalan_garis';
 const FC_LOWER = '__nusabi_ramalan_bawah';
 const FC_RANGE = '__nusabi_ramalan_rentang';
+/** Seri bantu pita dari dua measure (batas bawah dan atas) di sumur Tooltip. */
+const RANGE_STACK = '__nusabi_pita';
 
 /** Penanda anomali: segitiga ke atas (di atas rentang) atau ke bawah (di bawah rentang). */
 function anomalyMark(p: SeriesPoint | null | undefined) {
@@ -352,6 +354,14 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         data: [...at.map((ci) => ({ coord: [ci, display(s.values[ci]!, ci)] })), ...names],
       };
     };
+    // Yang ditunjuk tetap berwarna, yang lain abu-abu. Namanya cocok dengan seri, atau dengan kategori bila serinya hanya satu.
+    const wanted = visual.options.highlight?.length ? visual.options.highlight.map(String) : null;
+    const nameAt = (s: SeriesData) => wanted?.findIndex((x) => x === s.name || (s.legendValue !== undefined && x === String(s.legendValue))) ?? -1;
+    const litSeries = !!wanted && series.some((s) => nameAt(s) >= 0);
+    const dim = mixColors(tokens.surface, tokens.other, isLine ? 0.7 : 0.55);
+    const seriesInk = (s: SeriesData) => (!litSeries ? seriesColor(env.palette, s.colorIndex, tokens) : nameAt(s) >= 0 ? seriesColor(env.palette, nameAt(s), tokens) : dim);
+    const dimmed = (ci: number) => !!wanted && !litSeries && !isLine && !wanted.includes(catLabels[ci] ?? '') && !wanted.includes(String(categories[ci]));
+
     const markLines = () => {
       const guides = guideLines();
       const s = series[named];
@@ -362,7 +372,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
     };
 
     const echSeries = series.map((s, si) => {
-      const own = seriesColor(env.palette, s.colorIndex, tokens);
+      const own = seriesInk(s);
       const color = part ? mixColors(tokens.surface, own, 0.28) : own;
       const radius = stacked ? 0 : horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0];
       return {
@@ -377,7 +387,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
             raw: v,
             itemStyle: {
               opacity: isSelected(ci, s) ? 1 : 0.3,
-              ...(st ? { color: st.color } : {}),
+              ...(st ? { color: st.color } : dimmed(ci) ? { color: dim } : {}),
               ...(st?.mark && !isLine ? { decal: cfDecal(st) } : {}),
               ...(mark ? { color: tokens.critical, borderColor: tokens.surface, borderWidth: 1.5 } : {}),
               ...(v !== null && v < 0 && !isLine && !stacked ? { borderRadius: horizontal ? [4, 0, 0, 4] : [0, 0, 4, 4] } : {}),
@@ -395,7 +405,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         itemStyle: isLine
           ? { color, borderColor: tokens.surface, borderWidth: 2 }
           : { color, borderRadius: radius, borderColor: stacked ? tokens.surface : undefined, borderWidth: stacked ? 1 : 0 },
-        lineStyle: isLine ? { width: 2, color, cap: 'round', join: 'round', opacity: chosen.length > 0 && !chosenIn(s).length ? 0.3 : 1 } : undefined,
+        lineStyle: isLine ? { width: litSeries ? (nameAt(s) >= 0 ? 3 : 1.5) : 2, color, cap: 'round', join: 'round', opacity: chosen.length > 0 && !chosenIn(s).length ? 0.3 : 1 } : undefined,
         areaStyle: type === 'area' ? { opacity: stacking === 'clustered' ? 0.1 : 0.25, color } : undefined,
         symbol: 'circle',
         symbolSize: 8,
@@ -405,6 +415,7 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         step: isLine && visual.options.step ? 'middle' : undefined,
         endLabel: endLabels ? { show: true, formatter: s.name, color: tokens.textPrimary, fontSize: 12, fontWeight: 600, distance: 8, offset: [0, endOffset[si] ?? 0] } : undefined,
         emphasis: { focus: 'series' },
+        ...(litSeries && isLine ? { z: nameAt(s) >= 0 ? 4 : 2 } : {}),
         markLine: si === 0 ? markLines() : undefined,
         markPoint: chosenPoints(s, si, color),
         labelLayout: { hideOverlap: true },
@@ -463,6 +474,20 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         band(pts.map((p) => (p ? p.lower : null)), BAND_LOWER, false),
         band(pts.map((p) => (p ? p.upper - p.lower : null)), BAND_RANGE, true),
       );
+    }
+
+    // Pita dari dua measure: batas bawah (tak terlihat) ditumpuk dengan lebarnya.
+    if (visual.options.band && isLine && !legend && tooltipFields.length >= 2) {
+      const at = (ci: number, i: number) => {
+        const v = model.tooltipValues[ci]?.[i];
+        return typeof v === 'number' ? v : null;
+      };
+      const pair = categories.map((_, ci) => [at(ci, 0), at(ci, 1)] as const);
+      const band = (data: Array<number | null>, area: boolean) => ({
+        name: area ? `${RANGE_STACK}_lebar` : `${RANGE_STACK}_bawah`, type: 'line', data, stack: RANGE_STACK, stackStrategy: 'all', symbol: 'none', showSymbol: false,
+        lineStyle: { opacity: 0 }, ...(area ? { areaStyle: { color: seriesInk(series[0]!), opacity: 0.14 } } : {}), silent: true, tooltip: { show: false }, emphasis: { disabled: true }, connectNulls: false, z: 1,
+      });
+      bandSeries.push(band(pair.map(([low]) => low), false), band(pair.map(([low, high]) => (low === null || high === null ? null : high - low)), true));
     }
 
     // Garis ramalan dan pita interval prediksi: seri bantu sesudah pita anomali.
@@ -536,8 +561,8 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
             const field = valueFields[legend ? 0 : p.seriesIndex] ?? valueFields[0]!;
             let text = env.valueText(field, raw);
             if (percent && raw != null && totalsPerCat[ci]) text += ` (${Math.round((raw / totalsPerCat[ci]!) * 1000) / 10}%)`;
-            if (part) html += tooltipRow(seriesColor(env.palette, s.colorIndex, tokens), env.t('mark.part'), env.valueText(field, part[ci] ?? (field.adds ? 0 : null)), env);
-            html += tooltipRow(part ? mixColors(tokens.surface, seriesColor(env.palette, s.colorIndex, tokens), 0.28) : seriesColor(env.palette, s.colorIndex, tokens), part ? env.t('mark.whole') : s.name, text, env);
+            if (part) html += tooltipRow(seriesInk(s), env.t('mark.part'), env.valueText(field, part[ci] ?? (field.adds ? 0 : null)), env);
+            html += tooltipRow(part ? mixColors(tokens.surface, seriesInk(s), 0.28) : seriesInk(s), part ? env.t('mark.whole') : s.name, text, env);
             for (const line of chartCfTooltip(pointStyle(s, ci), env)) html += tooltipRow(null, line, '', env);
             const ap = anomalyActive && p.seriesIndex === 0 ? anomaly!.byCategory[ci] : null;
             if (ap) {

@@ -71,7 +71,7 @@ export function MapVisual({ visual, queries, results, env, selectedKeys, onPoint
           emphasis: { itemStyle: { areaColor: noDataFill } },
         };
       }
-      const { fill } = scaleColor(value, domain, scale, env.mode);
+      const { fill } = scaleColor(value, domain, scale, env.mode, env.palette[0]);
       return {
         name: `f${i}`,
         value,
@@ -188,6 +188,7 @@ export function MapVisual({ visual, queries, results, env, selectedKeys, onPoint
       {domain && (
         <ScaleLegend
           scale={scale}
+          own={env.palette[0]}
           mode={env.mode}
           minText={env.valueText(view.value, domain.min)}
           maxText={env.valueText(view.value, domain.max)}

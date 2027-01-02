@@ -26,8 +26,10 @@ export function scaleDomain(values: Array<number | null>): ScaleDomain | null {
   return { min, max, mid };
 }
 
-export function scaleStops(scale: ColorScaleId, mode: 'light' | 'dark'): string[] {
+/** `own`: warna pertama palet laporan, untuk skala `palette`. */
+export function scaleStops(scale: ColorScaleId, mode: 'light' | 'dark', own?: string): string[] {
   const neutral = CF_NEUTRAL[mode].scale;
+  if (scale === 'palette') return [neutral, own ?? CF_COLORS[mode].blue.scale];
   if (scale === 'diverging') return [CF_COLORS[mode].orange.scale, neutral, CF_COLORS[mode].blue.scale];
   if (scale === 'pink') return [neutral, mode === 'light' ? '#de2a78' : '#f0609c'];
   return [neutral, CF_COLORS[mode][scale].scale];
@@ -42,14 +44,14 @@ export function scalePosition(value: number, domain: ScaleDomain, scale: ColorSc
   return max === mid ? 0.5 : 0.5 + 0.5 * Math.min(1, (value - mid) / (max - mid));
 }
 
-export function scaleColor(value: number, domain: ScaleDomain, scale: ColorScaleId, mode: 'light' | 'dark'): { fill: string; ink: string } {
-  const fill = colorAlong(scaleStops(scale, mode), scalePosition(value, domain, scale));
+export function scaleColor(value: number, domain: ScaleDomain, scale: ColorScaleId, mode: 'light' | 'dark', own?: string): { fill: string; ink: string } {
+  const fill = colorAlong(scaleStops(scale, mode, own), scalePosition(value, domain, scale));
   return { fill, ink: readableInk(fill) };
 }
 
 /** Gradasi CSS untuk legenda skala (kiri = minimum). */
-export function scaleGradientCss(scale: ColorScaleId, mode: 'light' | 'dark'): string {
-  const stops = scaleStops(scale, mode);
+export function scaleGradientCss(scale: ColorScaleId, mode: 'light' | 'dark', own?: string): string {
+  const stops = scaleStops(scale, mode, own);
   const steps = 8;
   const colors: string[] = [];
   for (let i = 0; i <= steps; i++) colors.push(colorAlong(stops, i / steps));

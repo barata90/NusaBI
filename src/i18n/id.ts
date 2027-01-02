@@ -1,4 +1,6 @@
 import { analysisId } from './analysis';
+import { homeId } from './home';
+import { pointId } from './point';
 import { governId } from './govern';
 import { storyId } from './story';
 import { teamId } from './team';
@@ -1856,6 +1858,8 @@ export const id = {
   'agent.problem.notOnPage': 'Visual {id} tidak ada di halaman "{page}".',
   'agent.problem.duplicateVisual': 'Visual {id} disebut lebih dari sekali.',
   ...analysisId,
+  ...pointId,
+  ...homeId,
   ...governId,
   ...storyId,
   ...teamId,

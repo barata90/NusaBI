@@ -154,7 +154,15 @@ export function KpiVisual(props: VisualBodyProps) {
           <span ref={room} className="block h-0 w-full" aria-hidden="true" />
           {style?.bar && <SingleBar bar={style.bar} />}
           {fmt && fmt.labels.length > 0 && <div className="truncate text-xs font-medium">{fmt.labels.join(' · ')}</div>}
-          {targetField && (
+          {targetField && visual.options.compare === 'against' && typeof value === 'number' && typeof target === 'number' && (
+            <p className={`mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[13px] leading-5 ${background ? '' : 'text-[var(--text-secondary)]'}`} data-testid="kpi-against">
+              <span aria-hidden="true">{value > target ? '▲' : value < target ? '▼' : '■'}</span>
+              <span className="sr-only">{env.t(value > target ? 'kpi.up' : value < target ? 'kpi.down' : 'kpi.same')}</span>
+              <span className={`font-semibold ${background ? '' : 'text-[var(--text-primary)]'}`}>{env.valueText(targetField, target)}</span>
+              <span>{visual.options.compareLabel?.trim() || env.fieldLabel(targetField)}</span>
+            </p>
+          )}
+          {targetField && visual.options.compare !== 'against' && (
             <div className="mt-0.5 flex flex-col text-xs leading-5">
               <span className={`truncate ${background ? '' : 'text-[var(--text-secondary)]'}`}>{env.t('kpi.target', { value: env.valueText(targetField, target) })}</span>
               {ratio !== null && (

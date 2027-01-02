@@ -15,6 +15,7 @@ import { CHART_VISUALS } from '../../visuals/registry';
 import type { VisualQueries } from '../../visuals/query';
 import { useModelStore } from '../../model/store';
 import { autoTitle, useChartEnv } from '../../visuals/chartEnv';
+import { useFitBlock } from '../../visuals/useFitBlock';
 import { useLiveText } from './useLiveText';
 import { selectionKey, type PointKey, type VisualBodyProps } from '../../visuals/common';
 import { INK_SLOT } from '../../visuals/theme';
@@ -269,8 +270,10 @@ function TextFrame({ visual, pageId, selected }: Props) {
   const written = visual.options.text ?? {};
   const live = useLiveText(visual, [written.heading, written.body]);
   const [heading, body] = [live(written.heading ?? ''), live(written.body ?? '')];
+  const fit = useFitBlock(`${heading}\n${body}\n${reading}`);
   return (
     <div
+      ref={fit.box}
       className={`group relative h-full overflow-hidden outline-none ${reading ? '' : `visual-drag-handle cursor-move rounded-[10px] border bg-[var(--surface)] p-3 ${selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-dashed border-[var(--border-strong)]'}`}`}
       tabIndex={reading ? undefined : 0}
       role="group"
@@ -280,7 +283,7 @@ function TextFrame({ visual, pageId, selected }: Props) {
       data-testid="visual-text"
       data-visual-id={visual.id}
     >
-      <div className="reader-text">
+      <div ref={fit.body} className="reader-text">
         <h2>{heading || (reading ? '' : t('vt.text'))}</h2>
         {body
           .split(/\n{2,}/)

@@ -530,7 +530,7 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(v9.version).toBe(9);
     const report = parseReportText(FASE3A);
     expect(report.version).toBe(LATEST_REPORT_VERSION);
-    expect(LATEST_REPORT_VERSION).toBe(17);
+    expect(LATEST_REPORT_VERSION).toBe(18);
     expect(report.model).toEqual(v9.model);
     expect(report.report).toEqual(v9.report);
     const visuals = report.report.pages.flatMap((p) => p.visuals);
@@ -580,6 +580,48 @@ describe('migrasi berkas .nusabi.json', () => {
     expect(reason({ enabled: true, level: 85 })).toMatch(/options\.forecast\.level/);
     expect(reason({ enabled: true, ignoreLast: null })).toMatch(/options\.forecast\.ignoreLast/);
     expect(reason({ enabled: false, level: 0, model: 'auto', scale: 'auto' })).toBe('');
+  });
+
+  it('berkas salinan portofolio (v11) terbuka: kalender, garis acuan, dan urutan awal tabel ikut pindah', () => {
+    const v11 = JSON.parse(FASE3A) as { version: number; report: { pages: Array<{ visuals: Array<Record<string, unknown>> }> } };
+    v11.version = 11;
+    const box = { x: 0, y: 0, w: 6, h: 6 };
+    const date = { kind: 'column', tableId: 'x', column: 'd' };
+    v11.report.pages[0]!.visuals.push(
+      { id: 'kal', type: 'calendar', layout: box, fields: { axis: [date], values: [] }, options: {} },
+      { id: 'grs', type: 'line', layout: box, fields: { axis: [date], values: [] }, options: { reference: { value: 100, label: 'Dasar' }, axisMin: 90, compare: 'change' } },
+      { id: 'tbl', type: 'table', layout: box, fields: { values: [] }, options: { sortBy: { kind: 'measure', index: 0, dir: 'desc' } } },
+    );
+    const open = (version: number) => parseReportText(JSON.stringify({ ...v11, version })).report.pages[0]!.visuals;
+    const [cal, line, table] = open(11).slice(-3);
+    expect(cal!.fields).toEqual({ when: [date], values: [] });
+    expect(line!.options).toEqual({ guides: [{ kind: 'fixed', value: 100, label: 'Dasar' }], near: true, compare: 'against' });
+    expect(table!.options).toEqual({ tableSort: { kind: 'measure', index: 0, dir: 'desc' } });
+    // Hanya berkas versi 11 yang diterjemahkan: di versi lain arti "change" tidak dikenal, dan berkasnya ditolak.
+    expect(() => open(18)).toThrow(/options\.compare/);
+  });
+
+  it('bagian baru v18 divalidasi: sorotan, pembanding, pita, garis samaan, dan urutan awal tabel', () => {
+    const base = parseReportText(FASE3A);
+    const line = base.report.pages.flatMap((p) => p.visuals).find((v) => v.type === 'line')!;
+    const reason = (patch: Record<string, unknown>) => {
+      const copy = structuredClone(base);
+      const v = copy.report.pages.flatMap((p) => p.visuals).find((x) => x.id === line.id)!;
+      v.options = { ...v.options, ...patch };
+      try {
+        parseReportText(JSON.stringify(copy));
+        return '';
+      } catch (e) {
+        return String(e);
+      }
+    };
+    expect(reason({ highlight: ['Jakarta', 3], compare: 'against', compareLabel: 'on 2025', band: true, diagonal: false, tableSort: { kind: 'key', index: 0, dir: 'asc' } })).toBe('');
+    expect(reason({ highlight: 'Jakarta' })).toMatch(/options\.highlight/);
+    expect(reason({ highlight: [true] })).toMatch(/options\.highlight\[0\]/);
+    expect(reason({ compare: 'change' })).toMatch(/options\.compare/);
+    expect(reason({ band: 'ya' })).toMatch(/options\.band/);
+    expect(reason({ tableSort: { kind: 'measure', index: -1, dir: 'asc' } })).toMatch(/tableSort\.index/);
+    expect(reason({ tableSort: { kind: 'measure', index: 0, dir: 'naik' } })).toMatch(/tableSort\.dir/);
   });
 
   it('berkas tanpa versi atau bukan laporan tetap ditolak oleh validasi', () => {

@@ -343,6 +343,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
               </option>
             ))}
             <option value="pink">{t('opt.scaleSequential', { color: t('cf.color.pink').toLowerCase() })}</option>
+            <option value="palette">{t('opt.scalePalette')}</option>
             <option value="diverging">{t('opt.scaleDiverging')}</option>
           </select>
         </div>

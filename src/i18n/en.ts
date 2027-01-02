@@ -1,5 +1,7 @@
 import { analysisEn } from './analysis';
 import { governEn } from './govern';
+import { homeEn } from './home';
+import { pointEn } from './point';
 import { storyEn } from './story';
 import { teamEn } from './team';
 import type { Dictionary } from './index';
@@ -1856,6 +1858,8 @@ export const en: Dictionary = {
   'agent.problem.notOnPage': 'Visual {id} is not on page "{page}".',
   'agent.problem.duplicateVisual': 'Visual {id} is listed more than once.',
   ...analysisEn,
+  ...pointEn,
+  ...homeEn,
   ...governEn,
   ...storyEn,
   ...teamEn,

@@ -44,9 +44,14 @@ export const PALETTES: Record<PaletteId, { light: string[]; dark: string[] }> = 
     light: ['#23709c', '#cf7a00', '#7a5bd0', '#12a37a', '#a0562a', '#c2478f', '#6f7f1c', '#4a9cc9'],
     dark: ['#4a9ccb', '#c98a1a', '#9a80e6', '#23a883', '#c07a48', '#d06ab0', '#93a03a', '#4ab0c0'],
   },
+  // Marun di depan, dengan biru sebagai pembandingnya. Dipakai laporan survei dan laporan pekanan.
+  doha: {
+    light: ['#a31f4b', '#0081a7', '#b9780c', '#5f6b6d', '#7a4fa3', '#2f7d5b', '#c4573a', '#3f5f8a'],
+    dark: ['#d4537a', '#2c9cc4', '#c98e2e', '#8d999b', '#a884cc', '#4fa77f', '#de7b5f', '#7d9cc7'],
+  },
 };
 
-export const PALETTE_IDS: PaletteId[] = ['standar', 'laut', 'senja', 'hutan', 'cetak', 'jalur', 'periksa', 'lencana'];
+export const PALETTE_IDS: PaletteId[] = ['standar', 'laut', 'senja', 'hutan', 'cetak', 'jalur', 'periksa', 'lencana', 'doha'];
 
 /** Token "tinta" grafik: teks tidak pernah memakai warna seri. */
 export interface ChartTokens {

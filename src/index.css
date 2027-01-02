@@ -878,18 +878,19 @@ main:has(> .reader-head-tabs) {
   line-height: 1.4;
   color: var(--text-secondary);
 }
+/* --fit (0,66 sampai 1) diisi useFitBlock bila isinya lebih tinggi daripada kotaknya. */
 .reader-text h2 {
-  max-width: 38ch;
-  font-size: clamp(23px, 2.5vw, 32px);
+  max-width: calc(38ch / var(--fit, 1));
+  font-size: calc(clamp(23px, 2.5vw, 32px) * var(--fit, 1));
   line-height: 1.14;
   font-weight: 780;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 .reader-text p {
-  max-width: 74ch;
-  margin-top: 8px;
-  font-size: 16px;
+  max-width: calc(74ch / var(--fit, 1));
+  margin-top: calc(8px * var(--fit, 1));
+  font-size: max(13px, calc(16px * var(--fit, 1)));
   line-height: 1.5;
   color: var(--text-secondary);
 }

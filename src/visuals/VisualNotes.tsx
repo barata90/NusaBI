@@ -39,6 +39,7 @@ export function Swatch({ color, size = 12 }: { color: string; size?: number }) {
 export function ScaleLegend({
   scale,
   mode,
+  own,
   minText,
   maxText,
   blank,
@@ -46,6 +47,8 @@ export function ScaleLegend({
 }: {
   scale: ColorScaleId;
   mode: 'light' | 'dark';
+  /** Warna pertama palet laporan, untuk skala `palette`. */
+  own?: string;
   minText: string;
   maxText: string;
   blank?: { label: string; fg: string; bg: string } | null;
@@ -55,7 +58,7 @@ export function ScaleLegend({
     <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 px-2 pb-1 text-xs text-[var(--text-secondary)]" aria-label={t('scale.legend', { min: minText, max: maxText })} role="img">
       <span className="flex items-center gap-1.5">
         <span className="tabular-nums">{minText}</span>
-        <span aria-hidden="true" className="inline-block h-2.5 w-24 rounded-sm ring-1 ring-[var(--border)]" style={{ backgroundImage: scaleGradientCss(scale, mode) }} />
+        <span aria-hidden="true" className="inline-block h-2.5 w-24 rounded-sm ring-1 ring-[var(--border)]" style={{ backgroundImage: scaleGradientCss(scale, mode, own) }} />
         <span className="tabular-nums">{maxText}</span>
       </span>
       {blank && (

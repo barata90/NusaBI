@@ -25,6 +25,12 @@ export function AnalysisOptions({ visual }: { visual: VisualConfig }) {
       </select>
     </div>
   );
+  const check = (key: 'trend' | 'diagonal' | 'band', label: MessageKey) => (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={o[key] ?? false} onChange={(e) => update(visual.id, { [key]: e.target.checked || undefined })} data-testid={`opt-${key}`} />
+      {t(label)}
+    </label>
+  );
   switch (visual.type) {
     case 'compare':
       return (
@@ -50,10 +56,24 @@ export function AnalysisOptions({ visual }: { visual: VisualConfig }) {
       return <NumberOption label="opt.goal" value={o.goal} onChange={(goal) => update(visual.id, { goal })} />;
     case 'scatter':
       return (
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={o.trend ?? false} onChange={(e) => update(visual.id, { trend: e.target.checked })} data-testid="opt-trend" />
-          {t('opt.trend')}
-        </label>
+        <>
+          {check('trend', 'opt.trend')}
+          {check('diagonal', 'opt.diagonal')}
+        </>
+      );
+    case 'kpi':
+      return !visual.fields.target?.length ? null : (
+        <>
+          {select('compare', 'opt.compare', o.compare ?? 'target', [['target', t('opt.compareTarget')], ['against', t('opt.compareAgainst')]], (v) => update(visual.id, { compare: v === 'against' ? 'against' : undefined }))}
+          {o.compare === 'against' && (
+            <div>
+              <label className="label" htmlFor={`${id}-compareLabel`}>
+                {t('opt.compareLabel')}
+              </label>
+              <input id={`${id}-compareLabel`} className="input h-8" placeholder={t('opt.compareLabelPlaceholder')} value={o.compareLabel ?? ''} onChange={(e) => update(visual.id, { compareLabel: e.target.value || undefined })} data-testid="opt-compareLabel" />
+            </div>
+          )}
+        </>
       );
     case 'bar':
     case 'column':
@@ -65,6 +85,8 @@ export function AnalysisOptions({ visual }: { visual: VisualConfig }) {
         <>
           {select('guides', 'opt.guides', guide?.kind ?? '', [['', t('guide.none')], ['average', t('guide.average')], ['median', t('guide.median')], ['fixed', t('guide.fixed')]], (v) => set(v ? { kind: v as Guide['kind'], ...(v === 'fixed' ? { value: guide?.value ?? 0 } : {}) } : undefined))}
           {guide?.kind === 'fixed' && <NumberOption label="guide.fixed" value={guide.value} onChange={(value) => set({ kind: 'fixed', value: value ?? 0 })} />}
+          {visual.type === 'line' && !visual.fields.legend?.length && (visual.fields.tooltips?.length ?? 0) >= 2 && check('band', 'opt.band')}
+          <Highlight visual={visual} />
         </>
       );
     }
@@ -83,6 +105,43 @@ function NumberOption({ label, value, onChange }: { label: MessageKey; value: nu
       </label>
       <input id={id} type="number" step="any" className="input h-8" value={value ?? ''} onChange={(e) => onChange(e.target.value.trim() === '' || !Number.isFinite(Number(e.target.value)) ? undefined : Number(e.target.value))} />
     </div>
+  );
+}
+
+/** Nama seri, atau nama kategori bila serinya satu, yang tetap berwarna sementara yang lain menjadi abu-abu. */
+function Highlight({ visual }: { visual: VisualConfig }) {
+  const t = useT();
+  const env = useChartEnv();
+  const data = useVisualData(visual);
+  const update = useReportStore((s) => s.updateOptions);
+  const isLine = visual.type === 'line' || visual.type === 'area';
+  if (data.status !== 'ready') return null;
+  const { mainKeys, mainMeasures, fields } = data.queries;
+  const shown = mainMeasures.filter((m) => !fields.tooltips?.includes(m));
+  const names = (() => {
+    if (mainKeys[1]) return [...new Set((data.results.main?.rows ?? []).map((r) => env.keyText(mainKeys[1]!, r[1] ?? null)))];
+    if (shown.length > 1) return shown.map((m) => env.fieldLabel(m));
+    return isLine || !mainKeys[0] ? [] : (data.results.main?.rows ?? []).map((r) => env.keyText(mainKeys[0]!, r[0] ?? null));
+  })().slice(0, 40);
+  const chosen = (visual.options.highlight ?? []).map(String);
+  if (names.length < 2) return null;
+  const toggle = (name: string) => {
+    const next = chosen.includes(name) ? chosen.filter((x) => x !== name) : [...chosen, name];
+    update(visual.id, { highlight: next.length ? next : undefined });
+  };
+  return (
+    <fieldset data-testid="opt-highlight">
+      <legend className="label">{t('opt.highlight')}</legend>
+      <div className="max-h-36 overflow-auto rounded-md border border-[var(--border)] px-2 py-1">
+        {names.map((name) => (
+          <label key={name} className="flex items-center gap-2 py-0.5 text-sm">
+            <input type="checkbox" checked={chosen.includes(name)} onChange={() => toggle(name)} />
+            <span className="truncate">{name}</span>
+          </label>
+        ))}
+      </div>
+      <p className="mt-1 text-xs text-[var(--text-muted)]">{t('opt.highlightHint')}</p>
+    </fieldset>
   );
 }
 

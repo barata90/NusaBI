@@ -193,7 +193,7 @@ function bookmarks(v: Json, path: string): void {
     }
   });
 }
-const SCALES = ['pink', 'diverging', ...CF_COLORS];
+const SCALES = ['pink', 'palette', 'diverging', ...CF_COLORS];
 
 const FILTER_KINDS = ['basic', 'advanced', 'range', 'topN', 'relativeDate'];
 const FILTER_OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'contains', 'notContains', 'startsWith', 'notStartsWith', 'blank', 'notBlank'];
@@ -394,6 +394,24 @@ function visualOptions16(o: Record<string, Json>, path: string): void {
       expect(x.by === 'max' || x.by === 'min' || (typeof x.by === 'number' && Number.isInteger(x.by) && x.by >= 0), `${path}.breakdown[${i}].by`, 'expected a factor number, "max", or "min"');
       if (x.value !== undefined) expect(x.value === null || ['string', 'number', 'boolean'].includes(typeof x.value), `${path}.breakdown[${i}].value`, 'expected a single value');
     });
+  }
+}
+
+/** Opsi yang menunjuk ke jawabannya (v18). */
+function visualOptions18(o: Record<string, Json>, path: string): void {
+  if (o.highlight !== undefined) {
+    arr(o.highlight, `${path}.highlight`);
+    (o.highlight as Json[]).forEach((x, i) => expect(typeof x === 'string' || typeof x === 'number', `${path}.highlight[${i}]`, 'expected a name'));
+  }
+  if (o.compare !== undefined) oneOf(o.compare, ['target', 'against'], `${path}.compare`);
+  if (o.compareLabel !== undefined) str(o.compareLabel, `${path}.compareLabel`);
+  for (const k of ['band', 'diagonal']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
+  if (o.tableSort !== undefined) {
+    obj(o.tableSort, `${path}.tableSort`);
+    const s = o.tableSort as Record<string, Json>;
+    oneOf(s.kind, ['key', 'measure'], `${path}.tableSort.kind`);
+    expect(Number.isInteger(s.index) && (s.index as number) >= 0, `${path}.tableSort.index`, 'expected a whole number');
+    oneOf(s.dir, ['asc', 'desc'], `${path}.tableSort.dir`);
   }
 }
 
@@ -604,6 +622,7 @@ export function validateReport(raw: Json): ReportFile {
       visualOptions3d(options, `${vp}.options`);
       visualOptions12(options, `${vp}.options`);
       visualOptions16(options, `${vp}.options`);
+      visualOptions18(options, `${vp}.options`);
       if (vv.filters !== undefined) filterCards(vv.filters, `${vp}.filters`, 'visual');
       if (vv.conditionalFormats !== undefined) conditionalFormats(vv.conditionalFormats, `${vp}.conditionalFormats`);
       (vv as { type: VisualType }).type = vv.type as VisualType;
