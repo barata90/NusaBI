@@ -21,7 +21,9 @@
     "datasets:sintetis": "node scripts/datasets/bangkit-sintetis.mjs && node scripts/datasets/katalog.mjs",
     "datasets:unduh": "node scripts/datasets/unduh-terbuka.mjs && node scripts/datasets/katalog.mjs",
     "datasets:katalog": "node scripts/datasets/katalog.mjs",
-    "uji:lapangan": "node scripts/uji-lapangan/jalankan.mjs"
+    "uji:lapangan": "node scripts/uji-lapangan/jalankan.mjs",
+    "projects:sync": "node scripts/projects/sync.mjs",
+    "projects:images": "node scripts/projects/images.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",

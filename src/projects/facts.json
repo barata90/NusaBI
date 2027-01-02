@@ -1,0 +1,131 @@
+{
+  "wellhead-to-boardroom": {
+    "savedAt": "2026-12-01",
+    "bytes": 2994786,
+    "tables": 18,
+    "rows": 80660,
+    "relationships": 33,
+    "measures": 38,
+    "visuals": 41,
+    "kinds": 8,
+    "pages": [
+      "The month",
+      "Cost per barrel",
+      "Supply chain",
+      "Maintenance",
+      "Safety and people",
+      "Can I trust it?"
+    ]
+  },
+  "everyone-accounted-for": {
+    "savedAt": "2026-12-27",
+    "bytes": 1728799,
+    "tables": 24,
+    "rows": 161622,
+    "relationships": 27,
+    "measures": 85,
+    "visuals": 81,
+    "kinds": 21,
+    "pages": [
+      "Summary",
+      "Does it add up?",
+      "Data quality",
+      "Joined and left",
+      "Who works here",
+      "Pay",
+      "Talent and succession",
+      "Why people quit",
+      "Side by side",
+      "What if?",
+      "Compared with others",
+      "Question desk"
+    ]
+  },
+  "every-line-checked": {
+    "savedAt": "2026-12-21",
+    "bytes": 856726,
+    "tables": 17,
+    "rows": 32833,
+    "relationships": 13,
+    "measures": 41,
+    "visuals": 60,
+    "kinds": 12,
+    "pages": [
+      "Risk patterns",
+      "Audit coverage",
+      "Exceptions",
+      "Action status",
+      "Is the control working?",
+      "Purchases",
+      "AI pilots"
+    ]
+  },
+  "cause-for-alarm": {
+    "savedAt": "2026-12-31",
+    "bytes": 146013,
+    "tables": 7,
+    "rows": 5687,
+    "relationships": 3,
+    "measures": 21,
+    "visuals": 27,
+    "kinds": 10,
+    "pages": [
+      "This morning",
+      "Six mornings",
+      "Four years",
+      "Services",
+      "Data health"
+    ]
+  },
+  "first-to-notice": {
+    "savedAt": "2026-12-25",
+    "bytes": 53689,
+    "tables": 8,
+    "rows": 1135,
+    "relationships": 3,
+    "measures": 17,
+    "visuals": 30,
+    "kinds": 10,
+    "pages": [
+      "What changed",
+      "Savings rates",
+      "Campaign calendar",
+      "Solution partners",
+      "Market"
+    ]
+  },
+  "straight-answers": {
+    "savedAt": "2026-12-25",
+    "bytes": 61916,
+    "tables": 6,
+    "rows": 1497,
+    "relationships": 0,
+    "measures": 22,
+    "visuals": 23,
+    "kinds": 9,
+    "pages": [
+      "Tracking",
+      "Who holds back",
+      "Interview quality",
+      "Fieldwork"
+    ]
+  },
+  "sunday-to-thursday": {
+    "savedAt": "2026-12-24",
+    "bytes": 1368934,
+    "tables": 16,
+    "rows": 56619,
+    "relationships": 7,
+    "measures": 53,
+    "visuals": 57,
+    "kinds": 12,
+    "pages": [
+      "Sunday, customers",
+      "Monday, the email test",
+      "Tuesday, prices",
+      "Wednesday, Ramadan",
+      "Thursday, the market",
+      "All key figures"
+    ]
+  }
+}

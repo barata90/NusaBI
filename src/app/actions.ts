@@ -643,6 +643,7 @@ export async function newReport(): Promise<void> {
 
 /** Mengosongkan model dan laporan tanpa konfirmasi (pemanggil sudah memastikan). */
 export async function resetReport(): Promise<void> {
+  useUiStore.setState({ project: null });
   await dropAllTables();
   useModelStore.getState().reset();
   useReportStore.getState().reset(t('report.page', { n: 1 }));
@@ -818,6 +819,7 @@ async function createEmptyRaw(table: TableMeta): Promise<void> {
  * masih membutuhkan file sumber.
  */
 export async function applyReportFile(file: ReportFile): Promise<TableMeta[]> {
+  useUiStore.setState({ project: null });
   await dropAllTables();
   const pending: TableMeta[] = [];
   for (const table of file.model.tables) {
@@ -839,8 +841,12 @@ export async function applyReportFile(file: ReportFile): Promise<TableMeta[]> {
   return pending;
 }
 
-export async function openReportFile(fileOrText: File | { name: string; text: string }): Promise<void> {
-  if (isDirty() && !(await confirmAction(t('file.confirmNew')))) return;
+/**
+ * Membuka sebuah laporan. `confirmed`: pemanggil sudah menanyakan perubahan yang belum disimpan; `quiet`: tanpa pemberitahuan
+ * bahwa laporannya terbuka. Mengembalikan false bila dibatalkan atau berkasnya tidak dapat dibaca.
+ */
+export async function openReportFile(fileOrText: File | { name: string; text: string }, { confirmed = false, quiet = false }: { confirmed?: boolean; quiet?: boolean } = {}): Promise<boolean> {
+  if (!confirmed && isDirty() && !(await confirmAction(t('file.confirmNew')))) return false;
   const ui = useUiStore.getState();
   ui.setBusy(t('open.loadingData'));
   try {
@@ -862,13 +868,15 @@ export async function openReportFile(fileOrText: File | { name: string; text: st
       ui.setRelink({
         tables: pending.map((x) => ({ tableId: x.id, name: x.name, fileName: x.source.fileName, format: x.source.format })),
       });
-    } else {
+    } else if (!quiet) {
       toast('success', t('open.loaded', { name: report.name }));
     }
+    return true;
   } catch (e) {
     if (e instanceof ReportFormatError) {
       toast('error', e.newerVersion ? t('open.newerVersion', { version: e.newerVersion }) : t('open.invalid', { reason: describeReportReason(e.reason, t) }));
     } else toast('error', t('open.invalid', { reason: describeReportReason(e instanceof Error ? e.message : String(e), t) }));
+    return false;
   } finally {
     ui.setBusy(null);
   }

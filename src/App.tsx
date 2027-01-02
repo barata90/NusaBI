@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { handleDroppedFiles, isDirty } from './app/actions';
 import { redo, undo } from './app/history';
+import { useStartAddress } from './app/start';
 import { setTeamDialog, useTeamStore } from './app/team';
 import { useUiStore, type View } from './app/uiStore';
 import { getDuckDB } from './engine/duckdb';
@@ -21,6 +22,7 @@ import { ReportView } from './ui/report/ReportView';
 import { SaveDialog } from './ui/report/SaveDialog';
 
 // Tata kelola (Sub-fase 4B) dimuat saat pertama kali dibuka.
+const ProjectsView = later(() => import('./ui/projects/ProjectsView'), (m) => m.ProjectsView);
 const LabView = later(() => import('./ui/lab/LabView'), (m) => m.LabView);
 const Tour = later(() => import('./ui/reader/Tour'), (m) => m.Tour);
 const CompareDialog = later(() => import('./ui/report/CompareDialog'), (m) => m.CompareDialog);
@@ -36,6 +38,7 @@ const DatabaseDialog = later(() => import('./ui/team/DatabaseDialog'), (m) => m.
 const PublishDialog = later(() => import('./ui/team/PublishDialog'), (m) => m.PublishDialog);
 
 const NAV: Array<{ view: View; label: MessageKey; icon: IconName }> = [
+  { view: 'projects', label: 'nav.projects', icon: 'gallery' },
   { view: 'report', label: 'nav.report', icon: 'report' },
   { view: 'data', label: 'nav.data', icon: 'table' },
   { view: 'model', label: 'nav.model', icon: 'model' },
@@ -56,6 +59,7 @@ export default function App() {
   const [dragging, setDragging] = useState(false);
   const published = usePublishStore((s) => s.status);
   const teamDialog = useTeamStore((s) => s.dialog);
+  useStartAddress(published === 'none');
 
   // Mulai memuat engine segera agar impor pertama terasa cepat. Laporan yang dibaca lewat server tidak membutuhkannya.
   useEffect(() => {
@@ -176,6 +180,11 @@ export default function App() {
             {view === 'report' && touring && (
               <Suspense fallback={null}>
                 <Tour />
+              </Suspense>
+            )}
+            {view === 'projects' && (
+              <Suspense fallback={null}>
+                <ProjectsView />
               </Suspense>
             )}
             {view === 'data' && <DataView />}

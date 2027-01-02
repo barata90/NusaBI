@@ -13,6 +13,7 @@ import { Canvas } from './Canvas';
 import { dragFieldLabel, refsForWell, type DragField } from './fieldDrag';
 import { FieldsPane } from './FieldsPane';
 import { FiltersPane } from './FiltersPane';
+import { ProjectBar } from '../projects/ProjectBar';
 import { PageTabs } from './PageTabs';
 import { VisualizationsPane } from './VisualizationsPane';
 
@@ -76,6 +77,7 @@ export function ReportView() {
     <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
       <div className="flex h-full min-h-0">
         <div className="flex min-w-0 flex-1 flex-col">
+          <ProjectBar />
           <RoleBanner />
           {/* relative: elemen sr-only di kanvas tetap terpotong oleh area gulir, sehingga dokumen tidak ikut bergulir. */}
           <div className="relative min-h-0 flex-1 overflow-auto">

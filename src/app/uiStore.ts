@@ -1,7 +1,7 @@
 import type { VersionChange } from '../report/compare';
 import { create } from 'zustand';
 
-export type View = 'report' | 'data' | 'model' | 'govern' | 'lab';
+export type View = 'home' | 'projects' | 'report' | 'data' | 'model' | 'warehouse' | 'studio' | 'govern' | 'lab';
 export type GovernTab = 'quality' | 'catalog' | 'lineage' | 'access';
 
 /**
@@ -60,6 +60,8 @@ interface UiState {
   touring: boolean;
   /** Hasil membandingkan laporan yang terbuka dengan berkas versi lain. */
   comparison: Comparison | null;
+  /** Proyek portofolio yang laporannya sedang terbuka (lihat src/projects/catalog.ts). */
+  project: string | null;
 
   setView(view: View): void;
   setGovernTab(tab: GovernTab): void;
@@ -104,6 +106,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   reportMode: 'edit',
   touring: false,
   comparison: null,
+  project: null,
 
   setView: (view) => set({ view }),
   setGovernTab: (governTab) => set({ governTab }),

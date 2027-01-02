@@ -21,6 +21,7 @@ const TYPES = {
   '.wasm': 'application/wasm',
   '.csv': 'text/csv; charset=utf-8',
   '.png': 'image/png',
+  '.webp': 'image/webp',
 };
 
 function parseHeaders(text) {
