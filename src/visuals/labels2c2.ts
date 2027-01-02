@@ -35,16 +35,16 @@ export function waterfallKindLabel(bar: WaterfallBar, t: ChartEnv['t']): string 
 }
 
 /** Catatan pencocokan: lokasi data tidak cocok, wilayah tanpa data, lokasi ganda, nama wilayah dipakai bersama. */
-export function mapNotes(view: MapView, env: ChartEnv): string[] {
+export function mapNotes(view: MapView, env: ChartEnv, focus = false): string[] {
   const out: string[] = [];
   const m = view.match;
   const data = view.asset?.data;
   if (!m || !data) return out;
   const keyText = (row: number) => env.keyText(view.location, view.rows[row]?.[0] ?? null);
-  out.push(env.t('map.summary', { matched: m.matchedRows, total: view.rows.length }));
+  if (!focus || m.unmatchedRows.length) out.push(env.t('map.summary', { matched: m.matchedRows, total: view.rows.length }));
   if (m.unmatchedRows.length) out.push(env.t('map.unmatched', { n: m.unmatchedRows.length, names: nameList(m.unmatchedRows.map(keyText), env.t) }));
   const noData = m.featureState.map((s, i) => (s === 'noData' ? featureName(data.features[i]!, view.property, i) : null)).filter((x): x is string => x !== null);
-  if (noData.length) out.push(env.t('map.noDataFeatures', { n: noData.length, names: nameList(noData, env.t) }));
+  if (noData.length && !focus) out.push(env.t('map.noDataFeatures', { n: noData.length, names: nameList(noData, env.t) }));
   if (m.conflicts.length) out.push(env.t('map.conflicts', { n: m.conflicts.length, names: nameList(m.conflicts.map((c) => c.rows.map(keyText).join(' / ')), env.t) }));
   if (m.sharedFeatureKeys.length) {
     out.push(env.t('map.shared', { n: m.sharedFeatureKeys.length, names: nameList(m.sharedFeatureKeys.map((s) => featureName(data.features[s.features[0]!]!, view.property, s.features[0]!)), env.t) }));

@@ -238,7 +238,8 @@ export function featureName(f: GeoFeature, property: string | undefined, index: 
  * wilayah tidak gepeng atau memanjang. Koordinat di luar rentang derajat (mis. sudah
  * diproyeksikan) memakai 1.
  */
-export function geoAspectScale(collection: GeoFeatureCollection): number {
+export function geoAspectScale(collection: GeoFeatureCollection, view?: [number, number, number, number] | null): number {
+  if (view) return Math.max(0.2, Math.cos((((view[1] + view[3]) / 2) * Math.PI) / 180));
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -256,6 +257,84 @@ export function geoAspectScale(collection: GeoFeatureCollection): number {
   }
   if (!(minX >= -180 && maxX <= 180 && minY >= -90 && maxY <= 90)) return 1;
   return Math.max(0.2, Math.cos((((minY + maxY) / 2) * Math.PI) / 180));
+}
+
+/**
+ * Kotak [barat, selatan, timur, utara] yang memuat wilayah-wilayah tertentu, dengan sedikit ruang di sekelilingnya. Pulau yang jauh
+ * dan kecil (Hawaii, Réunion) tidak ikut menentukan, supaya petanya tidak menjadi seluruh dunia. Null bila tidak ada wilayahnya.
+ */
+export function focusBox(collection: GeoFeatureCollection, indexes: number[]): [number, number, number, number] | null {
+  const out: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const i of indexes) {
+    const g = collection.features[i]?.geometry;
+    if (!g) continue;
+    const parts = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map((poly) => {
+      const ring = poly[0] ?? [];
+      const xs = ring.map((p) => p[0]!);
+      const ys = ring.map((p) => p[1]!);
+      const edge = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as [number, number, number, number];
+      return { edge, size: (edge[2] - edge[0]) * (edge[3] - edge[1]) };
+    });
+    const largest = Math.max(...parts.map((p) => p.size));
+    for (const { edge, size } of parts) {
+      if (size < largest * 0.12) continue;
+      out[0] = Math.min(out[0], edge[0]);
+      out[1] = Math.min(out[1], edge[1]);
+      out[2] = Math.max(out[2], edge[2]);
+      out[3] = Math.max(out[3], edge[3]);
+    }
+  }
+  if (!Number.isFinite(out[0])) return null;
+  const [dx, dy] = [Math.max(3, (out[2] - out[0]) * 0.06), Math.max(3, (out[3] - out[1]) * 0.1)];
+  return [Math.max(-180, out[0] - dx), Math.max(-90, out[1] - dy), Math.min(180, out[2] + dx), Math.min(90, out[3] + dy)];
+}
+
+export interface MapLabel {
+  feature: number;
+  /** Geseran dari tengah wilayahnya, dalam piksel. */
+  offset: [number, number];
+}
+
+/**
+ * Nama wilayah yang muat tanpa saling menutupi: yang nilainya terbesar lebih dulu, di tengah wilayahnya, lalu di atas, bawah,
+ * kanan, atau kirinya. Yang tidak mendapat tempat tidak ditulis; namanya tetap ada di tooltip dan tabel.
+ */
+export function placeMapLabels(collection: GeoFeatureCollection, items: Array<{ feature: number; width: number; height: number }>, view: [number, number, number, number], area: { w: number; h: number }, aspect: number): MapLabel[] {
+  const scale = Math.min(area.w / ((view[2] - view[0]) * aspect), area.h / (view[3] - view[1]));
+  const taken: Array<[number, number, number, number]> = [];
+  const out: MapLabel[] = [];
+  for (const { feature, width, height } of items) {
+    const box = focusBoxOf(collection, feature);
+    if (!box) continue;
+    const [cx, cy] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+    const at = [(cx - view[0]) * aspect * scale, (view[3] - cy) * scale];
+    const half = [((box[2] - box[0]) * aspect * scale) / 2, ((box[3] - box[1]) * scale) / 2];
+    const tries: Array<[number, number]> = [[0, 0], [0, -half[1]! - height / 2 - 2], [0, half[1]! + height / 2 + 2], [half[0]! + width / 2 + 4, 0], [-half[0]! - width / 2 - 4, 0]];
+    for (const [dx, dy] of tries) {
+      const rect: [number, number, number, number] = [at[0]! + dx - width / 2, at[1]! + dy - height / 2, at[0]! + dx + width / 2, at[1]! + dy + height / 2];
+      if (rect[0] < 0 || rect[1] < 0 || rect[2] > area.w || rect[3] > area.h) continue;
+      if (taken.some((o) => rect[0] < o[2] && rect[2] > o[0] && rect[1] < o[3] && rect[3] > o[1])) continue;
+      taken.push(rect);
+      out.push({ feature, offset: [dx, dy] });
+      break;
+    }
+  }
+  return out;
+}
+
+/** Kotak bagian utama satu wilayah, tanpa ruang di sekelilingnya. */
+function focusBoxOf(collection: GeoFeatureCollection, index: number): [number, number, number, number] | null {
+  const g = collection.features[index]?.geometry;
+  if (!g) return null;
+  let best: [number, number, number, number] | null = null;
+  let size = -1;
+  for (const poly of g.type === 'Polygon' ? [g.coordinates] : g.coordinates) {
+    const ring = poly[0] ?? [];
+    const edge: [number, number, number, number] = [Math.min(...ring.map((p) => p[0]!)), Math.min(...ring.map((p) => p[1]!)), Math.max(...ring.map((p) => p[0]!)), Math.max(...ring.map((p) => p[1]!))];
+    const own = (edge[2] - edge[0]) * (edge[3] - edge[1]);
+    if (own > size) [best, size] = [edge, own];
+  }
+  return best;
 }
 
 // -----------------------------------------------------------------------------

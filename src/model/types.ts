@@ -141,6 +141,8 @@ export interface TableMeta {
    * mis. `{ nama_bulan: 'bulan' }`. Dicocokkan dengan nama (lihat src/model/sortBy.ts).
    */
   sortBy?: Record<string, string>;
+  /** Nama kolom di grafik, tabel, dan tombol saringan ("Claim status" untuk `claim_status`). Rumus tetap memakai nama aslinya. */
+  labels?: Record<string, string>;
 }
 
 /**

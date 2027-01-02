@@ -110,7 +110,11 @@ export function axisNumber(low: number, high: number, locale: string, steps = 6)
   const step = (high - low) / steps;
   if (!unit || !(step > 0)) return (v) => formatCompact(v, locale);
   const digits = Math.min(3, Math.max(0, Math.ceil(-Math.log10(step / unit) - 0.02)));
-  if (digits <= 1) return (v) => formatCompact(v, locale);
+  // Satu satuan di seluruh sumbu: "9K" di bawah "12K", bukan "9,000".
+  if (digits <= 1) {
+    const short = nf(locale, { notation: 'compact', maximumFractionDigits: 1 });
+    return (v) => (v === 0 ? '0' : short.format(v));
+  }
   const write = nf(locale, { notation: 'compact', minimumFractionDigits: digits, maximumFractionDigits: digits });
   return (v) => (v === 0 ? '0' : write.format(v));
 }

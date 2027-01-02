@@ -322,7 +322,8 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         symbol: 'none',
         animation: false,
         lineStyle: { color: tokens.textSecondary, width: 1.5, type: [5, 4] },
-        label: { show: true, position: horizontal ? 'end' : 'insideEndTop', color: tokens.textPrimary, fontSize: 12, fontWeight: 600, fontFamily: baseTextStyle(env).fontFamily },
+        // Sumbu nama pada batang mendatar terbalik, jadi pangkal garisnya ada di atas, tempat ruangnya disediakan.
+        label: { show: true, position: horizontal ? 'start' : 'insideEndTop', color: tokens.textPrimary, fontSize: 12, fontWeight: 600, fontFamily: baseTextStyle(env).fontFamily },
         data,
       };
     };
@@ -410,6 +411,8 @@ export function CartesianVisual({ visual, queries, results, env, selectedKeys, o
         symbol: 'circle',
         symbolSize: 8,
         showSymbol: isLine && !visual.options.step && (!manyPoints || !!cf || (anomalyActive && si === 0)),
+        // Tanpa ini, ECharts hanya menggambar tanda di titik yang punya label sumbu, sehingga sebagian besar anomali tidak tampak.
+        ...(isLine && manyPoints && (!!cf || (anomalyActive && si === 0)) ? { showAllSymbol: true } : {}),
         smooth: isLine && visual.options.smooth ? 0.3 : false,
         connectNulls: false,
         step: isLine && visual.options.step ? 'middle' : undefined,

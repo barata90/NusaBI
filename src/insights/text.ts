@@ -15,6 +15,8 @@ export interface InsightTextEnv {
   locale: string;
   /** Nilai measure berformat. */
   value(v: number | null): string;
+  /** Measure-nya sendiri persen: perubahannya ditulis dalam poin. */
+  points?: boolean;
   /** Label periode dari kunci deret. */
   period(keys: Scalar[]): string;
   /** Nama dimensi ke-i. */
@@ -74,6 +76,7 @@ export function changeText(env: InsightTextEnv, from: number, to: number): strin
   const delta = to - from;
   if (delta === 0) return env.t('insight.change.flat');
   const dir = delta > 0 ? 'up' : 'down';
+  if (env.points) return env.t(`insight.change.${dir}Points`, { delta: formatNumber(Math.abs(delta) * 100, env.locale, { kind: 'number', decimals: Math.abs(delta) < 0.1 ? 1 : 0 }) });
   const delta_ = signed(env, delta);
   if (from === 0) return env.t(`insight.change.${dir}Abs`, { delta: delta_ });
   return env.t(`insight.change.${dir}`, { pct: percent(env, Math.abs(delta / from)), delta: delta_ });

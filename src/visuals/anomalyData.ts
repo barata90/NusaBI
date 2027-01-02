@@ -80,6 +80,7 @@ export function anomalyNotes(view: AnomalyView, t: TFunction, locale: string): s
     case 'ok':
       return [
         view.anomalies ? t('anomaly.note.found', { count: view.anomalies, n, k, w }) : t('anomaly.note.none', { n, k, w }),
+        ...(view.options.weekday ? [t('anomaly.note.weekday')] : []),
         ...(view.hidden ? [t('anomaly.note.hidden', { count: view.hidden })] : []),
       ];
   }

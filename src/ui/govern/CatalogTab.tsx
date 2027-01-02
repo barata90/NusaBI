@@ -58,10 +58,10 @@ export function CatalogTab({ lineage, onFollow }: { lineage: Lineage; onFollow(i
           ))}
         </ul>
         <div className="flex flex-wrap gap-2 border-t border-[var(--border)] p-3">
-          <button type="button" className="btn h-8 text-[13px]" onClick={() => download(new Blob(['\ufeff', catalogCsv(model, lineage, t)], { type: 'text/csv' }), 'kamus-data.csv')}>
+          <button type="button" className="btn h-8 text-[13px]" onClick={() => download(new Blob(['\ufeff', catalogCsv(model, lineage, t)], { type: 'text/csv' }), `${t('cat.file')}.csv`)}>
             {t('cat.export')}
           </button>
-          <button type="button" className="btn h-8 text-[13px]" onClick={() => download(new Blob([catalogHtml(model, pages, lineage, t, locale)], { type: 'text/html' }), 'dokumentasi.html')}>
+          <button type="button" className="btn h-8 text-[13px]" onClick={() => download(new Blob([catalogHtml(model, pages, lineage, t, locale)], { type: 'text/html' }), `${t('cat.fileDoc')}.html`)}>
             {t('cat.exportDoc')}
           </button>
         </div>
@@ -75,6 +75,12 @@ export function CatalogTab({ lineage, onFollow }: { lineage: Lineage; onFollow(i
               {t('cat.description')}
               <textarea className="input mt-1 min-h-20 py-2 font-normal" defaultValue={item.entry.description ?? ''} onBlur={(e) => save(item.id, { description: e.target.value.trim() })} data-testid="catalog-description" />
             </label>
+            {item.column && (
+              <label className="label md:col-span-3">
+                {t('cat.label')}
+                <input className="input mt-1 h-9 font-normal" defaultValue={item.column.label} placeholder={item.column.name} onBlur={(e) => model.setColumnLabel(item.column!.tableId, item.column!.name, e.target.value)} data-testid="catalog-label" />
+              </label>
+            )}
             <label className="label">
               {t('cat.owner')}
               <input className="input mt-1 h-9 font-normal" defaultValue={item.entry.owner ?? ''} onBlur={(e) => save(item.id, { owner: e.target.value.trim() })} />

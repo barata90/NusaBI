@@ -15,6 +15,7 @@ import type { PlannedQuery } from '../model/planner';
  *   (Iglewicz & Hoaglin, 1993) = (residual − median residual) / skala, dengan skala = MAD / 0,6745.
  *   Bila MAD = 0, skala = 1,253314 × MeanAD (rata-rata simpangan absolut terhadap median); bila
  *   MeanAD juga 0 (semua residual sama), skor-z = 0 dan tidak ada anomali.
+ * - Dengan `weekday`, median residual setiap hari dalam minggu ditambahkan ke nilai harapan lebih dulu.
  * - Titik anomali bila |skor-z| > ambang (bawaan 3,5); setara dengan nilai di luar rentang harapan
  *   [harapan − ambang × skala, harapan + ambang × skala].
  * - Perubahan antarperiode: selisih nilai berurutan (titik bernilai sebelumnya) dan skor-z
@@ -27,6 +28,8 @@ export interface RobustOptions {
   threshold: number;
   /** Lebar jendela median bergerak deret waktu (bilangan ganjil). */
   window: number;
+  /** Deret harian: selisih yang selalu ada pada hari tertentu (akhir pekan lebih sepi) tidak dihitung sebagai anomali. */
+  weekday?: boolean;
 }
 
 /** Ambang bawaan Iglewicz & Hoaglin untuk skor-z termodifikasi. */
@@ -52,7 +55,7 @@ export function robustOptions(partial: Partial<RobustOptions> | undefined): Robu
   const w = Math.round(Number(partial?.window));
   let window = Number.isFinite(w) ? Math.min(WINDOW_MAX, Math.max(WINDOW_MIN, w)) : DEFAULT_WINDOW;
   if (window % 2 === 0) window += window === WINDOW_MAX ? -1 : 1;
-  return { threshold, window };
+  return { threshold, window, ...(partial?.weekday ? { weekday: true } : {}) };
 }
 
 /** Jenis skala robust yang dipakai: MAD, MeanAD (bila MAD = 0), atau nol (semua nilai sama). */
@@ -159,13 +162,16 @@ pts AS (
   SELECT row_number() OVER (ORDER BY ord) AS i, ${[...keyAliases, 'y'].join(', ')}, ${pidx} AS pidx
   FROM all_rows WHERE NOT (${blankKey}) AND y IS NOT NULL
 ),
-win AS (
+win${options.weekday ? '0' : ''} AS (
   SELECT *,
     median(y) OVER (ORDER BY i ROWS BETWEEN ${h} PRECEDING AND ${h} FOLLOWING) AS mm,
     lag(y) OVER (ORDER BY i) AS prev_y,
     lag(pidx) OVER (ORDER BY i) AS prev_pidx
   FROM pts
-),
+),${options.weekday ? `
+win AS (
+  SELECT win0.* REPLACE (mm + median(y - mm) OVER (PARTITION BY isodow(CAST(k0 AS DATE))) AS mm) FROM win0
+),` : ''}
 res AS (SELECT *, y - mm AS r, y - prev_y AS d FROM win),
 rc AS (SELECT median(r) AS c_r, median(d) AS c_d, count(*) AS n, count(d) AS n_d FROM res),
 rs AS (

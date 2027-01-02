@@ -2,6 +2,7 @@ import { AnalysisOptions } from './AnalysisOptions';
 import { useDroppable } from '@dnd-kit/core';
 import { useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { importGeoFile } from '../../app/actions';
+import { applyWorldMap } from '../../app/composer';
 import { useLocale, useT, type MessageKey } from '../../i18n';
 import { useModelStore } from '../../model/store';
 import { findVisual, useReportStore } from '../../report/store';
@@ -376,6 +377,7 @@ function FormatOptions({ visual }: { visual: VisualConfig }) {
             <select id="opt-slicer" className="input h-8" value={o.slicerMode ?? 'list'} onChange={(e) => update(visual.id, { slicerMode: e.target.value as SlicerMode })}>
               <option value="list">{t('opt.slicerList')}</option>
               <option value="dropdown">{t('opt.slicerDropdown')}</option>
+              <option value="buttons">{t('opt.slicerButtons')}</option>
               <option value="dateRange">{t('opt.slicerDateRange')}</option>
               <option value="numberRange">{t('opt.slicerNumberRange')}</option>
             </select>
@@ -456,6 +458,12 @@ function AnomalySettings({ visual }: { visual: VisualConfig }) {
       </label>
       <p className="text-xs text-[var(--text-muted)]">{t('opt.anomalyHint')}</p>
       {anomaly.enabled && <RobustFields value={anomaly} onChange={(v) => set({ ...anomaly, ...v })} testId="anomaly" />}
+      {anomaly.enabled && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={anomaly.weekday ?? false} onChange={(e) => set({ ...anomaly, weekday: e.target.checked || undefined })} data-testid="opt-anomaly-weekday" />
+          {t('opt.anomalyWeekday')}
+        </label>
+      )}
       <ForecastSettings visual={visual} />
     </fieldset>
   );
@@ -834,9 +842,18 @@ function MapSettings({ visual }: { visual: VisualConfig }) {
           ))}
         </select>
       </div>
+      <button type="button" className="btn w-full" onClick={() => void applyWorldMap(visual.id, keys.map(String))} data-testid="map-world">
+        {t('map.world')}
+      </button>
       <button type="button" className="btn w-full" onClick={() => fileRef.current?.click()}>
         {t('map.import')}
       </button>
+      {asset?.data && map && (
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={map.focus ?? false} onChange={(e) => update(visual.id, { map: { ...map, focus: e.target.checked || undefined } })} data-testid="map-focus" />
+          {t('map.focus')}
+        </label>
+      )}
       <input
         ref={fileRef}
         type="file"
@@ -865,7 +882,7 @@ function MapSettings({ visual }: { visual: VisualConfig }) {
             id="map-property"
             className="input h-8"
             value={map?.property ?? ''}
-            onChange={(e) => update(visual.id, { map: { geoId: asset.id, ...(e.target.value ? { property: e.target.value } : {}) } })}
+            onChange={(e) => update(visual.id, { map: { geoId: asset.id, ...(e.target.value ? { property: e.target.value } : {}), ...(map?.focus ? { focus: true } : {}) } })}
             data-testid="map-property"
           >
             <option value="">{t('map.propertyAuto', { name: suggested ?? '–' })}</option>

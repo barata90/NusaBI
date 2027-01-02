@@ -5,6 +5,7 @@ import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, ty
 import { EChart, registerCharts } from './EChart';
 import { legendRows } from './fit';
 import { formatCompact } from './format';
+import { textWidth } from './fit';
 import { seriesColor } from './theme';
 import { keyComparator } from './query';
 import { CF_SYMBOL, chartCf, type ChartPointStyle } from './chartCf';
@@ -90,14 +91,17 @@ export function ScatterVisual({ visual, queries, results, env, selectedKeys, onP
       splitLine: { lineStyle: { color: tokens.grid } },
       axisLine: { lineStyle: { color: tokens.axis } },
     };
+    // Nama sumbu tegak ditaruh di sisi kiri angka sumbunya, berapa pun lebar angkanya.
+    const heights = model.groups.flatMap((g) => g.rows.map((r) => Number(r[offset + 1]))).filter(Number.isFinite);
+    const digits = Math.max(14, ...[Math.min(...heights), Math.max(...heights)].filter(Number.isFinite).map((v) => textWidth(formatCompact(Math.round(v), env.locale), 12)));
     return {
       animationDuration: 300,
       textStyle: baseTextStyle(env),
       aria: { enabled: true },
-      grid: narrow ? { left: 0, right: 14, top: 4 + largest / 2, bottom: 26 + legendRoom, containLabel: true } : { left: 28, right: 24, top: Math.max(16, legendRoom), bottom: 24, containLabel: true },
+      grid: narrow ? { left: 0, right: 14, top: 4 + largest / 2, bottom: 26 + legendRoom, containLabel: true } : { left: 26, right: 24, top: Math.max(16, legendRoom), bottom: 24, containLabel: true },
       legend: showLegend ? { type: fullLegend ? 'plain' : 'scroll', ...(narrow ? { bottom: 0 } : { top: 0 }), ...(fullLegend ? { left: 0, width: w - 4 } : {}), textStyle: baseTextStyle(env), icon: 'circle', itemWidth: 10, itemHeight: 10 } : undefined,
       xAxis: { ...axisCommon, name: env.fieldLabel(xField), nameLocation: 'middle', nameGap: 20 + largest / 2, splitNumber: Math.max(2, Math.min(6, Math.floor(w / 90))) },
-      yAxis: { ...axisCommon, ...(narrow ? {} : { name: env.fieldLabel(yField), nameLocation: 'middle', nameRotate: 90, nameGap: 44 + largest / 2 }) },
+      yAxis: { ...axisCommon, ...(narrow ? {} : { name: env.fieldLabel(yField), nameLocation: 'middle', nameRotate: 90, nameGap: digits + Math.max(8, largest / 2 + 4) + 16 }) },
       tooltip: {
         ...tooltipBase(env),
         trigger: 'item',

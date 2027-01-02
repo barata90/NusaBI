@@ -398,7 +398,7 @@ function DataVisualFrame({ visual, pageId, selected, comments, phone }: Props) {
 
   return (
     <div
-      className={`group flex h-full flex-col overflow-hidden bg-[var(--surface)] outline-none ${
+      className={`group relative flex h-full flex-col overflow-hidden bg-[var(--surface)] outline-none ${
         reader ? 'reader-frame' : `rounded-[10px] border shadow-sm ${selected ? 'border-[var(--accent)] ring-2 ring-[var(--accent)]/40' : 'border-[var(--border)]'}`
       }`}
       tabIndex={0}
@@ -412,7 +412,8 @@ function DataVisualFrame({ visual, pageId, selected, comments, phone }: Props) {
       data-status={data.status}
       data-picked={isSource || undefined}
     >
-      <div className={`visual-drag-handle flex shrink-0 gap-1 ${reader ? 'reader-title items-start' : `h-8 items-center pr-1 pl-3 ${reading ? '' : 'cursor-move'}`}`}>
+      {/* Kartu tanpa judul: baris judulnya melayang, sehingga angkanya memakai seluruh tinggi kartu. */}
+      <div className={`visual-drag-handle flex shrink-0 gap-1 ${reader ? 'reader-title items-start' : `h-8 items-center pr-1 pl-3 ${showTitle ? '' : 'absolute inset-x-0 top-0 z-10'} ${reading ? (showTitle ? '' : 'pointer-events-none [&_button]:pointer-events-auto') : 'cursor-move'}`}`}>
         {reader ? (
           <div className="min-w-0 flex-1">{showTitle && <h3>{title}</h3>}</div>
         ) : (
@@ -504,7 +505,17 @@ function DataVisualFrame({ visual, pageId, selected, comments, phone }: Props) {
           )}
         </div>
       </div>
-      {reader && visual.options.subtitle && <p className="reader-subtitle">{live(visual.options.subtitle)}</p>}
+      {visual.options.subtitle &&
+        (reader ? (
+          <p className="reader-subtitle">{live(visual.options.subtitle)}</p>
+        ) : (
+          // Di kanvas tingginya tetap, jadi keterangannya paling banyak dua baris dan hanya bila grafiknya cukup tinggi.
+          visual.layout.h >= 7 && (
+            <p className="-mt-0.5 line-clamp-2 shrink-0 px-3 pb-1 text-xs leading-snug text-[var(--text-muted)]" title={live(visual.options.subtitle)}>
+              {live(visual.options.subtitle)}
+            </p>
+          )
+        ))}
       {levels > 1 && drill.level > 0 && queries && (
         <p className="px-3 text-xs text-[var(--text-muted)]">
           {t('visual.drillPath', {

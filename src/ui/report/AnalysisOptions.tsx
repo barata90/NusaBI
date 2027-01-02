@@ -64,8 +64,9 @@ export function AnalysisOptions({ visual }: { visual: VisualConfig }) {
     case 'kpi':
       return !visual.fields.target?.length ? null : (
         <>
-          {select('compare', 'opt.compare', o.compare ?? 'target', [['target', t('opt.compareTarget')], ['against', t('opt.compareAgainst')]], (v) => update(visual.id, { compare: v === 'against' ? 'against' : undefined }))}
-          {o.compare === 'against' && (
+          {select('compare', 'opt.compare', o.compare ?? 'target', [['target', t('opt.compareTarget')], ['against', t('opt.compareAgainst')], ['growth', t('opt.compareGrowth')]], (v) => update(visual.id, { compare: v === 'target' ? undefined : (v as 'against' | 'growth') }))}
+          {o.compare === 'growth' && select('good', 'opt.good', o.good ?? '', [['', t('opt.goodNone')], ['up', t('opt.goodUp')], ['down', t('opt.goodDown')]], (v) => update(visual.id, { good: v ? (v as 'up' | 'down') : undefined }))}
+          {(o.compare === 'against' || o.compare === 'growth') && (
             <div>
               <label className="label" htmlFor={`${id}-compareLabel`}>
                 {t('opt.compareLabel')}

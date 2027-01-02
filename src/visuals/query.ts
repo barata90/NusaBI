@@ -12,7 +12,7 @@ import { orderComparator, sortColumnFor } from '../model/sortBy';
 import { fieldRefKey } from './conditionalFormat';
 import { OTHERS_COUNT_LIMIT, othersConfig, othersFetch, othersSelectionFor, type OthersInfo } from './othersData';
 import { treemapLevels } from './treemapData';
-import { isNumericType } from '../model/types';
+import { isNumericType, isTemporalType } from '../model/types';
 import { robustOptions, type RobustOptions } from '../insights/stats';
 import { ANOMALY_PLAN, insightPlans, MAX_DIMENSIONS, seriesPlan, type InsightQueryInfo } from '../insights/queries';
 import type { ForecastInfo } from './forecastData';
@@ -180,7 +180,7 @@ export class VisualQueryBuilder {
       const counting = ref.agg === 'count' || ref.agg === 'distinctcount';
       return {
         ref,
-        name: col.name,
+        name: table.labels?.[col.name] ?? col.name,
         agg: ref.agg,
         role: 'measure',
         dataType: counting ? 'integer' : col.dataType,
@@ -190,7 +190,7 @@ export class VisualQueryBuilder {
     }
     return {
       ref,
-      name: col.name,
+      name: table.labels?.[col.name] ?? col.name,
       datePart: ref.datePart,
       role: 'key',
       target: columnTarget(ref)!,
@@ -351,7 +351,8 @@ export class VisualQueryBuilder {
         cfKeys.main = mainKeys;
         // Deteksi anomali (garis/area): measure pertama menurut urutan sumbu, apa pun urutan tampilan.
         if ((visual.type === 'line' || visual.type === 'area') && opts.anomaly?.enabled) {
-          const options = robustOptions(opts.anomaly);
+          // Pola mingguan hanya berarti bila sumbunya benar-benar hari.
+          const options = robustOptions({ ...opts.anomaly, weekday: opts.anomaly.weekday && isTemporalType(axis.dataType) && !axis.datePart });
           if (legend) anomaly = { options, unavailable: 'legend' };
           else if (!isNumericType(values[0]!.dataType)) anomaly = { options, unavailable: 'nonNumeric' };
           else {

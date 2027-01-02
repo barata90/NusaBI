@@ -31,7 +31,7 @@ function explainTarget(card: InsightCard): Scalar[] | null {
  * perubahan besar, dan pencilan dimensi. Setiap kartu menyebut angka, metode, dan ambang; angka
  * berasal dari engine dan statistik DuckDB (`src/insights`).
  */
-export function InsightVisual({ queries, results, env, onFocus }: Props) {
+export function InsightVisual({ queries, results, env, onFocus, reading }: Props) {
   const info = queries.insight!;
   const view = useMemo(() => buildInsightView(info, results), [info, results]);
   const t = env.t;
@@ -41,13 +41,15 @@ export function InsightVisual({ queries, results, env, onFocus }: Props) {
       t,
       locale: env.locale,
       value: (v) => env.valueText(info.measure, v),
+      points: info.measure.format?.kind === 'percent',
       period: (keys) => (info.time ? periodLabel(keys, info.time, env.locale, t, (v) => env.keyText(timeKey!, v)) : ''),
       dimName: (i) => env.fieldLabel(info.dims[i]!),
       dimValue: (i, v) => env.keyText(info.dims[i]!, v),
     };
   }, [info, env, t]);
   const summary = { seriesN: view.series?.points.length ?? 0, residual: view.series?.residual ?? null, change: view.series?.change ?? null };
-  const notes = view.notes.map((n) => noteText(n, textEnv));
+  // Saran untuk penyusun (isi sumur Dimensi) tidak berguna bagi yang sedang membaca.
+  const notes = view.notes.filter((n) => !reading || (n.kind !== 'noDims' && n.kind !== 'fewCategories')).map((n) => noteText(n, textEnv));
 
   if (view.empty) {
     return (

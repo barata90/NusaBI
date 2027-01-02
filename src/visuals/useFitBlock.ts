@@ -16,8 +16,11 @@ export function useFitBlock(text: string): { box: RefObject<HTMLDivElement | nul
     const fit = () => {
       let scale = 1;
       inner.style.removeProperty('--fit');
+      // Di mode Edit kotaknya berjarak dalam, jadi tempat yang tersisa lebih pendek daripada kotaknya.
+      const { paddingTop, paddingBottom } = getComputedStyle(outer);
+      const room = outer.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom);
       // Di ponsel kotaknya setinggi isinya, sehingga selalu muat.
-      while (inner.scrollHeight > outer.clientHeight + 1 && scale > LEAST && outer.clientHeight > 0) {
+      while (inner.scrollHeight > room + 1 && scale > LEAST && outer.clientHeight > 0) {
         scale = Math.max(LEAST, scale - 0.04);
         inner.style.setProperty('--fit', scale.toFixed(2));
       }

@@ -33,6 +33,8 @@ interface ModelState extends ModelSnapshot {
   setTableHidden(id: string, hidden: boolean): void;
   setColumnHidden(tableId: string, column: string, hidden: boolean): void;
   setMeasureHidden(id: string, hidden: boolean): void;
+  /** Nama kolom di grafik; kosong = nama aslinya. */
+  setColumnLabel(tableId: string, column: string, label: string): void;
   /** Urutkan kolom menurut kolom lain (null = urutan nilai kolom itu sendiri). */
   setSortBy(tableId: string, column: string, sortColumn: string | null): void;
 
@@ -150,6 +152,19 @@ export const useModelStore = create<ModelState>((set) => ({
         if (hidden) next.hidden = true;
         else delete next.hidden;
         return next;
+      }),
+      revision: s.revision + 1,
+    })),
+
+  setColumnLabel: (tableId, column, label) =>
+    set((s) => ({
+      tables: s.tables.map((t) => {
+        if (t.id !== tableId) return t;
+        const { labels, ...next } = t;
+        const map = { ...labels };
+        if (label.trim() && label.trim() !== column) map[column] = label.trim();
+        else delete map[column];
+        return Object.keys(map).length ? { ...next, labels: map } : next;
       }),
       revision: s.revision + 1,
     })),

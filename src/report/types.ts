@@ -86,7 +86,7 @@ export interface GridLayout {
 }
 
 export type Stacking = 'clustered' | 'stacked' | 'percent';
-export type SlicerMode = 'dropdown' | 'list' | 'dateRange' | 'numberRange';
+export type SlicerMode = 'dropdown' | 'list' | 'buttons' | 'dateRange' | 'numberRange';
 export type SortMode = 'valueDesc' | 'valueAsc' | 'axisAsc' | 'axisDesc';
 
 export interface VisualOptions {
@@ -184,8 +184,13 @@ export interface VisualOptions {
   // --- v18: gambar yang menunjuk ke jawabannya ---
   /** Batang, kolom, garis: nama kategori atau seri yang tetap berwarna; yang lain abu-abu. */
   highlight?: Array<string | number>;
-  /** KPI: nilai kedua adalah sasaran (bawaan), atau pembanding yang selisihnya ditulis. */
-  compare?: 'target' | 'against';
+  /**
+   * KPI: nilai kedua adalah sasaran (bawaan); `against` menuliskan nilai kedua itu apa adanya dengan panah; `growth` menuliskan
+   * perubahannya dalam persen, atau dalam poin bila angkanya sendiri sudah persen.
+   */
+  compare?: 'target' | 'against' | 'growth';
+  /** KPI dengan `growth`: arah yang baik, sehingga panahnya berwarna hijau atau merah. Kosong = tanpa warna. */
+  good?: 'up' | 'down';
   /** KPI dengan pembanding: keterangannya, mis. "dibanding tahun lalu". */
   compareLabel?: string;
   /** Garis: dua measure di sumur Tooltip (batas bawah dan atas) digambar sebagai pita. */
@@ -245,6 +250,8 @@ export interface RobustSettings {
 
 export interface AnomalyOptions extends RobustSettings {
   enabled: boolean;
+  /** Sumbu harian: pola yang berulang setiap minggu diperhitungkan lebih dulu. */
+  weekday?: boolean;
 }
 
 /** Satuan periode deret waktu visual Insight bila sumur Waktu berisi kolom tanggal. */
@@ -270,6 +277,8 @@ export interface MapOptions {
   geoId: string;
   /** Properti fitur GeoJSON yang dicocokkan; kosong = dipilih otomatis (kecocokan terbanyak). */
   property?: string;
+  /** Hanya bagian peta di sekitar wilayah yang punya data; wilayah lain menjadi latar tanpa nama. */
+  focus?: boolean;
 }
 
 // -----------------------------------------------------------------------------

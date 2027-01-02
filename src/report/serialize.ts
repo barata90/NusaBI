@@ -286,6 +286,7 @@ function visualOptions3a(o: Record<string, Json>, path: string): void {
     obj(o.anomaly, `${path}.anomaly`);
     const a = o.anomaly as Record<string, Json>;
     expect(typeof a.enabled === 'boolean', `${path}.anomaly.enabled`, 'expected boolean');
+    if (a.weekday !== undefined) expect(typeof a.weekday === 'boolean', `${path}.anomaly.weekday`, 'expected boolean');
     robustSettings(a, `${path}.anomaly`);
   }
   if (o.insight !== undefined) {
@@ -403,7 +404,8 @@ function visualOptions18(o: Record<string, Json>, path: string): void {
     arr(o.highlight, `${path}.highlight`);
     (o.highlight as Json[]).forEach((x, i) => expect(typeof x === 'string' || typeof x === 'number', `${path}.highlight[${i}]`, 'expected a name'));
   }
-  if (o.compare !== undefined) oneOf(o.compare, ['target', 'against'], `${path}.compare`);
+  if (o.compare !== undefined) oneOf(o.compare, ['target', 'against', 'growth'], `${path}.compare`);
+  if (o.good !== undefined) oneOf(o.good, ['up', 'down'], `${path}.good`);
   if (o.compareLabel !== undefined) str(o.compareLabel, `${path}.compareLabel`);
   for (const k of ['band', 'diagonal']) if (o[k] !== undefined) expect(typeof o[k] === 'boolean', `${path}.${k}`, 'expected boolean');
   if (o.tableSort !== undefined) {
@@ -437,6 +439,7 @@ function visualOptions2c2(o: Record<string, Json>, path: string): void {
     obj(o.map, `${path}.map`);
     const m = o.map as Record<string, Json>;
     str(m.geoId, `${path}.map.geoId`);
+    if (m.focus !== undefined) expect(typeof m.focus === 'boolean', `${path}.map.focus`, 'expected boolean');
     if (m.property !== undefined) str(m.property, `${path}.map.property`);
   }
 }
@@ -544,6 +547,10 @@ export function validateReport(raw: Json): ReportFile {
     if (tt.sortBy !== undefined) {
       obj(tt.sortBy, `${p}.sortBy`);
       for (const [k, v] of Object.entries(tt.sortBy as Record<string, Json>)) str(v, `${p}.sortBy.${k}`);
+    }
+    if (tt.labels !== undefined) {
+      obj(tt.labels, `${p}.labels`);
+      for (const [k, v] of Object.entries(tt.labels as Record<string, Json>)) str(v, `${p}.labels.${k}`);
     }
     if (tt.rawColumns !== undefined) checkColumns(tt.rawColumns, `${p}.rawColumns`);
     if (tt.steps !== undefined) {

@@ -21,14 +21,17 @@ export function SlicerVisual(props: VisualBodyProps) {
     if (field.datePart) return <ListSlicer {...props} dropdown={false} />;
     return <NumberRangeSlicer {...props} />;
   }
-  return <ListSlicer {...props} dropdown={mode === 'dropdown'} />;
+  return <ListSlicer {...props} dropdown={mode === 'dropdown'} buttons={mode === 'buttons'} />;
 }
 
 function Notice({ text }: { text: string }) {
   return <p className="p-3 text-sm text-[var(--text-secondary)]">{text}</p>;
 }
 
-function ListSlicer({ visual, queries, results, env, dropdown, phone }: VisualBodyProps & { dropdown: boolean }) {
+/** Di bawah banyaknya nilai ini, semuanya terlihat sekaligus dan kolom pencarian hanya memakan tempat. */
+const SEARCHABLE = 8;
+
+function ListSlicer({ visual, queries, results, env, dropdown, buttons = false, phone }: VisualBodyProps & { dropdown: boolean; buttons?: boolean }) {
   const field = queries.mainKeys[0]!;
   const setSelection = useReportStore((s) => s.setSelection);
   const [search, setSearch] = useState('');
@@ -73,14 +76,16 @@ function ListSlicer({ visual, queries, results, env, dropdown, phone }: VisualBo
 
   const list = (
     <div className="flex min-h-0 flex-1 flex-col gap-1">
-      <input
-        type="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder={env.t('slicer.search')}
-        aria-label={env.t('slicer.search')}
-        className="input h-8 shrink-0 text-sm"
-      />
+      {(values.length > SEARCHABLE || search) && (
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={env.t('slicer.search')}
+          aria-label={env.t('slicer.search')}
+          className="input h-8 shrink-0 text-sm"
+        />
+      )}
       <ul id={listId} role="listbox" aria-multiselectable={!single} className="min-h-0 flex-1 overflow-auto" style={phone && !dropdown ? { flex: 'none', maxHeight: 238 } : undefined} aria-label={env.fieldLabel(field)}>
         {filtered.map((v) => {
           const k = selectionKey([v]);
@@ -104,6 +109,28 @@ function ListSlicer({ visual, queries, results, env, dropdown, phone }: VisualBo
       {env.t('slicer.clear')}
     </button>
   );
+
+  // Tombol berjajar: nilainya sedikit, jadi semua pilihan terlihat dan satu klik cukup.
+  if (buttons) {
+    const choice = (on: boolean) => `h-8 max-w-full truncate rounded-md border px-3 text-[13px] font-medium ${on ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]' : 'border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--hover)]'}`;
+    return (
+      <div className="flex h-full flex-wrap content-start gap-1.5 overflow-auto px-3 pt-1 pb-2" role="group" aria-label={env.fieldLabel(field)}>
+        {!required && (
+          <button type="button" aria-pressed={!selected.size} className={choice(!selected.size)} onClick={() => commit([])}>
+            {env.t('slicer.all')}
+          </button>
+        )}
+        {values.map((v) => {
+          const k = selectionKey([v]);
+          return (
+            <button key={k} type="button" aria-pressed={selected.has(k)} className={choice(selected.has(k))} onClick={() => toggleValue(v)}>
+              {env.keyText(field, v)}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
 
   return (
     <div ref={rootRef} className="relative flex h-full flex-col gap-1 p-2 text-sm">

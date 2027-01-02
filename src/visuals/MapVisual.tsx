@@ -7,7 +7,10 @@ import { scaleColor, scaleDomain } from './colorScale';
 import { baseTextStyle, selectionKey, tooltipBase, tooltipHeader, tooltipRow, type VisualBodyProps } from './common';
 import { EChart, registerCharts, registerGeoMap } from './EChart';
 import { compactLabel } from './format';
-import { featureName, geoAspectScale } from './geo';
+import { mixColors } from './theme';
+import { textWidth } from './fit';
+import { featureName, focusBox, geoAspectScale, placeMapLabels } from './geo';
+import { useArea } from './SvgTip';
 import { mapNotes } from './labels2c2';
 import { mapView } from './models2c2';
 import { Notes, ScaleLegend, stripeFill } from './VisualNotes';
@@ -49,6 +52,7 @@ export function MapVisual({ visual, queries, results, env, selectedKeys, onPoint
     return scaleDomain(view.match.featureRow.map((r) => (r === null ? null : (view.rows[r]?.[1] as number | null) ?? null)));
   }, [view]);
 
+  const [box, area] = useArea();
   const option = useMemo((): EChartsCoreOption | null => {
     if (view.state !== 'ready' || !view.asset?.data || !view.match) return null;
     const data = view.asset.data;
@@ -56,13 +60,30 @@ export function MapVisual({ visual, queries, results, env, selectedKeys, onPoint
     const tokens = env.tokens;
     const hasSelection = selectedKeys && selectedKeys.size > 0;
     const showLabels = visual.options.dataLabels ?? true;
+    const focus = visual.options.map?.focus ? focusBox(data, match.featureRow.flatMap((r, i) => (r === null ? [] : [i]))) : null;
+    const quiet = mixColors(tokens.surface, tokens.other, 0.22);
     const names = data.features.map((f, i) => featureName(f, view.property, i));
     const narrow = typeof window !== 'undefined' && window.innerWidth < 640;
+    const valueOf = (i: number) => {
+      const row = match.featureRow[i];
+      const raw = row === null || row === undefined ? null : view.rows[row]?.[1];
+      return typeof raw === 'number' ? raw : null;
+    };
+    const labelText = (i: number) => {
+      const raw = valueOf(i);
+      return raw !== null && !narrow ? [names[i] ?? '', compactLabel(raw, env.locale, view.value.format)] : [names[i] ?? ''];
+    };
+    // Peta yang hanya menampilkan daerah datanya menulis nama yang muat saja, tanpa saling menutupi.
+    const placed = focus && showLabels && area.w > 0 ? new Map(placeMapLabels(data, data.features.map((_, i) => i).filter((i) => valueOf(i) !== null).sort((a, b) => valueOf(b)! - valueOf(a)!).map((i) => ({ feature: i, width: Math.max(...labelText(i).map((s) => textWidth(s, 12, 600))) + 6, height: 15 * labelText(i).length })), focus, { w: area.w - 16, h: area.h - 16 }, geoAspectScale(data, focus)).map((l) => [l.feature, l.offset])) : null;
     const items = data.features.map((_, i) => {
       const row = match.featureRow[i];
       const raw = row === null || row === undefined ? null : view.rows[row]?.[1];
       const value = typeof raw === 'number' ? raw : null;
       const selected = !hasSelection || (row != null && selectedKeys!.has(selectionKey([view.rows[row]?.[0] ?? null])));
+      if ((value === null || !domain) && focus && row === null) {
+        // Negara tetangga hanya latar: tanpa pola, tanpa nama, dan tidak menanggapi tetikus.
+        return { name: `f${i}`, value: NaN, silent: true, itemStyle: { areaColor: quiet, borderColor: tokens.surface }, label: { show: false }, emphasis: { disabled: true }, tooltip: { show: false } };
+      }
       if (value === null || !domain) {
         return {
           name: `f${i}`,
@@ -75,6 +96,7 @@ export function MapVisual({ visual, queries, results, env, selectedKeys, onPoint
       return {
         name: `f${i}`,
         value,
+        ...(placed ? { label: placed.has(i) ? { show: true, offset: placed.get(i) } : { show: false } } : {}),
         itemStyle: { areaColor: fill, opacity: selected ? 1 : 0.35 },
         emphasis: { itemStyle: { areaColor: fill } },
       };
@@ -116,7 +138,8 @@ export function MapVisual({ visual, queries, results, env, selectedKeys, onPoint
           bottom: 8,
           // Bentuk wilayah tidak ditarik mengikuti kotak visual.
           preserveAspect: 'contain',
-          aspectScale: geoAspectScale(data),
+          aspectScale: geoAspectScale(data, focus),
+          ...(focus ? { boundingCoords: [[focus[0], focus[3]], [focus[2], focus[1]]] } : {}),
           labelLayout: { hideOverlap: true },
           itemStyle: { borderColor: tokens.axis, borderWidth: 1 },
           emphasis: { label: { show: true }, itemStyle: { borderColor: tokens.textPrimary, borderWidth: 2 } },
@@ -128,18 +151,14 @@ export function MapVisual({ visual, queries, results, env, selectedKeys, onPoint
             color: tokens.textPrimary,
             textBorderColor: tokens.surface,
             textBorderWidth: 3,
-            formatter: (p: { dataIndex: number }) => {
-              const row = match.featureRow[p.dataIndex];
-              const raw = row === null || row === undefined ? null : view.rows[row]?.[1];
-              // Layar sempit: hanya nama wilayah, karena angkanya akan bertumpuk (angka tetap ada di tooltip dan tabel).
-              return typeof raw === 'number' && !narrow ? `${names[p.dataIndex]}\n${compactLabel(raw, env.locale, view.value.format)}` : (names[p.dataIndex] ?? '');
-            },
+            // Layar sempit: hanya nama wilayah, karena angkanya akan bertumpuk (angka tetap ada di tooltip dan tabel).
+            formatter: (p: { dataIndex: number }) => labelText(p.dataIndex).join('\n'),
           },
           data: items,
         },
       ],
     };
-  }, [view, domain, env, scale, noDataFill, visual.options.dataLabels, selectedKeys]);
+  }, [view, domain, env, scale, noDataFill, visual.options.dataLabels, visual.options.map?.focus, selectedKeys, area.w, area.h]);
 
   const onClick = (e: ECElementEvent, native?: MouseEvent) => {
     const row = view.match?.featureRow[e.dataIndex];
@@ -182,7 +201,7 @@ export function MapVisual({ visual, queries, results, env, selectedKeys, onPoint
 
   return (
     <div className="flex h-full flex-col">
-      <div className="min-h-0 flex-1">
+      <div ref={box} className="min-h-0 flex-1">
         <EChart option={option!} onClick={onClick} ariaLabel={visual.title ?? env.t('vt.map')} />
       </div>
       {domain && (
@@ -192,11 +211,11 @@ export function MapVisual({ visual, queries, results, env, selectedKeys, onPoint
           mode={env.mode}
           minText={env.valueText(view.value, domain.min)}
           maxText={env.valueText(view.value, domain.max)}
-          blank={view.match!.featureState.some((s) => s !== 'matched') ? { label: env.t('map.noDataLegend'), fg: env.tokens.axis, bg: env.tokens.surface } : null}
+          blank={!visual.options.map?.focus && view.match!.featureState.some((s) => s !== 'matched') ? { label: env.t('map.noDataLegend'), fg: env.tokens.axis, bg: env.tokens.surface } : null}
           t={env.t}
         />
       )}
-      <Notes items={[view.truncated && env.t('visual.rowsTruncated', { n: view.limit }), ...mapNotes(view, env)]} />
+      <Notes items={[view.truncated && env.t('visual.rowsTruncated', { n: view.limit }), ...mapNotes(view, env, visual.options.map?.focus)]} />
     </div>
   );
 }

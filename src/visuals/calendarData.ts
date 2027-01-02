@@ -20,6 +20,24 @@ export interface Day {
   tips: Scalar[];
 }
 
+/** Tempat sebuah hari di kisi tahunnya: baris Senin sampai Minggu, kolom minggu. */
+export function placeDay(day: number): Pick<Day, 'date' | 'weekday' | 'week'> & { year: number } {
+  const date = new Date(day * 86_400_000);
+  const year = date.getUTCFullYear();
+  const first = new Date(Date.UTC(year, 0, 1));
+  const lead = (first.getUTCDay() + 6) % 7;
+  const index = Math.round((date.getTime() - first.getTime()) / 86_400_000);
+  return { date, year, weekday: (date.getUTCDay() + 6) % 7, week: Math.floor((index + lead) / 7) };
+}
+
+/** Hari-hari di antara hari pertama dan terakhir datanya yang tidak punya baris, mis. hari tanpa kejadian. */
+export function emptyDays(days: Day[], start: number, end: number): Array<ReturnType<typeof placeDay> & { day: number }> {
+  const seen = new Set(days.map((d) => d.day));
+  const out = [];
+  for (let day = start; day <= end; day++) if (!seen.has(day)) out.push({ day, ...placeDay(day) });
+  return out;
+}
+
 /** Batas warna: persentil ke-2 dan ke-98 supaya satu hari luar biasa tidak memudarkan hari lain. */
 export function robustDomain(values: number[], diverging: boolean): ScaleDomain | null {
   if (!values.length) return null;
@@ -39,15 +57,11 @@ export function calendarYears(queries: Pick<VisualQueries, 'fields'>, results: R
   for (const row of results.main!.rows) {
     const day = toDay(row[0] ?? null);
     if (day === null) continue;
-    const date = new Date(day * 86_400_000);
-    const year = date.getUTCFullYear();
-    const first = new Date(Date.UTC(year, 0, 1));
-    const lead = (first.getUTCDay() + 6) % 7;
-    const index = Math.round((date.getTime() - first.getTime()) / 86_400_000);
+    const { year, ...place } = placeDay(day);
     const v = row[m];
     const measure = typeof v === 'number' && Number.isFinite(v) ? v : null;
     if (measure !== null) nums.push(measure);
-    const d: Day = { key: selectionKey(row.slice(0, m)), value: row[0] ?? null, day, date, weekday: (date.getUTCDay() + 6) % 7, week: Math.floor((index + lead) / 7), measure, kind: legend ? env.keyText(legend, row[1] ?? null) : '', tips: row.slice(m + 1) };
+    const d: Day = { key: selectionKey(row.slice(0, m)), value: row[0] ?? null, day, ...place, measure, kind: legend ? env.keyText(legend, row[1] ?? null) : '', tips: row.slice(m + 1) };
     if (!years.has(year)) years.set(year, []);
     years.get(year)!.push(d);
   }

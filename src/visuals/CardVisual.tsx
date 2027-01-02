@@ -80,6 +80,27 @@ export function CardVisual(props: VisualBodyProps) {
   );
 }
 
+/** Perubahan terhadap nilai pembanding. Angka yang sudah berupa persen dibandingkan dalam poin, bukan persen dari persen. */
+function Growth({ value, before, field, label, good, env, plain }: { value: number; before: number; field: ResolvedField; label: string; good?: 'up' | 'down'; env: VisualBodyProps['env']; plain: boolean }) {
+  const points = field.format?.kind === 'percent';
+  const change = points ? (value - before) * 100 : before ? (value - before) / Math.abs(before) : null;
+  if (change === null) return null;
+  const digits = Math.abs(change) < (points ? 10 : 0.1) ? 1 : 0;
+  const still = Math.abs(change) < (points ? 0.05 : 0.0005);
+  const size = points ? env.t('kpi.points', { n: formatNumber(Math.abs(change), env.locale, { kind: 'number', decimals: digits }) }) : formatNumber(Math.abs(change), env.locale, { kind: 'percent', decimals: digits });
+  const up = change > 0;
+  const color = plain || still || !good ? undefined : (good === 'up') === up ? env.tokens.good : env.tokens.critical;
+  return (
+    <p className={`mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-[13px] leading-5 ${plain ? '' : 'text-[var(--text-secondary)]'}`} data-testid="kpi-growth" title={`${label}: ${env.valueText(field, before)}`}>
+      <span className="font-semibold whitespace-nowrap" style={color ? { color } : undefined}>
+        <span aria-hidden="true">{still ? '■' : up ? '▲' : '▼'}</span>
+        <span className="sr-only">{env.t(still ? 'kpi.same' : up ? 'kpi.up' : 'kpi.down')}</span> {size}
+      </span>
+      <span>{label}</span>
+    </p>
+  );
+}
+
 export function KpiVisual(props: VisualBodyProps) {
   const { visual, queries, results, env, phone } = props;
   const { fmt, style } = useSingleCf(props);
@@ -132,8 +153,8 @@ export function KpiVisual(props: VisualBodyProps) {
       {...fmt?.data}
     >
       {/* Kartu yang cukup lebar menaruh garis trennya di samping angkanya, sehingga keduanya terlihat utuh walaupun kartunya pendek. */}
-      <div className="flex min-h-0 flex-1 flex-col @[330px]:flex-row @[330px]:items-center @[330px]:gap-5">
-        <div className={`flex flex-1 flex-col justify-center ${trendOption ? '@[330px]:max-w-[62%] @[330px]:min-w-[46%] @[330px]:flex-none' : ''}`}>
+      <div className="flex min-h-0 flex-1 flex-col @[285px]:flex-row @[285px]:items-center @[285px]:gap-5">
+        <div className={`flex flex-1 flex-col justify-center ${trendOption ? '@[285px]:max-w-[62%] @[285px]:min-w-[46%] @[285px]:flex-none' : ''}`}>
           <div className={`line-clamp-2 text-xs leading-snug break-words ${background ? '' : 'text-[var(--text-secondary)]'}`} title={env.fieldLabel(valueField)} data-testid="card-label">
             {env.fieldLabel(valueField)}
           </div>
@@ -162,7 +183,10 @@ export function KpiVisual(props: VisualBodyProps) {
               <span>{visual.options.compareLabel?.trim() || env.fieldLabel(targetField)}</span>
             </p>
           )}
-          {targetField && visual.options.compare !== 'against' && (
+          {targetField && visual.options.compare === 'growth' && typeof value === 'number' && typeof target === 'number' && (
+            <Growth value={value} before={target} field={valueField} label={visual.options.compareLabel?.trim() || env.fieldLabel(targetField)} good={visual.options.good} env={env} plain={!!background} />
+          )}
+          {targetField && (visual.options.compare ?? 'target') === 'target' && (
             <div className="mt-0.5 flex flex-col text-xs leading-5">
               <span className={`truncate ${background ? '' : 'text-[var(--text-secondary)]'}`}>{env.t('kpi.target', { value: env.valueText(targetField, target) })}</span>
               {ratio !== null && (
@@ -181,8 +205,8 @@ export function KpiVisual(props: VisualBodyProps) {
           )}
         </div>
         {trendOption && (
-          <div className={`@[330px]:min-w-0 @[330px]:flex-1 ${phone ? 'h-14 @[330px]:h-16' : 'h-[35%] min-h-8 @[330px]:h-full @[330px]:max-h-20'}`}>
-            <EChart option={trendOption} ariaLabel={`${visual.title ?? env.fieldLabel(valueField)}: tren`} />
+          <div className={`@[285px]:min-w-0 @[285px]:flex-1 ${phone ? 'h-14 @[285px]:h-16' : 'h-[35%] min-h-8 @[285px]:h-full @[285px]:max-h-20'}`}>
+            <EChart option={trendOption} ariaLabel={env.t('kpi.trendOf', { name: visual.title ?? env.fieldLabel(valueField) })} />
           </div>
         )}
       </div>

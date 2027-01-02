@@ -67,6 +67,8 @@ interface ReportState extends ReportSnapshot {
 
   addVisual(type: VisualType, layout?: Partial<GridLayout>): string;
   updateVisual(id: string, patch: Partial<Omit<VisualConfig, 'id'>>): void;
+  /** Mengganti seluruh isi sebuah visual (mis. hasil convertVisual); tempat dan id-nya tetap. */
+  replaceVisual(visual: VisualConfig): void;
   updateOptions(id: string, patch: Partial<VisualOptions>): void;
   removeVisual(id: string): void;
   duplicateVisual(id: string): void;
@@ -261,6 +263,8 @@ export const useReportStore = create<ReportState>((set, get) => {
       });
       return id;
     },
+    replaceVisual: (visual) => set((s) => ({ pages: mapVisual(s.pages, visual.id, () => visual), revision: s.revision + 1 })),
+
     updateVisual: (id, patch) =>
       set((s) => {
         const typeChanged = patch.type !== undefined;

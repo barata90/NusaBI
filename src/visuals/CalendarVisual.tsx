@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Scalar } from '../model/filters';
-import { calendarYears, type Day } from './calendarData';
+import { calendarYears, emptyDays, type Day } from './calendarData';
 import { selectionKey, type VisualBodyProps } from './common';
 import { scaleColor, scaleGradientCss } from './colorScale';
 import { dayText } from './rowReader';
@@ -30,9 +30,20 @@ export function CalendarVisual({ visual, queries, results, env, selectedKeys, on
   const halves = width < 500;
   const weeks = halves ? 28 : 54;
   const cell = Math.max(9, Math.min(22, (width - label - 16) / weeks));
+  // Hari tanpa baris tetap digambar samar, sehingga bulannya terbaca dan hari yang kosong terlihat kosong.
+  const blanks = useMemo(() => {
+    const all = years.flatMap((y) => y.days);
+    const [start, end] = [Math.min(...all.map((d) => d.day)), Math.max(...all.map((d) => d.day))];
+    return all.length && end - start < 4000 ? emptyDays(all, start, end) : [];
+  }, [years]);
   const parts = years.flatMap(({ year, days }) => {
-    if (!halves) return [{ year, first: true, from: 0, days }];
-    return [days.filter((d) => d.date.getUTCMonth() < 6), days.filter((d) => d.date.getUTCMonth() >= 6)].flatMap((half, i) => (half.length ? [{ year, first: i === 0, from: Math.min(...half.map((d) => d.week)), days: half }] : []));
+    const empty = blanks.filter((d) => d.year === year);
+    if (!halves) return [{ year, first: true, from: 0, days, empty }];
+    return [0, 1].flatMap((i) => {
+      const mine = <T extends { date: Date }>(list: T[]) => list.filter((d) => (d.date.getUTCMonth() < 6) === (i === 0));
+      const [half, rest] = [mine(days), mine(empty)];
+      return half.length ? [{ year, first: i === 0, from: Math.min(...[...half, ...rest].map((d) => d.week)), days: half, empty: rest }] : [];
+    });
   });
   const gap = cell > 13 ? 3 : 2;
   const active = selectedKeys && selectedKeys.size > 0 ? selectedKeys : null;
@@ -57,13 +68,16 @@ export function CalendarVisual({ visual, queries, results, env, selectedKeys, on
       </div>
       <div ref={box} {...scroller} className={`${aside} relative min-h-0 flex-1 overflow-auto px-3`} style={phone ? { flex: 'none', maxHeight: 640 } : undefined} onMouseLeave={() => setTip(null)}>
         {width > 0 &&
-          parts.map(({ year, first, from, days }) => (
+          parts.map(({ year, first, from, days, empty }) => (
             <section key={`${year}${first}`} className="relative mb-3" style={{ height: cell * 7 + 18, width: label + cell * weeks }}>
               <h4 className="absolute top-[16px] left-0 text-[13px] font-semibold text-[var(--text-primary)]">{year}</h4>
-              {days
+              {empty.map((d) => (
+                <span key={d.day} aria-hidden="true" className="absolute rounded-[2px] bg-[var(--surface-2)]" style={{ left: label + (d.week - from) * cell, top: 15 + d.weekday * cell, width: cell - gap, height: cell - gap }} />
+              ))}
+              {[...days, ...empty]
                 .filter((d) => d.date.getUTCDate() === 1)
                 .map((d) => (
-                  <span key={d.key} aria-hidden="true" className="absolute top-0 text-[11px] leading-none text-[var(--text-muted)]" style={{ left: label + (d.week - from) * cell }}>
+                  <span key={d.day} aria-hidden="true" className="absolute top-0 text-[11px] leading-none text-[var(--text-muted)]" style={{ left: label + (d.week - from) * cell }}>
                     {month(d.date.getUTCMonth())}
                   </span>
                 ))}

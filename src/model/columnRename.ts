@@ -53,6 +53,7 @@ export function renameInMeasures(measures: Measure[], tableName: string, map: Re
 export function renameInTable(t: TableMeta, map: ReadonlyMap<string, string>): Partial<TableMeta> {
   const patch: Partial<TableMeta> = {};
   if (t.sortBy) patch.sortBy = Object.fromEntries(Object.entries(t.sortBy).map(([k, v]) => [mapCol(map, k), mapCol(map, v)]));
+  if (t.labels) patch.labels = Object.fromEntries(Object.entries(t.labels).map(([k, v]) => [mapCol(map, k), v]));
   if (t.hiddenColumns) patch.hiddenColumns = t.hiddenColumns.map((c) => mapCol(map, c));
   if (t.dateTable) patch.dateTable = { ...t.dateTable, column: mapCol(map, t.dateTable.column) };
   return patch;

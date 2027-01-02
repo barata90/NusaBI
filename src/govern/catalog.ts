@@ -14,6 +14,8 @@ export interface CatalogItem {
   owner: string;
   type: string;
   formula?: string;
+  /** Kolom: tabel dan nama aslinya, serta namanya di grafik. */
+  column?: { tableId: string; name: string; label: string };
   entry: CatalogEntry;
 }
 
@@ -27,7 +29,7 @@ export function catalogItems(model: ModelSnapshot): CatalogItem[] {
       const entry = entries[measureKey(m.id)] ?? {};
       out.push({ id: measureKey(m.id), kind: 'measure', name: m.name, owner: t.name, type: '', formula: m.expression, entry: { ...(m.description ? { description: m.description } : {}), ...entry } });
     }
-    for (const c of t.columns) out.push({ id: columnKey(t.id, c.name), kind: 'column', name: c.name, owner: t.name, type: c.sqlType.toLowerCase(), entry: entries[columnKey(t.id, c.name)] ?? {} });
+    for (const c of t.columns) out.push({ id: columnKey(t.id, c.name), kind: 'column', name: c.name, owner: t.name, type: c.sqlType.toLowerCase(), column: { tableId: t.id, name: c.name, label: t.labels?.[c.name] ?? '' }, entry: entries[columnKey(t.id, c.name)] ?? {} });
   }
   return out;
 }

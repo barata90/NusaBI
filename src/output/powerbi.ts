@@ -339,7 +339,7 @@ function chartOf(book: Book, page: Page, v: VisualConfig): { [k: string]: Json |
       return f.values?.[0] ? card(book.field(f.values[0]), 26) : null;
     case 'slicer': {
       if (!f.field?.[0]) return null;
-      const objects: { [k: string]: Json } = { data: [props({ mode: lit(o.slicerMode === 'list' ? 'Basic' : o.slicerMode === 'dateRange' || o.slicerMode === 'numberRange' ? 'Between' : 'Dropdown') })], selection: [props({ singleSelect: lit(!!o.singleSelect) })], header: [props({ show: lit(false) })] };
+      const objects: { [k: string]: Json } = { data: [props({ mode: lit(o.slicerMode === 'list' || o.slicerMode === 'buttons' ? 'Basic' : o.slicerMode === 'dateRange' || o.slicerMode === 'numberRange' ? 'Between' : 'Dropdown') })], selection: [props({ singleSelect: lit(!!o.singleSelect) })], header: [props({ show: lit(false) })] };
       const ref = f.field[0];
       if (v.selection?.kind === 'in' && v.selection.values.length && ref.kind === 'column') {
         const chosen = filterOf(book, { id: v.id, field: ref, filter: { kind: 'basic', mode: 'include', values: v.selection.values } }) as { filter: Json } | null;
