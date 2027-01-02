@@ -36,6 +36,7 @@ interface TableUndo {
   hidden?: boolean;
   hiddenColumns?: string[];
   sortBy?: Record<string, string>;
+  labels?: Record<string, string>;
 }
 
 export interface UndoState {
@@ -80,10 +81,10 @@ let scheduled = false;
 let restoring = false;
 let unsubscribe: (() => void) | null = null;
 /** Grup yang sedang berjalan; `recorded` menandai bahwa langkahnya sudah masuk riwayat. */
-let group: { id: string; recorded: boolean } | null = null;
+let group: { id: string; recorded: boolean; depth: number } | null = null;
 
 function tableUndo(t: TableMeta): TableUndo {
-  return { name: t.name, steps: t.steps, dateTable: t.dateTable, hidden: t.hidden, hiddenColumns: t.hiddenColumns, sortBy: t.sortBy };
+  return { name: t.name, steps: t.steps, dateTable: t.dateTable, hidden: t.hidden, hiddenColumns: t.hiddenColumns, sortBy: t.sortBy, labels: t.labels };
 }
 
 export function captureUndoState(): UndoState {
@@ -140,7 +141,7 @@ export function describeChange(a: UndoState, b: UndoState): { kind: ChangeKind; 
     const ta = a.tables[id];
     if (!ta) continue;
     if (ta.steps !== tb.steps && json(ta.steps) !== json(tb.steps)) stepChanged.push(id);
-    else if (ta.name !== tb.name || json(ta.dateTable) !== json(tb.dateTable) || !!ta.hidden !== !!tb.hidden || json(ta.hiddenColumns) !== json(tb.hiddenColumns) || json(ta.sortBy) !== json(tb.sortBy)) otherChanged.push(id);
+    else if (ta.name !== tb.name || json(ta.dateTable) !== json(tb.dateTable) || !!ta.hidden !== !!tb.hidden || json(ta.hiddenColumns) !== json(tb.hiddenColumns) || json(ta.sortBy) !== json(tb.sortBy) || json(ta.labels) !== json(tb.labels)) otherChanged.push(id);
   }
   if (stepChanged.length) return { kind: 'transform', key: `transform:${stepChanged.sort().join(',')}` };
   if (otherChanged.length) return { kind: 'model', key: `model:${otherChanged.sort().join(',')}` };
@@ -249,16 +250,18 @@ export function flushHistory(): void {
 /**
  * Memulai grup: semua perubahan sampai `endHistoryGroup` dicatat sebagai satu langkah undo (dipakai
  * agen, yang mengubah laporan lewat banyak alat dalam satu giliran). Perubahan pengguna selama grup
- * berjalan ikut masuk ke langkah yang sama.
+ * berjalan ikut masuk ke langkah yang sama. Grup di dalam grup (alat agen yang membuat dashboard) ikut grup luarnya.
  */
 export function beginHistoryGroup(id: string): void {
   flushHistory();
-  group = { id, recorded: false };
+  if (group) group.depth++;
+  else group = { id, recorded: false, depth: 0 };
 }
 
 export function endHistoryGroup(): void {
   flushHistory();
-  group = null;
+  if (group && group.depth > 0) group.depth--;
+  else group = null;
 }
 
 /** Grup langkah teratas riwayat undo, bila langkah itu berasal dari sebuah grup. */
@@ -284,6 +287,8 @@ export function clearHistory(): void {
   flushHistory();
   baseline = captureUndoState();
   useHistoryStore.setState({ past: [], future: [] });
+  // Langkah sebelum pengosongan sudah tidak ada, jadi perubahan grup sesudahnya dicatat sebagai langkah baru.
+  if (group) group.recorded = false;
   for (const listener of clearListeners) listener();
 }
 
@@ -340,8 +345,8 @@ async function restore(target: UndoState, pageId: string): Promise<void> {
     const tables = model.tables.map((t) => {
       const u = target.tables[t.id];
       if (!u) return t;
-      const next: TableMeta = { ...t, name: u.name, steps: u.steps, dateTable: u.dateTable, hidden: u.hidden, hiddenColumns: u.hiddenColumns, sortBy: u.sortBy };
-      for (const k of ['steps', 'dateTable', 'hidden', 'hiddenColumns', 'sortBy'] as const) if (next[k] === undefined) delete next[k];
+      const next: TableMeta = { ...t, name: u.name, steps: u.steps, dateTable: u.dateTable, hidden: u.hidden, hiddenColumns: u.hiddenColumns, sortBy: u.sortBy, labels: u.labels };
+      for (const k of ['steps', 'dateTable', 'hidden', 'hiddenColumns', 'sortBy', 'labels'] as const) if (next[k] === undefined) delete next[k];
       if (json(t.steps) !== json(u.steps)) rematerialize.push(t.id);
       if (t.name !== u.name || json(t.dateTable) !== json(u.dateTable) || json(t.sortBy) !== json(u.sortBy)) dataChanged = true;
       return next;

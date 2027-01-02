@@ -36,7 +36,8 @@ describe('proyek portofolio', () => {
       const db = await createTestDb();
       let tables = structuredClone(report.model.tables);
       for (const table of tables.filter((x) => !isGeneratedTable(x))) {
-        db.conn.insertArrowFromIPCStream(await decodeTableData(report.data![table.id]!), { name: rawTableName(table), create: true });
+        const conn = db.conn as unknown as { insertArrowFromIPCStream(ipc: Uint8Array, to: { name: string; create: boolean }): void };
+        conn.insertArrowFromIPCStream(await decodeTableData(report.data![table.id]!), { name: rawTableName(table), create: true });
       }
       await materializeAll(
         nodeEngine(db),

@@ -1,4 +1,5 @@
 import { analysisId } from './analysis';
+import { composeId } from './compose';
 import { homeId } from './home';
 import { pointId } from './point';
 import { governId } from './govern';
@@ -77,6 +78,7 @@ export const id = {
   'empty.desc':
     'Seret dan lepas file CSV, Excel (.xlsx), Parquet, atau JSON ke jendela ini. Data diproses sepenuhnya di browser dan tidak dikirim ke server.',
   'empty.import': 'Impor data',
+  'empty.prompt': 'Buat dari kalimat',
   'empty.sample': 'Buka laporan contoh',
   'empty.template': 'Laporan dari template',
   'empty.open': 'Buka laporan',
@@ -516,6 +518,7 @@ export const id = {
   'opt.sortAxisAsc': 'Sumbu, A ke Z',
   'opt.sortAxisDesc': 'Sumbu, Z ke A',
   'opt.slicerMode': 'Gaya slicer',
+  'opt.slicerButtons': 'Tombol',
   'opt.slicerDropdown': 'Dropdown',
   'opt.slicerList': 'Daftar',
   'opt.slicerDateRange': 'Rentang tanggal',
@@ -1087,6 +1090,9 @@ export const id = {
   'map.geo': 'Peta (GeoJSON)',
   'map.chooseGeo': '(pilih GeoJSON)',
   'map.import': 'Impor GeoJSON…',
+  'map.world': 'Pakai peta negara',
+  'map.worldNoMatch': 'Kurang dari tiga nilai di kolom lokasi yang merupakan nama negara.',
+  'map.focus': 'Tampilkan hanya daerah di sekitar datanya',
   'map.importAgain': 'Impor ulang {file}',
   'map.property': 'Properti yang dicocokkan',
   'map.propertyOption': '{name} ({n} cocok)',
@@ -1443,6 +1449,8 @@ export const id = {
   'insight.change.down': 'turun {pct} ({delta})',
   'insight.change.upAbs': 'naik {delta}',
   'insight.change.downAbs': 'turun {delta}',
+  'insight.change.upPoints': 'naik {delta} poin',
+  'insight.change.downPoints': 'turun {delta} poin',
   'insight.change.flat': 'tidak berubah',
   'insight.latest.title': '{period}: {value}',
   'insight.latest.compare': 'Dibanding {period} ({value}): {change}.',
@@ -1526,6 +1534,8 @@ export const id = {
   'anomaly.note.nonNumeric': 'Deteksi anomali membutuhkan measure angka.',
   'anomaly.note.percent': 'Deteksi anomali tidak tersedia untuk area 100%.',
   'anomaly.note.tooLong': 'Deret lebih dari {limit} titik, sehingga anomali tidak dinilai.',
+  'anomaly.note.weekday': 'Yang berulang setiap minggu, mis. akhir pekan yang sepi, sudah diperhitungkan.',
+  'opt.anomalyWeekday': 'Perhitungkan hari dalam minggu',
   'anomaly.note.hidden': 'Anomali di luar kategori yang ditampilkan: {count}.',
   'anomaly.tip.expected': 'Nilai harapan',
   'anomaly.tip.range': 'Rentang harapan',
@@ -1860,6 +1870,7 @@ export const id = {
   ...analysisId,
   ...pointId,
   ...homeId,
+  ...composeId,
   ...governId,
   ...storyId,
   ...teamId,

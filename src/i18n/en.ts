@@ -1,5 +1,6 @@
 import { analysisEn } from './analysis';
 import { governEn } from './govern';
+import { composeEn } from './compose';
 import { homeEn } from './home';
 import { pointEn } from './point';
 import { storyEn } from './story';
@@ -77,6 +78,7 @@ export const en: Dictionary = {
   'empty.desc':
     'Drag and drop a CSV, Excel (.xlsx), Parquet, or JSON file onto this window. Data is processed entirely in the browser and never sent to a server.',
   'empty.import': 'Import data',
+  'empty.prompt': 'Build from a sentence',
   'empty.sample': 'Open sample report',
   'empty.template': 'Report from template',
   'empty.open': 'Open report',
@@ -516,6 +518,7 @@ export const en: Dictionary = {
   'opt.sortAxisAsc': 'Axis, A to Z',
   'opt.sortAxisDesc': 'Axis, Z to A',
   'opt.slicerMode': 'Slicer style',
+  'opt.slicerButtons': 'Buttons',
   'opt.slicerDropdown': 'Dropdown',
   'opt.slicerList': 'List',
   'opt.slicerDateRange': 'Date range',
@@ -1080,13 +1083,16 @@ export const en: Dictionary = {
   'gauge.ariaTarget': ', target {value}',
   'tm.excluded': '{n} categories are not drawn (zero, negative, or blank): {names}.',
   'tm.truncated': 'Showing the {n} largest categories.',
-  'hm.blankCells': '{n} cells without a value are shown with a stripe pattern.',
+  'hm.blankCells': '{n} {n|cell|cells} without a value {n|is|are} shown with a stripe pattern.',
   'hm.truncatedRows': 'Showing the first {n} rows.',
   'hm.truncatedCols': 'Showing the first {n} columns.',
   'hm.nonNumeric': '{n} non-numeric cells cannot be colored.',
   'map.geo': 'Map (GeoJSON)',
   'map.chooseGeo': '(choose GeoJSON)',
   'map.import': 'Import GeoJSON…',
+  'map.world': 'Use the map of countries',
+  'map.worldNoMatch': 'Fewer than three values in the location column are names of countries.',
+  'map.focus': 'Show only the area around the data',
   'map.importAgain': 'Import {file} again',
   'map.property': 'Matched property',
   'map.propertyOption': '{name} ({n} matched)',
@@ -1443,6 +1449,8 @@ export const en: Dictionary = {
   'insight.change.down': 'down {pct} ({delta})',
   'insight.change.upAbs': 'up {delta}',
   'insight.change.downAbs': 'down {delta}',
+  'insight.change.upPoints': 'up {delta} points',
+  'insight.change.downPoints': 'down {delta} points',
   'insight.change.flat': 'unchanged',
   'insight.latest.title': '{period}: {value}',
   'insight.latest.compare': 'Compared with {period} ({value}): {change}.',
@@ -1526,6 +1534,8 @@ export const en: Dictionary = {
   'anomaly.note.nonNumeric': 'Anomaly detection needs a numeric measure.',
   'anomaly.note.percent': 'Anomaly detection is not available for 100% area.',
   'anomaly.note.tooLong': 'The series has more than {limit} points, so anomalies are not assessed.',
+  'anomaly.note.weekday': 'What repeats every week, such as quiet weekends, is allowed for.',
+  'opt.anomalyWeekday': 'Allow for the day of the week',
   'anomaly.note.hidden': 'Anomalies outside the categories shown: {count}.',
   'anomaly.tip.expected': 'Expected value',
   'anomaly.tip.range': 'Expected range',
@@ -1860,6 +1870,7 @@ export const en: Dictionary = {
   ...analysisEn,
   ...pointEn,
   ...homeEn,
+  ...composeEn,
   ...governEn,
   ...storyEn,
   ...teamEn,

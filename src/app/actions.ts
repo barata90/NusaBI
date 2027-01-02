@@ -164,7 +164,8 @@ function announceImportWarnings(warnings: string[]): void {
   }
 }
 
-export async function importFile(file: File, settings: ImportSettings): Promise<TableMeta | null> {
+/** `quiet`: tanpa pemberitahuan per tabel, untuk beberapa berkas yang dimuat sekaligus. */
+export async function importFile(file: File, settings: ImportSettings, { quiet = false }: { quiet?: boolean } = {}): Promise<TableMeta | null> {
   const ui = useUiStore.getState();
   // T32: impor yang berjalan dapat dibatalkan (tombol di indikator proses atau Escape).
   const controller = new AbortController();
@@ -191,7 +192,7 @@ export async function importFile(file: File, settings: ImportSettings): Promise<
     };
     model.addTable(meta);
     ui.selectTable(meta.id);
-    toast('success', t('import.done', { name: meta.name, rows: rowCount.toLocaleString(localeOf(useLangStore.getState().lang)), cols: columns.length }));
+    if (!quiet) toast('success', t('import.done', { name: meta.name, rows: rowCount.toLocaleString(localeOf(useLangStore.getState().lang)), cols: columns.length }));
     announceImportWarnings(warnings);
     for (const n of settings.notices ?? []) toast('warning', n);
     return meta;
