@@ -2,12 +2,14 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessage, MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { describe, expect, it } from 'vitest';
 import { FUNCTION_SIGNATURES } from '../../engine/measure/compiler';
-import { CONTRACT_VERSION, LIMITS, type AgentMessage, type AgentRequest, type AgentResponse } from '../contract';
+import { CONTRACT_VERSION, LIMITS, OWN_KEY_HEADER, type AgentMessage, type AgentRequest, type AgentResponse } from '../contract';
 import { agentTools } from '../toolSchemas';
 import { buildAnthropicParams, ANTHROPIC_BETAS, ANTHROPIC_MODEL, anthropicTools, readAnthropicMessage, type MessagesClient } from './anthropic';
 import { chatMessages, chatTools, chatTurn, TOOL_ERROR_PREFIX, type FetchLike } from './chat';
 import { buildDeepSeekBody, DEEPSEEK_DEFAULT_MODEL, DEEPSEEK_ENDPOINT } from './deepseek';
+import { GATEWAY_DEFAULT_MODEL, GATEWAY_ENDPOINT } from './gateway';
 import { handleAssistantRequest, handleAssistantStatus, type AssistantEnv } from './handler';
+import { createLimiter } from './limit';
 import { buildOpenRouterBody, OPENROUTER_DEFAULT_MODEL, OPENROUTER_ENDPOINT, openRouterModel } from './openrouter';
 import { AGENT_SYSTEM_PROMPT, contextText, MEASURE_LANGUAGE, PROMPT_FUNCTIONS } from './prompt';
 
@@ -186,18 +188,23 @@ describe('parameter permintaan Anthropic', () => {
 
 describe('handler /api/asisten', () => {
   it('status: penyedia mengikuti kunci API yang terpasang, penyedia utama dari ASSISTANT_PROVIDER', async () => {
-    expect(await handleAssistantStatus({}).json()).toEqual({ configured: false, providers: [], default: null });
-    expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: ' ' }).json()).toEqual({ configured: false, providers: [], default: null });
-    expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: 'x' }).json()).toEqual({ configured: true, providers: ['anthropic'], default: 'anthropic' });
+    expect(await handleAssistantStatus({}).json()).toEqual({ configured: false, providers: [], default: null, ownKey: true });
+    expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: ' ' }).json()).toEqual({ configured: false, providers: [], default: null, ownKey: true });
+    expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: 'x' }).json()).toEqual({ configured: true, providers: ['anthropic'], default: 'anthropic', ownKey: true });
     const both = { ANTHROPIC_API_KEY: 'x', DEEPSEEK_API_KEY: 'y' };
-    expect(await handleAssistantStatus(both).json()).toEqual({ configured: true, providers: ['anthropic', 'deepseek'], default: 'anthropic' });
+    expect(await handleAssistantStatus(both).json()).toEqual({ configured: true, providers: ['anthropic', 'deepseek'], default: 'anthropic', ownKey: true });
     expect(await handleAssistantStatus({ ...both, ASSISTANT_PROVIDER: ' DeepSeek ' }).json()).toMatchObject({ default: 'deepseek' });
     expect(await handleAssistantStatus({ ANTHROPIC_API_KEY: 'x', ASSISTANT_PROVIDER: 'deepseek' }).json()).toMatchObject({ default: 'anthropic' });
     expect(await handleAssistantStatus({ ...both, OPENROUTER_API_KEY: 'z', ASSISTANT_PROVIDER: 'openrouter' }).json()).toEqual({
       configured: true,
       providers: ['anthropic', 'deepseek', 'openrouter'],
       default: 'openrouter',
+      ownKey: true,
     });
+    // Token OIDC Vercel cukup untuk DeepSeek lewat AI Gateway; model milik sendiri tidak membutuhkan kunci.
+    expect(await handleAssistantStatus({ VERCEL_OIDC_TOKEN: 'ey.test' }).json()).toMatchObject({ providers: ['gateway'], default: 'gateway' });
+    expect(await handleAssistantStatus({ DEEPSEEK_URL: 'http://localhost:11434/v1/chat/completions' }).json()).toMatchObject({ providers: ['deepseek'] });
+    expect(await handleAssistantStatus({ DEEPSEEK_URL: 'bukan alamat' }).json()).toMatchObject({ providers: [] });
   });
 
   it('jawaban sukses: satu langkah, model, dan pemakaian token', async () => {
@@ -232,7 +239,7 @@ describe('handler /api/asisten', () => {
     expect((await call(post({ ...request, messages: anthropicFollowUp.messages.slice(0, 2) }), c)).body).toMatchObject({ message: 'the last message must come from the user' });
     expect((await call(post({ ...request, version: 2 }), c)).body).toMatchObject({ code: 'badRequest', message: `version must be ${CONTRACT_VERSION}` });
     expect((await call(post({ ...request, permissions: undefined }), c)).body).toMatchObject({ code: 'badRequest' });
-    expect((await call(post({ ...request, provider: 'gpt' }), c)).body).toMatchObject({ code: 'badRequest', message: 'provider must be one of anthropic, deepseek, openrouter' });
+    expect((await call(post({ ...request, provider: 'gpt' }), c)).body).toMatchObject({ code: 'badRequest', message: 'provider must be one of anthropic, deepseek, gateway, openrouter' });
     // Pesan asisten berformat Chat Completions tidak dapat dikirim ke Anthropic.
     const chatRaw = { ...anthropicFollowUp, messages: [userText(QUESTION), { role: 'assistant', raw: { role: 'assistant', content: 'x' } }, userText('lagi')] };
     expect(await call(post(chatRaw), c)).toEqual({ status: 400, body: { ok: false, code: 'badRequest', message: 'messages[1].raw must be a list of Anthropic content blocks', provider: 'anthropic' } });
@@ -522,5 +529,69 @@ describe('pemilihan penyedia', () => {
   it('penyedia yang kuncinya tidak terpasang: 503 notConfigured tanpa memanggil penyedia lain', async () => {
     expect(await route({ ...request, provider: 'deepseek' }, { ANTHROPIC_API_KEY: 'a' })).toEqual({ status: 503, body: { ok: false, code: 'notConfigured', provider: 'deepseek' }, anthropic: 0, chat: 0 });
     expect(await route({ ...request, provider: 'openrouter' }, both)).toEqual({ status: 503, body: { ok: false, code: 'notConfigured', provider: 'openrouter' }, anthropic: 0, chat: 0 });
+  });
+});
+
+describe('DeepSeek lewat Vercel AI Gateway', () => {
+  const env: AssistantEnv = { VERCEL_OIDC_TOKEN: 'ey.test' };
+  const ask: AgentRequest = { ...request, provider: 'gateway' };
+
+  it('memakai token OIDC, model DeepSeek, dan alat yang sama; model selain DeepSeek diabaikan', async () => {
+    const calls: FetchCall[] = [];
+    const answer = { ...completion(), model: 'deepseek/deepseek-v4-flash', usage: { prompt_tokens: 900, completion_tokens: 40, prompt_tokens_details: { cached_tokens: 600 } } };
+    const { status, body } = await callChat(post(ask), fakeFetch([answer, answer], calls), env);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ ok: true, provider: 'gateway', model: 'deepseek/deepseek-v4-flash', usage: { inputTokens: 300, outputTokens: 40, cacheReadTokens: 600, cacheWriteTokens: 0 } });
+    expect(calls[0]!.url).toBe(GATEWAY_ENDPOINT);
+    expect((calls[0]!.init.headers as Record<string, string>).Authorization).toBe('Bearer ey.test');
+    expect(calls[0]!.body.model).toBe(GATEWAY_DEFAULT_MODEL);
+    expect((calls[0]!.body.tools as Array<{ function: { name: string } }>).map((t) => t.function.name)).toEqual(agentTools({ aggregates: false }).map((t) => t.name));
+    await callChat(post(ask), fakeFetch([answer], calls), { ...env, AI_GATEWAY_MODEL: 'openai/gpt-6' });
+    expect(calls[1]!.body.model).toBe(GATEWAY_DEFAULT_MODEL);
+    await callChat(post(ask), fakeFetch([answer], calls), { ...env, AI_GATEWAY_MODEL: 'deepseek/deepseek-v4-pro' });
+    expect(calls[2]!.body.model).toBe('deepseek/deepseek-v4-pro');
+  });
+
+  it('kredit habis, batas laju, dan token yang ditolak menjadi kode yang dapat dijelaskan', async () => {
+    const answer = async (res: Response | Error) => (await callChat(post(ask), fakeFetch([res]), env)).body;
+    expect(await answer(errorBody(402, 'Insufficient funds'))).toEqual({ ok: false, code: 'quota', message: 'Insufficient funds', provider: 'gateway' });
+    expect(await answer(errorBody(403, 'Free tier does not include this model'))).toMatchObject({ code: 'quota' });
+    expect(await answer(errorBody(429, 'Rate limited'))).toMatchObject({ code: 'rateLimited' });
+    expect(await answer(errorBody(401, 'Invalid token'))).toEqual({ ok: false, code: 'serverAuth', provider: 'gateway' });
+    expect(await answer(errorBody(500, 'x'))).toMatchObject({ code: 'unavailable' });
+    expect(await answer(new TypeError('fetch failed'))).toMatchObject({ code: 'unavailable' });
+  });
+});
+
+describe('kunci milik pengguna sendiri dan pembatas', () => {
+  const own = { 'content-type': 'application/json', [OWN_KEY_HEADER]: 'sk-pengguna-0123456789' };
+
+  it('dipakai untuk penyedianya saja, tanpa kunci server, dan tidak pernah ke alamat pengganti pengelola', async () => {
+    const calls: FetchCall[] = [];
+    const f = fakeFetch([completion(), completion()], calls);
+    expect((await callChat(post({ ...request, provider: 'deepseek' }, own), f, {})).status).toBe(200);
+    expect((calls[0]!.init.headers as Record<string, string>).Authorization).toBe('Bearer sk-pengguna-0123456789');
+    await callChat(post({ ...request, provider: 'deepseek' }, own), f, { DEEPSEEK_API_KEY: 'sk-server', DEEPSEEK_URL: 'http://localhost:11434/v1/chat/completions' });
+    expect(calls[1]!.url).toBe(DEEPSEEK_ENDPOINT);
+    expect((calls[1]!.init.headers as Record<string, string>).Authorization).toBe('Bearer sk-pengguna-0123456789');
+    // AI Gateway memakai kredit situs, jadi kunci pengguna tidak berlaku di sana.
+    expect((await callChat(post({ ...request, provider: 'gateway' }, own), f, {})).body).toMatchObject({ code: 'notConfigured' });
+    expect((await callChat(post(request, { ...own, [OWN_KEY_HEADER]: 'dua kata yang bukan kunci' }), f, {})).body).toMatchObject({ code: 'badRequest' });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('permintaan dengan kunci situs dibatasi per alamat; kunci pengguna sendiri tidak', async () => {
+    let at = 0;
+    const limit = createLimiter({ max: 2, windowMs: 1000, now: () => at });
+    const send = async (headers: Record<string, string>, ip = '10.0.0.1') => {
+      const res = await handleAssistantRequest(post({ ...request, provider: 'deepseek' }, { ...headers, 'x-forwarded-for': `${ip}, 10.9.9.9` }), DEEPSEEK_ENV, { limit, fetch: fakeFetch([completion()]) });
+      return res.status;
+    };
+    const plain = { 'content-type': 'application/json' };
+    expect([await send(plain), await send(plain), await send(plain)]).toEqual([200, 200, 429]);
+    expect(await send(own)).toBe(200);
+    expect(await send(plain, '10.0.0.2')).toBe(200);
+    at = 1001;
+    expect(await send(plain)).toBe(200);
   });
 });

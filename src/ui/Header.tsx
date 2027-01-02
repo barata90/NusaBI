@@ -36,6 +36,8 @@ export function Header() {
   const setAssistantOpen = useUiStore((s) => s.setAssistantOpen);
   const assistantOpen = useUiStore((s) => s.assistantOpen);
   const status = useEngineStatus();
+  // Di Beranda dan Proyek belum ada halaman yang disusun, jadi tombol penyusunannya tidak ikut tampil.
+  const composing = useUiStore((s) => s.view !== 'home' && s.view !== 'projects');
   const onServer = useTeamStore((s) => s.me !== null);
   const fromDatabase = useModelStore((s) => s.tables.some((x) => x.source.format === 'database'));
   const openInput = useRef<HTMLInputElement>(null);
@@ -127,9 +129,13 @@ export function Header() {
           e.target.value = '';
         }}
       />
-      <HistoryButtons />
-      <ModeToggle />
-      <TourButton />
+      {composing && (
+        <>
+          <HistoryButtons />
+          <ModeToggle />
+          <TourButton />
+        </>
+      )}
       <button type="button" className="btn h-8" onClick={() => setAssistantOpen(!assistantOpen)} aria-pressed={assistantOpen} data-testid="open-assistant">
         <Icon name="vInsight" size={16} /> {t('header.assistant')}
       </button>

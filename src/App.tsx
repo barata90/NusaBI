@@ -22,6 +22,7 @@ import { ReportView } from './ui/report/ReportView';
 import { SaveDialog } from './ui/report/SaveDialog';
 
 // Tata kelola (Sub-fase 4B) dimuat saat pertama kali dibuka.
+const HomeView = later(() => import('./ui/home/HomeView'), (m) => m.HomeView);
 const ProjectsView = later(() => import('./ui/projects/ProjectsView'), (m) => m.ProjectsView);
 const LabView = later(() => import('./ui/lab/LabView'), (m) => m.LabView);
 const Tour = later(() => import('./ui/reader/Tour'), (m) => m.Tour);
@@ -38,6 +39,7 @@ const DatabaseDialog = later(() => import('./ui/team/DatabaseDialog'), (m) => m.
 const PublishDialog = later(() => import('./ui/team/PublishDialog'), (m) => m.PublishDialog);
 
 const NAV: Array<{ view: View; label: MessageKey; icon: IconName }> = [
+  { view: 'home', label: 'nav.home', icon: 'home' },
   { view: 'projects', label: 'nav.projects', icon: 'gallery' },
   { view: 'report', label: 'nav.report', icon: 'report' },
   { view: 'data', label: 'nav.data', icon: 'table' },
@@ -180,6 +182,11 @@ export default function App() {
             {view === 'report' && touring && (
               <Suspense fallback={null}>
                 <Tour />
+              </Suspense>
+            )}
+            {view === 'home' && (
+              <Suspense fallback={null}>
+                <HomeView />
               </Suspense>
             )}
             {view === 'projects' && (

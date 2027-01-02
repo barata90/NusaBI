@@ -23,7 +23,8 @@
     "datasets:katalog": "node scripts/datasets/katalog.mjs",
     "uji:lapangan": "node scripts/uji-lapangan/jalankan.mjs",
     "projects:sync": "node scripts/projects/sync.mjs",
-    "projects:images": "node scripts/projects/images.mjs"
+    "projects:images": "node scripts/projects/images.mjs",
+    "starters:images": "node scripts/starters/images.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.17.0",

@@ -350,11 +350,14 @@ export function EmptyState({ onSample }: { onSample(): void }) {
         <h2 className="mb-2 text-xl font-semibold">{t('empty.title')}</h2>
         <p className="mb-5 text-sm text-[var(--text-secondary)]">{t('empty.desc')}</p>
         <div className="flex flex-wrap justify-center gap-2">
-          <button type="button" className="btn btn-primary" onClick={() => document.querySelector<HTMLInputElement>('[data-testid="import-input"]')?.click()}>
+          <button type="button" className="btn btn-primary" onClick={() => useUiStore.getState().setView('home')} data-testid="empty-prompt">
+            <Icon name="vInsight" size={16} /> {t('empty.prompt')}
+          </button>
+          <button type="button" className="btn" onClick={() => document.querySelector<HTMLInputElement>('[data-testid="import-input"]')?.click()}>
             <Icon name="upload" size={16} /> {t('empty.import')}
           </button>
           {onServer && (
-            <button type="button" className="btn btn-primary" onClick={() => setTeamDialog('database')} data-testid="empty-database">
+            <button type="button" className="btn" onClick={() => setTeamDialog('database')} data-testid="empty-database">
               <Icon name="table" size={16} /> {t('team.db.menu')}
             </button>
           )}

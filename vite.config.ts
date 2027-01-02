@@ -60,8 +60,8 @@ function assistantDevApi(): Plugin {
       server.middlewares.use('/api/asisten', (req, res, next) => {
         void (async () => {
           const handler = (await server.ssrLoadModule('/src/assistant/server/handler.ts')) as typeof AssistantHandler;
-          const { ANTHROPIC_API_KEY, DEEPSEEK_API_KEY, DEEPSEEK_MODEL, OPENROUTER_API_KEY, OPENROUTER_MODEL, ASSISTANT_PROVIDER } = process.env;
-          const env = { ANTHROPIC_API_KEY, DEEPSEEK_API_KEY, DEEPSEEK_MODEL, OPENROUTER_API_KEY, OPENROUTER_MODEL, ASSISTANT_PROVIDER };
+          const { ANTHROPIC_API_KEY, DEEPSEEK_API_KEY, DEEPSEEK_MODEL, DEEPSEEK_URL, AI_GATEWAY_API_KEY, AI_GATEWAY_MODEL, OPENROUTER_API_KEY, OPENROUTER_MODEL, ASSISTANT_PROVIDER } = process.env;
+          const env = { ANTHROPIC_API_KEY, DEEPSEEK_API_KEY, DEEPSEEK_MODEL, DEEPSEEK_URL, AI_GATEWAY_API_KEY, AI_GATEWAY_MODEL, OPENROUTER_API_KEY, OPENROUTER_MODEL, ASSISTANT_PROVIDER };
           let response: Response;
           if (req.method === 'GET') {
             response = handler.handleAssistantStatus(env);

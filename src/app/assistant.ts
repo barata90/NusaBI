@@ -6,6 +6,7 @@ import {
   ASSISTANT_PATH,
   isAssistantProvider,
   LIMITS,
+  OWN_KEY_HEADER,
   type AgentPermissions,
   type AgentRequest,
   type AgentResponse,
@@ -21,13 +22,15 @@ import { t, useLangStore } from '../i18n';
 import { modelSnapshot, newId, useModelStore } from '../model/store';
 import { useReportStore } from '../report/store';
 import { describeError } from '../ui/errors';
+import { ownKey } from './assistantKeys';
+import { useComposerStore } from './composer';
 import { beginHistoryGroup, endHistoryGroup, onHistoryCleared, topHistoryGroup, undo } from './history';
 import { runQuery } from './services';
 
 /**
  * Aksi aplikasi untuk asisten agentik (Sub-fase 3E). Permintaan dikirim ke /api/asisten di origin yang
- * sama, sehingga CSP `connect-src 'self'` tidak berubah dan kunci API tidak pernah ada di browser. Alat
- * dijalankan di sini terhadap laporan yang terbuka; semua perubahan satu giliran menjadi satu langkah undo.
+ * sama, sehingga CSP `connect-src 'self'` tidak berubah dan kunci API milik situs tidak pernah ada di browser
+ * (kunci pengguna sendiri, bila dipakai, dikirim di header; lihat assistantKeys.ts). Alat dijalankan di sini terhadap laporan yang terbuka; semua perubahan satu giliran menjadi satu langkah undo.
  */
 
 export type AssistantStatus = 'ready' | 'notConfigured' | 'unavailable';
@@ -38,42 +41,25 @@ export interface AssistantAvailability {
   providers: AssistantProvider[];
   /** Penyedia utama server (dipakai bila pengguna belum pernah memilih). */
   defaultProvider: AssistantProvider | null;
+  /** Server menerima kunci milik pengguna. */
+  ownKey: boolean;
 }
 
 /** Memeriksa ketersediaan asisten tanpa memanggil model. Hosting statis tanpa Functions: `unavailable`. */
 export async function assistantStatus(signal?: AbortSignal): Promise<AssistantAvailability> {
-  const none = (status: AssistantStatus): AssistantAvailability => ({ status, providers: [], defaultProvider: null });
+  const none = (status: AssistantStatus, ownKey = false): AssistantAvailability => ({ status, providers: [], defaultProvider: null, ownKey });
   try {
     const res = await fetch(ASSISTANT_PATH, { method: 'GET', headers: { Accept: 'application/json' }, signal });
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) return none('unavailable');
-    const body = (await res.json()) as { configured?: unknown; providers?: unknown; default?: unknown };
-    if (body.configured !== true) return none('notConfigured');
+    const body = (await res.json()) as { configured?: unknown; providers?: unknown; default?: unknown; ownKey?: unknown };
+    const own = body.ownKey === true;
+    if (body.configured !== true) return none('notConfigured', own);
     const providers = Array.isArray(body.providers) ? body.providers.filter(isAssistantProvider) : [];
-    if (!providers.length) return none('notConfigured');
+    if (!providers.length) return none('notConfigured', own);
     const defaultProvider = isAssistantProvider(body.default) && providers.includes(body.default) ? body.default : providers[0]!;
-    return { status: 'ready', providers, defaultProvider };
+    return { status: 'ready', providers, defaultProvider, ownKey: own };
   } catch {
     return none('unavailable');
-  }
-}
-
-const PROVIDER_KEY = 'nusabi.assistantProvider';
-
-/** Penyedia yang terakhir dipilih pengguna di browser ini, bila masih tersedia di server. */
-export function savedProvider(available: AssistantProvider[]): AssistantProvider | null {
-  try {
-    const saved = localStorage.getItem(PROVIDER_KEY);
-    return isAssistantProvider(saved) && available.includes(saved) ? saved : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveProvider(provider: AssistantProvider): void {
-  try {
-    localStorage.setItem(PROVIDER_KEY, provider);
-  } catch {
-    // localStorage tidak tersedia (mode privat); pilihan hanya berlaku selama panel terbuka.
   }
 }
 
@@ -108,7 +94,7 @@ export function readAgentResponse(body: unknown, requested: AssistantProvider): 
 async function send(req: AgentRequest, signal: AbortSignal): Promise<AgentResponse> {
   const res = await fetch(ASSISTANT_PATH, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json', ...(useAgentStore.getState().conversation?.own && ownKey(req.provider) ? { [OWN_KEY_HEADER]: ownKey(req.provider)! } : {}) },
     body: JSON.stringify(req),
     signal,
   });
@@ -134,7 +120,7 @@ export type AgentEntry =
   | { id: string; kind: 'reply'; text: string; updates: string[] }
   | { id: string; kind: 'action'; tool: string; outcome: ToolOutcome; write: boolean }
   | { id: string; kind: 'approval'; request: string; state: 'pending' | 'approved' | 'declined' }
-  | { id: string; kind: 'error'; code: AssistantErrorCode | 'network' | 'contextTooLarge'; message?: string; provider?: AssistantProvider }
+  | { id: string; kind: 'error'; code: AssistantErrorCode | 'network' | 'contextTooLarge'; message?: string; provider?: AssistantProvider; own?: boolean }
   | { id: string; kind: 'notice'; notice: 'stepLimit' | 'cancelled' | 'tooLong' };
 
 export interface AgentUsage extends AssistantUsage {
@@ -143,7 +129,8 @@ export interface AgentUsage extends AssistantUsage {
 }
 
 interface AgentState {
-  conversation: Conversation | null;
+  /** `own`: percakapan ini memakai kunci milik pengguna sendiri. */
+  conversation: (Conversation & { own?: boolean }) | null;
   entries: AgentEntry[];
   running: boolean;
   usage: AgentUsage;
@@ -186,7 +173,7 @@ export function stateNote(lang: 'id' | 'en', changed: boolean): string {
 }
 
 /** Memulai percakapan baru: penyedia, izin, dan ringkasan model ditetapkan untuk seluruh percakapan. */
-export async function startConversation(provider: AssistantProvider, permissions: AgentPermissions, includeSamples: boolean): Promise<boolean> {
+export async function startConversation(provider: AssistantProvider, permissions: AgentPermissions, includeSamples: boolean, own = false): Promise<boolean> {
   const samples = includeSamples ? await assistantSamples() : undefined;
   const context = assistantContext(samples);
   if (context.length > LIMITS.context) {
@@ -195,7 +182,7 @@ export async function startConversation(provider: AssistantProvider, permissions
   }
   created = new Set();
   changedOutside = false;
-  useAgentStore.setState({ conversation: { provider, permissions, context, messages: [] }, entries: [], usage: EMPTY_USAGE, turnGroup: null });
+  useAgentStore.setState({ conversation: { provider, permissions, context, messages: [], ...(own ? { own } : {}) }, entries: [], usage: EMPTY_USAGE, turnGroup: null });
   watchStores();
   return true;
 }
@@ -208,8 +195,11 @@ export function resetConversation(): void {
 
 // Laporan diganti (baru, dibuka, contoh, template): ringkasan model dan id di percakapan tidak lagi berlaku,
 // dan riwayat undo giliran agen sudah dikosongkan, sehingga percakapan dimulai ulang.
+// Agen yang sedang membuat dashboard juga mengosongkan riwayat (tabel tanggal ditambahkan); percakapannya berlanjut.
 onHistoryCleared(() => {
-  if (useAgentStore.getState().conversation) resetConversation();
+  const { conversation, running } = useAgentStore.getState();
+  if (!conversation || (running && useComposerStore.getState().step === 'design')) return;
+  resetConversation();
 });
 
 export function answerApproval(entryId: string, approved: boolean): void {
@@ -237,7 +227,7 @@ function noticeFor(result: TurnResult): AgentEntry | null {
     case 'done':
       return null;
     case 'error':
-      return { id: newId('ent'), kind: 'error', code: result.code, message: result.message, provider: result.provider };
+      return { id: newId('ent'), kind: 'error', code: result.code, message: result.message, provider: result.provider, own: useAgentStore.getState().conversation?.own };
     default:
       return { id: newId('ent'), kind: 'notice', notice: result.kind };
   }

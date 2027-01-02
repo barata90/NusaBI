@@ -19,6 +19,8 @@ export const AGENT_TOOL_NAMES = [
   'check_measure',
   'find_values',
   'query',
+  'build_dashboard',
+  'create_relationship',
   'create_measure',
   'update_measure',
   'delete_measure',
@@ -29,17 +31,21 @@ export const AGENT_TOOL_NAMES = [
   'add_filter',
   'remove_filter',
   'arrange_page',
+  'set_theme',
 ] as const;
 export type AgentToolName = (typeof AGENT_TOOL_NAMES)[number];
 
 export const isAgentToolName = (v: unknown): v is AgentToolName => typeof v === 'string' && (AGENT_TOOL_NAMES as readonly string[]).includes(v);
 
-/** Jenis visual yang dapat dibuat agen (tanpa peta, yang membutuhkan GeoJSON, dan tombol navigasi). */
-export const AGENT_VISUALS = ['card', 'kpi', 'bar', 'column', 'line', 'area', 'pie', 'scatter', 'table', 'matrix', 'slicer', 'waterfall', 'funnel', 'gauge', 'treemap', 'heatmap', 'insight'] as const;
+/** Jenis visual yang dapat dibuat agen (tanpa tombol, teks, dan visual yang bergantung pada tabel berbentuk khusus). */
+export const AGENT_VISUALS = ['card', 'kpi', 'bar', 'column', 'line', 'area', 'pie', 'scatter', 'table', 'matrix', 'slicer', 'waterfall', 'funnel', 'gauge', 'treemap', 'heatmap', 'insight', 'map', 'calendar', 'multiples', 'breakdown', 'drivers', 'compare', 'cohort', 'groups'] as const;
 export type AgentVisualType = (typeof AGENT_VISUALS)[number];
 
 /** Sumur field semua visual di atas (harus sama dengan WellId yang dipakai VISUALS; diperiksa test). */
-export const AGENT_WELLS = ['values', 'axis', 'legend', 'tooltips', 'category', 'details', 'x', 'y', 'size', 'target', 'trend', 'columns', 'rows', 'field', 'group', 'min', 'max'] as const;
+export const AGENT_WELLS = ['values', 'axis', 'legend', 'tooltips', 'category', 'details', 'x', 'y', 'size', 'target', 'trend', 'columns', 'rows', 'field', 'group', 'min', 'max', 'location', 'when', 'start'] as const;
+
+/** Palet yang dapat dipilih agen (harus sama dengan PALETTE_IDS; diperiksa test). */
+export const AGENT_PALETTES = ['standar', 'laut', 'senja', 'hutan', 'cetak', 'jalur', 'periksa', 'lencana', 'doha'] as const;
 
 export const MEASURE_FORMATS = ['auto', 'number', 'currency', 'percent'] as const;
 export type MeasureFormatChoice = (typeof MEASURE_FORMATS)[number];
@@ -142,6 +148,24 @@ export const AGENT_TOOLS: readonly AgentToolDef[] = [
     }),
   },
   {
+    name: 'build_dashboard',
+    description:
+      'Build a complete, laid-out dashboard from one request with the design engine of the app. In one call it connects the tables whose keys match, adds a date table, writes the measures (with last-year comparisons, ratios and targets when the data has them), picks a chart for every question, lays out one or more pages with headline numbers, filters and written findings, and sets the colours. Put the whole wish in `request`, in English or Indonesian: measures, breakdowns, periods, comparisons, forecasts, chart types, filters and audience; name columns and tables as the model spells them, and write a relationship the user describes as "connect Table[column] to Table[column]". Returns the pages, visuals and measures it made and notes about anything it left out. Use it first for every request to build a dashboard, report, page or overview; then refine with the other tools.',
+    input_schema: object({
+      request: str('The complete request in one to four sentences.'),
+      placement: oneOf(['new_pages', 'below_active_page'], '"new_pages" for a dashboard of its own, "below_active_page" to add charts under the open page.'),
+    }),
+  },
+  {
+    name: 'create_relationship',
+    description:
+      'Connect two tables. `many` is the key column of the table with many rows per key (usually facts), `one` is the matching column with unique values (a dimension or a date table). Checks types, duplicate keys and unmatched rows against the data first and returns what it found; nothing is created when the keys do not fit.',
+    input_schema: object({
+      many: str(`${COLUMN_REF} The many side.`),
+      one: str(`${COLUMN_REF} The one side.`),
+    }),
+  },
+  {
     name: 'create_measure',
     description:
       'Create a new measure in the model. The expression is compiled first and text literals are looked up in the data; on any problem nothing is created and the problem is returned. The total value is computed in the browser and shown to the user.',
@@ -189,6 +213,10 @@ export const AGENT_TOOLS: readonly AgentToolDef[] = [
       'slicer: field* c(1). waterfall: category* c(4), group c(1), values* m(1), tooltips m.',
       'gauge: values* m(1), min m(1), max m(1), target m(1). heatmap: rows* c(4), columns* c(1), values* m(1), tooltips m.',
       'insight (automatic explanation of the latest change of a measure over time): values* m(1), axis c(1) (time), category c(6) (dimensions to explain with).',
+      'map (countries of the world, built in): location* c(1) with country names or ISO codes, values* m(1). calendar (one square per day): when* c(1) a date column, values* m(1).',
+      'multiples (the same small chart for every group): group* c(1), axis* c(1), values* m(2). breakdown (split a total step by step): values* m(1), category* c(8).',
+      'drivers (which factors go with an outcome): values* m(1) events, size m(1) out of, category* c(8). compare (groups with confidence intervals): group* c(1), values* m(1), size m(1).',
+      'cohort (who comes back): details c(1) person, when* c(1) date, start c(1), values m(1). groups (clusters of similar entities): details* c(1), values* m(6).',
       '"line" or "column" for trends over time, "bar" for ranking categories, "pie" only for shares of a whole with few categories, "card" for a single number, "table" or "matrix" for detail.',
     ].join('\n'),
     input_schema: object({
@@ -202,9 +230,10 @@ export const AGENT_TOOLS: readonly AgentToolDef[] = [
   },
   {
     name: 'update_visual',
-    description: 'Change an existing visual: title, fields (replaces all fields when replace_fields is true) and common options. Options that do not apply to the visual type are rejected.',
+    description: 'Change an existing visual: type (the fields move to the matching wells), title, fields (replaces all fields when replace_fields is true) and common options. Options that do not apply to the visual type are rejected.',
     input_schema: object({
       visual_id: str('Visual id from get_report or add_visual.'),
+      type: oneOf(['keep', ...AGENT_VISUALS], 'New visual type, or "keep".'),
       title: str('New title, or "" to keep.'),
       replace_fields: bool('true to replace all fields with `fields`; false to keep the current fields.'),
       fields: list(fieldItem, 'New fields when replace_fields is true; otherwise [].'),
@@ -256,6 +285,14 @@ export const AGENT_TOOLS: readonly AgentToolDef[] = [
         }),
         'Rows from top to bottom.',
       ),
+    }),
+  },
+  {
+    name: 'set_theme',
+    description: 'Set light or dark mode and the colour palette of the whole report.',
+    input_schema: object({
+      mode: oneOf(['keep', 'light', 'dark'], 'Light or dark, or "keep".'),
+      palette: oneOf(['keep', ...AGENT_PALETTES], 'Palette, or "keep": standar (blue and orange), laut (ocean blues), senja (dusk, warm), hutan (forest greens), cetak (print proof), jalur (transit lines), periksa (audit), lencana (badge), doha.'),
     }),
   },
 ];

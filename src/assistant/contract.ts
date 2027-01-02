@@ -10,17 +10,28 @@
  */
 
 export const ASSISTANT_PATH = '/api/asisten';
-/** Versi 3: percakapan agen dengan alat (menggantikan usulan sekali jawab versi 2). */
-export const CONTRACT_VERSION = 3;
+/** Versi 4: agen dapat membuat dashboard, relasi, dan tema; DeepSeek lewat AI Gateway; kunci milik pengguna sendiri. */
+export const CONTRACT_VERSION = 4;
 
 /** Penyedia model bahasa, dalam urutan pilihan bawaan bila server tidak menetapkan penyedia utama. */
-export const ASSISTANT_PROVIDERS = ['anthropic', 'deepseek', 'openrouter'] as const;
+export const ASSISTANT_PROVIDERS = ['anthropic', 'deepseek', 'gateway', 'openrouter'] as const;
 export type AssistantProvider = (typeof ASSISTANT_PROVIDERS)[number];
 
 export const isAssistantProvider = (v: unknown): v is AssistantProvider => typeof v === 'string' && (ASSISTANT_PROVIDERS as readonly string[]).includes(v);
 
 /** Nama secret (variabel lingkungan server) yang mengaktifkan setiap penyedia. */
-export const PROVIDER_SECRETS = { anthropic: 'ANTHROPIC_API_KEY', deepseek: 'DEEPSEEK_API_KEY', openrouter: 'OPENROUTER_API_KEY' } as const satisfies Record<AssistantProvider, string>;
+export const PROVIDER_SECRETS = { anthropic: 'ANTHROPIC_API_KEY', deepseek: 'DEEPSEEK_API_KEY', gateway: 'AI_GATEWAY_API_KEY', openrouter: 'OPENROUTER_API_KEY' } as const satisfies Record<AssistantProvider, string>;
+
+/**
+ * Kunci milik pengguna sendiri dikirim di header ini bersama setiap permintaan. Server meneruskannya ke penyedia dan tidak
+ * menyimpan atau mencatatnya, sehingga CSP aplikasi tetap hanya mengizinkan alamatnya sendiri.
+ */
+export const OWN_KEY_HEADER = 'x-assistant-key';
+/** Penyedia yang menerima kunci pengguna sendiri. */
+export const OWN_KEY_PROVIDERS = ['deepseek', 'openrouter', 'anthropic'] as const satisfies readonly AssistantProvider[];
+export const acceptsOwnKey = (p: AssistantProvider): boolean => (OWN_KEY_PROVIDERS as readonly string[]).includes(p);
+/** Bentuk kunci API: karakter ASCII tanpa spasi. */
+export const isKeyShaped = (key: string): boolean => /^[\x21-\x7e]{16,256}$/.test(key);
 
 /** Jawaban GET /api/asisten: penyedia yang kuncinya terpasang di server. */
 export interface AssistantStatusBody {
@@ -28,6 +39,8 @@ export interface AssistantStatusBody {
   providers: AssistantProvider[];
   /** Penyedia yang dipakai bila permintaan tidak menyebut penyedia; null bila tidak ada yang terpasang. */
   default: AssistantProvider | null;
+  /** Server menerima kunci milik pengguna (OWN_KEY_HEADER). */
+  ownKey: boolean;
 }
 
 /** Batas ukuran (karakter, kecuali `body`), diperiksa di klien dan di server. */

@@ -1,3 +1,5 @@
+import { evaluateRelationship } from '../app/actions';
+import { composeDashboard, drawOnWorldMap } from '../app/composer';
 import { saveMeasure } from '../app/measures';
 import type { Node } from '../engine/measure/ast';
 import { columnRefText, MeasureCompiler, measureRefText } from '../engine/measure/compiler';
@@ -16,6 +18,7 @@ import { formatSpec, homeTable, literalUses, referencedMeasures, resolveColumnRe
 import { buildModelContext } from './context';
 import type { AgentPermissions, AgentToolCall } from './contract';
 import { findValue, measureTotal, type Query } from './data';
+import type { PaletteId, VisualType } from '../report/types';
 import { AGENT_TOOLS, AGENT_VISUALS, isAgentToolName, TOOL_LIMITS, type AgentToolName, type AgentVisualType, type DatePartChoice, type MeasureFormatChoice } from './toolSchemas';
 import { schemaProblem } from './validate';
 
@@ -394,6 +397,52 @@ async function runQueryTool(input: Input, ctx: ToolContext): Promise<ToolOutcome
   return ok(content, ctx.t('agent.tool.query', { measures: texts.length, rows: rows.length }), { table: { columns, rows } });
 }
 
+/** Dashboard lengkap dari satu permintaan, dengan mesin perancang yang sama seperti di Beranda. */
+async function buildDashboard(input: Input, ctx: ToolContext): Promise<ToolOutcome> {
+  const request = String(input.request).trim();
+  if (!request) throw problem(ctx.t, 'agent.problem.nameEmpty');
+  const made = await composeDashboard(request, { add: input.placement === 'below_active_page' });
+  if (!made) throw problem(ctx.t, 'agent.problem.dashboard');
+  const model = modelSnapshot();
+  const notes = made.notes.map((n) => `- ${n.text}`);
+  if (!made.pages.length) throw new ToolProblem([ctx.t('agent.problem.dashboard'), ...notes]);
+  const pages = useReportStore.getState().pages.filter((p) => made.pages.some((x) => x.id === p.id) || (input.placement === 'below_active_page' && p.id === useReportStore.getState().activePageId));
+  const measures = model.measures.filter((m) => made.measureIds.includes(m.id));
+  for (const m of measures) ctx.created.add(m.id);
+  for (const p of pages) {
+    if (made.pages.some((x) => x.id === p.id)) ctx.created.add(p.id);
+    for (const v of p.visuals) if (input.placement !== 'below_active_page' || made.visualIds.includes(v.id)) ctx.created.add(v.id);
+  }
+  const lines = pages.flatMap((p) => [`## Page ${JSON.stringify(p.name)} (id ${p.id})`, ...p.visuals.map((v) => visualLine(model, v))]);
+  const content = [ctx.t('agent.result.dashboard', { pages: made.pages.length, measures: measures.length, relationships: made.relationships }), ...lines, ...(measures.length ? ['', 'Measures:', ...measures.map((m) => `${measureRefText(m.name)} = ${m.expression}`)] : []), ...(notes.length ? ['', 'Notes:', ...notes] : [])].join('\n');
+  return ok(content, ctx.t('agent.tool.build_dashboard', { visuals: made.pages.reduce((n, p) => n + p.visuals, 0), pages: made.pages.length }));
+}
+
+async function createRelationship(input: Input, ctx: ToolContext): Promise<ToolOutcome> {
+  const model = modelSnapshot();
+  const [many, one] = [input.many, input.one].map((text) => {
+    const found = resolveColumnRef(model, String(text));
+    if (!found) throw problem(ctx.t, 'agent.problem.columnUnknown', { column: String(text) });
+    return found;
+  }) as [NonNullable<ReturnType<typeof resolveColumnRef>>, NonNullable<ReturnType<typeof resolveColumnRef>>];
+  const name = `${columnRefText(many.table.name, many.column)} -> ${columnRefText(one.table.name, one.column)}`;
+  const candidate = { fromTableId: many.table.id, fromColumn: many.column, toTableId: one.table.id, toColumn: one.column };
+  const { verdict, check } = await evaluateRelationship(candidate);
+  if (!verdict.ok) throw problem(ctx.t, 'agent.problem.relationship', { name, reason: ctx.t(`agent.problem.relationship.${verdict.reason}`) });
+  const id = ctx.newId('rel');
+  useModelStore.getState().addRelationship({ ...candidate, id, active: verdict.active });
+  ctx.created.add(id);
+  const matched = check.manyRows - check.manyNulls - check.orphanRows;
+  return ok(ctx.t(verdict.active ? 'agent.result.relationship' : 'agent.result.relationshipInactive', { name, matched, rows: check.manyRows }), ctx.t('agent.tool.create_relationship', { name }));
+}
+
+function setTheme(input: Input, ctx: ToolContext): ToolOutcome {
+  const { mode, palette } = input as { mode: 'keep' | 'light' | 'dark'; palette: 'keep' | PaletteId };
+  if (mode === 'keep' && palette === 'keep') throw problem(ctx.t, 'agent.problem.noChange');
+  useReportStore.getState().setTheme({ ...(mode !== 'keep' ? { mode } : {}), ...(palette !== 'keep' ? { paletteId: palette } : {}) });
+  return ok(ctx.t('agent.result.theme'), ctx.t('agent.tool.set_theme'));
+}
+
 async function createMeasure(input: Input, ctx: ToolContext): Promise<ToolOutcome> {
   const name = String(input.name).trim();
   const expression = String(input.expression).trim();
@@ -472,7 +521,7 @@ function addPage(input: Input, ctx: ToolContext): ToolOutcome {
   return ok(ctx.t('agent.result.pageAdded', { name, id }), ctx.t('agent.tool.add_page', { name }));
 }
 
-function addVisual(input: Input, ctx: ToolContext): ToolOutcome {
+async function addVisual(input: Input, ctx: ToolContext): Promise<ToolOutcome> {
   const page = pageById(String(input.page_id));
   const type = input.type as AgentVisualType;
   const fields = resolveFields(modelSnapshot(), type, input.fields as FieldInput[], ctx.t);
@@ -486,7 +535,8 @@ function addVisual(input: Input, ctx: ToolContext): ToolOutcome {
   report.updateVisual(id, { ...(title ? { title } : {}), fields });
   ctx.created.add(id);
   const layout = findVisual(useReportStore.getState().pages, id)!.visual.layout;
-  return ok(ctx.t('agent.result.visualAdded', { id, type, x: layout.x, y: layout.y, w: layout.w, h: layout.h }), ctx.t('agent.tool.add_visual', { type: ctx.t(`vt.${type}` as MessageKey), title: title || ctx.t(`vt.${type}` as MessageKey) }));
+  const drawn = type !== 'map' || (await drawOnWorldMap(id));
+  return ok([ctx.t('agent.result.visualAdded', { id, type, x: layout.x, y: layout.y, w: layout.w, h: layout.h }), ...(drawn ? [] : [ctx.t('agent.result.noMap')])].join('\n'), ctx.t('agent.tool.add_visual', { type: ctx.t(`vt.${type}` as MessageKey), title: title || ctx.t(`vt.${type}` as MessageKey) }));
 }
 
 const LEGEND_TYPES = new Set(['bar', 'column', 'line', 'area', 'pie', 'scatter']);
@@ -496,8 +546,11 @@ const STACK_TYPES = new Set(['bar', 'column', 'area']);
 const SERIES_TYPES = new Set(['line', 'area']);
 const AGENT_VISUAL_SET: ReadonlySet<string> = new Set(AGENT_VISUALS);
 
-function updateVisual(input: Input, ctx: ToolContext): ToolOutcome {
-  const { visual } = visualById(String(input.visual_id));
+async function updateVisual(input: Input, ctx: ToolContext): Promise<ToolOutcome> {
+  const found = visualById(String(input.visual_id)).visual;
+  const shape = input.type === 'keep' || input.type === found.type ? null : (await import('../composer/convert')).convertVisual(found, input.type as VisualType);
+  if (input.type !== 'keep' && input.type !== found.type && !shape) throw problem(ctx.t, 'agent.problem.cannotShape', { from: found.type, to: String(input.type) });
+  const visual = shape ?? found;
   const type = visual.type;
   const problems: string[] = [];
   const options: Partial<VisualOptions> = {};
@@ -519,8 +572,12 @@ function updateVisual(input: Input, ctx: ToolContext): ToolOutcome {
     if (!AGENT_VISUAL_SET.has(type)) throw problem(ctx.t, 'agent.problem.fieldsNotSupported', { visual: type });
     fields = resolveFields(modelSnapshot(), type as AgentVisualType, input.fields as FieldInput[], ctx.t);
   }
-  if (!title && !fields && !Object.keys(options).length) throw problem(ctx.t, 'agent.problem.noChange');
+  if (!title && !fields && !shape && !Object.keys(options).length) throw problem(ctx.t, 'agent.problem.noChange');
   const report = useReportStore.getState();
+  if (shape) {
+    report.replaceVisual(shape);
+    if (type === 'map') await drawOnWorldMap(shape.id);
+  }
   if (title || fields) report.updateVisual(visual.id, { ...(title ? { title } : {}), ...(fields ? { fields } : {}) });
   if (Object.keys(options).length) report.updateOptions(visual.id, options);
   const label = title || visual.title || ctx.t(`vt.${type}` as MessageKey);
@@ -702,6 +759,8 @@ const RUNNERS: Record<AgentToolName, Runner> = {
   check_measure: checkMeasure,
   find_values: findValues,
   query: runQueryTool,
+  build_dashboard: buildDashboard,
+  create_relationship: createRelationship,
   create_measure: createMeasure,
   update_measure: updateMeasure,
   delete_measure: deleteMeasure,
@@ -712,6 +771,7 @@ const RUNNERS: Record<AgentToolName, Runner> = {
   add_filter: addFilter,
   remove_filter: removeFilter,
   arrange_page: arrangePage,
+  set_theme: setTheme,
 };
 
 /** Alat yang hanya membaca (tidak mengubah laporan atau model). */

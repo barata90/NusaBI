@@ -5,8 +5,6 @@ import {
   assistantSamples,
   assistantStatus,
   resetConversation,
-  savedProvider,
-  saveProvider,
   sendAgentMessage,
   startConversation,
   stopAgent,
@@ -17,21 +15,23 @@ import {
 } from '../../app/assistant';
 import { topHistoryGroup, useHistoryStore } from '../../app/history';
 import { useUiStore } from '../../app/uiStore';
-import { LIMITS, PROVIDER_SECRETS, type AssistantProvider } from '../../assistant/contract';
+import { useAssistantKeys } from '../../app/assistantKeys';
+import { LIMITS, PROVIDER_SECRETS } from '../../assistant/contract';
 import type { ToolPreview } from '../../assistant/tools';
-import { useLocale, useT, type TFunction } from '../../i18n';
+import { useLocale, useT } from '../../i18n';
 import { useModelStore } from '../../model/store';
 import { formatValue } from '../../visuals/format';
+import { clearTalk, useTalkStore } from '../../app/talk';
 import { Icon } from '../common/Icon';
+import { BuiltInChat } from './BuiltInChat';
+import { savedEngine, saveEngine, type Engine } from './engine';
+import { engineAvailable, EngineSelect, needsOwnKey, OwnKeyField, providerName } from './EnginePicker';
 
 /**
  * Panel asisten agentik (Sub-fase 3E). Panel berada di samping kanvas (bukan dialog modal), sehingga
  * perubahan yang dibuat agen langsung terlihat. Penyedia dan izin dipilih sebelum percakapan dimulai
  * dan tetap selama percakapan itu; setiap pemanggilan alat tampil di log aksi.
  */
-
-const providerName = (t: TFunction, provider: AssistantProvider | null | undefined): string =>
-  provider ? t(`assistant.provider.${provider}`) : t('assistant.provider.none');
 
 export function AssistantPanel() {
   const t = useT();
@@ -44,12 +44,18 @@ export function AssistantPanel() {
   const turnGroup = useAgentStore((s) => s.turnGroup);
   const topGroup = useHistoryStore((s) => s.past[s.past.length - 1]?.group ?? null);
   const [availability, setAvailability] = useState<AssistantAvailability | null>(null);
-  const [provider, setProvider] = useState<AssistantProvider | null>(null);
+  // Mesin bawaan selalu ada, jadi ia pilihan pertama sampai pengguna memilih yang lain.
+  const [engine, setEngine] = useState<Engine>(() => savedEngine() ?? 'builtin');
+  const provider = engine === 'builtin' ? null : engine;
+  const talked = useTalkStore((s) => s.entries.length > 0);
   const [includeSamples, setIncludeSamples] = useState(false);
   const [aggregates, setAggregates] = useState(false);
   const [showContext, setShowContext] = useState(false);
   const [context, setContext] = useState<string | null>(null);
-  const [message, setMessage] = useState('');
+  // Kalimat yang ditulis di Beranda sudah ada di kotaknya; pengguna tinggal memeriksa izinnya lalu mengirim.
+  const [message, setMessage] = useState(() => useUiStore.getState().assistantDraft);
+  useEffect(() => useUiStore.setState({ assistantDraft: '' }), []);
+  const ownKeys = useAssistantKeys((s) => s.keys);
   const logRef = useRef<HTMLDivElement | null>(null);
   const locale = useLocale();
 
@@ -58,8 +64,8 @@ export function AssistantPanel() {
     void assistantStatus(ctrl.signal).then((a) => {
       if (ctrl.signal.aborted) return;
       setAvailability(a);
-      // Pilihan terakhir pengguna di browser ini didahulukan, selama penyedianya masih terpasang di server.
-      setProvider(savedProvider(a.providers) ?? a.defaultProvider);
+      // Penyedia yang dulu dipilih mungkin sudah tidak terpasang di server ini.
+      setEngine((e) => (engineAvailable(a, e) ? e : (a.defaultProvider ?? 'builtin')));
     });
     return () => ctrl.abort();
   }, []);
@@ -83,15 +89,17 @@ export function AssistantPanel() {
   }, [entries.length, running]);
 
   const status = availability?.status ?? 'checking';
+  const builtin = engine === 'builtin' && !conversation;
   const activeProvider = conversation?.provider ?? provider;
-  const ready = status === 'ready' && hasTables && activeProvider !== null;
+  const own = needsOwnKey(availability, activeProvider);
+  const ready = hasTables && activeProvider !== null && (own ? !!ownKeys[activeProvider] : status === 'ready');
   const canSend = ready && !running && message.trim().length > 0;
   const canUndoTurn = !running && turnGroup !== null && topGroup === turnGroup && topHistoryGroup() === turnGroup;
 
   const submit = async () => {
     if (!canSend) return;
     const text = message;
-    if (!conversation && !(await startConversation(provider!, { aggregates }, includeSamples))) return;
+    if (!conversation && !(await startConversation(provider!, { aggregates }, includeSamples, own))) return;
     setMessage('');
     await sendAgentMessage(text);
   };
@@ -105,7 +113,7 @@ export function AssistantPanel() {
       <div className="flex items-center gap-2 border-b border-[var(--border)] px-3 py-2">
         <Icon name="vInsight" size={18} className="text-[var(--accent-text)]" />
         <h2 className="flex-1 text-base font-semibold">{t('agent.title')}</h2>
-        <button type="button" className="btn h-7 px-2" onClick={() => resetConversation()} disabled={running || !conversation} data-testid="assistant-new">
+        <button type="button" className="btn h-7 px-2" onClick={() => (builtin ? clearTalk() : resetConversation())} disabled={running || !(builtin ? talked : conversation)} data-testid="assistant-new">
           {t('agent.new')}
         </button>
         <button type="button" className="btn h-7 px-2" onClick={close} aria-label={t('common.close')}>
@@ -113,9 +121,31 @@ export function AssistantPanel() {
         </button>
       </div>
 
+      {!conversation && (
+        <div className="flex items-center gap-2 border-b border-[var(--border)] px-3 py-2">
+          <label className="shrink-0 text-[13px] text-[var(--text-secondary)]" htmlFor="assistant-provider">
+            {t('talk.engine')}
+          </label>
+          <EngineSelect
+            id="assistant-provider"
+            className="flex-1"
+            value={engine}
+            availability={availability}
+            onChange={(next) => {
+              setEngine(next);
+              saveEngine(next);
+            }}
+          />
+        </div>
+      )}
+
+      {builtin ? (
+        <BuiltInChat />
+      ) : (
+        <>
       <div ref={logRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2" aria-live="polite" data-testid="assistant-log">
         {status === 'checking' && <p className="text-[var(--text-muted)]">{t('assistant.checking')}</p>}
-        {status === 'notConfigured' && (
+        {status === 'notConfigured' && !own && (
           <p className="rounded-md bg-[var(--warning-soft)] p-2 text-[var(--warning-text)]" data-testid="assistant-status">
             {t('assistant.notConfigured')}
           </p>
@@ -129,30 +159,7 @@ export function AssistantPanel() {
         {!conversation && (
           <div className="space-y-2" data-testid="assistant-setup">
             <p className="text-[var(--text-secondary)]">{t('agent.intro')}</p>
-            {availability && availability.providers.length > 1 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="label" htmlFor="assistant-provider">
-                  {t('assistant.provider')}
-                </label>
-                <select
-                  id="assistant-provider"
-                  className="input h-8"
-                  value={provider ?? ''}
-                  onChange={(e) => {
-                    const next = e.target.value as AssistantProvider;
-                    setProvider(next);
-                    saveProvider(next);
-                  }}
-                  data-testid="assistant-provider"
-                >
-                  {availability.providers.map((p) => (
-                    <option key={p} value={p}>
-                      {providerName(t, p)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            {own && <OwnKeyField key={provider} provider={activeProvider} />}
             <p className="rounded-md bg-[var(--accent-soft)] p-2" data-testid="assistant-privacy">
               {t('agent.privacy', { provider: providerName(t, provider) })}
               {provider && provider !== 'anthropic' && (
@@ -256,6 +263,8 @@ export function AssistantPanel() {
           </p>
         )}
       </div>
+        </>
+      )}
     </aside>
   );
 }
@@ -356,9 +365,11 @@ function EntryView({ entry, locale }: { entry: AgentEntry; locale: string }) {
       );
     case 'error': {
       const secret = entry.provider ? PROVIDER_SECRETS[entry.provider] : Object.values(PROVIDER_SECRETS).join(' / ');
+      const key =
+        entry.own && entry.code === 'serverAuth' ? 'ownKey' : entry.own && entry.code === 'quota' ? 'ownQuota' : entry.provider === 'gateway' && entry.code === 'quota' ? 'gatewayQuota' : entry.code;
       return (
         <p className="rounded-md bg-[var(--danger-soft)] p-2 text-[var(--danger)]" role="alert" data-testid="assistant-error">
-          {t(`assistant.error.${entry.code}`, { message: entry.message ?? '', provider: providerName(t, entry.provider), secret }).trim()}
+          {t(`assistant.error.${key}`, { message: entry.message ?? '', provider: providerName(t, entry.provider), secret }).trim()}
         </p>
       );
     }

@@ -48,6 +48,8 @@ interface UiState {
   templateOpen: boolean;
   /** Dialog asisten bahasa alami (Sub-fase 3C). */
   assistantOpen: boolean;
+  /** Kalimat yang menunggu di kotak tulis asisten saat panelnya dibuka. */
+  assistantDraft: string;
   relink: RelinkRequest | null;
   busy: string | null;
   /** Pembatal proses yang sedang berjalan (mis. impor besar, T32); null bila tidak dapat dibatalkan. */
@@ -88,7 +90,7 @@ interface UiState {
 let toastId = 0;
 
 export const useUiStore = create<UiState>((set, get) => ({
-  view: 'report',
+  view: 'home',
   governTab: 'quality',
   labSql: '',
   selectedTableId: null,
@@ -98,6 +100,7 @@ export const useUiStore = create<UiState>((set, get) => ({
   saveOpen: false,
   templateOpen: false,
   assistantOpen: false,
+  assistantDraft: '',
   relink: null,
   busy: null,
   busyCancel: null,

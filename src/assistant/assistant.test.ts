@@ -16,7 +16,8 @@ import { runAgentTurn, type AgentDeps, type AgentEvent, type Conversation } from
 import { buildModelContext } from './context';
 import { CONTRACT_VERSION, LIMITS, MAX_STEPS, requestProblem, type AgentRequest, type AgentResponse, type AgentToolCall, type AgentTurn } from './contract';
 import { collectSamples } from './data';
-import { AGENT_TOOLS, AGENT_VISUALS, AGENT_WELLS, agentTools } from './toolSchemas';
+import { PALETTE_IDS } from '../visuals/theme';
+import { AGENT_PALETTES, AGENT_TOOLS, AGENT_VISUALS, AGENT_WELLS, agentTools } from './toolSchemas';
 import { approvalNeeded, reportText, rowLayouts, runTool, type ToolContext } from './tools';
 import { schemaProblem } from './validate';
 
@@ -68,7 +69,7 @@ const near = (a: unknown, b: number) => Math.abs(Number(a) - b) <= 1e-9 * Math.m
 const page = (id: string) => useReportStore.getState().pages.find((p) => p.id === id)!;
 const measureNamed = (name: string) => modelSnapshot().measures.find((m) => m.name === name);
 
-const NO_FIELDS = { title: '', replace_fields: false, fields: [], legend: 'keep', data_labels: 'keep', sort: 'keep', stacking: 'keep', forecast: 'keep', anomaly: 'keep' };
+const NO_FIELDS = { type: 'keep', title: '', replace_fields: false, fields: [], legend: 'keep', data_labels: 'keep', sort: 'keep', stacking: 'keep', forecast: 'keep', anomaly: 'keep' };
 const FILTER = { target_id: '', date_part: 'none', values: [], min: '', max: '', n: 0, by_measure: '' };
 const measureInput = (name: string, expression: string, format = 'auto') => ({ name, expression, table: 'Penjualan', format, description: '' });
 const field = (well: string, f: string, date_part = 'none') => ({ well, field: f, date_part });
@@ -384,7 +385,7 @@ describe('persetujuan dan pemeriksaan argumen', () => {
     expect((await runTool(call('add_page', null), ctx, 1000)).content).toMatch(/not valid JSON/);
     expect((await runTool(call('add_page', {}), ctx, 1000)).content).toBe('Invalid arguments: input.name is required.');
     expect((await runTool(call('add_page', { name: 'X', extra: 1 }), ctx, 1000)).content).toBe('Invalid arguments: input.extra is not a known property.');
-    expect((await runTool(call('add_visual', { page_id: 'p', type: 'map', title: '', fields: [], width: 0, height: 0 }), ctx, 1000)).content).toMatch(/^Invalid arguments: input\.type must be one of card, kpi/);
+    expect((await runTool(call('add_visual', { page_id: 'p', type: 'timeline', title: '', fields: [], width: 0, height: 0 }), ctx, 1000)).content).toMatch(/^Invalid arguments: input\.type must be one of card, kpi/);
     const long = await runTool(call('get_report', {}), ctx, 500);
     expect(long.content.length).toBeLessThanOrEqual(500);
     expect(long.content).toMatch(/… \(truncated, \d+ characters omitted\)$/);
@@ -415,6 +416,7 @@ describe('persetujuan dan pemeriksaan argumen', () => {
     expect(AGENT_VISUALS.every((v) => v in VISUALS)).toBe(true);
     const wells = new Set(AGENT_VISUALS.flatMap((v) => VISUALS[v].wells.map((w) => w.id)));
     expect([...wells].sort()).toEqual([...AGENT_WELLS].sort());
+    expect([...AGENT_PALETTES]).toEqual(PALETTE_IDS);
     expect(agentTools({ aggregates: false }).map((d) => d.name)).not.toContain('query');
     expect(agentTools({ aggregates: true }).map((d) => d.name)).toContain('query');
   });

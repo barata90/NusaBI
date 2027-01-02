@@ -25,7 +25,14 @@ export const DEEPSEEK_TIMEOUT_MS = 240_000;
 export interface DeepSeekEnv {
   DEEPSEEK_API_KEY?: string;
   DEEPSEEK_MODEL?: string;
+  /**
+   * Alamat lain berformat Chat Completions, mis. model DeepSeek berbobot terbuka di Ollama atau vLLM milik sendiri
+   * (http://localhost:11434/v1/chat/completions). Hanya pengelola server yang dapat mengisinya.
+   */
+  DEEPSEEK_URL?: string;
 }
+
+export const deepSeekEndpoint = (env: DeepSeekEnv): string => (/^https?:\/\//.test(env.DEEPSEEK_URL?.trim() ?? '') ? env.DEEPSEEK_URL!.trim() : DEEPSEEK_ENDPOINT);
 
 export const deepSeekModel = (env: DeepSeekEnv): string => env.DEEPSEEK_MODEL?.trim() || DEEPSEEK_DEFAULT_MODEL;
 
@@ -85,7 +92,7 @@ export async function askDeepSeek(req: AgentRequest, env: DeepSeekEnv, fetchFn?:
   const problem = chatRawProblem(req);
   if (problem) return failReply(400, 'badRequest', problem, 'deepseek');
   const model = deepSeekModel(env);
-  const result = await postChat(DEEPSEEK_ENDPOINT, env.DEEPSEEK_API_KEY?.trim() ?? '', buildDeepSeekBody(req, model), DEEPSEEK_TIMEOUT_MS, fetchFn);
+  const result = await postChat(deepSeekEndpoint(env), env.DEEPSEEK_API_KEY?.trim() ?? '', buildDeepSeekBody(req, model), DEEPSEEK_TIMEOUT_MS, fetchFn);
   if (result.kind === 'network') return failReply(503, 'unavailable', undefined, 'deepseek');
   if (result.kind === 'http') return deepSeekError(result.status, result.error.message);
   return readCompletion(result.data, model);
